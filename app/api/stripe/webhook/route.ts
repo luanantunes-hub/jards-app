@@ -11,6 +11,7 @@ import {
   parametrosDaCobranca,
   type AssinaturaStripe,
 } from "@/supabase/functions/_shared/cobranca-modulo";
+import { ehDaRedeDeJornais } from "@/supabase/functions/_shared/outros-produtos-stripe";
 
 const PRICE_TO_PLAN: Record<string, "basico" | "profissional"> = {
   [process.env.STRIPE_PRICE_BASICO ?? ""]:        "basico",
@@ -121,6 +122,12 @@ function adminClient() {
   );
 }
 
+/** Evento da rede de jornais (outro produto na mesma conta Stripe): confirma e não grava nada no Jards. */
+function ignorarRedeDeJornais(event: Stripe.Event) {
+  console.log(`Ignorado (rede de jornais) — ${event.type} ${event.id}`);
+  return NextResponse.json({ received: true, ignorado: "rede-de-jornais" });
+}
+
 export async function POST(req: NextRequest) {
   const secretKey = process.env.STRIPE_SECRET_KEY;
   if (!secretKey) return NextResponse.json({ error: "Stripe não configurado" }, { status: 503 });
@@ -141,11 +148,15 @@ export async function POST(req: NextRequest) {
   const supabase = adminClient();
 
   try {
+    if (event.type.startsWith("customer.subscription.") && ehDaRedeDeJornais(event.data.object as Stripe.Subscription)) {
+      return ignorarRedeDeJornais(event);
+    }
     if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
       const invoice = event.data.object as Stripe.Invoice;
       const subscriptionId = invoiceSubscriptionId(invoice);
       if (!subscriptionId) throw new Error("Fatura sem assinatura");
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+      if (ehDaRedeDeJornais(subscription)) return ignorarRedeDeJornais(event);
       if (isModuleSubscription(subscription)) {
         await processModuleEvent(stripe, supabase, event, subscriptionId);
       } else {
@@ -163,6 +174,7 @@ export async function POST(req: NextRequest) {
       const subscriptionId = invoiceSubscriptionId(invoice);
       if (!subscriptionId) throw new Error("Fatura sem assinatura");
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+      if (ehDaRedeDeJornais(subscription)) return ignorarRedeDeJornais(event);
       if (isModuleSubscription(subscription)) {
         await processModuleEvent(stripe, supabase, event, subscriptionId);
       } else {
