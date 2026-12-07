@@ -1709,10 +1709,10 @@ export default function PatrocinadorPage() {
             </div>
 
             {/* 5. Investimento trimestral (não se aplica à visão Esporte/Audiovisual) */}
-            {(isLeiView || trimestral) && (
+            {(isLeiView || trimestral || projetosIncentivo.length > 0) && (
               <div className="bg-white rounded border overflow-hidden" style={{ borderColor: "rgba(13,13,13,.08)" }}>
                 <div className="flex border-b" style={{ borderColor: "rgba(13,13,13,.07)" }}>
-                  {TRIM_TABS.filter((tab) => (tab !== "trimestral" || !isLeiView) && (tab !== "projetos" || temProjetosEstruturados)).map((tab) => (
+                  {TRIM_TABS.filter((tab) => (tab !== "trimestral" || (!isLeiView && !!trimestral)) && (tab !== "projetos" || temProjetosEstruturados)).map((tab) => (
                     <button
                       key={tab}
                       onClick={() => setTrimTab(tab)}
