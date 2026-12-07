@@ -474,7 +474,7 @@ export default function PatrocinadorPage() {
   const [trimestral, setTrimestral]       = useState<InvestimentoTrimestre | null>(null);
   const [investimentosLei, setInvestimentosLei] = useState<{ ano: number; valor: number }[]>([]);
   const [carteiraLei, setCarteiraLei]     = useState<{ descricao: string | null } | null>(null);
-  const [projetosIncentivo, setProjetosIncentivo] = useState<{ id: string; nome: string; lei: string; site_url: string | null; vinculoId: string; valor: number | null }[]>([]);
+  const [projetosIncentivo, setProjetosIncentivo] = useState<{ id: string; nome: string; lei: string; site_url: string | null; vinculoId: string; valor: number | null; dataCaptacao: string | null }[]>([]);
   const [sitesUsuario, setSitesUsuario] = useState<Record<string, string>>({});
   const [projetoSiteModal, setProjetoSiteModal] = useState<{ id: string; nome: string } | null>(null);
   const anoRecenteLei = investimentosLei.length > 0 ? Math.max(...investimentosLei.map((r) => r.ano)) : null;
@@ -633,7 +633,7 @@ export default function PatrocinadorPage() {
         supabase.from("desbloqueios").select("id").eq("empresa_pub_id", id).maybeSingle(),
         supabase.from("investimentos_por_lei").select("ano, valor").eq("empresa_id", id).eq("lei", leiParaGrafico),
         supabase.from("carteiras_por_lei").select("descricao").eq("empresa_id", id).eq("lei", leiParam ?? "__none__").maybeSingle(),
-        (supabase as any).from("projeto_incentivo_patrocinios").select("id, valor, projeto:projetos_incentivo(id, nome, lei, codigo, site_url)").eq("empresa_id", id),
+        (supabase as any).from("projeto_incentivo_patrocinios").select("id, valor, data_captacao, projeto:projetos_incentivo(id, nome, lei, codigo, site_url)").eq("empresa_id", id),
       ]);
       setEmpresa(empRes.data);
       const resp = respRes.data ?? [];
@@ -672,10 +672,10 @@ export default function PatrocinadorPage() {
         const yy = codigo.replace(/\D/g, "").slice(0, 2);
         return yy ? 2000 + Number(yy) : null;
       };
-      const projetosData = ((projetosIncentivoRes.data ?? []) as unknown as { id: string; valor: number | null; projeto: ProjetoRow | null }[])
-        .filter((r): r is { id: string; valor: number | null; projeto: ProjetoRow } => !!r.projeto && r.projeto.lei === leiParaGrafico)
+      const projetosData = ((projetosIncentivoRes.data ?? []) as unknown as { id: string; valor: number | null; data_captacao: string | null; projeto: ProjetoRow | null }[])
+        .filter((r): r is { id: string; valor: number | null; data_captacao: string | null; projeto: ProjetoRow } => !!r.projeto && r.projeto.lei === leiParaGrafico)
         .filter((r) => { const ano = anoDoProjeto(r.projeto.lei, r.projeto.codigo); return ano === null || ano >= ANO_MINIMO_PROJETOS; })
-        .map(r => ({ id: r.projeto.id, nome: r.projeto.nome, lei: r.projeto.lei, site_url: r.projeto.site_url, vinculoId: r.id, valor: r.valor }))
+        .map(r => ({ id: r.projeto.id, nome: r.projeto.nome, lei: r.projeto.lei, site_url: r.projeto.site_url, vinculoId: r.id, valor: r.valor, dataCaptacao: r.data_captacao }))
         .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));
       setProjetosIncentivo(projetosData);
       const idsSemSite = projetosData.filter((pr) => !pr.site_url).map((pr) => pr.id);
@@ -1741,7 +1741,10 @@ export default function PatrocinadorPage() {
                               <div className="min-w-0 flex-1">
                                 <span className={`block font-semibold leading-snug transition text-[#282525] ${tamanhoNome}`}>{p.nome}</span>
                                 {p.valor ? (
-                                  <span className="mt-1 block text-[0.625rem] font-semibold tabular-nums text-black/35" title={formatarValorCompleto(p.valor)}>{formatarValorCurto(p.valor)}</span>
+                                  <span className="mt-1 block text-[0.625rem] font-semibold tabular-nums text-black/35" title={formatarValorCompleto(p.valor)}>
+                                    {formatarValorCurto(p.valor)}
+                                    {p.dataCaptacao ? ` · ${new Date(`${p.dataCaptacao}T12:00:00`).toLocaleDateString("pt-BR", { month: "short", year: "numeric" }).replace(". de ", "/").replace(" de ", "/").replace(".", "")}` : ""}
+                                  </span>
                                 ) : null}
                               </div>
                             </>
