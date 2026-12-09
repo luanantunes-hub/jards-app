@@ -7,7 +7,7 @@ import {
   microsoftEmailTenant,
 } from "./config";
 import { casaComContato, GRAPH, mensagemDoGraph, urlDaPasta, type MensagemGraph, type PastaDoGraph } from "./graph";
-import { emLotes } from "./lotes";
+import { comNovasTentativas, emLotes } from "./lotes";
 import { corpoParaGuardar } from "./corpo";
 import type { BuscaDeEmails, MensagemDeEmail } from "./mensagem";
 import { generateNonce, generatePkce, saveEmailOAuthSession } from "./oauth";
@@ -144,11 +144,14 @@ async function lerPaginas(accessToken: string, urlInicial: string, maximoDePagin
   return { mensagens, cheia: Boolean(url) };
 }
 
+/** Limite do Outlook de pedidos simultâneos à mesma caixa de e-mail. */
+const LEITURAS_AO_MESMO_TEMPO = 4;
+
 /** Texto do corpo, sem HTML, só das mensagens de contatos. */
 async function lerCorpo(accessToken: string, id: string): Promise<string | null> {
-  const res = await fetch(`${GRAPH}/me/messages/${encodeURIComponent(id)}?$select=body`, {
+  const res = await comNovasTentativas(() => fetch(`${GRAPH}/me/messages/${encodeURIComponent(id)}?$select=body`, {
     headers: { Authorization: `Bearer ${accessToken}`, Prefer: 'outlook.body-content-type="text"' },
-  });
+  }));
   if (!res.ok) return null;
   const json = (await res.json()) as { body?: { content?: string | null } };
   return json.body?.content?.trim() || null;
@@ -191,7 +194,9 @@ export async function buscarMensagensDeContatosMicrosoft(
   achadas.sort((a, b) => (b.sentAt?.getTime() ?? 0) - (a.sentAt?.getTime() ?? 0));
   if (achadas.length > limite) truncada = true;
   const escolhidas = achadas.slice(0, limite);
-  const corpos = await emLotes(escolhidas, 8, (mensagem) => lerCorpo(accessToken, mensagem.id));
+  // O Outlook atende no máximo 4 pedidos ao mesmo tempo por caixa de e-mail; com 8, parte voltava recusada
+  // e a mensagem era gravada sem texto (só com o trecho).
+  const corpos = await emLotes(escolhidas, LEITURAS_AO_MESMO_TEMPO, (mensagem) => lerCorpo(accessToken, mensagem.id));
   escolhidas.forEach((mensagem, i) => {
     mensagem.bodyText = corpoParaGuardar(corpos[i]);
   });

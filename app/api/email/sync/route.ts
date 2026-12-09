@@ -206,17 +206,29 @@ async function sincronizarUma(userId: string, provider: EmailProvider, force: bo
       };
     });
 
-    const { data: savedEmails, error } = await (supabase as any)
-      .from("emails")
-      .upsert(rows, { onConflict: "user_id,message_id" })
-      .select("id, message_id, contato_id, empresa_crm_id, captacao_id, direction, subject, snippet, body_text, sent_at, visibility");
-
-    if (error) throw new Error(error.message);
+    // Mensagem cujo texto não veio nesta leitura não apaga o texto que já estava guardado: vai sem a coluna.
+    const colunasSalvas = "id, message_id, contato_id, empresa_crm_id, captacao_id, direction, subject, snippet, body_text, sent_at, visibility";
+    const comTexto = rows.filter((row) => row.body_text);
+    const semTexto = rows.filter((row) => !row.body_text).map((row) => {
+      const semAColuna: Partial<typeof row> = { ...row };
+      delete semAColuna.body_text;
+      return semAColuna;
+    });
+    const savedEmails: Array<Parameters<typeof interacaoDoEmail>[0] & { visibility: string }> = [];
+    for (const parte of [comTexto, semTexto]) {
+      if (parte.length === 0) continue;
+      const { data, error } = await (supabase as any)
+        .from("emails")
+        .upsert(parte, { onConflict: "user_id,message_id" })
+        .select(colunasSalvas);
+      if (error) throw new Error(error.message);
+      savedEmails.push(...(data ?? []));
+    }
 
     // A interação aparece para a organização inteira: só os e-mails visíveis à equipe a recebem.
-    const interactions = (savedEmails ?? [])
-      .filter((email: { visibility: string }) => email.visibility === "organization")
-      .map((email: Parameters<typeof interacaoDoEmail>[0]) => interacaoDoEmail(email, organizationId, userId));
+    const interactions = savedEmails
+      .filter((email) => email.visibility === "organization")
+      .map((email) => interacaoDoEmail(email, organizationId, userId));
 
     if (interactions.length > 0) {
       const { error: interactionError } = await (supabase as any)
@@ -230,7 +242,7 @@ async function sincronizarUma(userId: string, provider: EmailProvider, force: bo
     return {
       status: 200,
       corpo: {
-        synced: savedEmails?.length ?? 0,
+        synced: savedEmails.length,
         scanned: messages.length,
         ignored: messages.length - matched.length,
       },
