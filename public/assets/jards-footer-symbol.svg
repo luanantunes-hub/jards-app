@@ -1,6 +1,7 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="142" height="142" viewBox="0 45 141 142" role="img" aria-labelledby="title desc">
-  <title id="title">Símbolo Jards</title>
-  <desc id="desc">Forma geométrica roxa da Jards.</desc>
-  <path fill="#684DB0" d="M0 45.45h52.63c-.7 5.26-2.57 10.36-2.95 15.69-3.62 50.16 42.54 87.05 90.67 72.76v52.63H0V45.45Z"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100" role="img" aria-label="Jards">
+  <g transform="translate(20.5 6) scale(0.1) translate(-624 -1858)">
+  <path transform="matrix(-0,2.930726,-2.930726,0,2058.351574,1677.324947)" d="M259.129,291.661L356.911,291.661L356.911,291.998C356.911,346.028 313.123,389.913 259.129,390.07L259.129,291.661" fill="#6450D2" stroke="#6450D2" stroke-width=".64"/>
+  <path transform="matrix(2.930726,-0,0,2.930726,-132.424593,1580.14501)" d="M259.129,291.661L356.911,291.661L356.911,291.998C356.911,346.028 313.123,389.913 259.129,390.07L259.129,291.661" fill="#6450D2" stroke="#6450D2" stroke-width=".64"/>
+  <path transform="matrix(2.930726,0,0,2.930726,157.698214,1581.855088)" d="M160.09,291.659L160.09,291.076C160.09,182.818 247.979,94.929 356.236,94.929L356.911,94.929L356.911,291.659L160.09,291.659Z" fill="#FF5528" stroke="#FF5528" stroke-width=".64"/>
+  </g>
 </svg>
