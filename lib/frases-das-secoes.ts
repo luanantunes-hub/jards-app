@@ -2,6 +2,8 @@ import { PACOTE_ATIVO, type PacoteDeIlustracoes } from "@/lib/pacotes-de-ilustra
 // Frase do topo de cada seção, na voz do Jards (como a saudação do painel). "{, nome}" vira ", Ana"
 // ou some; "{org}" só entra quando a organização tem nome próprio (senão a frase é descartada).
 // A escolha é fixa por pessoa, dia e seção (escolherFrase em lib/saudacao.ts).
+// Hoje as frases NÃO aparecem no topo das abas: só a Visão geral tem saudação e tamanduá, e as demais
+// mostram só o nome. A lista segue aqui porque a ordem das chaves decide o tamanduá do dia (ilustracaoDoDia).
 
 export const FRASES_DAS_SECOES = {
   atividades: ["O que tem na agenda hoje{, nome}?", "Um follow-up por dia mantém o pipeline vivo.", "Sua semana, hora a hora."],

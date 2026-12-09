@@ -38,7 +38,7 @@ Princípios:
 ## Tipografia
 
 - uma fonte só no Jards inteiro: a Satoshi (a mesma da Ticketeria), em títulos, interface e corpo; os arquivos ficam em `app/fonts` e `public/assets/fontes` (licença em `public/assets/fontes/LICENCAS.txt`);
-- exceção: as frases editoriais do topo (saudação do painel, frase de cada seção e título da reunião) usam a Gambetta itálica 400, a serifa dos destaques da página da Ticketeria (`CLASSE_DA_FRASE` e `FAMILIA_DA_FRASE` em `components/list/TituloComFrase.tsx`);
+- exceção: as frases editoriais do topo (saudação do painel e título da reunião) usam a Gambetta itálica 400, a serifa dos destaques da página da Ticketeria (`CLASSE_DA_FRASE` e `FAMILIA_DA_FRASE` em `components/list/TituloComFrase.tsx`);
 - a Satoshi só tem os pesos 400, 500 e 700: semibold (600) e extrabold usam o 700, e pesos abaixo de 400 usam o 400;
 - o russo da Ticketeria usa a Google Sans (a Satoshi não tem cirílico); chinês, japonês e árabe têm fonte própria (`lib/i18n/fontes.ts`);
 - títulos grandes usam tracking negativo e `text-wrap: balance`;
@@ -135,6 +135,7 @@ Regras:
 
 O padrão completo está em `docs/LISTAS_PADRAO_OURO.md`.
 
+- o topo de cada aba mostra só o nome dela (`ListPageHeader`), sem frase nem ilustração; a saudação com o tamanduá existe só na Visão geral;
 - busca e filtros ficam acima do conteúdo;
 - lista e kanban compartilham a mesma fonte de dados;
 - ordenação deve mostrar direção;
@@ -210,7 +211,7 @@ Use os primitivos de `components/ui/DetailPagePrimitives.tsx` para manter:
 
 ## Pacotes de ilustrações
 
-As ilustrações que ficam na frente da frase de cada seção (e do painel) vêm em **pacotes**. Um pacote é um conjunto de desenhos que sempre anda junto: mora em `public/ilustracoes/<id>/`, com arquivos numerados de `01.png` ao total, e o sorteio do dia escolhe sempre dentro de um pacote, sem misturar dois.
+As ilustrações que ficam na frente da saudação do painel (e do título da reunião) vêm em **pacotes**. Um pacote é um conjunto de desenhos que sempre anda junto: mora em `public/ilustracoes/<id>/`, com arquivos numerados de `01.png` ao total, e o sorteio do dia escolhe sempre dentro de um pacote, sem misturar dois.
 
 - pacote atual: **Tamanduá no dia a dia (linha)** (`dia-a-dia-linha`), 15 desenhos só com o tamanduá, em traço preto de linha única, com cor só em detalhes (roxo, laranja, rosa);
 - o pacote anterior, **Tamanduá no dia a dia** (`dia-a-dia`, giz de cera colorido), segue registrado: para voltar a ele, basta trocar o `PACOTE_ATIVO`;

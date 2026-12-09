@@ -332,8 +332,7 @@ export default function PrestacoesList() {
 
   return (
     <div className="flex h-full flex-col">
-      <ListPageHeader secao="prestacoes"
-        eyebrow="Prestação de contas"
+      <ListPageHeader
         title="Prestações"
         summary={!loading && (
           <>

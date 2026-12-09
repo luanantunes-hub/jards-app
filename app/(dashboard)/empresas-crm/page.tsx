@@ -310,8 +310,7 @@ export default function EmpresasCrmPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <ListPageHeader secao="empresas"
-        eyebrow="Inteligência de contas"
+      <ListPageHeader
         title="Empresas"
         summary={!loading && <ListSummary strong={filtered.length}>{filtered.length === 1 ? "empresa" : "empresas"}</ListSummary>}
         actions={
