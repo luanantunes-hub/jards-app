@@ -6,7 +6,7 @@ import { useOrganizationName } from "@/contexts/OrganizationContext";
 import { saudacaoDoPainel } from "@/lib/saudacao";
 import { CLASSE_DA_FRASE, FAMILIA_DA_FRASE, VARIAVEIS_DA_FRASE } from "@/components/list/TituloComFrase";
 
-// A saudação usa a mesma voz das frases das seções (TituloComFrase): mesma fonte, tamanho e peso.
+// A saudação usa a voz editorial do CRM: fonte, tamanho e peso definidos junto da ilustração (components/list/TituloComFrase.tsx).
 const FONTE_FRASE = `block ${CLASSE_DA_FRASE}`;
 
 /** Título do painel: uma saudação que muda com a hora e o dia (o símbolo já está no menu). */

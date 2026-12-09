@@ -519,8 +519,7 @@ export default function CaptadoresPage() {
     <div className="flex flex-col h-full">
 
       {/* ── Header ── */}
-      <ListPageHeader secao="captadores"
-        eyebrow="Rede de captação"
+      <ListPageHeader
         title="Captadores"
         summary={activeTab === "equipe" && !loadingEquipe
           ? <ListSummary strong={captadoresFiltrados.length}>{captadoresFiltrados.length === 1 ? "agência" : "agências"}</ListSummary>

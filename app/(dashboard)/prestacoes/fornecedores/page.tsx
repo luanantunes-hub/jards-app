@@ -136,8 +136,7 @@ export default function FornecedoresPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <ListPageHeader secao="fornecedores"
-        eyebrow="Prestação de contas"
+      <ListPageHeader
         title="Fornecedores"
         description="Situação na Receita e sanções consultadas no TCU."
         summary={!carregando && (
