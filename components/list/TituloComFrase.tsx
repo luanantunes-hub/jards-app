@@ -9,18 +9,19 @@ import { escolherFrase } from "@/lib/saudacao";
 import { FRASES_DAS_SECOES, ilustracaoDoDia, type SecaoComFrase } from "@/lib/frases-das-secoes";
 import { PACOTE_ATIVO, caminhoDaIlustracao } from "@/lib/pacotes-de-ilustracoes";
 
-// A voz das frases editoriais do CRM (painel e seções): Cabinet Grotesk ExtraBold,
-// hospedada no próprio projeto. O arquivo contém o peso 800 real, sem síntese do navegador.
-const cabinetGrotesk = localFont({
-  src: "../../public/assets/fontes/cabinet-grotesk-800.woff2",
-  weight: "800",
-  style: "normal",
+// A voz das frases editoriais do CRM (painel, seções e reuniões): Gambetta itálica, a mesma
+// serifa dos destaques da página da Ticketeria (Fontshare, ITF Free Font License), hospedada no
+// próprio projeto. O arquivo só tem o itálico 400: a frase não usa outro peso nem estilo.
+const gambetta = localFont({
+  src: "../../public/assets/fontes/gambetta-italic-400.woff2",
+  weight: "400",
+  style: "italic",
   variable: "--font-frase",
   display: "swap",
 });
-export const VARIAVEIS_DA_FRASE = cabinetGrotesk.variable;
-export const FAMILIA_DA_FRASE = "var(--font-frase), var(--font-google-sans), system-ui, sans-serif";
-export const CLASSE_DA_FRASE = "text-[1.625rem] font-extrabold leading-[1.08] tracking-[-.025em] sm:text-[1.875rem]";
+export const VARIAVEIS_DA_FRASE = gambetta.variable;
+export const FAMILIA_DA_FRASE = "var(--font-frase), Georgia, 'Times New Roman', serif";
+export const CLASSE_DA_FRASE = "text-[1.75rem] font-normal italic leading-[1.1] tracking-[-.02em] sm:text-[2rem]";
 const FAMILIA = FAMILIA_DA_FRASE;
 const FONTE_FRASE = CLASSE_DA_FRASE;
 
