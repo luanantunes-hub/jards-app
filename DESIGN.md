@@ -38,6 +38,7 @@ Princípios:
 ## Tipografia
 
 - uma fonte só no Jards inteiro: a Satoshi (a mesma da Ticketeria), em títulos, interface e corpo; os arquivos ficam em `app/fonts` e `public/assets/fontes` (licença em `public/assets/fontes/LICENCAS.txt`);
+- exceção: as frases editoriais do topo (saudação do painel, frase de cada seção e título da reunião) usam a Gambetta itálica 400, a serifa dos destaques da página da Ticketeria (`CLASSE_DA_FRASE` e `FAMILIA_DA_FRASE` em `components/list/TituloComFrase.tsx`);
 - a Satoshi só tem os pesos 400, 500 e 700: semibold (600) e extrabold usam o 700, e pesos abaixo de 400 usam o 400;
 - o russo da Ticketeria usa a Google Sans (a Satoshi não tem cirílico); chinês, japonês e árabe têm fonte própria (`lib/i18n/fontes.ts`);
 - títulos grandes usam tracking negativo e `text-wrap: balance`;
