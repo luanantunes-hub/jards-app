@@ -18,10 +18,12 @@ export type PacoteDeIlustracoes = {
 export const PACOTES_DE_ILUSTRACOES = [
   // O tamanduá tomando café, andando de skate, atendendo o telefone e comendo hambúrguer: 15 desenhos.
   { id: "dia-a-dia", nome: "Tamanduá no dia a dia", total: 15 },
+  // Os mesmos 15 desenhos, na mesma ordem, em traço preto de linha única, com cor só em detalhes.
+  { id: "dia-a-dia-linha", nome: "Tamanduá no dia a dia (linha)", total: 15 },
 ] as const satisfies readonly PacoteDeIlustracoes[];
 
 /** O pacote que aparece na frente das frases hoje. */
-export const PACOTE_ATIVO: PacoteDeIlustracoes = PACOTES_DE_ILUSTRACOES[0];
+export const PACOTE_ATIVO: PacoteDeIlustracoes = PACOTES_DE_ILUSTRACOES[1];
 
 /** O endereço do desenho `numero` (de 1 ao total) de um pacote. */
 export function caminhoDaIlustracao(pacote: PacoteDeIlustracoes, numero: number): string {
