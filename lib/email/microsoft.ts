@@ -8,6 +8,7 @@ import {
 } from "./config";
 import { casaComContato, GRAPH, mensagemDoGraph, urlDaPasta, type MensagemGraph, type PastaDoGraph } from "./graph";
 import { emLotes } from "./lotes";
+import { corpoParaGuardar } from "./corpo";
 import type { BuscaDeEmails, MensagemDeEmail } from "./mensagem";
 import { generateNonce, generatePkce, saveEmailOAuthSession } from "./oauth";
 import { corpoEmHtml, type AnexoResolvido, type FonteDeEmail } from "./envio";
@@ -192,7 +193,7 @@ export async function buscarMensagensDeContatosMicrosoft(
   const escolhidas = achadas.slice(0, limite);
   const corpos = await emLotes(escolhidas, 8, (mensagem) => lerCorpo(accessToken, mensagem.id));
   escolhidas.forEach((mensagem, i) => {
-    mensagem.bodyText = corpos[i] ? corpos[i]!.slice(0, 2000) : null;
+    mensagem.bodyText = corpoParaGuardar(corpos[i]);
   });
   return { mensagens: escolhidas, encontradas: achadas.length, truncada };
 }
