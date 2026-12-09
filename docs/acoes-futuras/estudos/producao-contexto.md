@@ -10,7 +10,18 @@
 | [plano-implementacao-modulo-producao.md](./plano-implementacao-modulo-producao.md) | As entregas (PD0.1, PD1.3…), a ordem, os aceites, os riscos, as decisões do dono e a tabela "Andamento", atualizada a cada entrega |
 | [producao-pd0-4-inventario.md](./producao-pd0-4-inventario.md) | Como a captação está protegida no banco (feito na PD0.4) |
 | Produção → Protótipos (`/producoes/prototipo`) | As telas que ainda não existem (página da data completa, folha do dia, tarefas, pautas do espaço, acordos e orçamento), com dados de exemplo e nada salvo; só o super admin vê. Não são entregas: quando a tela de verdade fica pronta, apague o protótipo dela (a pasta em `app/(dashboard)/producoes/prototipo/` e a linha em `components/producao/prototipo/Prototipo.tsx`) |
+| [producao-molde-de-tabela.md](../../producao-molde-de-tabela.md) | O gerador do miolo de uma tabela nova (migration, tipos, linha do histórico e teste de banco) e o executor do teste de banco que desfaz tudo no fim |
+| [producao-fila-de-trabalho.md](./producao-fila-de-trabalho.md) | A fila de lotes prontos, as regras de cada lote e quando parar: para seguir sem pedir "pode seguir" a cada entrega |
 | Este arquivo | Onde estamos, o que vem agora e os cuidados que não estão óbvios no plano |
+
+## O que saiu da Produção (18/11/2026)
+
+Decisão do dono, com a T1 da Ticketeria ([plano-modulo-ticketeria.md](./plano-modulo-ticketeria.md), seção 2): **a Produção não tem nenhuma forma de ticketeria**.
+
+- **O site público mudou-se para a Ticketeria** (é da loja do produtor, em `/ingressos/site`; código em `lib/ticketeria/` e `components/ticketeria/`). O bloco de programação do site continua mostrando as sessões confirmadas de um espaço da Produção.
+- **Saíram**: a plateia (setores e cotas), os convidados e cortesias das sessões (tipos de credencial, links de pedido, `/convidar/[código]`), a porta (credenciais, leituras, `/credencial/[código]`, leitor de câmera e a regra da câmera no `next.config.ts`) e o borderô (receitas, deduções e acerto de contas). Telas, rotas, componentes, bibliotecas, 14 tabelas e 20 funções; os testes delas também. Ficam no histórico do git como referência para as versões da Ticketeria.
+- **Ficam**: a programação pública e as marcas, a acessibilidade (agora com item próprio no menu, no grupo "Público"), a visitação, a formação, a expografia e todo o resto. O retorno da marca conta só as sessões (o público vinha do borderô e da porta). `emCentavos`, `formatarReais` e `lerValorEmReais` moram em `lib/producao/dinheiro.ts`, e os estilos de formulário em `components/producao/estilos.tsx` (eram de `bordero.ts` e `estilosDoBordero.tsx`).
+- No banco: `auth_producao_ve_historico` e `fn_producao_privacidade_limpar` foram reescritas sem as tabelas que saíram (a limpeza deixou de contar "convidados"), e as linhas do histórico dessas tabelas foram apagadas.
 
 ## A visão do dono, em uma frase
 

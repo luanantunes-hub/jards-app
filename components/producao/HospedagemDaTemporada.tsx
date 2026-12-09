@@ -1,17 +1,21 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Copy, LayoutGrid, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Copy, LayoutGrid, Link2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { TopSheet } from "@/components/ui/TopSheet";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { useDeleteConfirm } from "@/contexts/DeleteConfirmContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaProducao } from "@/lib/producao/cliente";
 import { MapaDeQuartos } from "@/components/producao/MapaDeQuartos";
-import { lerHospedagem, lerQuarto, listaDeQuartos, periodoDaHospedagem, pessoasSemQuarto, vagasDoQuarto } from "@/lib/producao/hospedagem";
+import { LinkDoHotelSheet } from "@/components/producao/LinkDoHotelSheet";
+import { lerHospedagem, lerQuarto, listaDeQuartos, periodoDaHospedagem, pessoasSemQuarto, rotuloDaCama, vagasDoQuarto } from "@/lib/producao/hospedagem";
+import { CAMAS_DO_QUARTO, type CamaDoQuarto } from "@/lib/producao/estados";
 
 type Hospedagem = { id: string; hotel: string; endereco: string | null; entrada: string | null; saida: string | null; localizador: string | null; notas: string | null };
-type Quarto = { id: string; hospedagem_id: string; nome: string; capacidade: number };
+type Quarto = { id: string; hospedagem_id: string; nome: string; capacidade: number; cama: string | null };
+
+const OPCOES_DA_CAMA = [{ value: "", label: "Sem cama definida" }, ...CAMAS_DO_QUARTO.map(cama => ({ value: cama, label: rotuloDaCama(cama) }))];
 type Ocupante = { id: string; hospedagem_id: string; quarto_id: string; pessoa_id: string };
 type Pessoa = { id: string; nome: string };
 
@@ -72,7 +76,7 @@ function HospedagemSheet({ organizationId, temporadaId, hospedagem, onClose, onS
         <>
           {hospedagem && <button type="button" onClick={() => apagar(fechar)} disabled={salvando} className="mr-auto rounded px-4 py-2.5 text-[0.75rem] font-medium text-[#B23B3B] transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Apagar</button>}
           <button type="button" onClick={fechar} disabled={salvando} className="rounded px-4 py-2.5 text-[0.75rem] font-medium text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Cancelar</button>
-          <button type="button" onClick={() => void salvar(fechar)} disabled={salvando} className="rounded bg-[#2E8932] px-4 py-2.5 text-[0.75rem] font-medium text-white transition hover:bg-[#26752A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-[.98] disabled:opacity-50">{salvando ? "Salvando…" : hospedagem ? "Salvar" : "Criar hospedagem"}</button>
+          <button type="button" onClick={() => void salvar(fechar)} disabled={salvando} className="rounded acao-salvar px-4 py-2.5 text-[0.75rem] font-medium text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-[.98] disabled:opacity-50">{salvando ? "Salvando…" : hospedagem ? "Salvar" : "Criar hospedagem"}</button>
         </>
       )}
     >
@@ -113,12 +117,13 @@ function HospedagemSheet({ organizationId, temporadaId, hospedagem, onClose, onS
 function QuartoSheet({ organizationId, hospedagemId, hotel, onClose, onSaved }: { organizationId: string; hospedagemId: string; hotel: string; onClose: () => void; onSaved: () => void }) {
   const [nome, setNome] = useState("");
   const [capacidade, setCapacidade] = useState("2");
+  const [cama, setCama] = useState("");
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [criados, setCriados] = useState<string[]>([]);
 
   async function salvar(fechar: () => void, outro: boolean) {
-    const leitura = lerQuarto({ nome, capacidade });
+    const leitura = lerQuarto({ nome, capacidade, cama });
     if (!leitura.ok) { setErro(leitura.erro); return; }
     setSalvando(true);
     setErro(null);
@@ -140,7 +145,7 @@ function QuartoSheet({ organizationId, hospedagemId, hotel, onClose, onSaved }: 
         <>
           <button type="button" onClick={fechar} disabled={salvando} className="rounded px-4 py-2.5 text-[0.75rem] font-medium text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">{criados.length > 0 ? "Fechar" : "Cancelar"}</button>
           <button type="button" onClick={() => void salvar(fechar, true)} disabled={salvando} className={BOTAO}>Criar e fazer outro</button>
-          <button type="button" onClick={() => void salvar(fechar, false)} disabled={salvando} className="rounded bg-[#2E8932] px-4 py-2.5 text-[0.75rem] font-medium text-white transition hover:bg-[#26752A] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-[.98] disabled:opacity-50">{salvando ? "Criando…" : "Criar quarto"}</button>
+          <button type="button" onClick={() => void salvar(fechar, false)} disabled={salvando} className="rounded acao-salvar px-4 py-2.5 text-[0.75rem] font-medium text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-[.98] disabled:opacity-50">{salvando ? "Criando…" : "Criar quarto"}</button>
         </>
       )}
     >
@@ -155,6 +160,10 @@ function QuartoSheet({ organizationId, hospedagemId, hotel, onClose, onSaved }: 
             <label className={ROTULO} htmlFor="quarto-capacidade">Lugares</label>
             <input id="quarto-capacidade" inputMode="numeric" className={CAMPO} value={capacidade} onChange={event => setCapacidade(event.target.value.replace(/\D/g, ""))} disabled={salvando} />
           </div>
+        </div>
+        <div>
+          <span className={ROTULO}>Cama</span>
+          <Dropdown value={cama} onChange={setCama} options={OPCOES_DA_CAMA} />
         </div>
         {criados.length > 0 && <p className="text-[0.75rem] text-black/55" role="status">{criados.length === 1 ? "Quarto criado" : "Quartos criados"}: {criados.join(", ")}.</p>}
       </div>
@@ -172,6 +181,7 @@ function CartaoDaHospedagem({ organizationId, hospedagem, quartos, ocupantes, pe
   const [erro, setErro] = useState<string | null>(null);
   const [copiado, setCopiado] = useState(false);
   const [mapaAberto, setMapaAberto] = useState(false);
+  const [linkAberto, setLinkAberto] = useState(false);
   const semQuarto = useMemo(() => pessoasSemQuarto(pessoas, ocupantes), [pessoas, ocupantes]);
   const periodo = periodoDaHospedagem(hospedagem.entrada, hospedagem.saida);
 
@@ -226,6 +236,7 @@ function CartaoDaHospedagem({ organizationId, hospedagem, quartos, ocupantes, pe
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {quartos.length > 0 && <button type="button" onClick={() => setMapaAberto(true)} className={BOTAO}><LayoutGrid size={13} aria-hidden="true" /> Mapa de quartos</button>}
+          {quartos.length > 0 && <button type="button" onClick={() => setLinkAberto(true)} className={BOTAO}><Link2 size={13} aria-hidden="true" /> Link para o hotel</button>}
           {quartos.length > 0 && <button type="button" onClick={() => void copiarLista()} className={BOTAO}><Copy size={13} aria-hidden="true" /> {copiado ? "Copiada" : "Copiar lista"}</button>}
           {podeEditar && <button type="button" onClick={onEditar} aria-label={`Editar ${hospedagem.hotel}`} title="Editar" className="flex h-10 w-10 items-center justify-center rounded text-black/35 transition hover:bg-black/[.05] hover:text-black/60 focus-visible:outline-2 focus-visible:outline-[#7259B5]"><Pencil size={13} aria-hidden="true" /></button>}
         </div>
@@ -241,7 +252,7 @@ function CartaoDaHospedagem({ organizationId, hospedagem, quartos, ocupantes, pe
             return (
               <li key={quarto.id} className="px-3 py-2.5">
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-[0.8125rem] font-medium text-[#282525]">Quarto {quarto.nome} <span className="font-normal text-black/45">· {quarto.capacidade} {quarto.capacidade === 1 ? "lugar" : "lugares"}{vagas > 0 ? `, ${vagas} ${vagas === 1 ? "vaga" : "vagas"}` : ", completo"}</span></p>
+                  <p className="text-[0.8125rem] font-medium text-[#282525]">Quarto {quarto.nome} <span className="font-normal text-black/45">· {quarto.capacidade} {quarto.capacidade === 1 ? "lugar" : "lugares"}{rotuloDaCama(quarto.cama) ? `, ${rotuloDaCama(quarto.cama).toLowerCase()}` : ""}{vagas > 0 ? `, ${vagas} ${vagas === 1 ? "vaga" : "vagas"}` : ", completo"}</span></p>
                   {podeEditar && <button type="button" onClick={() => apagarQuarto(quarto)} aria-label={`Apagar o quarto ${quarto.nome}`} title="Apagar quarto" className="flex h-10 w-10 items-center justify-center rounded text-black/35 transition hover:bg-black/[.05] hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]"><Trash2 size={13} aria-hidden="true" /></button>}
                 </div>
                 {doQuarto.length > 0 && (
@@ -253,6 +264,11 @@ function CartaoDaHospedagem({ organizationId, hospedagem, quartos, ocupantes, pe
                       </li>
                     ))}
                   </ul>
+                )}
+                {podeEditar && (
+                  <div className="mt-2 max-w-xs">
+                    <Dropdown value={quarto.cama ?? ""} onChange={valor => void executar(() => clienteDaProducao(createClient()).from("producao_quartos").update({ cama: valor === "" ? null : (valor as CamaDoQuarto) }).eq("id", quarto.id), "Não foi possível mudar a cama do quarto.")} options={OPCOES_DA_CAMA} />
+                  </div>
                 )}
                 {podeEditar && vagas > 0 && semQuarto.length > 0 && (
                   <div className="mt-2 max-w-xs">
@@ -271,6 +287,7 @@ function CartaoDaHospedagem({ organizationId, hospedagem, quartos, ocupantes, pe
         <MapaDeQuartos organizationId={organizationId} hospedagemId={hospedagem.id} hotel={hospedagem.hotel} quartos={quartos} ocupantes={ocupantes} pessoas={pessoas}
           podeEditar={podeEditar} onClose={() => setMapaAberto(false)} onMudou={onMudou} />
       )}
+      {linkAberto && <LinkDoHotelSheet hospedagemId={hospedagem.id} hotel={hospedagem.hotel} podeEditar={podeEditar} onClose={() => setLinkAberto(false)} />}
     </div>
   );
 }
@@ -296,7 +313,7 @@ export function HospedagemDaTemporada({ organizationId, temporadaId, podeEditar 
       const [qua, ocu, pes] = ids.length === 0
         ? [{ data: [] as Quarto[] }, { data: [] as Ocupante[] }, { data: [] as Pessoa[] }]
         : await Promise.all([
-          producao.from("producao_quartos").select("id, hospedagem_id, nome, capacidade").in("hospedagem_id", ids).order("nome"),
+          producao.from("producao_quartos").select("id, hospedagem_id, nome, capacidade, cama").in("hospedagem_id", ids).order("nome"),
           producao.from("producao_ocupantes").select("id, hospedagem_id, quarto_id, pessoa_id").in("hospedagem_id", ids),
           producao.from("producao_pessoas").select("id, nome").eq("organization_id", organizationId).eq("arquivada", false).order("nome"),
         ]);

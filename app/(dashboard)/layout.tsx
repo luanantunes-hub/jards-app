@@ -4,12 +4,13 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState, Suspense, useCallback } from "react";
 import { ImpersonationBanner } from "@/components/ImpersonationBanner";
 import { PastDueBanner } from "@/components/PastDueBanner";
+import { EmailAutoSync } from "@/components/email/EmailAutoSync";
 import {
+  Accessibility,
   BarChart2,
   CalendarCheck,
   CalendarClock,
   CalendarDays,
-  Globe,
   CalendarRange,
   UsersRound,
   ListChecks,
@@ -43,6 +44,7 @@ import {
   Shield,
   Sparkles,
   ArrowLeftRight,
+  Home,
   Menu,
   Store,
   DoorOpen,
@@ -51,6 +53,10 @@ import {
   ChevronDown,
   FileCheck,
   type LucideIcon,
+  Mail,
+  Megaphone,
+  Receipt,
+  Wallet,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
@@ -60,6 +66,7 @@ import { EtiquetasProvider } from "@/contexts/EtiquetasContext";
 import { TaxonomiasComerciaisProvider } from "@/contexts/TaxonomiasComerciaisContext";
 import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
+import { BuscaDoTopo } from "@/components/ticketeria/BuscaDoTopo";
 import { AjudaFlutuante } from "@/components/suporte/AjudaFlutuante";
 import { SeletorDeModulo, type OpcaoDeModulo } from "@/components/navegacao/SeletorDeModulo";
 import { ConvitePrestacao } from "@/components/navegacao/ConvitePrestacao";
@@ -75,12 +82,15 @@ const MODULOS: { id: ModuloId; label: string; descricao: string; icone: LucideIc
   { id: "captacao",  label: "Captação",  descricao: "Patrocinadores, editais e negociações",       icone: HandCoins      },
   { id: "prestacao", label: "Prestação", descricao: "Prestação de contas e relatórios do projeto", icone: ClipboardCheck },
   { id: "producao",  label: "Produção",  descricao: "Agenda, equipe, logística e o dia",            icone: Drama          },
+  { id: "ticketeria", label: "Ticketeria", descricao: "Ingressos, vendas e a porta do evento",    icone: Ticket         },
 ];
 
 // Telas que ainda não estão prontas para os clientes: só o super admin vê no menu.
-// "Reuniões" depende do servidor do Vexa (docs/reunioes-deploy-vexa.md), que ainda não está
-// no ar; sem ele, toda reunião criada termina como "falhou". Tire a rota daqui quando ligar.
-const ROTAS_SO_SUPER_ADMIN = ["/reunioes"];
+// Conectar e-mail continua valendo a lista EMAIL_BETA_LIBERADO (lib/email/beta.ts).
+const ROTAS_SO_SUPER_ADMIN: string[] = [];
+
+// Telas de foco, sem menu lateral nem barra do topo: o onboarding da Ticketeria ocupa a tela toda (pedido do dono em 21/11/2026).
+const ROTAS_TELA_CHEIA = ["/ingressos/comecar", "/ingressos/eventos/novo"];
 
 // `icone`: o grupo aparece no menu como uma seção que abre e fecha para baixo (como no Apollo), com este ícone no título e as telas dele logo abaixo.
 const NAV_POR_MODULO: Record<ModuloId, { section: string; icone?: React.ElementType; items: { label: string; href: string; icon: React.ElementType }[] }[]> = {
@@ -89,8 +99,8 @@ const NAV_POR_MODULO: Record<ModuloId, { section: string; icone?: React.ElementT
       section: "Gerenciamento",
       items: [
         { label: "Visão geral",  href: "/dashboard",    icon: BarChart2    },
+        { label: "Conversas",    href: "/conversas",    icon: Mail         },
         { label: "Atividades",   href: "/atividades",   icon: CalendarDays },
-        { label: "Reuniões",     href: "/reunioes",     icon: Video        },
         { label: "Projetos",     href: "/projetos",     icon: FolderOpen   },
       ],
     },
@@ -149,15 +159,13 @@ const NAV_POR_MODULO: Record<ModuloId, { section: string; icone?: React.ElementT
       items: [
         { label: "Pauta", href: "/producoes/pauta", icon: CalendarCheck },
         { label: "Programação", href: "/producoes/programacao", icon: CalendarClock },
-        { label: "Sites", href: "/producoes/sites", icon: Globe },
       ],
     },
     {
-      section: "Dia da sessão",
-      icone: Ticket,
+      section: "Público",
+      icone: UsersRound,
       items: [
-        // Plateia, convidados, acessibilidade, porta e borderô são abas de uma tela só (AbasDaSessao); o menu abre a primeira.
-        { label: "Sessão", href: "/producoes/plateia", icon: Ticket },
+        { label: "Acessibilidade", href: "/producoes/acessibilidade", icon: Accessibility },
         { label: "Visitação", href: "/producoes/visitacao", icon: School },
         { label: "Formação", href: "/producoes/formacao", icon: GraduationCap },
         { label: "Expografia", href: "/producoes/expografia", icon: Frame },
@@ -180,6 +188,22 @@ const NAV_POR_MODULO: Record<ModuloId, { section: string; icone?: React.ElementT
       items: [
         { label: "Mapa da turnê", href: "/producoes/mapa", icon: MapPin },
         { label: "Linha do tempo", href: "/producoes/linha-do-tempo", icon: History },
+      ],
+    },
+  ],
+  // Escondida dos clientes (MODULOS_EM_CONSTRUCAO em lib/modulos.ts): só o super admin e quem já tem o módulo a veem.
+  // A rota é /ingressos: jards.com.br/ticketeria é a página pública do produto.
+  ticketeria: [
+    {
+      section: "Ticketeria",
+      items: [
+        { label: "Início", href: "/ingressos", icon: Home },
+        { label: "Programação", href: "/ingressos/eventos", icon: Ticket },
+        { label: "Vendas", href: "/ingressos/vender", icon: Receipt },
+        { label: "Financeiro", href: "/ingressos/recebimentos", icon: Wallet },
+        { label: "Marketing", href: "/ingressos/divulgacao", icon: Megaphone },
+        // Integrações e espaços moram aqui; a barra de abas (SubmenuDaTicketeria) leva de um a outro. O href é o da primeira aba.
+        { label: "Configurações", href: "/ingressos/integracoes", icon: Settings },
       ],
     },
   ],
@@ -477,8 +501,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }));
   const usaCaptacao = podeUsarModulo(acessoModulos, "captacao");
   // No celular o menu lateral vira gaveta: sempre com rótulos quando aberto.
-  const isExpanded  = expanded || mobileOpen || seletorAberto;
+  // Na Ticketeria o menu fica sempre aberto (com rótulos) e o conteúdo se afasta dele; nos outros módulos abre ao passar o mouse.
+  const menuFixoAberto = moduloDoMenu === "ticketeria";
+  const isExpanded  = expanded || mobileOpen || seletorAberto || menuFixoAberto;
+  // Cantos de 12px em tudo na Ticketeria (menu, barra do topo, botões e os menus que abrem sobre a página, que saem do layout): a classe vai no body e a regra está em globals.css.
+  useEffect(() => {
+    document.body.classList.toggle("cantos-ticketeria", menuFixoAberto);
+    return () => document.body.classList.remove("cantos-ticketeria");
+  }, [menuFixoAberto]);
   const menuPath    = itemAtivoDoMenu(path);
+  const telaCheia   = ROTAS_TELA_CHEIA.some(rota => correspondeRota(path, rota));
   const hrefAtivo   = hrefAtivoDoMenu(menuPath, navGroups.flatMap(grupo => grupo.items.map(item => item.href)));
   // Os grupos com `icone` viram seções que abrem e fecham. Com o menu recolhido (só ícones) cada seção mostra apenas o ícone; o da página aberta fica aceso.
   const gruposFixos = navGroups.filter(grupo => !grupo.icone && grupo.items.length > 0);
@@ -493,7 +525,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
   const desenharGrupo = ({ section, items }: (typeof navGroups)[number], gi: number) => (
     <div key={section} className={gi > 0 ? "mt-4" : ""}>
-              <div
+              {/* Na Ticketeria o menu não tem o título da seção ("TICKETERIA") */}
+              {!menuFixoAberto && <div
                 style={{
                   height: isExpanded ? "auto" : 0,
                   overflow: "hidden",
@@ -505,7 +538,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <p className="px-2 text-[0.625rem] font-bold tracking-[.13em] uppercase text-black/30 whitespace-nowrap">
                   {section}
                 </p>
-              </div>
+              </div>}
               <div className="space-y-0.5">
                 {items.map(({ label, href, icon: Icon }) => {
                   const active = href === hrefAtivo;
@@ -519,7 +552,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       aria-label={!isExpanded ? label : undefined}
                       aria-current={active ? "page" : undefined}
                       className={`flex items-center rounded text-[0.8125rem] font-medium transition-colors whitespace-nowrap overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#7259B5] ${
-                        active ? "bg-[#1a1a1a] text-white" : "text-black/40 hover:text-[#282525] hover:bg-black/[0.05]"
+                        // Na Ticketeria o item da página aberta fica branco, com o contorno e o nome em violeta íris (a cor da logo); nos outros módulos, roxo noite cheio.
+                        active ? (menuFixoAberto ? "bg-white text-[#6450D2] ring-1 ring-inset ring-[#6450D2]" : "bg-[#1C0E33] text-white") : "text-black/40 hover:text-[#282525] hover:bg-black/[0.05]"
                       }`}
                       style={{
                         gap: isExpanded ? 10 : 0,
@@ -601,19 +635,20 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       )}
 
       {/* Sidebar */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-20 bg-black/30 md:hidden" aria-hidden="true" onClick={() => setMobileOpen(false)} />
+      {mobileOpen && !telaCheia && (
+        <div className="fixed inset-0 z-20 veu md:hidden" aria-hidden="true" onClick={() => setMobileOpen(false)} />
       )}
       <aside
         id="menu-principal"
         aria-label="Menu principal"
-        className={`fixed top-0 left-0 bottom-0 flex flex-col overflow-hidden z-30 motion-reduce:transition-none ${mobileOpen ? "" : "max-md:-translate-x-full"}`}
+        className={`fixed top-0 left-0 bottom-0 flex flex-col overflow-hidden z-30 motion-reduce:transition-none ${mobileOpen ? "" : "max-md:-translate-x-full"} ${telaCheia ? "hidden" : ""}`}
         style={{
           width: isExpanded ? EXPANDED_W : COLLAPSED_W,
           transition: "width 220ms cubic-bezier(0.4,0,0.2,1), transform 220ms cubic-bezier(0.4,0,0.2,1)",
           background: "#FFFFFF",
           borderRight: "1px solid rgba(13,13,13,.08)",
-          boxShadow: "4px 0 24px rgba(0,0,0,0.06)",
+          // Na Ticketeria o menu é fixo e não cobre o conteúdo: sem sombra, o fundo do menu e o do workspace ficam iguais (só o fio da borda separa).
+          boxShadow: menuFixoAberto && !mobileOpen ? "none" : "4px 0 24px rgba(0,0,0,0.06)",
         }}
         onMouseEnter={() => setExpanded(true)}
         onMouseLeave={() => setExpanded(false)}
@@ -621,8 +656,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setExpanded(false); }}
         onClick={event => { if ((event.target as HTMLElement).closest("a")) setMobileOpen(false); }}
       >
+        {/* Na Ticketeria não há logo: a faixa do topo, com a linha alinhada à da barra do topo, leva o nome da organização (alinhado aos ícones do menu) e a lista começa abaixo dela. */}
+        {menuFixoAberto && (
+          <div className="flex flex-shrink-0 items-center border-b px-[1.125rem]" style={{ height: "3.5rem", borderColor: "rgba(13,13,13,.07)" }}>
+            {org.nome && <p className="min-w-0 truncate text-[0.875rem] font-medium text-[#282525]" title={org.nome}>{org.nome}</p>}
+          </div>
+        )}
         {/* Logo */}
-        <div
+        {!menuFixoAberto && <div
           className="flex items-center flex-shrink-0 border-b overflow-hidden"
           style={{
             height: "3.5rem",
@@ -637,10 +678,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           ) : (
             <img src="/jards-icon.svg" alt="Jards" className="h-7 w-7" />
           )}
-        </div>
+        </div>}
 
-        {/* User pill */}
-        <div className="px-2 py-2.5 border-b flex-shrink-0" style={{ borderColor: "rgba(13,13,13,.07)" }}>
+        {/* User pill (na Ticketeria o menu não mostra nome nem plano) */}
+        {!menuFixoAberto && <div className="px-2 py-2.5 border-b flex-shrink-0" style={{ borderColor: "rgba(13,13,13,.07)" }}>
           {isWorkspaceCaptador ? (
             <div
               className="flex rounded overflow-hidden"
@@ -692,10 +733,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               )}
             </Link>
           )}
-        </div>
+        </div>}
 
-        {/* Módulo: captação (o CRM) e prestação de contas */}
-        {!isWorkspaceCaptador && (
+        {/* Módulo: captação (o CRM) e prestação de contas. Na Ticketeria o menu não mostra o seletor. */}
+        {!isWorkspaceCaptador && !menuFixoAberto && (
           <SeletorDeModulo
             opcoes={opcoesDeModulo}
             ativo={moduloDoMenu}
@@ -718,7 +759,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 title={!isExpanded ? "Meu workspace" : undefined}
                 aria-current={correspondeRota(path, "/workspace-captador") ? "page" : undefined}
                 className={`flex items-center rounded text-[0.8125rem] font-medium transition-colors whitespace-nowrap overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#7259B5] ${
-                  correspondeRota(path, "/workspace-captador") ? "bg-[#1a1a1a] text-white" : "text-black/40 hover:text-[#282525] hover:bg-black/[0.05]"
+                  correspondeRota(path, "/workspace-captador") ? "bg-[#1C0E33] text-white" : "text-black/40 hover:text-[#282525] hover:bg-black/[0.05]"
                 }`}
                 style={{
                   gap: isExpanded ? 10 : 0,
@@ -751,7 +792,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                           title={!isExpanded ? grupo.section : undefined}
                           aria-label={!isExpanded ? grupo.section : undefined}
                           className={`flex w-full items-center rounded text-[0.8125rem] font-medium transition-colors whitespace-nowrap overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#7259B5] ${
-                            comAtivo && !isExpanded ? "bg-[#1a1a1a] text-white" : comAtivo ? "text-[#282525] hover:bg-black/[0.05]" : "text-black/40 hover:text-[#282525] hover:bg-black/[0.05]"
+                            comAtivo && !isExpanded ? "bg-[#1C0E33] text-white" : comAtivo ? "text-[#282525] hover:bg-black/[0.05]" : "text-black/40 hover:text-[#282525] hover:bg-black/[0.05]"
                           }`}
                           style={{ gap: isExpanded ? 10 : 0, padding: isExpanded ? "8px 10px" : "8px 0", justifyContent: isExpanded ? "flex-start" : "center" }}
                         >
@@ -772,7 +813,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                                       prefetch={false}
                                       aria-current={ativo ? "page" : undefined}
                                       className={`block truncate rounded py-2 pl-[2.25rem] pr-2.5 text-[0.8125rem] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#7259B5] ${
-                                        ativo ? "bg-[#1a1a1a] text-white" : "text-black/55 hover:text-[#282525] hover:bg-black/[0.05]"
+                                        ativo ? "bg-[#1C0E33] text-white" : "text-black/55 hover:text-[#282525] hover:bg-black/[0.05]"
                                       }`}
                                     >
                                       {label}
@@ -793,8 +834,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {usaCaptacao && <BotaoUpgrade expandido={isExpanded} />}
         </nav>
 
-        {/* Bottom */}
-        <div className="px-2 py-2.5 border-t space-y-0.5 flex-shrink-0" style={{ borderColor: "rgba(13,13,13,.07)" }}>
+        {/* Bottom (na Ticketeria não há rodapé no menu: configurações e notificações ficam na barra do topo) */}
+        {!menuFixoAberto && <div className="px-2 py-2.5 border-t space-y-0.5 flex-shrink-0" style={{ borderColor: "rgba(13,13,13,.07)" }}>
           {isSuperAdmin && !isWorkspaceCaptador && (
             <Link
               href="/admin"
@@ -881,17 +922,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <LogOut size={16} className="flex-shrink-0" />
             {isExpanded && <span>Sair</span>}
           </button>
-        </div>
+        </div>}
       </aside>
       {/* Main */}
-      <div className="flex flex-col h-full overflow-hidden md:pl-14">
+      <div className={`flex flex-col h-full overflow-hidden transition-[padding] duration-200 motion-reduce:transition-none ${telaCheia ? "" : menuFixoAberto ? "md:pl-56" : "md:pl-14"}`}>
 
         {/* Top bar */}
         <header
-          className="flex-shrink-0 flex items-center justify-end px-4 md:px-8 border-b"
+          className={`flex-shrink-0 flex items-center justify-end px-4 md:px-8 border-b ${telaCheia ? "hidden" : ""}`}
           style={{ height: "3.5rem", background: "#FFFFFF", borderColor: "rgba(13,13,13,.08)" }}
         >
-          <div className="mr-auto flex items-center gap-2 md:hidden">
+          <div className={`${menuFixoAberto ? "" : "mr-auto"} flex items-center gap-2 md:hidden`}>
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
@@ -902,12 +943,26 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               <Menu size={18} aria-hidden="true" />
             </button>
-            <img src="/jards-icon.svg" alt="Jards" className="h-6 w-6" />
+            {!menuFixoAberto && <img src="/jards-icon.svg" alt="Jards" className="h-6 w-6" />}
           </div>
+          {/* Na Ticketeria a barra do topo tem a busca, as notificações e as configurações */}
+          {menuFixoAberto && <BuscaDoTopo organizationId={organizationId} />}
           {/* Right actions */}
-          <div className="flex items-center gap-3">
-            {user && <NotificationBell userId={user.id} />}
-            {memberships.length > 1 ? (
+          <div className={`flex items-center gap-3 ${menuFixoAberto ? "ml-auto shrink-0 pl-3" : ""}`}>
+            {user && <NotificationBell userId={user.id} modulo={menuFixoAberto ? "ticketeria" : undefined} />}
+            {menuFixoAberto && (
+              <Link
+                href="/configuracoes"
+                title="Configurações"
+                aria-label="Configurações"
+                aria-current={correspondeRota(path, "/configuracoes") ? "page" : undefined}
+                className={`flex h-9 w-9 items-center justify-center rounded-xl transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${correspondeRota(path, "/configuracoes") ? "bg-black/[.05] text-[#282525]" : "text-black/45 hover:text-[#282525]"}`}
+              >
+                <Settings size={18} aria-hidden="true" />
+              </Link>
+            )}
+            {/* Na Ticketeria o nome da organização fica no topo do menu: aqui não há o botão de trocar. */}
+            {memberships.length > 1 && !menuFixoAberto ? (
               <div className="relative">
                 <button
                   type="button"
@@ -951,7 +1006,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   </>
                 )}
               </div>
-            ) : (
+            ) : menuFixoAberto ? null : (
               <Link
                 href="/configuracoes"
                 title={org.nome || "Configurações"}
@@ -974,6 +1029,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <ImpersonationBanner />
           </Suspense>
           <PastDueBanner />
+          <EmailAutoSync />
           {children}
         </main>
       </div>

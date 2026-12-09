@@ -5,15 +5,18 @@ import Link from "next/link";
 import { Download, Plus } from "lucide-react";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { TopSheet } from "@/components/ui/TopSheet";
-import { APAGAR, BOTAO, BOTAO_PEQUENO, CAMPO, CANCELAR, Erro, ROTULO, SALVAR } from "@/components/producao/estilosDoBordero";
+import { APAGAR, BOTAO, BOTAO_PEQUENO, CAMPO, CANCELAR, Erro, ROTULO, SALVAR } from "@/components/producao/estilos";
 import { useDeleteConfirm } from "@/contexts/DeleteConfirmContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaProducao } from "@/lib/producao/cliente";
-import { emCentavos, formatarReais, lerValorEmReais } from "@/lib/producao/bordero";
+import { emCentavos, formatarReais, lerValorEmReais } from "@/lib/producao/dinheiro";
 import {
   calcularFatura, faturaEmitida, gerarParcelas, lerFatura, lerParcela, liquidoDaFaturaEmCentavos, mensagemDoErroDeFatura, planilhaDasFaturas,
   ROTULO_DA_SITUACAO_DA_FATURA, totaisDasFaturas, type FaturaDaTemporada, type ParcelaDaFatura,
 } from "@/lib/producao/faturas";
+
+/** Avisa o orçamento da temporada que uma fatura ou uma parcela mudou (o "a receber" do resumo se atualiza). */
+export const EVENTO_FATURAS_MUDARAM = "producao-faturas-mudaram";
 
 export type AcordoAReceber = { id: string; contraparte: string };
 type LinhaDeParcela = { chave: number; rotulo: string; valor: string; vencimento: string };
@@ -272,7 +275,7 @@ export function FaturasDaTemporada({ organizationId, temporadaId, temporadaTitul
 
   if (!comDinheiro || !carregado) return null;
 
-  const mudou = () => setVersao(atual => atual + 1);
+  const mudou = () => { setVersao(atual => atual + 1); window.dispatchEvent(new Event(EVENTO_FATURAS_MUDARAM)); };
 
   function baixar() {
     const arquivo = new Blob([planilhaDasFaturas({ temporada: temporadaTitulo, hoje, faturas: agrupadas })], { type: "text/csv;charset=utf-8" });

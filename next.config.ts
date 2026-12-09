@@ -1,4 +1,8 @@
 import type { NextConfig } from "next";
+import createNextIntlPlugin from "next-intl/plugin";
+
+// Liga a biblioteca de idiomas (next-intl) ao pedido: i18n/request.ts diz qual idioma e quais textos servem cada tela.
+const withNextIntl = createNextIntlPlugin("./i18n/request.ts");
 
 const isDevelopment = process.env.NODE_ENV !== "production";
 
@@ -12,7 +16,9 @@ const construirContentSecurityPolicy = (frameAncestors: string) => [
   `connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.stripe.com https://www.googletagmanager.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://pagead2.googlesyndication.com https://www.google.com https://google.com https://www.google.com.br https://*.doubleclick.net https://www.googleadservices.com${isDevelopment ? " http://localhost:* ws://localhost:*" : ""}`,
   "media-src 'self' data: blob: https:",
   "worker-src 'self' blob:",
-  "frame-src https://js.stripe.com https://hooks.stripe.com https://td.doubleclick.net https://www.googletagmanager.com",
+  // O site da loja (blocos de vídeo e de mapa) abre o player do YouTube (sem cookies de rastreio), o do Vimeo e o mapa do Google em quadros. 'self': o painel abre a prévia do site
+  // (/previa-site/..., da mesma origem) num quadro ao lado do editor; sem ele o navegador bloqueava o quadro e a prévia ficava em branco (as outras páginas seguem sem poder ser abertas em quadro por X-Frame-Options).
+  "frame-src 'self' https://js.stripe.com https://hooks.stripe.com https://td.doubleclick.net https://www.googletagmanager.com https://www.youtube-nocookie.com https://player.vimeo.com https://www.google.com",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -23,6 +29,8 @@ const construirContentSecurityPolicy = (frameAncestors: string) => [
 const contentSecurityPolicy = construirContentSecurityPolicy("'none'");
 // A programação para embutir (/embed/...) é a única página que outro site pode abrir num iframe: só mostra dados públicos.
 const contentSecurityPolicyParaEmbutir = construirContentSecurityPolicy("*");
+// A prévia do site (/previa-site/...) só pode ser aberta dentro do próprio painel do Jards (a prévia ao lado do editor): mesma origem e mais ninguém.
+const contentSecurityPolicyDaPrevia = construirContentSecurityPolicy("'self'");
 
 const cabecalhosComuns = [
   { key: "Content-Security-Policy", value: contentSecurityPolicy },
@@ -39,13 +47,11 @@ const cabecalhosComuns = [
 const nextConfig: NextConfig = {
   async headers() {
     return [
-      // Tudo, menos /embed/ e a porta: não pode ser aberto dentro de outro site e não usa a câmera.
-      { source: "/((?!embed/|producoes/porta$).*)", headers: [...cabecalhosComuns, { key: "X-Frame-Options", value: "DENY" }] },
-      // A porta (PD7.3) é a única página que usa a câmera, para ler o QR das credenciais; continua sem iframe.
-      {
-        source: "/producoes/porta",
-        headers: [...cabecalhosComuns.map(cabecalho => cabecalho.key === "Permissions-Policy" ? { key: cabecalho.key, value: cabecalho.value.replace("camera=()", "camera=(self)") } : cabecalho), { key: "X-Frame-Options", value: "DENY" }],
-      },
+      // Tudo, menos /embed/ e /previa-site/: não pode ser aberto dentro de outro site e não usa a câmera. (A porta da Produção, que usava a
+      // câmera, saiu na T1 da Ticketeria; a leitura de ingressos da Ticketeria terá a regra dela quando existir.)
+      { source: "/((?!embed/|previa-site/).*)", headers: [...cabecalhosComuns, { key: "X-Frame-Options", value: "DENY" }] },
+      // A prévia do site abre dentro do painel (a prévia ao lado do editor de páginas), e só nele: SAMEORIGIN e frame-ancestors 'self'.
+      { source: "/previa-site/:path*", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicyDaPrevia }, ...cabecalhosComuns.filter(cabecalho => cabecalho.key !== "Content-Security-Policy"), { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       { source: "/embed/:path*", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicyParaEmbutir }, ...cabecalhosComuns.filter(cabecalho => cabecalho.key !== "Content-Security-Policy")] },
     ];
   },
@@ -60,4 +66,4 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+export default withNextIntl(nextConfig);

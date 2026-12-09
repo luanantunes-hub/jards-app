@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { INICIO_DO_MODULO } from "@/lib/modulos";
 import { entradaDoAcesso, lerAcessoAosModulos } from "@/lib/modulos-acesso";
-import { ehHostDoApp, hostDoPedido } from "@/lib/producao/site";
+import { ehHostDoApp, hostDoPedido } from "@/lib/ticketeria/site";
 
 const WINDOW_MS = 60_000;
 
@@ -15,6 +15,30 @@ const API_LIMITS: [string, number][] = [
   ["/api/patrocinadores", 10],
   ["/api/calendar", 30],
   ["/api/email", 30],
+  // Avisos de pagamento do provedor (sem login, token próprio): muitos em rajada quando um evento abre as vendas.
+  ["/api/ticketeria/avisos", 600],
+  // Avisos do Resend sobre os e-mails de divulgação (sem login, assinatura Svix): vários por envio (um por pessoa e por evento).
+  ["/api/ticketeria/resend-eventos", 600],
+  // Avisos do Stripe sobre a assinatura do e-mail (sem login, assinatura do Stripe): poucos por assinatura.
+  ["/api/ticketeria/stripe-eventos", 120],
+  // Validação de saque do Asaas (sem login, token próprio): um pedido por saque, rápido.
+  ["/api/ticketeria/validacao-saque", 300],
+  // Compra de ingressos (sem login): por IP. Cada compra abre uma reserva e uma cobrança, então o teto é baixo; a consulta do Pix pago é mais frequente.
+  // Conferir um cupom (sem login): o teto é bem menor, para ninguém ficar adivinhando códigos.
+  // A equipe da porta pelo link (sem login): várias pessoas no mesmo wi-fi, uma leitura atrás da outra.
+  ["/api/ticketeria/porta-equipe", 300],
+  // A API pública de leitura da Ticketeria (sem login, aberta a outros sites): por IP; o cache da borda segura o grosso.
+  ["/api/ticketeria/publico", 120],
+  // Pedir e confirmar o reembolso pela página do pedido (sem login): poucas por minuto, por IP; o link é de uso único e o banco limita os pedidos por pedido.
+  ["/api/ticketeria/pedido", 10],
+  ["/api/ticketeria/compra/cupom", 15],
+  // O mapa de lugares de uma sessão (sem login): a tela o relê a cada vez que abre.
+  ["/api/ticketeria/compra/mapa", 40],
+  // Entrar na lista de espera e sair dela (sem login): poucas por minuto, por IP.
+  ["/api/ticketeria/compra/espera", 10],
+  // Sair da lista de novidades pelo link do e-mail (sem login): poucas por minuto, por IP.
+  ["/api/ticketeria/novidades", 20],
+  ["/api/ticketeria/compra", 60],
   ["/api/mcp/keys", 10],
   ["/api/mcp/oauth/token", 60],
   ["/api/mcp/oauth/register", 30],
@@ -29,12 +53,12 @@ const API_LIMITS: [string, number][] = [
   ["/api/presenca", 30],
   // Inscrição de voluntários pelo link (sem login): por IP.
   ["/api/voluntario", 10],
-  // Pedido de convidados pelo link (sem login): por IP.
-  ["/api/convidar", 20],
   // Agendamento de visitas pelo link (sem login): por IP.
   ["/api/visita", 10],
   // Programação pública de um espaço (sem login, aberta a outros sites): por IP.
   ["/api/programacao", 60],
+  // Tela de palco pelo link (sem login): lê a cada 10 segundos, e vários aparelhos podem dividir o mesmo IP.
+  ["/api/palco", 240],
   ["/api/auth/conta-sem-senha", 10],
   ["/api/", 60],
 ];
@@ -83,7 +107,7 @@ function getIp(request: NextRequest): string {
 }
 
 /**
- * O pedido chegou por um domínio que não é do Jards: é o site de uma pessoa (PD12.1b). Reescreve para a rota interna
+ * O pedido chegou por um domínio que não é do Jards: é o site de uma pessoa (o site da loja na Ticketeria). Reescreve para a rota interna
  * /dominio/[host]/... (que só mostra o que está publicado) e não deixa passar o app, a API nem o painel por esse endereço.
  */
 function rotearSiteDaPessoa(request: NextRequest, host: string): NextResponse {
@@ -173,10 +197,24 @@ export async function proxy(request: NextRequest) {
         pathname.startsWith("/acerto/") ||
         pathname.startsWith("/presenca/") ||
         pathname.startsWith("/voluntario/") ||
-        pathname.startsWith("/credencial/") ||
-        pathname.startsWith("/convidar/") ||
         pathname.startsWith("/visita/") ||
         pathname.startsWith("/programacao/") ||
+        pathname.startsWith("/hospedagem/") ||
+        pathname.startsWith("/patrocinador/") ||
+        pathname.startsWith("/palco/") ||
+        pathname.startsWith("/ficha/") ||
+        pathname.startsWith("/tabela/") ||
+        // Compra de ingressos e os ingressos de um pedido (sem login): o id da sessão e o do pedido (UUID sorteado) são a prova; o servidor confere tudo.
+        pathname.startsWith("/comprar/") ||
+        pathname.startsWith("/pedido/") ||
+        // Sair da lista de espera pelo link do e-mail (sem login): o token do link, conferido no servidor, é a prova.
+        pathname.startsWith("/espera/") ||
+        // Sair da lista de novidades do produtor pelo link do e-mail de divulgação (sem login): o token do link, conferido no servidor, é a prova.
+        pathname.startsWith("/novidades/") ||
+        // A porta da equipe pelo link (sem login): o segredo do link, conferido no servidor, é a prova.
+        pathname.startsWith("/porta/") ||
+        // A entrada da bilheteria (venda na porta): e-mail e senha; o resto de /bilheteria pede login e o painel confere se a conta é de bilheteria.
+        pathname === "/bilheteria/entrar" ||
         pathname.startsWith("/embed/") ||
         pathname.startsWith("/convite/") ||
         pathname === "/login" ||
@@ -184,11 +222,13 @@ export async function proxy(request: NextRequest) {
         pathname === "/robots.txt" ||
         pathname === "/sitemap.xml" ||
         pathname === "/termos" ||
+        pathname === "/termos-de-compra" ||
         pathname === "/privacidade" ||
         pathname === "/incentivadores" ||
         pathname === "/crm" ||
         pathname === "/precos" ||
         pathname === "/prestacao-de-contas" ||
+        pathname === "/ticketeria" ||
         pathname.startsWith("/redefinir-senha") ||
         pathname.startsWith("/nova-senha") ||
         pathname.startsWith("/cadastro") ||
@@ -238,14 +278,27 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/presenca/") ||
     // Inscrição de voluntários pelo link (sem login): o código do link, conferido no servidor, é a autorização.
     pathname.startsWith("/voluntario/") ||
-    // Credencial do convidado pelo link, com o QR (sem login): o código do link, conferido no servidor, é a autorização.
-    pathname.startsWith("/credencial/") ||
-    // Pedido de convidados pelo link (sem login): o código do link, conferido no servidor, é a autorização.
-    pathname.startsWith("/convidar/") ||
     // Agendamento de visitas pelo link (sem login): o código do link, conferido no servidor, é a autorização.
     pathname.startsWith("/visita/") ||
     // Programação pública de um espaço e a versão para embutir (sem login): o código do link, conferido no servidor, é a autorização.
     pathname.startsWith("/programacao/") ||
+    // Lista de quartos para o hotel, pelo link (sem login): o código do link, conferido no servidor, é a autorização.
+    pathname.startsWith("/hospedagem/") ||
+    // Portal do patrocinador, pelo link (sem login): o código do link, conferido no servidor, é a autorização.
+    pathname.startsWith("/patrocinador/") ||
+    // Tela de palco pelo link (sem login): o código do link, conferido no servidor, é a autorização.
+    pathname.startsWith("/palco/") ||
+    // Ficha técnica do espaço, pelo link (sem login): o código do link, conferido no servidor, é a autorização.
+    pathname.startsWith("/ficha/") ||
+    // Tabelas para a transportadora e a locadora, pelo link (sem login): o código do link, conferido no servidor, é a autorização.
+    pathname.startsWith("/tabela/") ||
+    // Compra de ingressos e os ingressos de um pedido (sem login): o id da sessão e o do pedido (UUID sorteado) são a prova; o servidor confere tudo.
+    pathname.startsWith("/comprar/") ||
+    pathname.startsWith("/pedido/") ||
+    pathname.startsWith("/espera/") ||
+    pathname.startsWith("/novidades/") ||
+    pathname.startsWith("/porta/") ||
+    pathname === "/bilheteria/entrar" ||
     pathname.startsWith("/embed/") ||
     // Convite de convidado da prestação (P5.3): o banco confere o link; o aceite pede login.
     pathname.startsWith("/convite/") ||
@@ -256,11 +309,21 @@ export async function proxy(request: NextRequest) {
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||
     pathname === "/termos" ||
+    pathname === "/termos-de-compra" ||
     pathname === "/privacidade" ||
     pathname === "/incentivadores" ||
     pathname === "/crm" ||
     pathname === "/precos" ||
-    pathname === "/prestacao-de-contas";
+    pathname === "/prestacao-de-contas" ||
+    pathname === "/ticketeria";
+
+  // Quem não entrou na bilheteria volta para a entrada dela, não para o login do Jards.
+  if (!user && !isPublicRoute && (pathname === "/bilheteria" || pathname.startsWith("/bilheteria/"))) {
+    const url = request.nextUrl.clone();
+    url.pathname = "/bilheteria/entrar";
+    url.search = "";
+    return NextResponse.redirect(url);
+  }
 
   // Usuário não logado tentando acessar rota privada → login
   if (!user && !isPublicRoute) {
@@ -313,7 +376,8 @@ async function paginaDeEntradaDe(supabase: Parameters<typeof lerAcessoAosModulos
 export const config = {
   matcher: [
     // dados/: tabelas públicas que a tela baixa (CNAE do IBGE), sem passar pela sessão.
+    // widget/: o script que o produtor cola no site dele (WordPress, Wix...), aberto a qualquer um.
     // menu-site.css/js: o menu das páginas públicas; sem isto, quem está deslogado recebia o redirecionamento para o login.
-    "/((?!_next/static|_next/image|favicon.ico|consentimento\\.js$|folha-sw\\.js$|origem-campanha\\.js$|menu-site\\.(?:css|js)$|dados/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|mp4|webm|ttf|woff|woff2|otf|eot)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|consentimento\\.js$|folha-sw\\.js$|origem-campanha\\.js$|menu-site\\.(?:css|js)$|dados/|widget/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|mp4|webm|ttf|woff|woff2|otf|eot)$).*)",
   ],
 };

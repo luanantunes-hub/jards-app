@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { Download, Pencil } from "lucide-react";
-import { documentoDaFicha } from "@/lib/producao/ficha-pdf";
+import { Download, Link2, Pencil } from "lucide-react";
+import { documentoDaFicha, logoParaOPdf } from "@/lib/producao/ficha-pdf";
+import { plantasDasSalas } from "@/lib/producao/planta-da-ficha";
 import { montarPdf } from "@/lib/producao/pdf-texto";
 import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
@@ -15,6 +16,7 @@ import { FichaDaSalaSheet, FichaDoEspacoSheet } from "@/components/producao/Fich
 import { EquipamentosDoEspaco, type EquipamentoDaCasa } from "@/components/producao/EquipamentosDoEspaco";
 import { EquipeDaCasa } from "@/components/producao/EquipeDaCasa";
 import { ProgramacaoPublicaDoEspaco } from "@/components/producao/ProgramacaoPublicaDoEspaco";
+import { LinkDaFichaSheet } from "@/components/producao/LinkDaFichaSheet";
 import { PlantaDoEspaco } from "@/components/producao/PlantaDoEspaco";
 import { equipamentosDaFicha } from "@/lib/producao/equipamentos";
 
@@ -39,6 +41,7 @@ export default function EspacoPage() {
   const [fichasDasSalas, setFichasDasSalas] = useState<Map<string, Partial<FichaDaSala>>>(new Map());
   const [editando, setEditando] = useState<{ tipo: "espaco" } | { tipo: "sala"; sala: Sala } | null>(null);
   const [equipamentos, setEquipamentos] = useState<EquipamentoDaCasa[]>([]);
+  const [linkDaFicha, setLinkDaFicha] = useState(false);
   const [versao, setVersao] = useState(0);
   const podeEditar = papel !== null && papelNaProducao(papel) !== null && papelNaProducao(papel) !== "leitor";
   const recarregar = () => setVersao(atual => atual + 1);
@@ -51,7 +54,7 @@ export default function EspacoPage() {
       const [esp, sal, fe] = await Promise.all([
         producao.from("producao_espacos").select("id, nome, tipo, uf, endereco, capacidade").eq("id", id).eq("organization_id", organizationId).maybeSingle(),
         producao.from("producao_salas").select("id, nome, capacidade, arquivada").eq("espaco_id", id).eq("arquivada", false).order("nome"),
-        producao.from("producao_espaco_fichas").select("funcionamento, acessibilidade, carga_descarga, doca_altura_m, veiculo_max_m, contato_nome, contato_telefone, contato_email").eq("espaco_id", id).maybeSingle(),
+        producao.from("producao_espaco_fichas").select("funcionamento, acessibilidade, carga_descarga, doca_altura_m, veiculo_max_m, contato_nome, contato_telefone, contato_email, logo_url").eq("espaco_id", id).maybeSingle(),
       ]);
       const ids = (sal.data ?? []).map(sala => sala.id);
       const fs = ids.length > 0
@@ -68,9 +71,10 @@ export default function EspacoPage() {
 
   async function baixarPdf() {
     if (!espaco) return;
-    const documento = documentoDaFicha(espaco, fichaDoEspaco, salas.map(sala => ({ nome: sala.nome, capacidade: sala.capacidade, ficha: fichasDasSalas.get(sala.id) ?? null })),
+    const plantas = await plantasDasSalas(clienteDaProducao(createClient()), salas.map(sala => sala.id));
+    const documento = documentoDaFicha(espaco, fichaDoEspaco, salas.map(sala => ({ nome: sala.nome, capacidade: sala.capacidade, ficha: fichasDasSalas.get(sala.id) ?? null, planta: plantas.get(sala.id) ?? null })),
       equipamentosDaFicha(equipamentos).map(item => ({ nome: item.nome, quantidade: item.quantidade, sala: salas.find(sala => sala.id === item.sala_id)?.nome ?? null })));
-    const bytes = await montarPdf(documento);
+    const bytes = await montarPdf(documento, await logoParaOPdf(documento.logoUrl));
     const link = document.createElement("a");
     link.href = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "application/pdf" }));
     link.download = `ficha-tecnica-${espaco.nome.replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-|-$/g, "") || "espaco"}.pdf`;
@@ -94,6 +98,7 @@ export default function EspacoPage() {
           <div className="mt-5 flex flex-wrap items-start justify-between gap-3">
             <h1 className="text-[1.5rem] font-semibold tracking-[-.02em] text-[#282525]">{espaco.nome}</h1>
             <button type="button" onClick={() => void baixarPdf()} className={BOTAO}><Download size={13} aria-hidden="true" /> Baixar ficha em PDF</button>
+            <button type="button" onClick={() => setLinkDaFicha(true)} className={BOTAO}><Link2 size={13} aria-hidden="true" /> Link da ficha</button>
           </div>
           <p className="mt-1 text-[0.75rem] text-black/45">{[espaco.tipo, espaco.uf, espaco.capacidade ? `${espaco.capacidade.toLocaleString("pt-BR")} lugares` : null, espaco.endereco].filter(Boolean).join(" · ")}</p>
         </div>
@@ -152,6 +157,7 @@ export default function EspacoPage() {
         {organizationId && <EquipeDaCasa organizationId={organizationId} espacoId={espaco.id} podeEditar={podeEditar} />}
       </DetailPageContent>
 
+      {linkDaFicha && <LinkDaFichaSheet espacoId={espaco.id} espaco={espaco.nome} podeEditar={podeEditar} onClose={() => setLinkDaFicha(false)} />}
       {editando?.tipo === "espaco" && organizationId && <FichaDoEspacoSheet organizationId={organizationId} espacoId={espaco.id} ficha={fichaDoEspaco} onClose={() => setEditando(null)} onSaved={recarregar} />}
       {editando?.tipo === "sala" && organizationId && <FichaDaSalaSheet organizationId={organizationId} salaId={editando.sala.id} nomeDaSala={editando.sala.nome} ficha={fichasDasSalas.get(editando.sala.id) ?? null} onClose={() => setEditando(null)} onSaved={recarregar} />}
     </div>

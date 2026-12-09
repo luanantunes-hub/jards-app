@@ -13,13 +13,14 @@ import { diaDaSemana, diaEMes, mudancaDeSituacao, opcaoVencida, ROTULO_DA_SITUAC
 import { ROTULO_DO_FORMATO, tipoDeProducao, type FormatoTemporada, type TipoProducao } from "@/lib/producao/vocabulario";
 import { DetailBackLink, DetailNotFound, DetailPageContent, DetailPageSkeleton, DetailTabs } from "@/components/ui/DetailPagePrimitives";
 import { SubAbas } from "@/components/producao/SubAbas";
-import { PrimaryListAction } from "@/components/list/ListPagePrimitives";
+import { PrimaryListAction, SecondaryListAction } from "@/components/list/ListPagePrimitives";
 import { Select } from "@/components/ui/Select";
 import { NovaDataSheet } from "@/components/producao/NovaDataSheet";
 import { EquipeDaTemporada } from "@/components/producao/EquipeDaTemporada";
 import { CargaDaTemporada } from "@/components/producao/CargaDaTemporada";
 import { CargaPorVeiculo } from "@/components/producao/CargaPorVeiculo";
 import { HospedagemDaTemporada } from "@/components/producao/HospedagemDaTemporada";
+import { LinksDaTemporada } from "@/components/producao/LinksDaTemporada";
 import { ConvitesDaTemporada } from "@/components/producao/ConvitesDaTemporada";
 import { VoluntariosDaTemporada } from "@/components/producao/VoluntariosDaTemporada";
 import { RelatorioDaTemporada } from "@/components/producao/RelatorioDaTemporada";
@@ -157,7 +158,7 @@ export default function TemporadaPage() {
             </div>
             {podeEditar && (
               <div className="flex items-center gap-2">
-                <PrimaryListAction onClick={() => setFolha("copiar")}><Copy size={13} aria-hidden="true" /> Copiar</PrimaryListAction>
+                <SecondaryListAction onClick={() => setFolha("copiar")}><Copy size={13} aria-hidden="true" /> Copiar</SecondaryListAction>
                 <PrimaryListAction onClick={() => setFolha("data")}><Plus size={13} aria-hidden="true" /> Nova data</PrimaryListAction>
               </div>
             )}
@@ -226,6 +227,7 @@ export default function TemporadaPage() {
             {organizationId && <HospedagemDaTemporada organizationId={organizationId} temporadaId={temporada.id} podeEditar={podeEditar} />}
             {organizationId && <CargaDaTemporada organizationId={organizationId} temporadaId={temporada.id} />}
             {organizationId && <CargaPorVeiculo organizationId={organizationId} temporadaId={temporada.id} />}
+            <LinksDaTemporada temporadaId={temporada.id} podeEditar={podeEditar} />
           </>
         )}
 

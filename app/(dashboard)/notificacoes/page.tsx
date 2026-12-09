@@ -15,8 +15,10 @@ import {
   Search,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
+import { moduloDaBusca, notificacaoDoModulo } from "@/lib/notificacoes-modulo";
 import { Select } from "@/components/ui/Select";
 import { SegmentedControl } from "@/components/ui/FilterControls";
+import { TituloComFrase } from "@/components/list/TituloComFrase";
 
 type NotificationItem = {
   id: string;
@@ -51,6 +53,7 @@ const CATEGORY_LABELS: Record<string, string> = {
   integracoes: "Integrações",
   prestacao: "Prestação de contas",
   sistema: "Sistema",
+  ticketeria: "Ticketeria",
 };
 
 function normalize(value: Record<string, unknown>): NotificationItem {
@@ -109,7 +112,11 @@ export default function NotificacoesPage() {
   const router = useRouter();
   const [userId, setUserId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [items, setItems] = useState<NotificationItem[]>([]);
+  const [todas, setItems] = useState<NotificationItem[]>([]);
+  // Vindo do sino da Ticketeria (?modulo=ticketeria), a lista mostra só o que é do módulo.
+  const [modulo, setModulo] = useState<ReturnType<typeof moduloDaBusca>>(null);
+  useEffect(() => { setModulo(moduloDaBusca(window.location.search)); }, []);
+  const items = useMemo(() => (modulo ? todas.filter(n => notificacaoDoModulo(n, modulo)) : todas), [todas, modulo]);
   const [filter, setFilter] = useState<Filter>("todas");
   const [category, setCategory] = useState("todas");
   const [migrationReady, setMigrationReady] = useState(true);
@@ -210,12 +217,11 @@ export default function NotificacoesPage() {
     if (!userId) return;
     const supabase = createClient();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error: updateError } = await (supabase.from("notificacoes") as any)
-      .update({ lida: true })
-      .eq("user_id", userId)
-      .eq("lida", false);
+    const idsDoModulo = items.filter(item => !item.lida).map(item => item.id);
+    const base = (supabase.from("notificacoes") as any).update({ lida: true });
+    const { error: updateError } = await (modulo ? base.in("id", idsDoModulo) : base.eq("user_id", userId).eq("lida", false));
     if (updateError) setError("Não foi possível marcar todas como lidas.");
-    else setItems(current => current.map(item => ({ ...item, lida: true, lida_em: new Date().toISOString() })));
+    else setItems(current => current.map(item => (!modulo || idsDoModulo.includes(item.id) ? { ...item, lida: true, lida_em: new Date().toISOString() } : item)));
   }
 
   async function archive(item: NotificationItem) {
@@ -250,8 +256,7 @@ export default function NotificacoesPage() {
     <div className="mx-auto max-w-4xl px-4 py-6 md:px-8 md:py-8">
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between sm:gap-6">
         <div>
-          <p className="text-[0.625rem] font-bold uppercase tracking-[.14em] text-black/30">Central</p>
-          <h1 className="mt-1 text-[1.75rem] font-bold tracking-[-.025em] text-[#282525]">Notificações</h1>
+          <TituloComFrase secao="notificacoes" titulo="Notificações" />
           <p className="mt-1 text-[0.8125rem] text-black/40">
             {unread > 0 ? `${unread} não lida${unread === 1 ? "" : "s"}` : "Tudo em dia"}
           </p>

@@ -23,7 +23,7 @@ function PasswordResetModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       <div
-        className="absolute inset-0 bg-black/30 backdrop-blur-sm"
+        className="absolute inset-0 veu"
         onClick={!loading && !sent ? onCancel : undefined}
       />
       <div className="relative w-full max-w-sm rounded bg-white shadow-2xl">
@@ -344,7 +344,7 @@ export default function LoginPage() {
   return (
     <AuthShell asideContent={<ObliqueStrategyCard />} showAsideLogo={false}>
       <a href="/" aria-label="Ir para a página inicial do Jards" className="mb-6 inline-block">
-        <Image src="/jards-logo.svg" alt="Jards" width={88} height={28} priority className="h-7 w-auto" />
+        <Image src="/jards-logo.svg" alt="Jards" width={95} height={28} priority className="h-7 w-auto" />
       </a>
       <p className="mb-2.5 text-[0.6875rem] font-semibold uppercase tracking-[.14em] text-[#684DB0]">Continue seu trabalho</p>
       <h1 className="text-[clamp(2.2rem,5vw,3rem)] font-bold leading-[.98] tracking-[-.045em] text-[#282525]">Hoje é o dia.</h1>

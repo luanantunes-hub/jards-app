@@ -7,18 +7,21 @@ import { Copy, Download, Ellipsis, Plus, TriangleAlert } from "lucide-react";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { TopSheet } from "@/components/ui/TopSheet";
 import { AnchoredPopover, useAnchoredPopover } from "@/components/ui/AnchoredPopover";
-import { APAGAR, BOTAO, BOTAO_PEQUENO, CAMPO, CANCELAR, Erro, ROTULO, SALVAR } from "@/components/producao/estilosDoBordero";
+import { APAGAR, BOTAO, BOTAO_PEQUENO, CAMPO, CANCELAR, Erro, ROTULO, SALVAR } from "@/components/producao/estilos";
 import { useDeleteConfirm } from "@/contexts/DeleteConfirmContext";
+import { CompararComAPrestacaoSheet } from "@/components/producao/CompararComAPrestacaoSheet";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaProducao } from "@/lib/producao/cliente";
 import { CATEGORIAS_DO_ORCAMENTO, type CategoriaDoOrcamento, type SituacaoDoOrcamento } from "@/lib/producao/estados";
-import { formatarReais, lerValorEmReais } from "@/lib/producao/bordero";
+import { formatarReais, lerValorEmReais } from "@/lib/producao/dinheiro";
 import {
   calcularOrcamento, compararCenarios, lerLinhaDoOrcamento, mensagemDoErroDeOrcamento, planilhaDoOrcamento, ROTULO_DA_CATEGORIA_DO_ORCAMENTO, ROTULO_DA_SITUACAO_DO_ORCAMENTO, textoDoOrcamento,
   type LinhaDoOrcamento,
 } from "@/lib/producao/orcamento";
 import { EVENTO_ACORDOS_MUDARAM } from "@/components/producao/AcordosDaTemporada";
 import { EVENTO_LANCAMENTOS_MUDARAM } from "@/components/producao/LancamentosDaTemporada";
+import { EVENTO_FATURAS_MUDARAM } from "@/components/producao/FaturasDaTemporada";
+import { totaisDasFaturas, type FaturaDaTemporada, type ParcelaDaFatura } from "@/lib/producao/faturas";
 import { pagoPorLinha } from "@/lib/producao/lancamentos";
 import { comprometidoDoAcordoEmCentavos, ROTULO_DA_SITUACAO_DO_ACORDO, type AcordoDaTemporada } from "@/lib/producao/acordos";
 import { avaliarFormula, nomeDeVariavelValido, nomeSugeridoParaVariavel, recalcularEstimativas, valoresDasVariaveis, type VariavelDoOrcamento } from "@/lib/producao/formula";
@@ -31,7 +34,7 @@ const reaisOuTraco = (centavos: number | null) => (centavos === null ? "—" : s
 /** Dentro da tabela os valores vão sem o "R$": a legenda acima avisa que está tudo em reais, e as colunas cabem sem rolagem lateral. */
 const semMoeda = (texto: string) => texto.replace(/^R\$[\s\u00a0]*/, "");
 const ITEM_DO_MENU = "flex w-full items-center gap-2 rounded px-2.5 py-2 text-left text-[0.75rem] font-medium text-[#282525] transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#7259B5] disabled:opacity-50";
-const BOTAO_PRINCIPAL = "flex h-9 items-center gap-1.5 whitespace-nowrap rounded bg-[#282525] px-3.5 text-[0.75rem] font-medium text-white transition hover:bg-[#3A3535] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-[.98] disabled:opacity-50";
+const BOTAO_PRINCIPAL = "flex h-9 items-center gap-1.5 whitespace-nowrap rounded bg-[#1C0E33] px-3.5 text-[0.75rem] font-medium text-white transition hover:bg-[#2D1A53] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-[.98] disabled:opacity-50";
 
 function NovoOrcamentoSheet({ organizationId, temporadaId, nomeSugerido, onClose, onCriou }: { organizationId: string; temporadaId: string; nomeSugerido: string; onClose: () => void; onCriou: (id: string) => void }) {
   const [nome, setNome] = useState(nomeSugerido);
@@ -335,6 +338,7 @@ export function OrcamentoDaTemporada({ organizationId, temporadaId, temporadaTit
   const [variaveis, setVariaveis] = useState<VariavelDoOrcamento[]>([]);
   const [acordos, setAcordos] = useState<AcordoDoOrcamento[]>([]);
   const [pagoDosLancamentos, setPagoDosLancamentos] = useState<Record<string, number>>({});
+  const [aReceber, setAReceber] = useState<{ aReceberCentavos: number; atrasadoCentavos: number } | null>(null);
   const [todasAsLinhas, setTodasAsLinhas] = useState<Record<string, LinhaDoOrcamento[]>>({});
   const [carregado, setCarregado] = useState(false);
   const [versao, setVersao] = useState(0);
@@ -346,6 +350,7 @@ export function OrcamentoDaTemporada({ organizationId, temporadaId, temporadaTit
   const [folhaNovo, setFolhaNovo] = useState(false);
   const [folhaLinha, setFolhaLinha] = useState<{ linha: null } | null>(null);
   const [folhaVariavel, setFolhaVariavel] = useState<{ variavel: VariavelDoOrcamento | null } | null>(null);
+  const [comparar, setComparar] = useState(false);
 
   useEffect(() => {
     let ativo = true;
@@ -370,6 +375,10 @@ export function OrcamentoDaTemporada({ organizationId, temporadaId, temporadaTit
         idAtual ? producao.from("producao_orcamento_variaveis").select("id, nome, rotulo, valor").eq("orcamento_id", idAtual).order("nome") : { data: [], error: null },
         producao.from("producao_acordos").select("id, contraparte, sentido, situacao, valor_fixo, garantia").eq("temporada_id", temporadaId).order("created_at"),
       ]);
+      // O que a casa tem a receber das faturas em aberto da temporada, para ficar ao lado do que ela comprometeu.
+      const fat = await producao.from("producao_faturas").select("id, valor, retencoes, situacao").eq("temporada_id", temporadaId);
+      const idsDasFaturas = (fat.data ?? []).map(item => item.id);
+      const par = idsDasFaturas.length > 0 ? await producao.from("producao_fatura_parcelas").select("id, fatura_id, valor, vencimento, recebido_em").in("fatura_id", idsDasFaturas) : { data: [], error: null };
       const idsDasLinhas = ((lin.data ?? []) as (LinhaDoOrcamento & { orcamento_id: string })[]).filter(linha => linha.orcamento_id === idAtual).map(linha => linha.id);
       const div = idsDasLinhas.length > 0 ? await producao.from("producao_lancamento_linhas").select("orcamento_linha_id, valor").in("orcamento_linha_id", idsDasLinhas) : { data: [], error: null };
       if (!ativo) return;
@@ -382,6 +391,13 @@ export function OrcamentoDaTemporada({ organizationId, temporadaId, temporadaTit
       setVariaveis((vars.data ?? []) as VariavelDoOrcamento[]);
       setAcordos((aco.data ?? []) as AcordoDoOrcamento[]);
       setPagoDosLancamentos(pagoPorLinha((div.data ?? []) as { orcamento_linha_id: string; valor: number }[]));
+      if (!fat.error && !par.error) {
+        const hoje = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
+        const parcelasPorFatura = new Map<string, ParcelaDaFatura[]>();
+        for (const parcela of (par.data ?? []) as ParcelaDaFatura[]) parcelasPorFatura.set(parcela.fatura_id, [...(parcelasPorFatura.get(parcela.fatura_id) ?? []), parcela]);
+        const totais = totaisDasFaturas((fat.data ?? []).map(fatura => ({ fatura: fatura as Pick<FaturaDaTemporada, "valor" | "retencoes" | "situacao">, parcelas: parcelasPorFatura.get(fatura.id) ?? [] })), hoje);
+        setAReceber({ aReceberCentavos: totais.aReceberCentavos, atrasadoCentavos: totais.atrasadoCentavos });
+      }
       setCarregado(true);
       setErro(orc.error || lin.error || vars.error || aco.error || div.error ? "Não foi possível carregar o orçamento. Recarregue a página." : null);
     })();
@@ -394,7 +410,8 @@ export function OrcamentoDaTemporada({ organizationId, temporadaId, temporadaTit
     const aviso = () => setVersao(atual => atual + 1);
     window.addEventListener(EVENTO_ACORDOS_MUDARAM, aviso);
     window.addEventListener(EVENTO_LANCAMENTOS_MUDARAM, aviso);
-    return () => { window.removeEventListener(EVENTO_ACORDOS_MUDARAM, aviso); window.removeEventListener(EVENTO_LANCAMENTOS_MUDARAM, aviso); };
+    window.addEventListener(EVENTO_FATURAS_MUDARAM, aviso);
+    return () => { window.removeEventListener(EVENTO_ACORDOS_MUDARAM, aviso); window.removeEventListener(EVENTO_LANCAMENTOS_MUDARAM, aviso); window.removeEventListener(EVENTO_FATURAS_MUDARAM, aviso); };
   }, []);
 
   const orcamento = orcamentos.find(item => item.id === escolhido) ?? null;
@@ -499,6 +516,7 @@ export function OrcamentoDaTemporada({ organizationId, temporadaId, temporadaTit
     { rotulo: "Comprometido", valor: formatarReais(contas.comprometidoCentavos), zero: contas.comprometidoCentavos === 0, forte: false },
     { rotulo: "Pago", valor: formatarReais(contas.pagoCentavos), zero: contas.pagoCentavos === 0, forte: false },
     { rotulo: "A pagar", valor: formatarReais(contas.aPagarCentavos), zero: contas.aPagarCentavos === 0, forte: false },
+    ...(aReceber ? [{ rotulo: "A receber", valor: formatarReais(aReceber.aReceberCentavos), zero: aReceber.aReceberCentavos === 0, forte: false }] : []),
   ];
 
   return (
@@ -528,6 +546,7 @@ export function OrcamentoDaTemporada({ organizationId, temporadaId, temporadaTit
         <div role="menu" aria-label="Ações do orçamento" className="-m-2.5 flex flex-col gap-px">
           <button type="button" role="menuitem" className={ITEM_DO_MENU} onClick={() => { menuDeAcoes.fechar(); void copiar(); }}><Copy size={13} aria-hidden="true" className="text-black/40" /> Copiar como texto</button>
           {linhas.length > 0 && <button type="button" role="menuitem" className={ITEM_DO_MENU} onClick={() => { menuDeAcoes.fechar(); baixar(); }}><Download size={13} aria-hidden="true" className="text-black/40" /> Baixar planilha</button>}
+          <button type="button" role="menuitem" className={ITEM_DO_MENU} onClick={() => { menuDeAcoes.fechar(); setComparar(true); }}>Comparar com a prestação</button>
           {podeEditar && (
             <>
               <div className="my-1 h-px bg-black/[.08]" role="separator" />
@@ -633,6 +652,7 @@ export function OrcamentoDaTemporada({ organizationId, temporadaId, temporadaTit
       {orcamentos.length > 1 && <CenariosLadoALado orcamentos={orcamentos} linhasPorOrcamento={todasAsLinhas} />}
 
       {folhaNovo && <NovoOrcamentoSheet organizationId={organizationId} temporadaId={temporadaId} nomeSugerido={orcamentos.length === 0 ? "Orçamento" : `Cenário ${orcamentos.length + 1}`} onClose={() => setFolhaNovo(false)} onCriou={id => { setEscolhido(id); recarregar(); }} />}
+      {comparar && <CompararComAPrestacaoSheet organizationId={organizationId} contas={contas} onClose={() => setComparar(false)} />}
       {folhaVariavel && orcamento && <VariavelSheet organizationId={organizationId} orcamentoId={orcamento.id} variavel={folhaVariavel.variavel} existentes={variaveis} linhas={linhas} onClose={() => setFolhaVariavel(null)} onSalvou={recarregar} />}
       {folhaLinha && orcamento && <LinhaSheet organizationId={organizationId} orcamentoId={orcamento.id} situacao={orcamento.situacao} linha={folhaLinha.linha} variaveis={variaveis} acordos={acordos} pagoDosLancamentos={null} onClose={() => setFolhaLinha(null)} onSalvou={recarregar} />}
     </section>
