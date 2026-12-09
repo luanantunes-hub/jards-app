@@ -37,18 +37,17 @@
       theme: {
         extend: {
           fontFamily: {
-            sans:    ['"Google Sans"','system-ui','sans-serif'],
-            display: ['"Google Sans"','system-ui','sans-serif'],
+            sans:    ['"Satoshi"','system-ui','sans-serif'],
+            display: ['"Satoshi"','system-ui','sans-serif'],
           },
         }
       }
     }
   </script>
   <style>
-    @font-face { font-family:'Google Sans'; src:url('/assets/fonts/GoogleSans-Regular.ttf') format('truetype'); font-weight:400; font-display:swap; }
-    @font-face { font-family:'Google Sans'; src:url('/assets/fonts/GoogleSans-Medium.ttf') format('truetype'); font-weight:500; font-display:swap; }
-    @font-face { font-family:'Google Sans'; src:url('/assets/fonts/GoogleSans-SemiBold.ttf') format('truetype'); font-weight:600; font-display:swap; }
-    @font-face { font-family:'Google Sans'; src:url('/assets/fonts/GoogleSans-Bold.ttf') format('truetype'); font-weight:700 800; font-display:swap; }
+    @font-face { font-family:'Satoshi'; src:url('/assets/fontes/satoshi-400.woff2') format('woff2'); font-weight:300 400; font-display:swap; }
+    @font-face { font-family:'Satoshi'; src:url('/assets/fontes/satoshi-500.woff2') format('woff2'); font-weight:500; font-display:swap; }
+    @font-face { font-family:'Satoshi'; src:url('/assets/fontes/satoshi-700.woff2') format('woff2'); font-weight:600 900; font-display:swap; }
     h1, h2 { text-wrap: balance; }
     p { text-wrap: pretty; }
 
@@ -56,7 +55,7 @@
       --cream:  #FFFFFF;
       --ink:    #282525;
     }
-    body { font-family:'Google Sans',system-ui,sans-serif; background:var(--cream); color:var(--ink); overflow-x:hidden; }
+    body { font-family:'Satoshi',system-ui,sans-serif; background:var(--cream); color:var(--ink); overflow-x:hidden; }
 
     /* ── Reveal ── */
     section[id] { scroll-margin-top:96px; }
@@ -71,7 +70,7 @@
     }
 
     /* Mono só para dados: numerais, contadores e notas da prancheta.
-       Títulos e texto seguem em Google Sans, que é o lado amigável. */
+       Títulos e texto seguem em Satoshi, que é o lado amigável. */
     :root { --font-mono:'Geist Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; }
     .section-space { padding-top:clamp(6rem,8vw,9rem); padding-bottom:clamp(6rem,8vw,9rem); }
 

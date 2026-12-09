@@ -1,4 +1,3 @@
-@import url("https://fonts.googleapis.com/css2?family=Valley+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600;1,700&display=swap");
 @import "tailwindcss";
 
 /* Elevação: janelas por cima da tela (menus, folhas, pop-ups).
@@ -237,14 +236,14 @@ body.cantos-ticketeria .acao-principal:disabled { box-shadow: none; text-shadow:
 body {
   background: var(--cream);
   color: var(--ink);
-  font-family: var(--font-google-sans), system-ui, sans-serif;
+  font-family: var(--font-satoshi), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
 h1,
 .font-display,
 [data-display-title] {
-  font-family: "Valley Sans", var(--font-google-sans), system-ui, sans-serif;
+  font-family: var(--font-satoshi), system-ui, sans-serif;
   text-wrap: balance;
 }
 
@@ -791,30 +790,20 @@ table thead th > span > span {
   to { opacity: 1; transform: none; }
 }
 
-/* Ticketeria: Plus Jakarta Sans, leve (lib/ticketeria/fonte.ts). O título (h1) e
-   .font-display usam a Valley Sans no resto do app; aqui também seguem a Jakarta. */
-.fonte-ticketeria,
-.fonte-ticketeria h1,
-.fonte-ticketeria h2,
-.fonte-ticketeria .font-display {
-  font-family: var(--font-jakarta), var(--font-google-sans), system-ui, sans-serif;
-  font-weight: 300;
-}
-/* Idiomas de outra escrita (lib/i18n/fontes.ts): a fonte da escrita vem primeiro e cobre também o latim (números, nomes em letras latinas), para
-   a página inteira ter uma voz só. Com a Jakarta na frente, o navegador usaria a fonte de reserva dela (que declara todos os caracteres) em vez da
-   fonte da escrita. O russo fica na Google Sans, que já cobre o cirílico. As variáveis --font-noto-* vêm do ProvedorDeIdioma. */
+/* Ticketeria: a mesma Satoshi do resto do Jards (app/layout.tsx), sem regra de fonte própria.
+   Só os idiomas de outra escrita (lib/i18n/fontes.ts) trocam a fonte: a fonte da escrita vem primeiro e cobre também o
+   latim (números, nomes em letras latinas), para a página inteira ter uma voz só. O russo usa a Google Sans, porque a
+   Satoshi não tem cirílico. As variáveis --font-noto-* vêm do ProvedorDeIdioma. */
+.fonte-ticketeria:lang(ru),
+.fonte-ticketeria:lang(ru) :is(h1, h2, .font-display) { font-family: var(--font-google-sans), var(--font-satoshi), system-ui, sans-serif; }
 .fonte-ticketeria:lang(zh),
-.fonte-ticketeria:lang(zh) :is(h1, h2, .font-display) { font-family: var(--font-noto-sc), var(--font-jakarta), var(--font-google-sans), system-ui, sans-serif; }
+.fonte-ticketeria:lang(zh) :is(h1, h2, .font-display) { font-family: var(--font-noto-sc), var(--font-satoshi), system-ui, sans-serif; }
 .fonte-ticketeria:lang(ja),
-.fonte-ticketeria:lang(ja) :is(h1, h2, .font-display) { font-family: var(--font-noto-jp), var(--font-jakarta), var(--font-google-sans), system-ui, sans-serif; }
+.fonte-ticketeria:lang(ja) :is(h1, h2, .font-display) { font-family: var(--font-noto-jp), var(--font-satoshi), system-ui, sans-serif; }
 .fonte-ticketeria:lang(ar),
-.fonte-ticketeria:lang(ar) :is(h1, h2, .font-display) { font-family: var(--font-noto-ar), var(--font-jakarta), var(--font-google-sans), system-ui, sans-serif; }
+.fonte-ticketeria:lang(ar) :is(h1, h2, .font-display) { font-family: var(--font-noto-ar), var(--font-satoshi), system-ui, sans-serif; }
 /* Japonês não tem espaço entre palavras: onde o navegador sabe (auto-phrase), a linha quebra entre frases, não no meio de uma palavra. */
 .fonte-ticketeria:lang(ja) { word-break: auto-phrase; }
-.fonte-ticketeria .font-normal { font-weight: 300; }
-.fonte-ticketeria .font-medium { font-weight: 400; }
-.fonte-ticketeria .font-semibold { font-weight: 500; }
-.fonte-ticketeria .font-bold { font-weight: 500; }
 
 /* Ticketeria (painel logado): todo `rounded` (4px) vira 12px, inclusive o menu, a barra do topo, os botões
    e os componentes compartilhados. A classe é posta no body pelo layout do painel. rounded-full e as

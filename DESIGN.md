@@ -37,8 +37,9 @@ Princípios:
 
 ## Tipografia
 
-- títulos e display: Valley Sans, com Google Sans como fallback;
-- interface e corpo: Google Sans;
+- uma fonte só no Jards inteiro: a Satoshi (a mesma da Ticketeria), em títulos, interface e corpo; os arquivos ficam em `app/fonts` e `public/assets/fontes` (licença em `public/assets/fontes/LICENCAS.txt`);
+- a Satoshi só tem os pesos 400, 500 e 700: semibold (600) e extrabold usam o 700, e pesos abaixo de 400 usam o 400;
+- o russo da Ticketeria usa a Google Sans (a Satoshi não tem cirílico); chinês, japonês e árabe têm fonte própria (`lib/i18n/fontes.ts`);
 - títulos grandes usam tracking negativo e `text-wrap: balance`;
 - corpo usa peso 400 ou 500;
 - controles e filtros não ficam em negrito por padrão;
@@ -58,7 +59,7 @@ Princípios:
 ## Forma e espaçamento
 
 - raio padrão do produto: `rounded` (4px);
-- exceção, módulo Ticketeria (painel em `/ingressos`, páginas públicas de compra e pedido): `rounded-xl` (12px) e a fonte Plus Jakarta Sans leve (`lib/ticketeria/fonte.ts`; pesos 300/400/500 mapeados em `.fonte-ticketeria`), a pedido do dono em 19/11/2026; o menu lateral fica sempre aberto nesse módulo;
+- exceção, módulo Ticketeria (painel em `/ingressos`, páginas públicas de compra e pedido): `rounded-xl` (12px), a pedido do dono em 19/11/2026; o menu lateral fica sempre aberto nesse módulo. A fonte é a mesma do resto do Jards (Satoshi), desde 09/12/2026;
 - raios maiores ficam restritos a experiências de marca, autenticação, ilustrações e às folhas (veja "Modais, sheets e menus");
 - alturas usuais de controle: 36–44px;
 - áreas clicáveis devem ter pelo menos 40px quando isoladas;

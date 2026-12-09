@@ -8,16 +8,16 @@ Ordem de prioridade do dono. O português do Brasil é a origem: todo texto nasc
 
 | Código | Idioma | Direção | Fonte |
 |---|---|---|---|
-| `en` | Inglês | → | Plus Jakarta Sans |
+| `en` | Inglês | → | Satoshi |
 | `zh-Hans` | Chinês simplificado | → | Noto Sans SC |
-| `es-419` | Espanhol da América Latina | → | Plus Jakarta Sans |
-| `de` | Alemão | → | Plus Jakarta Sans |
+| `es-419` | Espanhol da América Latina | → | Satoshi |
+| `de` | Alemão | → | Satoshi |
 | `ar` | Árabe | ← (RTL) | Noto Sans Arabic |
 | `ja` | Japonês | → | Noto Sans JP |
 | `ru` | Russo | → | Google Sans (cobre cirílico) |
-| `id` | Indonésio | → | Plus Jakarta Sans |
-| `pt-BR` | Português do Brasil (origem) | → | Plus Jakarta Sans |
-| `fr` | Francês | → | Plus Jakarta Sans |
+| `id` | Indonésio | → | Satoshi |
+| `pt-BR` | Português do Brasil (origem) | → | Satoshi |
+| `fr` | Francês | → | Satoshi |
 
 Código do idioma, nome e direção: `lib/i18n/idiomas.ts`. Fontes: `lib/i18n/fontes.ts` e `app/globals.css` (`.fonte-ticketeria:lang(...)`).
 
@@ -61,7 +61,7 @@ Números, "R$", e-mails e nomes em letras latinas dentro de frase árabe: o nave
 
 ## Fontes
 
-A Plus Jakarta Sans (Ticketeria) e a Google Sans cobrem latim e cirílico (a Jakarta só tem `cyrillic-ext`, por isso o russo cai na Google Sans). Chinês, japonês e árabe têm fonte própria, baixada do Google no build e servida pelo próprio Jards. Ela vem **antes** da Jakarta na lista (a fonte de reserva que o `next/font` cria para a Jakarta declara todos os caracteres e tomaria o lugar da fonte da escrita).
+A Satoshi (a fonte do Jards inteiro, desde 09/12/2026) cobre o latim, mas não o cirílico: por isso o russo usa a Google Sans, carregada só quando uma página em russo a usa. Chinês, japonês e árabe têm fonte própria, baixada do Google no build e servida pelo próprio Jards. Ela vem **antes** da Satoshi na lista, para a página inteira ter uma voz só (regras em `.fonte-ticketeria:lang(...)`, `app/globals.css`).
 
 ## O que não traduzir
 
