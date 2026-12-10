@@ -20,19 +20,26 @@ export const VARIAVEIS_DA_FRASE = gambetta.variable;
 export const FAMILIA_DA_FRASE = "var(--font-frase), Georgia, 'Times New Roman', serif";
 export const CLASSE_DA_FRASE = "text-[1.75rem] font-normal italic leading-[1.1] tracking-[-.02em] sm:text-[2rem]";
 
-/** A ilustração do dia, do pacote ativo (lib/pacotes-de-ilustracoes.ts, fundo transparente). Decorativa: sem texto alternativo. */
+/** O tamanduá da linha de Cultura na landing (seção de leis de incentivo): o mesmo arquivo, sem cópia. */
+export const TAMANDUA_DA_SAUDACAO = "/illustrations/leis/cultura.png";
+
+/**
+ * A ilustração que acompanha a frase. A saudação do painel mostra sempre o tamanduá da landing; as outras seções
+ * mostram a ilustração do dia, do pacote ativo (lib/pacotes-de-ilustracoes.ts, fundo transparente). Decorativa: sem texto alternativo.
+ */
 export function IlustracaoDaSecao({ arquivo }: { arquivo: SecaoComFrase | "painel" }) {
   // A data é a do navegador; escolher depois de montar evita diferença entre servidor e navegador.
   const [numero, setNumero] = useState<number | null>(null);
   useEffect(() => {
+    if (arquivo === "painel") return;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setNumero(ilustracaoDoDia(arquivo, new Date()));
   }, [arquivo]);
   const tamanho = "h-[4.25rem] w-[4.25rem] shrink-0 sm:h-[5rem] sm:w-[5rem]";
-  if (numero === null) return <span aria-hidden="true" className={tamanho} />;
+  if (arquivo !== "painel" && numero === null) return <span aria-hidden="true" className={tamanho} />;
   return (
     <Image
-      src={caminhoDaIlustracao(PACOTE_ATIVO, numero)}
+      src={arquivo === "painel" ? TAMANDUA_DA_SAUDACAO : caminhoDaIlustracao(PACOTE_ATIVO, numero ?? 1)}
       alt=""
       aria-hidden="true"
       width={160}
