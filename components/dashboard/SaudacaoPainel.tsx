@@ -4,10 +4,9 @@ import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useOrganizationName } from "@/contexts/OrganizationContext";
 import { saudacaoDoPainel } from "@/lib/saudacao";
-import { CLASSE_DA_FRASE, FAMILIA_DA_FRASE, VARIAVEIS_DA_FRASE } from "@/components/list/TituloComFrase";
 
-// A saudação usa a voz editorial do CRM: fonte, tamanho e peso definidos junto da ilustração (components/list/TituloComFrase.tsx).
-const FONTE_FRASE = `block ${CLASSE_DA_FRASE}`;
+// A saudação usa a fonte normal do app (Satoshi) e o mesmo estilo dos títulos das páginas, não a serifa itálica das frases editoriais.
+const FONTE_FRASE = "block text-[1.75rem] font-bold leading-[1.1] tracking-[-.025em]";
 
 /** Título do painel: uma saudação que muda com a hora e o dia (o símbolo já está no menu). */
 export function SaudacaoPainel() {
@@ -48,10 +47,10 @@ function semQuebraNoHifen(frase: string) {
 
 export function TituloSaudacao({ frase }: { frase: string | null }) {
   return (
-    <h1 className={`mt-1.5 max-w-[42rem] text-[#282525] ${VARIAVEIS_DA_FRASE}`}>
+    <h1 className="mt-1.5 max-w-[42rem] text-[#282525]">
       {frase
-        ? <span className={`saudacao-painel text-balance ${FONTE_FRASE}`} style={{ fontFamily: FAMILIA_DA_FRASE }}>{semQuebraNoHifen(frase)}</span>
-        : <span className={`invisible ${FONTE_FRASE}`} style={{ fontFamily: FAMILIA_DA_FRASE }} aria-hidden="true">Café pronto</span>}
+        ? <span className={`saudacao-painel text-balance ${FONTE_FRASE}`}>{semQuebraNoHifen(frase)}</span>
+        : <span className={`invisible ${FONTE_FRASE}`} aria-hidden="true">Café pronto</span>}
       {!frase && <span className="sr-only">Visão geral</span>}
     </h1>
   );
