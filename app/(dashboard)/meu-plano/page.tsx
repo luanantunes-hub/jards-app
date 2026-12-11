@@ -14,6 +14,7 @@ import { AssinaturaDoModulo } from "@/components/prestacao/AssinaturaDoModulo";
 import { useAssinaturaPrestacao } from "@/hooks/useAssinaturaPrestacao";
 import { TESTE_GRATIS_DIAS } from "@/lib/modulos-contrato";
 import { PRECO_MODULO_MENSAL, PRECO_VAGA_MENSAL } from "@/supabase/functions/_shared/cobranca-modulo";
+import { PRECOS_ANTERIORES } from "@/supabase/functions/_shared/precos-anteriores";
 
 // ─── Plan definitions ─────────────────────────────────────────────────────────
 
@@ -60,7 +61,7 @@ const PLANS: PlanDef[] = [
   {
     key: "basico",
     label: "Starter",
-    preco: "R$ 62,90",
+    preco: "R$ 72,90",
     precoLegenda: "por mês",
     para: "Para captar sem os limites do Gratuito.",
     features: [
@@ -393,6 +394,9 @@ function MeuPlanoInner() {
   const noLimite   = limitesGratuito.filter(([key, limit]) => usage[key] >= limit).map(([key]) => USAGE_LABEL[key].toLowerCase());
   const temAssinatura = !!profile?.stripe_subscription_id && ASSINATURA_VIGENTE.includes(profile.stripe_subscription_status);
   const ehPagador  = assinatura?.ehPagador === true;
+  // Quem assinou antes de uma troca de preço segue pagando o preço de quando assinou
+  // (a Stripe não troca o preço de quem já assina): quem paga vê o valor dele no cartão.
+  const precoDeQuemPaga = ehPagador && profile?.stripe_price_id ? PRECOS_ANTERIORES[profile.stripe_price_id] : undefined;
   const statusOrg  = assinatura?.status ?? "inactive";
   // Outra pessoa paga a organização: um segundo checkout criaria outra cobrança.
   const outroPaga  = !!assinatura?.temPagador && !ehPagador && ASSINATURA_VIGENTE.includes(statusOrg);
@@ -566,6 +570,7 @@ function MeuPlanoInner() {
             const isUpgrade = PLANS.findIndex((p) => p.key === plan.key) > PLANS.findIndex((p) => p.key === planoAtual);
             const isLoading = upgrading === plan.key;
             const dark      = !!plan.destaque;
+            const precoAntigo = isAtual && precoDeQuemPaga?.plano === plan.key ? precoDeQuemPaga.valor : null;
 
             return (
               <div
@@ -594,9 +599,14 @@ function MeuPlanoInner() {
                 </p>
 
                 <p className="mt-4 flex items-baseline gap-1.5">
-                  <span className="text-[2.25rem] font-semibold tabular-nums leading-none tracking-tight" style={{ color: dark ? "#fff" : "#282525" }}>{plan.preco}</span>
+                  <span className="text-[2.25rem] font-semibold tabular-nums leading-none tracking-tight" style={{ color: dark ? "#fff" : "#282525" }}>{precoAntigo !== null ? reais(precoAntigo) : plan.preco}</span>
                   <span className="text-[0.8125rem]" style={{ color: dark ? "rgba(255,255,255,.45)" : "rgba(13,13,13,.4)" }}>{plan.precoLegenda}</span>
                 </p>
+                {precoAntigo !== null && (
+                  <p className="mt-1.5 text-[0.75rem]" style={{ color: dark ? "rgba(255,255,255,.55)" : "rgba(13,13,13,.45)" }}>
+                    Seu preço de quando assinou, mantido enquanto a assinatura estiver ativa.
+                  </p>
+                )}
 
                 <div className="my-5 h-px w-full" style={{ background: dark ? "rgba(255,255,255,.14)" : "rgba(13,13,13,.08)" }} />
 
