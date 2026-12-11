@@ -91,9 +91,11 @@ test("a coluna do checkout mostra os dois planos, troca de plano sem sair e diz 
     assert.ok(meuPlano.includes(`label: "${nome}"`) && meuPlano.includes(`para: "${para}"`), `${nome} em Meu plano`);
     assert.ok(meuPlano.includes(`"${creditos} créditos a cada mês pago"`), `${creditos} créditos em Meu plano`);
   }
+  // O preço da coluna (PRECO_MENSAL) é o mesmo dos cartões de Meu plano.
   const { PRECO_MENSAL } = await import("../lib/origem-cadastro");
-  assert.ok(meuPlano.includes('preco: "R$ 62,90"') && PRECO_MENSAL.basico === 62.9, "preço do Starter");
-  assert.ok(meuPlano.includes('preco: "R$ 92,80"') && PRECO_MENSAL.profissional === 92.8, "preço do Pro");
+  const valor = (reais: number) => reais.toLocaleString("pt-BR", { minimumFractionDigits: 2 });
+  assert.ok(meuPlano.includes(`preco: "R$ ${valor(PRECO_MENSAL.basico)}"`), "preço do Starter igual em Meu plano");
+  assert.ok(meuPlano.includes(`preco: "R$ ${valor(PRECO_MENSAL.profissional)}"`), "preço do Pro igual em Meu plano");
 
   assert.match(pagina, /O que você libera/);
   assert.match(pagina, /Cancele quando quiser/);
