@@ -325,26 +325,25 @@ function MeuPlanoInner() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { setLoading(false); return; }
 
-      const [profileRes, projetosRes, atividadesRes, inscricoesRes, captadoresRes, proponentesRes, clientesRes, desbRes] = await Promise.all([
+      // As vagas do Gratuito vêm do banco pela mesma regra do gatilho que barra a criação
+      // (fn_vagas_ocupadas): os exemplos da conta nova não ocupam vaga.
+      const [profileRes, usoRes, desbRes] = await Promise.all([
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (supabase as any).from("profiles").select("*").eq("id", user.id).maybeSingle() as Promise<{ data: Profile | null; error: unknown }>,
-        supabase.from("projetos_crm").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).neq("status_operacional", "arquivado"),
-        supabase.from("atividades").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).eq("feita", false),
-        supabase.from("editais_user").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).in("status", ["interesse", "inscrito", "em_analise"]),
-        supabase.from("captadores").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).eq("ativo", true),
-        supabase.from("proponentes").select("id", { count: "exact", head: true }).eq("organization_id", organizationId),
-        supabase.from("contas_patrocinio").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).neq("status", "encerrada"),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (supabase as any).rpc("fn_uso_plano_gratuito", { p_org: organizationId }) as Promise<{ data: Partial<Record<UsageKey, number>> | null; error: unknown }>,
         supabase.from("desbloqueios").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).gte("created_at", mesIni),
       ]);
 
       if (profileRes.data) setProfile(profileRes.data as unknown as Profile);
+      const uso = usoRes.data ?? {};
       setUsage({
-        projetos: projetosRes.count ?? 0,
-        atividades: atividadesRes.count ?? 0,
-        inscricoes: inscricoesRes.count ?? 0,
-        captadores: captadoresRes.count ?? 0,
-        proponentes: proponentesRes.count ?? 0,
-        clientes: clientesRes.count ?? 0,
+        projetos: uso.projetos ?? 0,
+        atividades: uso.atividades ?? 0,
+        inscricoes: uso.inscricoes ?? 0,
+        captadores: uso.captadores ?? 0,
+        proponentes: uso.proponentes ?? 0,
+        clientes: uso.clientes ?? 0,
         desbloqueios: desbRes.count ?? 0,
       });
 
