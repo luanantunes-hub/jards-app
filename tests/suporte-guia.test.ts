@@ -8,12 +8,12 @@ const raiz = path.resolve(__dirname, "..");
 const ler = (arquivo: string) => readFile(path.join(raiz, arquivo), "utf8");
 
 test("o guia traz os preços e planos que a página de preços publica", async () => {
-  for (const trecho of ["R$ 62,90", "R$ 92,80", "R$ 19,90", "45 dias", "100 créditos", "200 créditos", "Meu plano", "Gerenciar assinatura", "Falar com a equipe"]) {
+  for (const trecho of ["R$ 72,90", "R$ 92,80", "R$ 19,90", "45 dias", "100 créditos", "200 créditos", "Meu plano", "Gerenciar assinatura", "Falar com a equipe"]) {
     assert.ok(GUIA_DO_JARDS.includes(trecho), `faltou "${trecho}" no guia`);
   }
   // Os valores do guia têm que ser os da página pública, que é a fonte (alguém muda lá e esquece aqui).
   const precos = await ler("public/precos.html");
-  for (const valor of ["R$ 62,90", "R$ 92,80", "R$ 19,90"]) assert.ok(precos.includes(valor), `${valor} não está mais na página de preços`);
+  for (const valor of ["R$ 72,90", "R$ 92,80", "R$ 19,90"]) assert.ok(precos.includes(valor), `${valor} não está mais na página de preços`);
 });
 
 test("o guia cita só telas e botões que existem no menu e nas páginas do app", async () => {

@@ -7,6 +7,7 @@ import {
   type AssinaturaStripe,
 } from "../_shared/cobranca-modulo.ts";
 import { ehDaRedeDeJornais } from "../_shared/outros-produtos-stripe.ts";
+import { PRECOS_ANTERIORES } from "../_shared/precos-anteriores.ts";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
   apiVersion: "2024-06-20",
@@ -24,7 +25,8 @@ const PRECOS_MODULO = {
 function planoFromPrice(priceId: string): "basico" | "profissional" | null {
   if (priceId === PRICE_PROFISSIONAL) return "profissional";
   if (priceId === PRICE_BASICO) return "basico";
-  return null;
+  // Quem assinou antes de uma troca de preço segue no preço antigo.
+  return PRECOS_ANTERIORES[priceId]?.plano ?? null;
 }
 
 function planFromSubscription(subscription: Stripe.Subscription) {

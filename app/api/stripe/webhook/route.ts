@@ -1,6 +1,6 @@
-// Este endpoint recebe webhooks do Stripe diretamente.
-// A lógica principal roda na Edge Function stripe-webhook no Supabase.
-// Esta rota é um fallback local para desenvolvimento.
+// Este endpoint recebe os webhooks do Stripe do plano e da prestação de contas: é o que
+// está ligado na Stripe (jards.com.br/api/stripe/webhook). O endpoint da Edge Function
+// stripe-webhook está desligado lá, mas o código dela segue igual a este.
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import Stripe from "stripe";
@@ -12,8 +12,11 @@ import {
   type AssinaturaStripe,
 } from "@/supabase/functions/_shared/cobranca-modulo";
 import { ehDaRedeDeJornais } from "@/supabase/functions/_shared/outros-produtos-stripe";
+import { PRECOS_ANTERIORES } from "@/supabase/functions/_shared/precos-anteriores";
 
+// Os preços à venda (variáveis) e os que seguem nas assinaturas de quem assinou antes.
 const PRICE_TO_PLAN: Record<string, "basico" | "profissional"> = {
+  ...Object.fromEntries(Object.entries(PRECOS_ANTERIORES).map(([priceId, { plano }]) => [priceId, plano])),
   [process.env.STRIPE_PRICE_BASICO ?? ""]:        "basico",
   [process.env.STRIPE_PRICE_PROFISSIONAL ?? ""]:  "profissional",
 };
