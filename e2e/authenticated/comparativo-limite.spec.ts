@@ -52,13 +52,13 @@ test("comparativo: no limite do plano gratuito, mostra o popup e não adiciona a
   await expect(popup).toBeHidden();
 });
 
-test("comparativo: o botão do popup leva para a escolha do plano", async ({ page }) => {
+test("comparativo: o botão do popup leva direto ao checkout", async ({ page }) => {
   await simularLimite(page);
   await page.goto("/comparativo");
   await escolherPetrobras(page);
 
   await page.getByRole("dialog", { name: AVISO_LIMITE }).getByRole("button", { name: "Assinar um plano" }).click();
-  await expect(page).toHaveURL(/\/meu-plano\?acao=assinar/);
+  await expect(page).toHaveURL(/\/meu-plano\/assinar/);
 });
 
 test("comparativo: link com empresa barrada pelo limite abre o popup e mantém só as liberadas", async ({ page }) => {

@@ -256,9 +256,10 @@ function BotaoUpgrade({ expandido }: { expandido: boolean }) {
   const papel = useOrganizationRole();
   // Só quem administra a organização assina: o checkout cobra a organização em que a pessoa é admin.
   if (loading || assinatura?.plano !== "gratuito" || papel !== "admin") return null;
+  // Direto para o checkout do Pro; quem quiser comparar volta para os planos pelo botão do topo.
   return (
     <Link
-      href="/meu-plano"
+      href="/meu-plano/assinar"
       title={!expandido ? "Fazer upgrade" : undefined}
       aria-label="Fazer upgrade"
       className="mt-4 flex items-center overflow-hidden whitespace-nowrap rounded bg-[#7259B5] text-[0.8125rem] font-semibold text-white transition-colors hover:bg-[#5D489D] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]"

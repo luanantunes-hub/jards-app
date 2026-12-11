@@ -39,31 +39,48 @@ test("a sessão embutida nasce depois das mesmas checagens e com os dados do che
   assert.match(funcao, /NextResponse\.json\(\{ client_secret: sessao\.client_secret \}\)/);
 });
 
-test("Meu plano abre o Pro dentro do Jards e mantém os outros planos na página da Stripe", async () => {
-  const pagina = await ler("app/(dashboard)/meu-plano/page.tsx");
+test("os botões de upgrade levam direto ao checkout do Pro", async () => {
+  const [layout, config, meuPlano] = await Promise.all([
+    ler("app/(dashboard)/layout.tsx"),
+    ler("next.config.ts"),
+    ler("app/(dashboard)/meu-plano/page.tsx"),
+  ]);
 
-  assert.match(pagina, /if \(plano === "profissional"\) setCheckoutDoPro\(true\);\s*else void abrirNaStripe\(plano\);/);
-  assert.match(pagina, /JSON\.stringify\(\{ plano: "profissional", organization_id: organizationId, embutido: true \}\)/);
-  assert.match(pagina, /window\.location\.assign\(json\.url\)/);
-  assert.match(pagina, /<CheckoutEmbutidoModal[\s\S]*?titulo="Assinar o Pro"[\s\S]*?pedirSessao=\{sessaoDoPro\}/);
+  // "Fazer upgrade" da barra lateral.
+  const botao = layout.slice(layout.indexOf("function BotaoUpgrade"), layout.indexOf("// ─── Layout"));
+  assert.match(botao, /href="\/meu-plano\/assinar"/);
+  // Os avisos que mandam para /meu-plano?acao=assinar (comparativo, contatos, Claude/ChatGPT).
+  assert.match(config, /source: "\/meu-plano",\s*has: \[\{ type: "query", key: "acao", value: "assinar" \}\],\s*destination: "\/meu-plano\/assinar",\s*permanent: false,/);
+  // Em Meu plano, cada plano abre o checkout dele; o modal saiu.
+  assert.match(meuPlano, /router\.push\(plano === "basico" \? "\/meu-plano\/assinar\?plano=basico" : "\/meu-plano\/assinar"\)/);
+  assert.doesNotMatch(meuPlano, /CheckoutEmbutidoModal|embutido: true/);
+});
+
+test("a página do checkout abre o Pro, volta para os planos e só pede a sessão com a organização", async () => {
+  const pagina = await ler("app/(dashboard)/meu-plano/assinar/page.tsx");
+
+  assert.match(pagina, /href="\/meu-plano#planos"[\s\S]*?Voltar para os planos/);
+  assert.match(pagina, /const plano: PlanoPago = params\.get\("plano"\) === "basico" \? "basico" : "profissional";/);
+  assert.match(pagina, /\{ plano, organization_id: organizationId, embutido: true \}/);
+  assert.match(pagina, /\{organizationId \? \(\s*<CheckoutEmbutido/);
+  assert.match(pagina, /pedirSessao=\{\(\) => sessaoEmbutida\(plano, organizationId\)\}/);
   // A página da Stripe fica como alternativa quando o formulário não carrega.
-  assert.match(pagina, /onAbrirNaStripe=\{\(\) => \{\s*setCheckoutDoPro\(false\);\s*void abrirNaStripe\("profissional"\);/);
+  assert.match(pagina, /abrirNaStripe=\{\(\) => irParaPaginaDaStripe\(plano, organizationId\)\}/);
+  assert.match(pagina, /window\.location\.assign\(json\.url\)/);
   // Regras que barram a assinatura viram mensagem, sem oferecer a outra página.
   assert.match(pagina, /res\.status === 401 \|\| res\.status === 403 \|\| res\.status === 409\) throw new ErroDoPedido/);
 });
 
-test("o modal monta o checkout da Stripe, desmonta ao fechar e oferece a página da Stripe", async () => {
-  const modal = await ler("components/modals/CheckoutEmbutidoModal.tsx");
+test("o checkout embutido monta o formulário da Stripe, desmonta ao sair e oferece a página da Stripe", async () => {
+  const componente = await ler("components/assinatura/CheckoutEmbutido.tsx");
 
-  assert.match(modal, /loadStripe\(chave\)/);
-  assert.match(modal, /process\.env\.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY/);
-  assert.match(modal, /stripe\.createEmbeddedCheckoutPage\(\{\s*clientSecret,/);
-  assert.match(modal, /checkout\.mount\(caixa\.current\)/);
-  assert.match(modal, /checkout\?\.destroy\(\)/);
-  assert.match(modal, /sessao\.current \?\?= pedirSessao\(\)/);
-  assert.match(modal, /Abrir na página da Stripe/);
-  assert.match(modal, /role="dialog"/);
-  assert.match(modal, /aria-modal="true"/);
+  assert.match(componente, /loadStripe\(chave\)/);
+  assert.match(componente, /process\.env\.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY/);
+  assert.match(componente, /stripe\.createEmbeddedCheckoutPage\(\{\s*clientSecret,/);
+  assert.match(componente, /checkout\.mount\(caixa\.current\)/);
+  assert.match(componente, /checkout\?\.destroy\(\)/);
+  assert.match(componente, /sessao\.current \?\?= pedirSessao\(\)/);
+  assert.match(componente, /Abrir na página da Stripe/);
 });
 
 test("a CSP libera o checkout embutido da Stripe", async () => {
