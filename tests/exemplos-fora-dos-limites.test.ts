@@ -100,7 +100,7 @@ async function bancoComExemplos() {
   await db.exec(GATILHOS);
 
   const migration = await readFile(
-    path.join(root, "supabase/migrations/20261211120000_exemplos_fora_dos_limites.sql"), "utf8");
+    path.join(root, "supabase/migrations/20261211174623_exemplos_fora_dos_limites.sql"), "utf8");
   await db.exec(migration);
   await db.exec(`select set_config('teste.uid', '${ADMIN}', false)`);
   return db;
