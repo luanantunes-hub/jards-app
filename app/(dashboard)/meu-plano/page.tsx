@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useMemo, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import Image from "next/image";
 import {
@@ -11,7 +11,6 @@ import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationC
 import { useCreditos } from "@/contexts/CreditosContext";
 import type { Profile, PlanTipo } from "@/lib/supabase/types";
 import { AssinaturaDoModulo } from "@/components/prestacao/AssinaturaDoModulo";
-import { CheckoutEmbutidoModal, ErroDoPedido } from "@/components/modals/CheckoutEmbutidoModal";
 import { useAssinaturaPrestacao } from "@/hooks/useAssinaturaPrestacao";
 import { TESTE_GRATIS_DIAS } from "@/lib/modulos-contrato";
 import { PRECO_MODULO_MENSAL, PRECO_VAGA_MENSAL } from "@/supabase/functions/_shared/cobranca-modulo";
@@ -291,6 +290,7 @@ function MeuPlanoInner() {
   // O plano é o da organização aberta (de quem paga), o mesmo que o banco usa para créditos e conector.
   const { assinatura, creditos, loading: carregandoAssinatura } = useCreditos();
   const params      = useSearchParams();
+  const router      = useRouter();
   // A volta do checkout da prestação de contas (P5.6) é tratada no cartão do módulo.
   const doModulo    = params.get("modulo") === "prestacao";
   const success     = !doModulo && params.get("success") === "1";
@@ -313,7 +313,6 @@ function MeuPlanoInner() {
   const [portalLoading, setPortalLoading] = useState(false);
   const [stripeAtivo, setStripeAtivo]     = useState(true);
   const [erro, setErro]                   = useState<string | null>(null);
-  const [checkoutDoPro, setCheckoutDoPro] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
@@ -359,50 +358,13 @@ function MeuPlanoInner() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizationId]);
 
-  function mensagemDoErro(status: number, erroDaApi?: string) {
-    return (status === 409 || status === 403) && erroDaApi ? erroDaApi : status === 401 ? "Sua sessão expirou. Entre de novo para assinar." : "Não foi possível abrir o pagamento. Tente de novo.";
-  }
-
-  // O Pro (R$ 92,80) paga dentro do Jards; os outros planos seguem para a página da Stripe.
+  // O pagamento abre dentro do Jards, na página do checkout (/meu-plano/assinar);
+  // o botão do topo dela volta para estes planos.
   function handleUpgrade(plano: PlanTipo) {
     if (!stripeAtivo) return;
     setErro(null);
-    if (plano === "profissional") setCheckoutDoPro(true);
-    else void abrirNaStripe(plano);
-  }
-
-  async function abrirNaStripe(plano: PlanTipo) {
-    setErro(null);
     setUpgrading(plano);
-    try {
-      const res  = await fetch("/api/stripe/checkout", {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ plano, organization_id: organizationId }),
-      });
-      const json = await res.json().catch(() => ({})) as { url?: string; error?: string };
-      if (!res.ok || !json.url) {
-        setErro(mensagemDoErro(res.status, json.error));
-        setUpgrading(null);
-        return;
-      }
-      window.location.assign(json.url);
-    } catch {
-      setErro("Não foi possível abrir o pagamento. Tente de novo.");
-      setUpgrading(null);
-    }
-  }
-
-  async function sessaoDoPro(): Promise<string> {
-    const res = await fetch("/api/stripe/checkout", {
-      method:  "POST",
-      headers: { "Content-Type": "application/json" },
-      body:    JSON.stringify({ plano: "profissional", organization_id: organizationId, embutido: true }),
-    });
-    const json = await res.json().catch(() => ({})) as { client_secret?: string; error?: string };
-    if (res.ok && json.client_secret) return json.client_secret;
-    if (res.status === 401 || res.status === 403 || res.status === 409) throw new ErroDoPedido(mensagemDoErro(res.status, json.error));
-    throw new Error(json.error ?? "Checkout embutido indisponível");
+    router.push(plano === "basico" ? "/meu-plano/assinar?plano=basico" : "/meu-plano/assinar");
   }
 
   async function handlePortal() {
@@ -680,7 +642,7 @@ function MeuPlanoInner() {
                       ? { background: stripeAtivo ? "#fff" : "rgba(255,255,255,.25)", color: "#282525" }
                       : { background: stripeAtivo ? "#1C0E33" : "rgba(28,14,51,.35)", color: "#fff" }}
                   >
-                    {isLoading ? "Redirecionando…" : stripeAtivo ? `Assinar o ${plan.label}` : <span className="flex items-center justify-center gap-1"><Lock size={11} /> Stripe pendente</span>}
+                    {isLoading ? "Abrindo…" : stripeAtivo ? `Assinar o ${plan.label}` : <span className="flex items-center justify-center gap-1"><Lock size={11} /> Stripe pendente</span>}
                   </button>
                 ) : null}
               </div>
@@ -764,18 +726,6 @@ function MeuPlanoInner() {
           ))}
         </dl>
       </section>
-
-      {checkoutDoPro && (
-        <CheckoutEmbutidoModal
-          titulo="Assinar o Pro"
-          pedirSessao={sessaoDoPro}
-          onFechar={() => setCheckoutDoPro(false)}
-          onAbrirNaStripe={() => {
-            setCheckoutDoPro(false);
-            void abrirNaStripe("profissional");
-          }}
-        />
-      )}
     </div>
   );
 }

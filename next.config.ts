@@ -63,6 +63,14 @@ const nextConfig: NextConfig = {
     return [
       { source: "/blog", destination: "/publicacoes", permanent: true },
       { source: "/blog/:slug([^./]+)", destination: "/publicacoes/:slug", permanent: true },
+      // Os avisos de upgrade (comparativo, contatos, conexão com Claude/ChatGPT) mandam para
+      // /meu-plano?acao=assinar: quem chega assim vai direto ao checkout do Pro.
+      {
+        source: "/meu-plano",
+        has: [{ type: "query", key: "acao", value: "assinar" }],
+        destination: "/meu-plano/assinar",
+        permanent: false,
+      },
     ];
   },
 };
