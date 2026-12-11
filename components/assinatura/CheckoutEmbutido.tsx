@@ -23,21 +23,24 @@ const ALTURA_DO_FORMULARIO = 320;
 /** O pedido da sessão falhou por uma regra (já assina, não é admin…): a página da Stripe falharia igual. */
 export class ErroDoPedido extends Error {}
 
-/** O lugar do formulário enquanto ele carrega: resumo à esquerda, pagamento à direita, como o da Stripe. */
+/**
+ * O lugar do formulário enquanto ele carrega. Na coluna estreita, a Stripe mostra uma coluna só:
+ * o resumo curto em cima e o pagamento embaixo.
+ */
 export function EsqueletoDoCheckout() {
   return (
-    <div aria-hidden className="grid gap-10 p-6 sm:p-10 md:grid-cols-2">
-      <div className="space-y-4 animate-pulse motion-reduce:animate-none">
-        <div className="h-4 w-32 rounded bg-black/[.06]" />
-        <div className="h-9 w-48 rounded bg-black/[.06]" />
-        <div className="h-4 w-56 rounded bg-black/[.06]" />
+    <div aria-hidden className="space-y-6 p-6 animate-pulse motion-reduce:animate-none sm:p-8">
+      <div className="space-y-2.5">
+        <div className="h-4 w-28 rounded bg-black/[.06]" />
+        <div className="h-8 w-40 rounded bg-black/[.06]" />
       </div>
-      <div className="space-y-3 animate-pulse motion-reduce:animate-none">
-        <div className="h-10 rounded bg-black/[.06]" />
+      <div className="h-11 rounded bg-black/[.06]" />
+      <div className="space-y-3">
         <div className="h-10 rounded bg-black/[.06]" />
         <div className="h-24 rounded bg-black/[.06]" />
-        <div className="h-11 rounded bg-black/[.08]" />
+        <div className="h-10 rounded bg-black/[.06]" />
       </div>
+      <div className="h-11 rounded bg-black/[.08]" />
     </div>
   );
 }

@@ -6,6 +6,11 @@ import type Stripe from "stripe";
 import { novoStripe } from "@/lib/stripe";
 import { MARCA_DO_CHECKOUT } from "@/supabase/functions/_shared/marca-checkout";
 
+// No checkout embutido, o plano e o que ele libera ficam na coluna da página do Jards e o
+// quadro da Stripe só mostra o pagamento: fundo branco, como o cartão em volta, e o botão
+// no roxo noite dos botões do app.
+const MARCA_DO_EMBUTIDO = { ...MARCA_DO_CHECKOUT, background_color: "#FFFFFF", button_color: "#1C0E33" } as const;
+
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
@@ -156,7 +161,7 @@ async function checkoutEmbutido(user: { id: string; email?: string }, price_id: 
     } satisfies Stripe.Checkout.SessionCreateParams;
     // Se o Stripe recusar o pedido com a aparência da marca, o pagamento abre com a padrão.
     // Outros erros (rede, limite) seguem adiante: repetir só abriria outra sessão.
-    const sessao = await stripe.checkout.sessions.create({ ...parametros, branding_settings: MARCA_DO_CHECKOUT })
+    const sessao = await stripe.checkout.sessions.create({ ...parametros, branding_settings: MARCA_DO_EMBUTIDO })
       .catch((erroDaMarca: unknown) => {
         if ((erroDaMarca as { type?: string } | null)?.type !== "StripeInvalidRequestError") throw erroDaMarca;
         console.error("Checkout embutido sem a aparência da marca", erroDaMarca);
