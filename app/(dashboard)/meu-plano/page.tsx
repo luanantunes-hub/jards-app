@@ -11,6 +11,7 @@ import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationC
 import { useCreditos } from "@/contexts/CreditosContext";
 import type { Profile, PlanTipo } from "@/lib/supabase/types";
 import { AssinaturaDoModulo } from "@/components/prestacao/AssinaturaDoModulo";
+import { CheckoutEmbutidoModal, ErroDoPedido } from "@/components/modals/CheckoutEmbutidoModal";
 import { useAssinaturaPrestacao } from "@/hooks/useAssinaturaPrestacao";
 import { TESTE_GRATIS_DIAS } from "@/lib/modulos-contrato";
 import { PRECO_MODULO_MENSAL, PRECO_VAGA_MENSAL } from "@/supabase/functions/_shared/cobranca-modulo";
@@ -312,6 +313,7 @@ function MeuPlanoInner() {
   const [portalLoading, setPortalLoading] = useState(false);
   const [stripeAtivo, setStripeAtivo]     = useState(true);
   const [erro, setErro]                   = useState<string | null>(null);
+  const [checkoutDoPro, setCheckoutDoPro] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
@@ -357,8 +359,19 @@ function MeuPlanoInner() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizationId]);
 
-  async function handleUpgrade(plano: PlanTipo) {
+  function mensagemDoErro(status: number, erroDaApi?: string) {
+    return (status === 409 || status === 403) && erroDaApi ? erroDaApi : status === 401 ? "Sua sessão expirou. Entre de novo para assinar." : "Não foi possível abrir o pagamento. Tente de novo.";
+  }
+
+  // O Pro (R$ 92,80) paga dentro do Jards; os outros planos seguem para a página da Stripe.
+  function handleUpgrade(plano: PlanTipo) {
     if (!stripeAtivo) return;
+    setErro(null);
+    if (plano === "profissional") setCheckoutDoPro(true);
+    else void abrirNaStripe(plano);
+  }
+
+  async function abrirNaStripe(plano: PlanTipo) {
     setErro(null);
     setUpgrading(plano);
     try {
@@ -369,7 +382,7 @@ function MeuPlanoInner() {
       });
       const json = await res.json().catch(() => ({})) as { url?: string; error?: string };
       if (!res.ok || !json.url) {
-        setErro((res.status === 409 || res.status === 403) && json.error ? json.error : res.status === 401 ? "Sua sessão expirou. Entre de novo para assinar." : "Não foi possível abrir o pagamento. Tente de novo.");
+        setErro(mensagemDoErro(res.status, json.error));
         setUpgrading(null);
         return;
       }
@@ -378,6 +391,18 @@ function MeuPlanoInner() {
       setErro("Não foi possível abrir o pagamento. Tente de novo.");
       setUpgrading(null);
     }
+  }
+
+  async function sessaoDoPro(): Promise<string> {
+    const res = await fetch("/api/stripe/checkout", {
+      method:  "POST",
+      headers: { "Content-Type": "application/json" },
+      body:    JSON.stringify({ plano: "profissional", organization_id: organizationId, embutido: true }),
+    });
+    const json = await res.json().catch(() => ({})) as { client_secret?: string; error?: string };
+    if (res.ok && json.client_secret) return json.client_secret;
+    if (res.status === 401 || res.status === 403 || res.status === 409) throw new ErroDoPedido(mensagemDoErro(res.status, json.error));
+    throw new Error(json.error ?? "Checkout embutido indisponível");
   }
 
   async function handlePortal() {
@@ -739,6 +764,18 @@ function MeuPlanoInner() {
           ))}
         </dl>
       </section>
+
+      {checkoutDoPro && (
+        <CheckoutEmbutidoModal
+          titulo="Assinar o Pro"
+          pedirSessao={sessaoDoPro}
+          onFechar={() => setCheckoutDoPro(false)}
+          onAbrirNaStripe={() => {
+            setCheckoutDoPro(false);
+            void abrirNaStripe("profissional");
+          }}
+        />
+      )}
     </div>
   );
 }

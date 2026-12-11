@@ -1,6 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
+import { createClient } from "@supabase/supabase-js";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import type Stripe from "stripe";
+import { novoStripe } from "@/lib/stripe";
+import { MARCA_DO_CHECKOUT } from "@/supabase/functions/_shared/marca-checkout";
 
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const SUPABASE_ANON_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
@@ -41,7 +45,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Você já tem uma assinatura. Para trocar de plano, fale com o suporte do Jards." }, { status: 409 });
   }
 
-  const { plano, organization_id } = await req.json() as { plano: string; organization_id?: string };
+  const { plano, organization_id, embutido } = await req.json() as { plano: string; organization_id?: string; embutido?: boolean };
   const price_id = PRICE_IDS[plano];
   if (!price_id) return NextResponse.json({ error: "Plano inválido" }, { status: 400 });
 
@@ -92,6 +96,8 @@ export async function POST(req: NextRequest) {
   const destino = `/patrocinadores?welcome=paid&plan=${encodeURIComponent(plano)}`;
   const success_url = `${origin}/assinatura/concluida?session_id={CHECKOUT_SESSION_ID}&next=${encodeURIComponent(destino)}`;
 
+  if (embutido) return checkoutEmbutido(user, price_id, success_url);
+
   const res = await fetch(`${SUPABASE_URL}/functions/v1/stripe-checkout`, {
     method: "POST",
     headers: {
@@ -108,4 +114,58 @@ export async function POST(req: NextRequest) {
 
   const json = await res.json();
   return NextResponse.json(json, { status: res.status });
+}
+
+// O checkout embutido abre dentro do Jards e devolve o client_secret, não um endereço.
+// Por isso a sessão nasce aqui, com os mesmos dados da função stripe-checkout:
+// mesmo cliente do perfil, mesmos metadados para o webhook e a mesma volta pela
+// tela que confere a compra. A Stripe manda a página para return_url ao concluir.
+async function checkoutEmbutido(user: { id: string; email?: string }, price_id: string, return_url: string) {
+  const stripe = novoStripe();
+  if (!stripe) return NextResponse.json({ error: "Pagamentos não configurados" }, { status: 503 });
+
+  const admin = createClient(SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } });
+  const { data: perfil, error: erroPerfil } = await admin
+    .from("profiles").select("full_name, stripe_customer_id").eq("id", user.id).maybeSingle();
+  if (erroPerfil) return NextResponse.json({ error: "Não foi possível abrir o pagamento" }, { status: 500 });
+
+  try {
+    let customerId = perfil?.stripe_customer_id as string | null;
+    if (!customerId) {
+      const customer = await stripe.customers.create({
+        email: user.email,
+        name: perfil?.full_name ?? user.email,
+        metadata: { user_id: user.id },
+      });
+      customerId = customer.id;
+      const { error } = await admin.from("profiles").update({ stripe_customer_id: customerId }).eq("id", user.id);
+      if (error) throw error;
+    }
+
+    const parametros = {
+      customer: customerId,
+      mode: "subscription",
+      ui_mode: "embedded_page",
+      return_url,
+      line_items: [{ price: price_id, quantity: 1 }],
+      locale: "pt-BR",
+      // A versão nova da API criaria a assinatura em cobrança "flexible"; fica a "classic"
+      // de sempre, como na função stripe-checkout.
+      subscription_data: { metadata: { user_id: user.id }, billing_mode: { type: "classic" } },
+      metadata: { user_id: user.id },
+    } satisfies Stripe.Checkout.SessionCreateParams;
+    // Se o Stripe recusar o pedido com a aparência da marca, o pagamento abre com a padrão.
+    // Outros erros (rede, limite) seguem adiante: repetir só abriria outra sessão.
+    const sessao = await stripe.checkout.sessions.create({ ...parametros, branding_settings: MARCA_DO_CHECKOUT })
+      .catch((erroDaMarca: unknown) => {
+        if ((erroDaMarca as { type?: string } | null)?.type !== "StripeInvalidRequestError") throw erroDaMarca;
+        console.error("Checkout embutido sem a aparência da marca", erroDaMarca);
+        return stripe.checkout.sessions.create(parametros);
+      });
+    if (!sessao.client_secret) throw new Error("Checkout embutido sem client_secret");
+    return NextResponse.json({ client_secret: sessao.client_secret });
+  } catch (error) {
+    console.error("Checkout embutido", error);
+    return NextResponse.json({ error: "Não foi possível abrir o pagamento" }, { status: 502 });
+  }
 }
