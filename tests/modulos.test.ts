@@ -83,6 +83,9 @@ test("a prestação nunca aparece como não contratada no seletor", () => {
   const carregado = { carregado: true };
   // Nunca teve: convite do teste grátis, para administrador ou não.
   assert.deepEqual(situacaoNoSeletor({ ...SO_CAPTACAO, ...carregado }, "prestacao"), { tipo: "teste" });
+  // A Ticketeria também se oferece em teste (30 dias, com cartão no Stripe); a produção segue pelo suporte.
+  assert.deepEqual(situacaoNoSeletor({ ...SO_CAPTACAO, ...carregado }, "ticketeria"), { tipo: "teste" });
+  assert.equal(situacaoNoSeletor({ ...SO_CAPTACAO, ...carregado }, "producao").tipo, "bloqueado");
   // Em vigor, ou só para leitura depois do teste (modulosDaOrganizacao junta as duas listas): entra.
   assert.deepEqual(situacaoNoSeletor({ ...OS_DOIS, ...carregado }, "prestacao"), { tipo: "livre" });
   // Antes de saber os módulos da organização, nada de cadeado nem de convite.
@@ -132,7 +135,7 @@ test("cada módulo tem página inicial, e quem só usa a produção vai para ela
 });
 
 test("módulo em construção fica escondido até a organização tê-lo", () => {
-  assert.deepEqual([...MODULOS_EM_CONSTRUCAO], ["producao", "ticketeria"]);
+  assert.deepEqual([...MODULOS_EM_CONSTRUCAO], ["producao"]);
   assert.equal(moduloVisivel("producao", ["captacao"]), false);
   assert.equal(moduloVisivel("producao", ["captacao", "prestacao"]), false);
   assert.equal(moduloVisivel("producao", ["captacao", "producao"]), true);

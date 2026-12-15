@@ -132,7 +132,8 @@ export class ErroDaCompra extends Error {
 
 export type PortasDaCompra = {
   /** A conta de recebimento da loja da sessão: a chave da subconta e se está aprovada. Nulo se a sessão não existe ou a loja não tem conta. */
-  contaDaSessao(sessao: string): Promise<{ chave: string; aprovada: boolean } | null>;
+  /** `emDia`: a assinatura da Ticketeria da organização está em vigor (teste, ativa, atraso na carência ou cortesia). Sem ela, a venda pausa. */
+  contaDaSessao(sessao: string): Promise<{ chave: string; aprovada: boolean; emDia?: boolean } | null>;
   /** fn_ticketeria_reservar (ou, com `corpo.cupom`, fn_ticketeria_reservar_com_cupom: a reserva e o desconto na mesma transação). Os erros do banco saem como ErroDaCompra("reserva_recusada") com a frase para o comprador. */
   reservar(corpo: CorpoDaCompra, minutos: number): Promise<PedidoReservado>;
   /** fn_ticketeria_registrar_aceite: o pedido guarda a versão dos Termos aceita e a hora. Falhar aqui falha a compra (sem aceite gravado, não há cobrança). */
@@ -160,7 +161,7 @@ export type CompraIniciada =
 
 export async function iniciarCompra(corpo: CorpoDaCompra, portas: PortasDaCompra): Promise<CompraIniciada> {
   const conta = await portas.contaDaSessao(corpo.sessao_id);
-  if (!conta || !conta.aprovada) throw new ErroDaCompra("vendas_indisponiveis", "As vendas deste evento estão pausadas. Tente mais tarde.");
+  if (!conta || !conta.aprovada || conta.emDia === false) throw new ErroDaCompra("vendas_indisponiveis", "As vendas deste evento estão pausadas. Tente mais tarde.");
 
   // Sem a carteira do Jards a comissão não tem para onde ir: nem reserva (nada fica preso).
   if (!portas.carteiraDoJards) {

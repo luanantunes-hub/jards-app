@@ -2,6 +2,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/types";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
+import { contratoEmVigor, type ContratoModulo } from "@/lib/modulos-contrato";
 import type { PortasDosAvisos } from "@/lib/ticketeria/pagamento/avisos";
 import type { PortasDoCadastro } from "@/lib/ticketeria/pagamento/cadastro-subconta";
 import type { IngressosDoPedido, PortasDoEnvio } from "@/lib/ticketeria/pagamento/ingressos";
@@ -123,11 +124,17 @@ export function portasDaCompraDoSupabase(admin: SupabaseClient<Database>, config
       if (!s) return null;
       const { data: e } = await ticketeria.from("ticketeria_eventos").select("loja_id").eq("id", s.evento_id).maybeSingle();
       if (!e) return null;
+      const { data: loja } = await ticketeria.from("ticketeria_lojas").select("organization_id").eq("id", e.loja_id).maybeSingle();
+      if (!loja) return null;
+      // A venda só abre com a assinatura da Ticketeria em vigor (mensalidade de 15/12/2026).
+      const { data: contrato } = await admin.from("organization_modulos")
+        .select("status, cortesia_ate, past_due_since").eq("organization_id", loja.organization_id).eq("modulo", "ticketeria").maybeSingle();
+      const emDia = !!contrato && contratoEmVigor(contrato as unknown as ContratoModulo);
       const { data: conta } = await ticketeria.from("ticketeria_contas_asaas").select("situacao").eq("loja_id", e.loja_id).maybeSingle();
       if (!conta) return null;
       const { data: chave } = await ticketeria.rpc("fn_ticketeria_chave_da_conta_asaas", { p_loja: e.loja_id });
       if (!chave) return null;
-      return { chave, aprovada: conta.situacao === "aprovada" };
+      return { chave, aprovada: conta.situacao === "aprovada", emDia };
     },
     async reservar(corpo: CorpoDaCompra, minutos) {
       // Sempre por esta função: é ela que exige os lugares num setor numerado (não dá para comprar o ingresso sem escolher o lugar) e que aplica a regra dos lugares reservados de acessibilidade (art. 23-A).
