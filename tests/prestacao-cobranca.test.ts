@@ -49,6 +49,7 @@ test("assinatura do módulo vira os dados do contrato", () => {
     itemModuloId: "si_modulo",
     itemVagasId: "si_vagas",
     vagas: 3,
+    modulo: "prestacao",
     status: "active",
     periodoFim: new Date(1_793_000_000 * 1000).toISOString(),
   });

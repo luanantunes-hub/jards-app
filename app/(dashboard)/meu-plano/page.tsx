@@ -11,6 +11,7 @@ import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationC
 import { useCreditos } from "@/contexts/CreditosContext";
 import type { Profile, PlanTipo } from "@/lib/supabase/types";
 import { AssinaturaDoModulo } from "@/components/prestacao/AssinaturaDoModulo";
+import { AssinaturaDaTicketeria } from "@/components/ticketeria/AssinaturaDaTicketeria";
 import { useAssinaturaPrestacao } from "@/hooks/useAssinaturaPrestacao";
 import { TESTE_GRATIS_DIAS } from "@/lib/modulos-contrato";
 import { PRECO_MODULO_MENSAL, PRECO_VAGA_MENSAL } from "@/supabase/functions/_shared/cobranca-modulo";
@@ -292,11 +293,13 @@ function MeuPlanoInner() {
   const { assinatura, creditos, loading: carregandoAssinatura } = useCreditos();
   const params      = useSearchParams();
   const router      = useRouter();
-  // A volta do checkout da prestação de contas (P5.6) é tratada no cartão do módulo.
-  const doModulo    = params.get("modulo") === "prestacao";
+  // A volta do checkout da prestação de contas (P5.6) e da Ticketeria é tratada no cartão de cada módulo.
+  const doTicketeria = params.get("modulo") === "ticketeria";
+  const doModulo    = params.get("modulo") === "prestacao" || doTicketeria;
   const success     = !doModulo && params.get("success") === "1";
   const canceled    = !doModulo && params.get("canceled") === "1";
-  const destacarModulo = doModulo || params.get("assinar") === "prestacao";
+  const destacarTicketeria = doTicketeria || params.get("assinar") === "ticketeria";
+  const destacarModulo = (doModulo && !doTicketeria) || params.get("assinar") === "prestacao";
   const retornoModulo = !doModulo ? null : params.get("success") === "1" ? "pago" : params.get("canceled") === "1" ? "cancelado" : null;
 
   const [profile, setProfile]             = useState<Profile | null>(null);
@@ -481,6 +484,11 @@ function MeuPlanoInner() {
       {destacarModulo && (
         <div className="mb-10">
           <PrestacaoNoPlano destacar retorno={retornoModulo} />
+        </div>
+      )}
+      {destacarTicketeria && (
+        <div className="mb-10">
+          <AssinaturaDaTicketeria destacar retorno={retornoModulo} />
         </div>
       )}
 
@@ -720,6 +728,11 @@ function MeuPlanoInner() {
       {!destacarModulo && (
         <div className="mt-14">
           <PrestacaoNoPlano destacar={false} retorno={null} />
+        </div>
+      )}
+      {!destacarTicketeria && (
+        <div className="mt-6 empty:hidden">
+          <AssinaturaDaTicketeria destacar={false} retorno={null} />
         </div>
       )}
 
