@@ -12,6 +12,7 @@ import { useCreditos } from "@/contexts/CreditosContext";
 import type { Profile, PlanTipo } from "@/lib/supabase/types";
 import { AssinaturaDoModulo } from "@/components/prestacao/AssinaturaDoModulo";
 import { AssinaturaDaTicketeria } from "@/components/ticketeria/AssinaturaDaTicketeria";
+import { MudarParaPro } from "@/components/plano/MudarParaPro";
 import { useAssinaturaPrestacao } from "@/hooks/useAssinaturaPrestacao";
 import { TESTE_GRATIS_DIAS } from "@/lib/modulos-contrato";
 import { PRECO_MODULO_MENSAL, PRECO_VAGA_MENSAL } from "@/supabase/functions/_shared/cobranca-modulo";
@@ -389,7 +390,7 @@ function MeuPlanoInner() {
   }
 
   // Plano, status e datas são os da organização (de quem paga); o perfil de quem vê só diz
-  // se ele tem a própria assinatura no Stripe (trocar de plano é pelo portal).
+  // se ele tem a própria assinatura no Stripe (subir para o Pro é aqui; o resto, pelo portal ou suporte).
   const planoAtual: PlanTipo = assinatura?.plano ?? "gratuito";
   const planDef    = PLANS.find((p) => p.key === planoAtual) ?? PLANS[0];
   const gratuito   = planoAtual === "gratuito";
@@ -636,8 +637,11 @@ function MeuPlanoInner() {
                   </p>
                 ) : !podeAssinar ? null : temAssinatura ? (
                   // Já existe assinatura no Stripe: um checkout novo seria uma segunda cobrança,
-                  // e o portal não troca de plano. Voltar ao Gratuito é cancelar.
-                  plan.key === "gratuito" ? (
+                  // e o portal não troca de plano. Quem paga o Starter sobe para o Pro aqui mesmo;
+                  // descer de plano segue com o suporte, e voltar ao Gratuito é cancelar.
+                  plan.key === "profissional" && planoAtual === "basico" && ehPagador && statusOrg === "active" ? (
+                    <MudarParaPro escuro={dark} desabilitado={portalLoading || !stripeAtivo} precoPro={plan.preco} />
+                  ) : plan.key === "gratuito" ? (
                     ehPagador ? (
                       <p className="py-2.5 text-center text-[0.75rem]" style={{ color: "rgba(13,13,13,.4)" }}>
                         Para voltar a ele, cancele em Gerenciar assinatura
