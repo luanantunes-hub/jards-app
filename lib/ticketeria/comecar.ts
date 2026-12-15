@@ -52,7 +52,39 @@ export const PERFIL: Record<PerfilDoProdutor, {
  * Uma praça: um lugar com as suas datas. Evento único, temporada, festival e espaço têm uma só; a turnê tem uma por cidade. As datas são as que a
  * pessoa marcou no calendário, seguidas ou alternadas. `outra` (só na turnê): "tem outra cidade?", null enquanto não respondeu.
  */
-export type Praca = { uf: string; cidade: string; lugar: string; datas: string[]; outra: boolean | null };
+export type Praca = { uf: string; cidade: string; lugar: string; datas: string[]; outra: boolean | null; salvo?: string | null };
+
+/** Um espaço que a loja já usou (ticketeria_locais): no evento novo ele aparece para escolher, sem digitar de novo nome, estado e cidade. */
+export type EspacoSalvo = { id: string; nome: string; cidade: string; uf: string };
+
+/**
+ * Os espaços para escolher, do mais recente ao mais antigo: só os que têm cidade e estado (o assistente precisa dos dois) e um por nome e cidade
+ * (o banco reaproveita o local pelo nome e pela cidade, então dois iguais seriam o mesmo).
+ */
+export function espacosParaEscolher(linhas: readonly { id: string; nome: string | null; cidade: string | null; uf: string | null }[]): EspacoSalvo[] {
+  const vistos = new Set<string>();
+  const saida: EspacoSalvo[] = [];
+  for (const l of linhas) {
+    const nome = (l.nome ?? "").trim();
+    const cidade = (l.cidade ?? "").trim();
+    const uf = (l.uf ?? "").trim();
+    if (!nome || !cidade || !uf) continue;
+    const chave = `${nome.toLowerCase()}|${cidade.toLowerCase()}`;
+    if (vistos.has(chave)) continue;
+    vistos.add(chave);
+    saida.push({ id: l.id, nome, cidade, uf });
+  }
+  return saida;
+}
+
+/** A praça com o espaço escolhido: estado, cidade e nome dele (as datas e o "tem outra cidade?" ficam). */
+export const pracaComEspaco = (p: Praca, e: EspacoSalvo): Praca => ({ ...p, uf: e.uf, cidade: e.cidade, lugar: e.nome, salvo: e.id });
+
+/** Como o espaço aparece na lista: o nome e, embaixo, a cidade e o estado. O local sem nome próprio (que leva o nome da cidade) vira só "Sorocaba, SP". */
+export function rotuloDoEspaco(e: EspacoSalvo): { nome: string; onde: string | null } {
+  const onde = `${e.cidade}, ${e.uf}`;
+  return e.nome.toLowerCase() === e.cidade.toLowerCase() ? { nome: onde, onde: null } : { nome: e.nome, onde };
+}
 
 export const praca = (): Praca => ({ uf: "", cidade: "", lugar: "", datas: [], outra: null });
 
@@ -130,7 +162,8 @@ export function passosDoComecar(perfil: PerfilDoProdutor | null, pracas: readonl
   if (perfil === "espaco" && !novoEvento) lista.push({ id: "salas", praca: 0 });
   const cidades = pracasEfetivas(perfil, pracas.length ? pracas : [praca()]);
   cidades.forEach((_, i) => {
-    lista.push({ id: "onde", praca: i });
+    // No evento novo de quem tem espaço, escolher um espaço já cadastrado no primeiro passo dispensa perguntar onde ele fica.
+    if (!(novoEvento && perfil === "espaco" && i === 0 && pracas[0]?.salvo)) lista.push({ id: "onde", praca: i });
     if (i === 0 && perfil === "espaco") lista.push({ id: "evento", praca: 0 });
     lista.push({ id: "data", praca: i });
     if (perfil === "turne") lista.push({ id: "outra", praca: i });

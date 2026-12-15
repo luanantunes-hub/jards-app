@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  MAX_DATAS_POR_PRACA, MAX_PRACAS, MAX_SALAS, MAX_SESSOES, PERFIL, PERFIS, RESPOSTAS_VAZIAS, UFS_DO_COMECAR, argumentosDoComecar, auditorioInicial, lugaresParaVender, centavosDe, conferirPasso, divisaoDosLugares, mapaDoAuditorio, mensagemDoErroDoComecar, nomeDoLocal, nomesDasSalas, ondeDaPraca, passosDoComecar, praca, pracasEfetivas, precoDaMeia, sugestaoPorFileira, totalDeSessoes,
+  MAX_DATAS_POR_PRACA, MAX_PRACAS, MAX_SALAS, MAX_SESSOES, PERFIL, PERFIS, RESPOSTAS_VAZIAS, UFS_DO_COMECAR, argumentosDoComecar, auditorioInicial, lugaresParaVender, centavosDe, conferirPasso, divisaoDosLugares, espacosParaEscolher, mapaDoAuditorio, mensagemDoErroDoComecar, nomeDoLocal, nomesDasSalas, ondeDaPraca, passosDoComecar, praca, pracaComEspaco, pracasEfetivas, precoDaMeia, rotuloDoEspaco, sugestaoPorFileira, totalDeSessoes,
   type Passo, type PassoId, type Praca, type RespostasDoComecar,
 } from "../lib/ticketeria/comecar";
 import { alternarBloqueio, maisLugares, menosLugares, adicionarFileira, resumoDoMapa } from "../lib/ticketeria/mapa";
@@ -357,4 +357,28 @@ test("evento novo de quem já fez o onboarding: sem o passo do perfil e sem o da
   assert.deepEqual(ids(passosDoComecar("unico", um, false, false, true)), ["nome", "onde", "data", "horario", "numerada", "lugares", "gratuito", "preco", "meia", "venda"]);
   assert.deepEqual(ids(passosDoComecar("espaco", um, false, false, true)), ["nome", "onde", "evento", "data", "horario", "numerada", "lugares", "gratuito", "preco", "meia", "venda"], "o espaço não pergunta de novo quantas salas tem");
   assert.deepEqual(ids(passosDoComecar("unico", um, false, false)), ids(passosDoComecar("unico", um, false, false, false)), "sem o quinto argumento nada muda");
+});
+
+test("evento novo: os espaços já cadastrados aparecem para escolher, sem digitar de novo", () => {
+  const linhas = [
+    { id: "a", nome: "Teatro Guaíra", cidade: "Curitiba", uf: "PR" },
+    { id: "b", nome: "teatro guaíra ", cidade: "curitiba", uf: "PR" },
+    { id: "c", nome: "Sorocaba", cidade: "Sorocaba", uf: "SP" },
+    { id: "d", nome: "Sem cidade", cidade: null, uf: "SP" },
+    { id: "e", nome: "Sem estado", cidade: "Campinas", uf: null },
+  ];
+  assert.deepEqual(espacosParaEscolher(linhas).map(e => e.id), ["a", "c"], "um por nome e cidade (o banco reaproveita assim), e só os que têm cidade e estado");
+  assert.deepEqual(rotuloDoEspaco({ id: "a", nome: "Teatro Guaíra", cidade: "Curitiba", uf: "PR" }), { nome: "Teatro Guaíra", onde: "Curitiba, PR" });
+  assert.deepEqual(rotuloDoEspaco({ id: "c", nome: "Sorocaba", cidade: "Sorocaba", uf: "SP" }), { nome: "Sorocaba, SP", onde: null }, "o local sem nome próprio não repete a cidade");
+
+  const escolhida = pracaComEspaco({ ...praca(), datas: ["2026-12-20"] }, { id: "a", nome: "Teatro Guaíra", cidade: "Curitiba", uf: "PR" });
+  assert.deepEqual(escolhida, { uf: "PR", cidade: "Curitiba", lugar: "Teatro Guaíra", datas: ["2026-12-20"], outra: null, salvo: "a" }, "as datas ficam");
+  assert.equal(nomeDoLocal(escolhida), "Teatro Guaíra", "vai ao banco com o mesmo nome, e o banco reaproveita o local");
+
+  const ids = (l: ReturnType<typeof passosDoComecar>) => l.map(p => p.id);
+  assert.deepEqual(ids(passosDoComecar("espaco", [escolhida], false, false, true)).slice(0, 3), ["nome", "evento", "data"], "espaço escolhido: não pergunta onde fica");
+  assert.deepEqual(ids(passosDoComecar("espaco", [escolhida], false, false)).slice(0, 4), ["perfil", "nome", "salas", "onde"], "no onboarding nada muda");
+  assert.deepEqual(ids(passosDoComecar("unico", [escolhida], false, false, true)).slice(0, 3), ["nome", "onde", "data"], "nos outros perfis a escolha é no próprio passo do lugar");
+  assert.equal(conferirPasso({ id: "nome", praca: 0 }, { ...CHEIO, perfil: "espaco", pracas: [escolhida] }, HOJE), null);
+  assert.deepEqual(argumentosDoComecar("org", { ...CHEIO, pracas: [escolhida] }).p_pracas, [{ local: "Teatro Guaíra", cidade: "Curitiba", uf: "PR", datas: ["2026-12-20"] }], "o id escolhido não vai ao banco");
 });
