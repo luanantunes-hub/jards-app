@@ -170,7 +170,8 @@ test("sem comissão, a cobrança vai sem divisão", async () => {
 test("sem conta aprovada, nada é reservado", async () => {
   const l = lerCorpoDaCompra(bom);
   if (!l.ok) throw new Error("corpo");
-  for (const conta of [null, { chave: "x".repeat(30), aprovada: false }]) {
+  // Sem a assinatura da Ticketeria em vigor (emDia: false), a venda também pausa.
+  for (const conta of [null, { chave: "x".repeat(30), aprovada: false }, { chave: "x".repeat(30), aprovada: true, emDia: false }]) {
     const { portas, chamadas } = montar({ async contaDaSessao() { return conta; } });
     await assert.rejects(iniciarCompra(l.corpo, portas), (e: unknown) => e instanceof ErroDaCompra && e.codigo === "vendas_indisponiveis");
     assert.equal(chamadas.reservar.length, 0);

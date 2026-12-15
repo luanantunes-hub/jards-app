@@ -22,7 +22,8 @@ export const MODULOS: readonly ModuloId[] = ["captacao", "prestacao", "producao"
  * (jards.com.br/ticketeria é a página pública do produto, por isso a rota do
  * app tem outro nome), mas só o super admin e quem já o tem o veem.
  */
-export const MODULOS_EM_CONSTRUCAO: readonly ModuloId[] = ["producao", "ticketeria"];
+// A Ticketeria abriu para todos em 15/12/2026 (mensalidade com 30 dias de teste no Stripe).
+export const MODULOS_EM_CONSTRUCAO: readonly ModuloId[] = ["producao"];
 
 /** Página inicial de cada módulo, para onde vai quem entra nele. */
 export const INICIO_DO_MODULO: Record<ModuloId, string> = {
@@ -162,7 +163,8 @@ export function situacaoNoSeletor(acesso: AcessoModulos & { carregado: boolean }
   if (acesso.superAdmin) return { tipo: "livre" };
   if (!acesso.carregado) return { tipo: "carregando" };
   if (!acesso.modulosOrganizacao.includes(modulo)) {
-    return modulo === "prestacao" ? { tipo: "teste" } : { tipo: "bloqueado", motivo: "Módulo não contratado: fale com o suporte" };
+    // A prestação e a Ticketeria se oferecem em teste gratuito; a produção segue pelo suporte.
+    return modulo === "prestacao" || modulo === "ticketeria" ? { tipo: "teste" } : { tipo: "bloqueado", motivo: "Módulo não contratado: fale com o suporte" };
   }
   if (!acesso.modulosMembro.includes(modulo)) {
     return { tipo: "bloqueado", motivo: "Você não tem acesso: peça a quem administra a organização" };

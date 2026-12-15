@@ -74,6 +74,7 @@ import { DeleteConfirmProvider } from "@/contexts/DeleteConfirmContext";
 import { correspondeRota, hrefAtivoDoMenu, itemAtivoDoMenu } from "@/lib/navigation/rotas";
 import { destinoSemAcesso, moduloDaRota, moduloVisivel, modulosDaOrganizacao, modulosDisponiveis, normalizarModulos, paginaDeEntrada, podeUsarModulo, situacaoNoSeletor, type ModuloId } from "@/lib/modulos";
 import { TESTE_GRATIS_DIAS } from "@/lib/modulos-contrato";
+import { TESTE_TICKETERIA_DIAS } from "@/supabase/functions/_shared/cobranca-modulo";
 import { useModalDismiss } from "@/hooks/useModalDismiss";
 
 // ─── Definição dos módulos ──────────────────────────────────────────────────
@@ -191,7 +192,7 @@ const NAV_POR_MODULO: Record<ModuloId, { section: string; icone?: React.ElementT
       ],
     },
   ],
-  // Escondida dos clientes (MODULOS_EM_CONSTRUCAO em lib/modulos.ts): só o super admin e quem já tem o módulo a veem.
+  // Aberta a todos desde 15/12/2026: quem não tem o módulo é levado ao teste de 30 dias em Meu plano.
   // A rota é /ingressos: jards.com.br/ticketeria é a página pública do produto.
   ticketeria: [
     {
@@ -455,6 +456,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   function trocarModulo(id: ModuloId) {
     if (opcoesDeModulo.find(o => o.id === id)?.promo) {
+      // A Ticketeria começa o teste pelo Stripe, com cartão, no cartão dela em Meu plano.
+      if (id === "ticketeria") { setMobileOpen(false); router.push("/meu-plano?assinar=ticketeria"); return; }
       setConviteAberto(true);
       return;
     }
@@ -589,7 +592,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       return {
         id, label, descricao, icone, promo,
         // Só no item da prestação, dentro da lista: embaixo da captação parecia que a captação tinha teste.
-        chamada: promo ? `Teste gratuito de ${TESTE_GRATIS_DIAS} dias` : undefined,
+        chamada: promo ? `Teste gratuito de ${id === "ticketeria" ? TESTE_TICKETERIA_DIAS : TESTE_GRATIS_DIAS} dias` : undefined,
         carregando: situacao.tipo === "carregando",
         bloqueio: situacao.tipo === "bloqueado" ? situacao.motivo : null,
       };

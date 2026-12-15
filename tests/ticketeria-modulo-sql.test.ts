@@ -52,7 +52,7 @@ function funcao(comandos: string[], nome: string): string {
 
 test("a ticketeria é o último módulo, escondida dos clientes, com página e rótulos próprios", () => {
   assert.deepEqual([...MODULOS], ["captacao", "prestacao", "producao", "ticketeria"]);
-  assert.ok(MODULOS_EM_CONSTRUCAO.includes("ticketeria"), "escondida enquanto o plano não manda abrir");
+  assert.ok(!MODULOS_EM_CONSTRUCAO.includes("ticketeria"), "aberta para todos desde 15/12/2026, com a mensalidade");
   assert.equal(INICIO_DO_MODULO.ticketeria, "/ingressos", "jards.com.br/ticketeria é a página pública do produto");
   assert.equal(moduloDaRota("/ingressos"), "ticketeria");
   assert.equal(moduloDaRota("/ingressos/eventos/1"), "ticketeria");
@@ -63,13 +63,13 @@ test("a ticketeria é o último módulo, escondida dos clientes, com página e r
   assert.equal(mensagemErroAcesso("sem_vaga_ticketeria"), "Todas as vagas da ticketeria estão em uso.");
 });
 
-test("cliente sem a ticketeria não a vê; o super admin e quem já tem, sim", () => {
+test("desde 15/12/2026 todo cliente vê a ticketeria (para começar o teste); a produção segue escondida", () => {
   for (const modulos of [[], ["captacao"], ["captacao", "prestacao"], ["captacao", "producao"], ["captacao", "prestacao", "producao"]] as const) {
-    assert.equal(moduloVisivel("ticketeria", modulos), false, modulos.join("+"));
+    assert.equal(moduloVisivel("ticketeria", modulos), true, modulos.join("+"));
     assert.equal(moduloVisivel("ticketeria", modulos, true), true, `${modulos.join("+")} (super admin)`);
   }
   assert.equal(moduloVisivel("ticketeria", ["captacao", "ticketeria"]), true);
-  // O que o cliente vê hoje não muda: captação e prestação seguem visíveis, a produção segue escondida.
+  // Captação e prestação seguem visíveis, a produção segue escondida.
   assert.equal(moduloVisivel("captacao", ["captacao"]), true);
   assert.equal(moduloVisivel("prestacao", ["captacao"]), true);
   assert.equal(moduloVisivel("producao", ["captacao"]), false);

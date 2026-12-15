@@ -8,9 +8,9 @@ import { SubmenuDaTicketeria } from "@/components/ticketeria/SubmenuDaTicketeria
 export const metadata: Metadata = { title: tituloDaPagina("/ingressos") };
 
 // Bloqueio no servidor, como o da produção: só entra quem usa a ticketeria em
-// alguma organização (ou é super admin). O módulo está escondido dos clientes
-// (MODULOS_EM_CONSTRUCAO em lib/modulos.ts) e nenhuma organização o tem: na
-// prática só o super admin chega aqui. Quem não usa a ticketeria vai para a
+// alguma organização (ou é super admin): quem assinou, está no teste ou tem
+// cortesia. Desde 15/12/2026 todo cliente vê o módulo e começa o teste em Meu
+// plano. Quem não usa a ticketeria vai para a
 // página inicial do módulo que usa. A rota é /ingressos, não /ticketeria:
 // jards.com.br/ticketeria é a página pública do produto.
 export default async function Layout({ children }: { children: React.ReactNode }) {
