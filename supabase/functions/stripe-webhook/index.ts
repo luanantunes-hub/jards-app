@@ -16,10 +16,11 @@ const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
 
 const PRICE_BASICO = Deno.env.get("STRIPE_PRICE_BASICO")!;
 const PRICE_PROFISSIONAL = Deno.env.get("STRIPE_PRICE_PROFISSIONAL")!;
-// Assinatura do módulo de prestação de contas (P5.6), separada do plano.
+// Assinaturas dos módulos (prestação, P5.6; ticketeria, mensalidade de 14/12/2026), separadas do plano.
 const PRECOS_MODULO = {
   modulo: Deno.env.get("STRIPE_PRICE_MODULO_PRESTACAO") ?? "",
   vaga: Deno.env.get("STRIPE_PRICE_SEAT") ?? "",
+  ticketeria: Deno.env.get("STRIPE_PRICE_MODULO_TICKETERIA") ?? "",
 };
 
 function planoFromPrice(priceId: string): "basico" | "profissional" | null {

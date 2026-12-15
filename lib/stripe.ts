@@ -19,6 +19,7 @@ export const STRIPE_CONFIGURED = !!stripe;
 export const PRECOS_MODULO = {
   modulo: process.env.STRIPE_PRICE_MODULO_PRESTACAO ?? "",
   vaga: process.env.STRIPE_PRICE_SEAT ?? "",
+  ticketeria: process.env.STRIPE_PRICE_MODULO_TICKETERIA ?? "",
 };
 
 /**
