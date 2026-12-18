@@ -13,6 +13,19 @@ Princípios:
 - feedback direto, sem linguagem técnica desnecessária;
 - consistência entre desktop e celular.
 
+## Texto de tela
+
+O texto segue `docs/ux-writing.md`, que parte de dois livros: *Writing Is Designing* (Metts e Welfle) e *Strategic Writing for UX* (Podmajersky). O essencial:
+
+- escrever a tela como conversa: título, aviso e erro são o Jards falando; botão é a pessoa respondendo;
+- botão com 1 ou 2 palavras (até 3), verbo + objeto, na palavra que a pessoa usaria; com dinheiro, o valor vai no botão ("Pagar R$ 40");
+- nada que repita o que o título ou o contexto já dizem;
+- erro diz o que fazer, sem culpa e sem "inválido"; estado vazio no formato "Para X, faça Y"; transição no gerúndio com reticências ("Enviando…");
+- mesmo termo para o mesmo conceito em todas as telas (na Ticketeria, `docs/i18n/glossario-ticketeria.md`);
+- tom neutro em dinheiro e erro; nada de "à direita" ou "abaixo", e ícone sem palavra leva nome para o leitor de tela;
+- sem ponto final em botão, rótulo e título; só a primeira letra maiúscula ("Nova data");
+- o texto que a IA escreve para a pessoa segue as mesmas regras.
+
 ## Identidade
 
 | Token | Cor | Uso |
