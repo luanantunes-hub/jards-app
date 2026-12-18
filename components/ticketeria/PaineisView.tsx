@@ -270,7 +270,8 @@ function Topo({ exemplos, ocupado, estado, perguntar, avisar }: { exemplos: stri
   const [i, setI] = useState(0);
   const [pausado, setPausado] = useState(false);
   const [doca, setDoca] = useState(false);
-  const form = useRef<HTMLFormElement>(null);
+  // A barra de baixo só aparece quando o bloco inteiro da foto com o chat sai da tela (Luan, 18/12/2026).
+  const camadaDoChat = useRef<HTMLDivElement>(null);
   // A saudação depende da hora de quem vê: no servidor sai "Olá".
   const ola = useSyncExternalStore(semAviso, saudacao, () => "Olá");
   useEffect(() => {
@@ -279,7 +280,7 @@ function Topo({ exemplos, ocupado, estado, perguntar, avisar }: { exemplos: stri
     return () => clearInterval(t);
   }, [pausado, texto, exemplos.length]);
   useEffect(() => {
-    const alvo = form.current;
+    const alvo = camadaDoChat.current;
     if (!alvo || typeof IntersectionObserver === "undefined") return;
     const o = new IntersectionObserver(([e]) => setDoca(!e.isIntersecting), { threshold: 0 });
     o.observe(alvo);
@@ -297,9 +298,9 @@ function Topo({ exemplos, ocupado, estado, perguntar, avisar }: { exemplos: stri
     <>
       {/* Duas camadas (Luan, 18/12/2026): a 1ª, lisa, leva a saudação; a 2ª, a foto, desce para baixo dela e é o fundo do chat. */}
       <section className={`mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[clamp(36rem,82vh,54rem)] flex-col overflow-hidden rounded-[clamp(1.5rem,3vw,2.5rem)] ${CAMADA_DA_SAUDACAO} text-center`}>
-        <h1 className="m-0 px-[clamp(1rem,4vw,2.5rem)] pb-[clamp(1.5rem,3.5vw,2.5rem)] pt-[clamp(1.75rem,4vw,3rem)] text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-[#282525]">{ola}</h1>
-        <div className="flex flex-1 flex-col justify-center rounded-t-[clamp(1.5rem,3vw,2.5rem)] bg-[#3B2E5A] bg-cover bg-[center_28%] px-[clamp(.75rem,4vw,2.5rem)] pb-[clamp(2.5rem,6vw,4.5rem)] pt-[clamp(4.5rem,11vw,8rem)]" style={{ backgroundImage: FUNDO }}>
-        <form ref={form} onSubmit={e => void enviar(e, texto, () => setTexto(""))}
+        <h1 className="m-0 px-[clamp(1rem,4vw,2.5rem)] pb-[clamp(2.125rem,5.5vw,4rem)] pt-[clamp(2.375rem,6.3vw,4.5rem)] text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-[#282525]">{ola}</h1>
+        <div ref={camadaDoChat} className="flex flex-1 flex-col justify-center rounded-t-[clamp(1.5rem,3vw,2.5rem)] bg-[#3B2E5A] bg-cover bg-[center_28%] px-[clamp(.75rem,4vw,2.5rem)] pb-[clamp(2.5rem,6vw,4.5rem)] pt-[clamp(4.5rem,11vw,8rem)]" style={{ backgroundImage: FUNDO }}>
+        <form onSubmit={e => void enviar(e, texto, () => setTexto(""))}
           className="mx-auto w-full max-w-[52rem] rounded-[2.25rem] bg-white py-6 pl-8 pr-4 text-left shadow-[0_2px_6px_rgba(20,10,45,.12),0_24px_60px_-12px_rgba(20,10,45,.45)] ring-1 ring-black/5 transition-shadow duration-200 focus-within:ring-2 focus-within:ring-white/70 max-sm:pl-5">
           <div className="relative">
             <label htmlFor="pergunta" className="sr-only">O que você quer ver?</label>
