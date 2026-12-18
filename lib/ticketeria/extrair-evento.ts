@@ -18,17 +18,26 @@ export type EventoExtraido = {
   uf: string | null;
   /** Os dias (AAAA-MM-DD), em ordem, sem repetir. */
   datas: string[];
+  /** A temporada ("estreia 7/1 e vai até 13/5"): os dias saem dela, filtrados pelos dias da semana (semana null = a frase não
+   *  disse, e o acompanhamento pergunta; os 7 = todo dia, dito). null = dias soltos. */
+  periodo: { de: string; ate: string; semana: number[] | null } | null;
+  /** A primeira hora (a de `horas[0]`), para quem só precisa de uma. */
   hora: string | null;
+  /** Todas as horas de sessão do dia ("às 15h e às 16h"), em ordem. */
+  horas: string[];
+  /** Quanto dura cada sessão, em minutos ("uma hora e meia" = 90). */
+  duracao: number | null;
   lugares: number | null;
   /** Em centavos; 0 = gratuito. */
   preco: number | null;
   meia: boolean | null;
 };
 
-export const NADA_EXTRAIDO: EventoExtraido = { titulo: null, espaco: null, espacoNovo: null, cidade: null, uf: null, datas: [], hora: null, lugares: null, preco: null, meia: null };
+export const NADA_EXTRAIDO: EventoExtraido = { titulo: null, espaco: null, espacoNovo: null, cidade: null, uf: null, datas: [], periodo: null, hora: null, horas: [], duracao: null, lugares: null, preco: null, meia: null };
 
 const MESES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const MES = `(${MESES.join("|")}|${MESES.map(m => m.slice(0, 3)).join("|")})`;
+const MES_SEM_GRUPO = `(?:${MESES.join("|")}|${MESES.map(m => m.slice(0, 3)).join("|")})`;
 /** Palavras que abrem o nome de um lugar ("no Teatro…", "na Casa…"); sem elas, "em Curitiba" é a cidade. */
 const LUGAR = /^(?:teatro|casa|sala|espaco|auditorio|centro|galpao|bar|arena|parque|praca|igreja|clube|cine|cinema|estadio|ginasio|anfiteatro|concha|museu|biblioteca|sesc|circo|boate|pub|bistro|cafe|restaurante|associacao|instituto|fundacao|memorial|palacio|quadra|largo|sitio|fazenda|chacara|hotel|pavilhao|armazem|usina|fabrica|estacao|ponto|rua|avenida|lona|tenda)\b/;
 const UFS = new Set(UFS_DO_COMECAR);
@@ -50,9 +59,78 @@ function diasDaLista(lista: string): number[] {
   return (lista.match(/\d{1,2}/g) ?? []).map(Number);
 }
 
+// ─── Temporada: "estreia dia 7 de janeiro e vai até 13 de maio", "de 7/1 a 13/5", "entre 7/1 e 13/5" ──────────────
+const UMA_DATA = `\\d{1,2}(?:\\/\\d{1,2}(?:\\/\\d{2,4})?|\\s+de\\s+${MES_SEM_GRUPO}(?:\\s+de\\s+\\d{4})?)`;
+const ANTES_DA_DATA = "(?:o\\s+)?(?:dia\\s+)?";
+const FAIXA = new RegExp(
+  `\\bentre\\s+${ANTES_DA_DATA}(${UMA_DATA})\\s+e\\s+${ANTES_DA_DATA}(${UMA_DATA})`
+  + `|(${UMA_DATA})(?:\\s*,)?\\s+(?:e\\s+)?(?:(?:vai|segue|fica)(?:\\s+em\\s+cartaz)?\\s+|em\\s+cartaz\\s+)?(?:ate|a)\\s+${ANTES_DA_DATA}(${UMA_DATA})`);
+/** O maior número de dias de uma temporada lida numa frase. */
+const MAX_DIAS = 400;
+
+/** Uma data escrita ("7/1", "7/1/2027", "7 de janeiro"), no próximo dia que cabe a partir de `desde`. */
+function umaData(t: string, desde: string): string | null {
+  const n = t.match(/^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/);
+  if (n) return dataDe(Number(n[1]), Number(n[2]), n[3] ? Number(n[3].length === 2 ? `20${n[3]}` : n[3]) : null, desde);
+  const e = t.match(new RegExp(`^(\\d{1,2})\\s+de\\s+${MES}(?:\\s+de\\s+(\\d{4}))?$`));
+  if (!e) return null;
+  return dataDe(Number(e[1]), MESES.findIndex(m => m === e[2] || m.slice(0, 3) === e[2]) + 1, e[3] ? Number(e[3]) : null, desde);
+}
+
+const NOME_DO_DIA = "(?:domingos?|segundas?|tercas?|quartas?|quintas?|sextas?|sabados?)(?:-feiras?)?";
+const numeroDoDia = (nome: string): number => (nome.startsWith("dom") ? 0 : nome.startsWith("seg") ? 1 : nome.startsWith("ter") ? 2 : nome.startsWith("quar") ? 3 : nome.startsWith("qui") ? 4 : nome.startsWith("sex") ? 5 : 6);
+
+/**
+ * Os dias da semana de uma temporada: "de quinta a domingo", "às sextas e sábados", "fins de semana", "exceto segunda",
+ * "de terça a domingo"; os 7 para "todos os dias". null quando a frase não fala de dias da semana.
+ */
+export function lerDiasDaSemana(f: string): number[] | null {
+  if (/\b(?:todos os dias|todo dia|diariamente)\b/.test(f)) return [0, 1, 2, 3, 4, 5, 6];
+  if (/\bdias uteis\b/.test(f)) return [1, 2, 3, 4, 5];
+  const fim = /\bfins? de semana\b/.test(f);
+  const faixa = f.match(new RegExp(`\\b(?:de\\s+)?(${NOME_DO_DIA})\\s+(?:a|ate)\\s+(${NOME_DO_DIA})\\b`));
+  let dias: number[] = [];
+  if (faixa) {
+    const [de, ate] = [numeroDoDia(faixa[1]), numeroDoDia(faixa[2])];
+    for (let d = de; ; d = (d + 1) % 7) { dias.push(d); if (d === ate) break; }
+  }
+  const fora = f.match(new RegExp(`\\b(?:exceto|menos|fora|sem|fechado)\\s+(?:(?:a|as|o|os|na|nas|no|nos|aos?)\\s+)?((?:${NOME_DO_DIA}(?:\\s*(?:,|e)\\s*)?)+)`));
+  const semFaixa = (faixa ? f.replace(faixa[0], " ") : f).replace(fora?.[0] ?? "\u0000", " ");
+  dias.push(...[...semFaixa.matchAll(new RegExp(`\\b${NOME_DO_DIA}\\b`, "g"))].map(m => numeroDoDia(m[0])));
+  if (fim) dias.push(6, 0);
+  if (fora) {
+    const tirar = new Set([...fora[1].matchAll(new RegExp(`${NOME_DO_DIA}`, "g"))].map(m => numeroDoDia(m[0])));
+    dias = (dias.length ? dias : [0, 1, 2, 3, 4, 5, 6]).filter(d => !tirar.has(d));
+  }
+  const unicos = [...new Set(dias)].sort((a, b) => a - b);
+  return unicos.length ? unicos : null;
+}
+
+/** Os dias de uma temporada, do primeiro ao último, só nos dias da semana pedidos (null = todos). */
+export function diasDoPeriodo(periodo: { de: string; ate: string; semana: number[] | null }): string[] {
+  const dias: string[] = [];
+  for (let d = periodo.de, i = 0; d <= periodo.ate && i < MAX_DIAS; d = somarDias(d, 1), i++) {
+    if (!periodo.semana || periodo.semana.length === 7 || periodo.semana.includes(new Date(`${d}T12:00:00Z`).getUTCDay())) dias.push(d);
+  }
+  return dias;
+}
+
+/** A temporada da frase ("de 7/1 até 13/5", com os dias da semana se ditos) e a frase sem ela. */
+export function lerPeriodo(f: string, hoje: string): { periodo: { de: string; ate: string; semana: number[] | null } | null; resto: string } {
+  const m = f.match(FAIXA);
+  if (!m) return { periodo: null, resto: f };
+  const de = umaData((m[1] ?? m[3]).replace(/\s+/g, " ").trim(), hoje);
+  const ate = de ? umaData((m[2] ?? m[4]).replace(/\s+/g, " ").trim(), de) : null;
+  if (!de || !ate || ate <= de || de > somarDias(hoje, 730)) return { periodo: null, resto: f };
+  return { periodo: { de, ate: ate > somarDias(de, MAX_DIAS - 1) ? somarDias(de, MAX_DIAS - 1) : ate, semana: lerDiasDaSemana(f) }, resto: f.replace(m[0], " ") };
+}
+
 export function lerDatas(f: string, hoje: string): string[] {
   const achadas: string[] = [];
   let resto = f;
+  // A temporada vira todos os dias dela (nos dias da semana ditos).
+  const temporada = lerPeriodo(resto, hoje);
+  if (temporada.periodo) { achadas.push(...diasDoPeriodo(temporada.periodo)); resto = temporada.resto; }
   // "20, 21 e 22/12", "20/12 e 21/12", "20/12/2027".
   resto = resto.replace(/\b((?:\d{1,2}\s*(?:,|e|a|ate)\s*)*)(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/g, (_m, antes: string, dd: string, mm: string, aa?: string) => {
     const ano = aa ? Number(aa.length === 2 ? `20${aa}` : aa) : null;
@@ -72,6 +150,41 @@ export function lerDatas(f: string, hoje: string): string[] {
   // "amanhã", "sábado", "hoje".
   if (!achadas.length) { const d = lerDia(resto, hoje); if (d) achadas.push(d); }
   return [...new Set(achadas)].filter(d => d >= hoje && d <= somarDias(hoje, 730)).sort();
+}
+
+// ─── Duração: "duração de uma hora e meia", "1h30 de duração", "dura 90 minutos" ─────────────────────────────────
+const QUANTO = "(?:\\d{1,2}|uma?|duas|dois|tres|quatro|cinco)";
+const TEMPO = `(?:${QUANTO}\\s*(?:horas?|h)(?:\\s*(?:e\\s*)?(?:meia|\\d{1,2})(?:\\s*(?:min|minutos))?)?|hora\\s+e\\s+meia|meia\\s+hora|\\d{2,3}\\s*(?:min|minutos)|\\d{1,2}:\\d{2})`;
+const DURACAO = new RegExp(`\\b(?:(?:com\\s+)?(?:duracao|dura|durando)(?:\\s+(?:de|total de|aproximada de))?\\s*:?\\s*(?:cerca\\s+de\\s+)?(${TEMPO})|(${TEMPO})\\s+de\\s+duracao)\\b`);
+const NUMERO_ESCRITO: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5 };
+
+/** A duração de cada sessão, em minutos, e a frase sem ela (assim "1h30" não vira hora e "meia" não vira meia-entrada). */
+export function lerDuracao(f: string): { minutos: number | null; resto: string } {
+  const m = f.match(DURACAO);
+  if (!m) return { minutos: null, resto: f };
+  const t = (m[1] ?? m[2]).trim();
+  let minutos: number | null = null;
+  if (/^meia\s+hora$/.test(t)) minutos = 30;
+  else if (/^hora\s+e\s+meia$/.test(t)) minutos = 90;
+  else if (/^\d{1,2}:\d{2}$/.test(t)) { const [h, mi] = t.split(":").map(Number); minutos = h * 60 + mi; }
+  else if (/^\d{2,3}\s*(?:min|minutos)$/.test(t)) minutos = Number(t.match(/\d+/)![0]);
+  else {
+    const p = t.match(new RegExp(`^(${QUANTO})\\s*(?:horas?|h)(?:\\s*(?:e\\s*)?(meia|\\d{1,2}))?`));
+    if (p) minutos = (NUMERO_ESCRITO[p[1]] ?? Number(p[1])) * 60 + (p[2] === "meia" ? 30 : p[2] ? Number(p[2]) : 0);
+  }
+  return { minutos: minutos && minutos >= 5 && minutos <= 24 * 60 ? minutos : null, resto: f.replace(m[0], " ") };
+}
+
+/** Todas as horas de sessão ("às 15h e às 16h", "15h, 17h e 19h30"), em ordem, sem repetir. */
+export function lerHorasDoEvento(f: string): string[] {
+  const horas = [...f.matchAll(/\b(\d{1,2})\s*(?:h|:)\s*(\d{2})?(?!\d)/g)].map(m => {
+    let h = Number(m[1]);
+    const min = Number(m[2] ?? 0);
+    if (h >= 1 && h <= 11 && /\bda noite\b/.test(f)) h += 12;
+    return h <= 23 && min <= 59 ? `${dois(h)}:${dois(min)}` : null;
+  }).filter((h): h is string => h !== null);
+  if (!horas.length) { const uma = lerHoraDoEvento(f); return uma ? [uma] : []; }
+  return [...new Set(horas)].sort();
 }
 
 export function lerHoraDoEvento(f: string): string | null {
@@ -148,6 +261,8 @@ export function extrairEvento(texto: string, espacos: readonly EspacoConhecido[]
     /\s\d{1,2}\/\d{1,2}/,
     new RegExp(`\\s\\d{1,2}\\s+de\\s+${MES}\\b`),
     /\s\d{1,2}\s*h\b/,
+    /\s(?:estreia|estreiam|estreando|em cartaz|temporada)\b/,
+    /\s(?:entre|de|desde|a partir de)\s+(?:o\s+)?(?:dia\s+)?\d/,
   ];
   for (const p of pistas) { const m = f.match(p); if (m && (m.index ?? corte) < corte && (m.index ?? 0) > 0) corte = m.index!; }
   if (inicioDoLugar > 0 && inicioDoLugar < corte) corte = inicioDoLugar;
@@ -156,17 +271,23 @@ export function extrairEvento(texto: string, espacos: readonly EspacoConhecido[]
     .replace(/^(?:quero\s+)?(?:criar|crie|cadastrar|cadastre|novo|nova)\s+(?:o\s+|um\s+|uma\s+)?(?:evento|espetaculo|espetáculo|show|peça|peca)?\s*(?:chamad[oa]\s+)?:?\s*/i, "")
     .replace(/^["“'‘]+|["”'’.!?:]+$/g, "").trim().slice(0, 200) || null;
 
+  const { minutos: duracao, resto: semDuracao } = lerDuracao(f);
+  const { periodo } = lerPeriodo(semDuracao, hoje);
+  const horas = lerHorasDoEvento(semDuracao.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, " "));
   return {
     titulo,
     espaco: conhecido?.id ?? null,
     espacoNovo,
     cidade,
     uf,
-    datas: lerDatas(f, hoje),
-    hora: lerHoraDoEvento(f.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, " ")),
-    lugares: lerLugares(f),
-    preco: lerPreco(f),
-    meia: /\bsem meia\b/.test(f) ? false : /\bmeia(?:[- ]entrada)?\b/.test(f) ? true : null,
+    datas: lerDatas(semDuracao, hoje),
+    periodo,
+    hora: horas[0] ?? null,
+    horas,
+    duracao,
+    lugares: lerLugares(semDuracao),
+    preco: lerPreco(semDuracao),
+    meia: /\bsem meia\b/.test(semDuracao) ? false : /\bmeia(?:[- ]entrada)?\b(?!\s+hora)/.test(semDuracao) ? true : null,
   };
 }
 
@@ -198,12 +319,23 @@ export function emendarEvento(atual: EventoExtraido, frase: string, espacos: rea
   if (x.espaco) { r.espaco = x.espaco; r.espacoNovo = null; r.cidade = null; r.uf = null; }
   else if (x.espacoNovo) { r.espaco = null; r.espacoNovo = x.espacoNovo; r.cidade = x.cidade; r.uf = x.uf; }
   else { if (x.cidade) r.cidade = x.cidade; if (x.uf) r.uf = x.uf; }
-  if (x.datas.length) {
+  // Só os dias da semana ("só de quinta a domingo", "exceto segunda") refazem os dias da temporada que já está no rascunho.
+  const semana = lerDiasDaSemana(f);
+  const soDiasDaSemana = r.periodo && !/\d/.test(f) && semana;
+  if (soDiasDaSemana && r.periodo) { r.periodo = { ...r.periodo, semana }; r.datas = diasDoPeriodo(r.periodo); }
+  else if (x.datas.length) {
     if (/^(?:tir[ae]r?|remov[ae]r?|sem|menos)\b/.test(f)) r.datas = r.datas.filter(d => !x.datas.includes(d));
     else if (/^(?:e|mais)\b|\b(?:tambem|outra sessao|mais uma)\b/.test(f)) r.datas = [...new Set([...r.datas, ...x.datas])].sort();
-    else r.datas = x.datas;
+    else { r.datas = x.datas; r.periodo = x.periodo; }
   }
-  if (x.hora) r.hora = x.hora;
+  if (x.horas.length) {
+    // "tira as 16h", "e às 18h", senão troca as horas.
+    if (/^(?:tir[ae]r?|remov[ae]r?|sem|menos)\b/.test(f)) r.horas = r.horas.filter(h => !x.horas.includes(h));
+    else if (/^(?:e|mais)\b|\b(?:tambem|outra sessao|mais uma)\b/.test(f)) r.horas = [...new Set([...r.horas, ...x.horas])].sort();
+    else r.horas = x.horas;
+    r.hora = r.horas[0] ?? null;
+  }
+  if (x.duracao) r.duracao = x.duracao;
   if (x.lugares) r.lugares = x.lugares;
   if (x.preco !== null) r.preco = x.preco;
   if (x.meia !== null) r.meia = x.meia;

@@ -22,16 +22,43 @@ export type LocalDoRascunho = EspacoConhecido & { fuso: string; arquivado: boole
 const FUSO_PADRAO = "America/Sao_Paulo";
 const dinheiro = (centavos: number) => `R$ ${(centavos / 100).toLocaleString("pt-BR", { minimumFractionDigits: centavos % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 const rotuloDoDia = (dia: string) => new Date(`${dia}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" }).replace(/\./g, "").replace(" de ", " ");
+const rotuloCurto = (dia: string) => new Date(`${dia}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC", day: "numeric", month: "short" }).replace(/\./g, "").replace(" de ", " ");
+const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+const juntar = (itens: string[]) => (itens.length > 1 ? `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1]}` : itens[0] ?? "");
+
+/** "qui a dom", "sex e sáb", "todo dia". */
+function textoDaSemana(semana: number[] | null): string {
+  if (!semana || semana.length === 7) return "todo dia";
+  // Uma sequência seguida (com a volta de sábado para domingo) de 3 ou mais dias vira "de … a …".
+  for (let inicio = 0; inicio < 7 && semana.length >= 3; inicio++) {
+    const seguida = Array.from({ length: semana.length }, (_, i) => (inicio + i) % 7);
+    if (seguida.every(d => semana.includes(d))) return `${SEMANA[seguida[0]]} a ${SEMANA[seguida[seguida.length - 1]]}`;
+  }
+  return juntar([...semana].sort((a, b) => ((a + 6) % 7) - ((b + 6) % 7)).map(d => SEMANA[d]));
+}
+
+/** Os dias do rascunho numa pílula: poucos, um a um; muitos, do primeiro ao último. */
+function textoDosDias(r: EventoExtraido): string | null {
+  if (!r.datas.length) return null;
+  if (r.periodo) return `${rotuloCurto(r.periodo.de)} a ${rotuloCurto(r.periodo.ate)} · ${textoDaSemana(r.periodo.semana)} · ${r.datas.length} dias`;
+  if (r.datas.length > 4) return `${rotuloCurto(r.datas[0])} a ${rotuloCurto(r.datas[r.datas.length - 1])} · ${r.datas.length} dias`;
+  return r.datas.map(rotuloDoDia).join(", ");
+}
+
+/** "1h30", "2h", "45 min". */
+const textoDaDuracao = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, "0") : ""}`);
+/** A hora do fim: o início mais a duração (passando da meia-noite, a sessão termina no dia seguinte). */
+const horaDoFim = (hora: string, min: number) => { const [h, m] = hora.split(":").map(Number); const t = (h * 60 + m + min) % 1440; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 
 /** O que dá para criar com o rascunho, e a próxima coisa a dizer no chat. */
 export function planoDoRascunho(r: EventoExtraido, locais: readonly LocalDoRascunho[]) {
   const local = r.espaco ? locais.find(l => l.id === r.espaco) ?? null : null;
   const temOnde = Boolean(local || r.espacoNovo);
-  const sessoes = temOnde && r.hora ? r.datas.length : 0;
+  const sessoes = temOnde ? r.datas.length * r.horas.length : 0;
   const falta = !r.titulo ? "Diga o nome do evento."
     : !r.datas.length ? "Diga quando: \"dia 20/12 às 20h\"."
     : !temOnde ? "Diga onde: \"no Teatro Guaíra\"."
-    : !r.hora ? "Diga a hora: \"às 20h\"."
+    : !r.horas.length ? "Diga a hora: \"às 20h\"."
     : r.preco === null ? "Diga o preço: \"R$ 50 com meia\" ou \"gratuito\"."
     : r.espacoNovo && !r.lugares ? "Diga quantos lugares: \"300 lugares\"."
     : null;
@@ -49,7 +76,7 @@ export async function criarDoRascunho(r: EventoExtraido, locais: readonly LocalD
   if (criado.error || !criado.data) return { erro: mensagemDoErroDoEvento(criado.error ?? {}) };
   const evento = criado.data.id;
   const { local, sessoes } = planoDoRascunho(r, locais);
-  if (!sessoes || !r.hora) return { evento };
+  if (!sessoes) return { evento };
 
   let localId = local?.id ?? "";
   let fuso = local?.fuso ?? FUSO_PADRAO;
@@ -68,10 +95,10 @@ export async function criarDoRascunho(r: EventoExtraido, locais: readonly LocalD
       ]).then(([s, sa]) => [s.data ?? [], sa.data ?? []] as const)
     : [[], []] as const;
   const sala = local ? salaDaSessao(salas, localId) : "";
-  for (const dia of r.datas) {
-    const s = lerSessao({ dia, hora: r.hora, fim: "", portas: "" }, fuso);
-    if (s.ok) await ticketeria.from("ticketeria_sessoes").insert({ organization_id: organizationId, evento_id: evento, local_id: localId, ...(sala ? { sala_id: sala } : {}), ...s.valor });
-  }
+  // Todas as sessões de uma vez (uma temporada passa de cem): cada dia em cada hora, com o fim pela duração.
+  const linhas = r.datas.flatMap(dia => r.horas.map(hora => lerSessao({ dia, hora, fim: r.duracao ? horaDoFim(hora, r.duracao) : "", portas: "" }, fuso)))
+    .flatMap(s => (s.ok ? [{ organization_id: organizationId, evento_id: evento, local_id: localId, ...(sala ? { sala_id: sala } : {}), ...s.valor }] : []));
+  for (let i = 0; i < linhas.length; i += 200) await ticketeria.from("ticketeria_sessoes").insert(linhas.slice(i, i + 200));
   if (r.preco === null) return { evento };
 
   let alvo = setores.filter(s => !s.arquivado && (!sala || !s.sala_id || s.sala_id === sala)).map(s => ({ id: s.id, lugares: s.lugares }));
@@ -112,8 +139,15 @@ export function proximoPasso(r: EventoExtraido, locais: readonly LocalDoRascunho
       .slice(0, 4).map(([rotulo, frase]) => ({ rotulo, frase }));
     return { pergunta: "Quando vai ser?", opcoes };
   }
+  // A temporada sem dias da semana ditos: todo dia é só um palpite, então pergunta (Luan, 18/12/2026: o que não ficou claro se
+  // acerta no acompanhamento).
+  // A pergunta se ancora no que foi entendido (padrão "Follow up"): o período dito, e o que faltou nele.
+  if (r.periodo && !r.periodo.semana) return { pergunta: `De ${rotuloCurto(r.periodo.de)} a ${rotuloCurto(r.periodo.ate)}, sem os dias da semana: todo dia ou só alguns?`, opcoes: [
+    { rotulo: "Todo dia", frase: "todos os dias" }, { rotulo: "Qui a dom", frase: "só de quinta a domingo" },
+    { rotulo: "Sex e sáb", frase: "só sextas e sábados" }, { rotulo: "Ter a dom", frase: "só de terça a domingo" },
+  ] };
   if (!temOnde) return { pergunta: "Onde vai ser?", opcoes: locais.filter(l => !l.arquivado).slice(0, 4).map(l => ({ rotulo: l.titulo, frase: `no ${l.titulo}` })) };
-  if (!r.hora) return { pergunta: "Que horas começa?", opcoes: ["19h", "20h", "21h"].map(h => ({ rotulo: h, frase: `às ${h}` })) };
+  if (!r.horas.length) return { pergunta: "Que horas começa?", opcoes: ["19h", "20h", "21h"].map(h => ({ rotulo: h, frase: `às ${h}` })) };
   if (r.preco === null) return { pergunta: "Quanto custa o ingresso?", opcoes: [{ rotulo: "Gratuito", frase: "gratuito" }, { rotulo: "R$ 30 com meia", frase: "R$ 30 com meia" }, { rotulo: "R$ 50 com meia", frase: "R$ 50 com meia" }] };
   if (r.espacoNovo && !r.lugares) return { pergunta: "Quantos lugares cabem?", opcoes: [100, 200, 300].map(n => ({ rotulo: `${n} lugares`, frase: `${n} lugares` })) };
   return { pergunta: "Tudo certo. Pode criar?", opcoes: [] };
@@ -126,17 +160,20 @@ export function proximoPasso(r: EventoExtraido, locais: readonly LocalDoRascunho
 export function RascunhoDoEvento({ rascunho: r, locais, hoje, criando, erro, onCriar, onDescartar, aoResponder }: {
   rascunho: EventoExtraido; locais: readonly LocalDoRascunho[]; hoje: string; criando: boolean; erro: string | null; onCriar: () => void; onDescartar: () => void; aoResponder: (frase: string) => void;
 }) {
-  const { local } = planoDoRascunho(r, locais);
+  const { local, sessoes } = planoDoRascunho(r, locais);
   const passo = proximoPasso(r, locais, hoje);
   const pronto = passo.opcoes.length === 0 && Boolean(r.titulo);
   const onde = local ? local.titulo : r.espacoNovo ? `${r.espacoNovo}${r.cidade ? ` · ${r.cidade}` : ""}${r.uf ? `/${r.uf}` : ""} (novo)` : null;
   const preco = r.preco === null ? null : r.preco === 0 ? "Gratuito" : `${dinheiro(r.preco)}${r.meia ? ` · meia ${dinheiro(precoDaMeia(r.preco))}` : ""}`;
   const partes: { texto: string | null; vazio: string }[] = [
-    { texto: r.datas.length ? r.datas.map(rotuloDoDia).join(", ") : null, vazio: "sem data" },
-    { texto: r.hora, vazio: "sem hora" },
+    { texto: textoDosDias(r), vazio: "sem data" },
+    { texto: r.horas.length ? juntar(r.horas) : null, vazio: "sem hora" },
+    ...(r.duracao ? [{ texto: textoDaDuracao(r.duracao), vazio: "" }] : []),
     { texto: onde, vazio: "sem lugar" },
     { texto: preco, vazio: "sem preço" },
     ...(r.espacoNovo ? [{ texto: r.lugares ? `${r.lugares.toLocaleString("pt-BR")} lugares` : null, vazio: "sem lotação" }] : []),
+    // Quantas sessões o "Criar" vai gravar, quando passa de uma por dia ou de uns poucos dias.
+    ...(sessoes > 4 || (sessoes > 0 && r.horas.length > 1) ? [{ texto: `${sessoes.toLocaleString("pt-BR")} sessões`, vazio: "" }] : []),
   ];
   return (
     <section aria-label="Evento novo, em rascunho" className="painel-entra mb-2 rounded-2xl border border-black/[.08] bg-[#FAF9FC] px-4 pb-3 pt-3">

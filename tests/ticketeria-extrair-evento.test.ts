@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extrairEvento } from "../lib/ticketeria/extrair-evento";
+import { emendarEvento, extrairEvento } from "../lib/ticketeria/extrair-evento";
 
 const HOJE = "2026-12-18"; // sexta-feira
 const ESPACOS = [
@@ -69,4 +69,24 @@ test("rascunho pelo chat: a frase corrige, cria ou descarta", async () => {
   assert.equal(comandoDoRascunho("ok"), "criar");
   assert.equal(comandoDoRascunho("descarta"), "descartar");
   assert.equal(comandoDoRascunho("crie Hamlet"), null);
+});
+
+test("temporada numa frase: de… até…, várias horas, duração e dias da semana (Luan, 18/12/2026)", () => {
+  const hoje = "2026-12-18";
+  const e = extrairEvento("Cabaré das sombras estreia dia 7 de janeiro e vai ate 13 de maio, sessões as 15h e as 16h, duração de uma hora e meia.", [], hoje);
+  assert.equal(e.titulo, "Cabaré das sombras");
+  assert.deepEqual(e.periodo, { de: "2027-01-07", ate: "2027-05-13", semana: null });
+  assert.equal(e.datas.length, 127);
+  assert.deepEqual(e.horas, ["15:00", "16:00"]);
+  assert.equal(e.duracao, 90);
+  assert.equal(e.meia, null, "a meia de \"hora e meia\" não é meia-entrada");
+  const quintaADomingo = emendarEvento(e, "só de quinta a domingo", [], hoje).rascunho;
+  assert.deepEqual(quintaADomingo.periodo?.semana, [0, 4, 5, 6]);
+  assert.ok(quintaADomingo.datas.every(d => [0, 4, 5, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())));
+  assert.deepEqual(emendarEvento(e, "tira as 16h", [], hoje).rascunho.horas, ["15:00"]);
+  const romeu = extrairEvento("Crie Romeu de 8/1 a 28/2, de quinta a domingo às 20h, 1h30 de duração", [], hoje);
+  assert.equal(romeu.titulo, "Romeu");
+  assert.deepEqual(romeu.horas, ["20:00"]);
+  assert.equal(romeu.duracao, 90);
+  assert.deepEqual(romeu.periodo?.semana, [0, 4, 5, 6]);
 });

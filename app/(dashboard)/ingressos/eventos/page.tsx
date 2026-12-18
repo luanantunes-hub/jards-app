@@ -101,7 +101,8 @@ function Programacao() {
         const x = r?.extraido;
         if (x) setRascunho(atual => atual && {
           ...atual, titulo: atual.titulo ?? x.titulo, espaco: atual.espaco ?? (atual.espacoNovo ? null : x.espaco), espacoNovo: atual.espacoNovo ?? (atual.espaco ? null : x.espacoNovo),
-          cidade: atual.cidade ?? x.cidade, uf: atual.uf ?? x.uf, datas: atual.datas.length ? atual.datas : x.datas, hora: atual.hora ?? x.hora,
+          cidade: atual.cidade ?? x.cidade, uf: atual.uf ?? x.uf, ...(atual.datas.length ? {} : { datas: x.datas, periodo: x.periodo }),
+          ...(atual.horas.length ? {} : { horas: x.horas, hora: x.horas[0] ?? null }), duracao: atual.duracao ?? x.duracao,
           lugares: atual.lugares ?? x.lugares, preco: atual.preco ?? x.preco, meia: atual.meia ?? x.meia,
         });
       })
@@ -140,7 +141,13 @@ function Programacao() {
       if (novo.datas.length || novo.espaco || novo.espacoNovo || novo.preco !== null || novo.lugares) { setRascunho(novo); completarComIA(pergunta); return Promise.resolve({}); }
     }
     setEspacoNovo(false);
-    return pedirAProgramacao(lojaId!, { pergunta, tela, foco: tela === "espacos" ? focoDoEspaco?.id ?? null : null });
+    return pedirAProgramacao(lojaId!, { pergunta, tela, foco: tela === "espacos" ? focoDoEspaco?.id ?? null : null }).then(r => {
+      if (!r.rascunho) return r;
+      setRascunho(r.rascunho);
+      setErroDoRascunho(null);
+      completarComIA(pergunta);
+      return {};
+    });
   };
   const editarEspaco = (espaco: { id: string; nome: string }, dica: string) => {
     setFocoDoEspaco({ ...espaco, dica });

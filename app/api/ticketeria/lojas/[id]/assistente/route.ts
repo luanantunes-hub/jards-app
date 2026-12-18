@@ -16,10 +16,13 @@ import { acharPedido, type Pedido } from "@/lib/ticketeria/assistente-programaca
 import { entenderComClaude, extrairEventoComClaude } from "@/lib/ticketeria/assistente-ia";
 import { desfazerEspaco, desfazerEvento, resolverEspaco, resolverEvento } from "@/lib/ticketeria/assistente-servidor";
 import { partesNoFuso } from "@/lib/ticketeria/eventos";
+import { extrairEvento } from "@/lib/ticketeria/extrair-evento";
 
 export const dynamic = "force-dynamic";
 const FUSO = "America/Sao_Paulo";
 const MAX_PERGUNTA = 300;
+/** O nome do evento: o da IA, a não ser que ela tenha devolvido a frase inteira (com números de data e hora). */
+const nomeDoRascunho = (daIntencao: string, lido: string | null) => (lido && (/\d/.test(daIntencao) || daIntencao.length > 80) ? lido : daIntencao || lido);
 
 export async function POST(req: NextRequest, rota: { params: Promise<{ id: string }> }) {
   const a = await autorizarLoja(rota, { chave: "assistente", max: 60 });
@@ -69,6 +72,12 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
       pedido = r.pedido;
     }
     if (pedido.alvo === "tela") return resposta({ alvo: pedido.tela });
+    // O evento novo descrito com quando ou onde ("Cabaré das Sombras estreia 7/1 e vai até 13/5, às 15h e às 16h") não é criado
+    // direto: volta como rascunho, para a pessoa conferir as sessões antes de criar (Luan, 18/12/2026). Só o nome segue criando.
+    if (pedido.alvo === "eventos" && pedido.intencao.acao === "criar" && aberta === "eventos") {
+      const x = extrairEvento(pergunta, espacos.filter(e => !e.arquivado).map(e => ({ id: e.id, titulo: e.titulo, cidade: null, uf: null })), hoje);
+      if (x.datas.length || x.horas.length || x.espaco || x.espacoNovo) return resposta({ alvo: "eventos", rascunho: { ...x, titulo: nomeDoRascunho(pedido.intencao.titulo, x.titulo) } });
+    }
     const r = pedido.alvo === "eventos" ? await resolverEvento(a, pedido.intencao, eventos) : await resolverEspaco(a, pedido.intencao, espacos);
     // O aviso fica no campo, sem trocar de tela; o resto vai para a tela de quem entendeu.
     return resposta("aviso" in r ? r : { alvo: pedido.alvo, [pedido.alvo]: r });

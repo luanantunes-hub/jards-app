@@ -31,3 +31,16 @@ test("datas sem repetir o mesmo dia e lugares sem os arquivados", () => {
   const lugares = proximoPasso({ ...NADA_EXTRAIDO, titulo: "Amira", datas: [hoje] }, locais, hoje).opcoes.map(o => o.rotulo);
   assert.deepEqual(lugares, ["Teatro Guaíra"]);
 });
+
+test("temporada sem dias da semana: o acompanhamento pergunta, e cada resposta pronta resolve", () => {
+  const r = emendarEvento(NADA_EXTRAIDO, "Cabaré das sombras estreia dia 7 de janeiro e vai ate 13 de maio, sessões as 15h e as 16h", locais, hoje).rascunho;
+  const passo = proximoPasso(r, locais, hoje);
+  assert.match(passo.pergunta, /^De 7 jan a 13 mai, sem os dias da semana: todo dia ou só alguns\?$/);
+  for (const o of passo.opcoes) {
+    const depois = emendarEvento(r, o.frase, locais, hoje).rascunho;
+    assert.ok(depois.periodo?.semana?.length, o.frase);
+    assert.notEqual(proximoPasso(depois, locais, hoje).pergunta, passo.pergunta, o.frase);
+  }
+  assert.equal(emendarEvento(r, "todos os dias", locais, hoje).rascunho.datas.length, 127);
+  assert.equal(emendarEvento(r, "só sextas e sábados", locais, hoje).rascunho.datas.length, 36);
+});

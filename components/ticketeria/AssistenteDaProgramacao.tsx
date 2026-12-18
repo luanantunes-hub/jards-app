@@ -8,6 +8,7 @@ import { useDitado } from "@/lib/ticketeria/ditado";
 import type { Destino } from "@/lib/ticketeria/assistente-programacao";
 import type { PedidoDeColunas, Recorte } from "@/lib/ticketeria/assistente";
 import type { ColunaDoEspaco } from "@/lib/ticketeria/assistente-espacos";
+import type { EventoExtraido } from "@/lib/ticketeria/extrair-evento";
 
 export type Mudanca = { tipo: "criar"; evento: string; titulo: string } | { tipo: "renomear"; evento: string; antes: string; depois: string } | { tipo: "sessao"; evento: string; sessao: string; quando: string };
 export type Foco = { evento: string; porVir: number; vendidos: number; lugares: number };
@@ -24,7 +25,7 @@ export type DadosDoEspaco = { cidade: string | null; uf: string | null; endereco
 export type FocoDoEspaco = { espaco: string; arquivado: boolean; sessoesPorVir: number };
 export type RespostaDosEspacos = { arquivados?: boolean; colunas?: PedidoDeColunas<ColunaDoEspaco>; foco?: FocoDoEspaco; mudanca?: MudancaDoEspaco };
 /** A resposta do chat: a tela (`alvo`) e o que mostrar nela; ou um `aviso`, que fica no campo. */
-export type RespostaDaProgramacao = { alvo?: Destino; eventos?: RespostaDosEventos; espacos?: RespostaDosEspacos; aviso?: string; desfeito?: boolean };
+export type RespostaDaProgramacao = { alvo?: Destino; eventos?: RespostaDosEventos; espacos?: RespostaDosEspacos; aviso?: string; desfeito?: boolean; /** O evento novo descrito com quando: volta como rascunho, para conferir antes de criar. */ rascunho?: EventoExtraido };
 
 /** O que cada tela da Programação oferece ao chat: mostrar a resposta (devolve a etiqueta do campo), limpar o foco e criar. */
 export type AlcaDaTela<R> = { responder: (r: R) => string | null; limpar: () => void; novo: () => void };
