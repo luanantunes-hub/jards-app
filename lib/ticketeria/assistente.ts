@@ -126,28 +126,6 @@ export function acharIntencao(frase: string, eventos: readonly EventoDoAssistent
   return evento ? { acao: "informar", evento: evento.id } : null;
 }
 
-// ─── Frases ─────────────────────────────────────────────────────────────────
-
-const ROTULO_DA_SITUACAO: Record<SituacaoDoEvento, string> = { rascunho: "rascunho", publicado: "publicado", cancelado: "cancelado" };
-const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
-
-/** O evento numa frase: a situação, as sessões por vir, a próxima e quanto já vendeu delas. */
-export function fraseDoEvento(e: { titulo: string; situacao: SituacaoDoEvento; porVir: number; proxima: string | null; vendidos: number; lugares: number }): string {
-  const partes = [`${e.titulo}, ${ROTULO_DA_SITUACAO[e.situacao]}`];
-  if (e.porVir === 0) partes.push("sem sessão por vir");
-  else {
-    partes.push(`${plural(e.porVir, "sessão por vir", "sessões por vir")}${e.proxima ? `, a próxima ${e.proxima}` : ""}`);
-    partes.push(e.lugares > 0 ? `${e.vendidos.toLocaleString("pt-BR")} de ${e.lugares.toLocaleString("pt-BR")} lugares vendidos` : plural(e.vendidos, "ingresso vendido", "ingressos vendidos"));
-  }
-  return `${partes.join(" · ")}.`;
-}
-
-/** O resultado do filtro numa frase. */
-export function fraseDoFiltro(situacao: SituacaoDoEvento, quantos: number): string {
-  const nome = { rascunho: ["rascunho", "rascunhos"], publicado: ["evento publicado", "eventos publicados"], cancelado: ["evento cancelado", "eventos cancelados"] }[situacao];
-  return quantos === 0 ? `Nenhum ${nome[0]}.` : `${plural(quantos, nome[0], nome[1])}.`;
-}
-
 // ─── Validação ──────────────────────────────────────────────────────────────
 
 const DIA = /^\d{4}-\d{2}-\d{2}$/;

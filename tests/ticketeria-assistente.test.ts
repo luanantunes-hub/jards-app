@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { acharIntencao, fraseDoEvento, fraseDoFiltro, lerDia, lerHora, normalizar } from "../lib/ticketeria/assistente";
+import { acharIntencao, lerDia, lerHora, normalizar, validarIntencao } from "../lib/ticketeria/assistente";
 
 const EVENTOS = [
   { id: "e1", titulo: "Hamlet", situacao: "publicado" as const },
@@ -51,10 +51,9 @@ test("criar, renomear, filtrar e informar", () => {
   assert.deepEqual(acharIntencao("s", EVENTOS, HOJE), { acao: "informar", evento: "e4" });
 });
 
-test("frases curtas", () => {
-  assert.equal(fraseDoEvento({ titulo: "Hamlet", situacao: "publicado", porVir: 2, proxima: "sáb., 19 de dez. · 20:00", vendidos: 312, lugares: 400 }),
-    "Hamlet, publicado · 2 sessões por vir, a próxima sáb., 19 de dez. · 20:00 · 312 de 400 lugares vendidos.");
-  assert.equal(fraseDoEvento({ titulo: "Oficina", situacao: "rascunho", porVir: 0, proxima: null, vendidos: 0, lugares: 0 }), "Oficina, rascunho · sem sessão por vir.");
-  assert.equal(fraseDoFiltro("rascunho", 2), "2 rascunhos.");
-  assert.equal(fraseDoFiltro("publicado", 0), "Nenhum evento publicado.");
+test("validar o que vem de fora", () => {
+  assert.deepEqual(validarIntencao({ acao: "sessao", evento: "e1", dia: "2026-12-20", hora: "18:00" }, EVENTOS, HOJE), { acao: "sessao", evento: "e1", dia: "2026-12-20", hora: "18:00" });
+  assert.equal(validarIntencao({ acao: "sessao", evento: "e1", dia: "2026-12-01", hora: "18:00" }, EVENTOS, HOJE), null);
+  assert.equal(validarIntencao({ acao: "renomear", evento: "outro", titulo: "X" }, EVENTOS, HOJE), null);
+  assert.deepEqual(validarIntencao({ acao: "criar", titulo: "  “Bodas”  " }, EVENTOS, HOJE), { acao: "criar", titulo: "Bodas" });
 });
