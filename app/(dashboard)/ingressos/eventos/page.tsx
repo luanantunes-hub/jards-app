@@ -182,15 +182,17 @@ function Programacao() {
             quando ele muda de largura e, em tela larga, não grudam na borda direita. */}
         <div className="flex w-full max-w-[68rem] flex-1 flex-col gap-6">
           {/* As duas listas ficam montadas: o chat responde na tela certa mesmo antes de ela aparecer. */}
-          {/* O evento novo, em rascunho no alto da lista: o chat o preenche e corrige. */}
-          {rascunho && tela === "eventos" && (
-            <RascunhoDoEvento rascunho={rascunho} locais={locais} criando={criando} erro={erroDoRascunho} onCriar={() => void confirmar()} onDescartar={descartar} />
-          )}
           <div hidden={tela !== "eventos"}><EventosDaProgramacao ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} /></div>
           <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} aoEditar={editarEspaco} /></div>
           {/* A barra do chat: presa ao pé, com espaço próprio (a lista rola acima dela, nunca por baixo de algo flutuando). Sem linha
               divisória (teste pedido pelo dono, 18/12/2026): o fundo branco basta para separar. */}
           <div className="sticky bottom-0 z-20 -mx-4 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:-mx-8 md:px-8">
+            {/* O evento novo, em rascunho em cima do chat (como o Claude mostra o que está em andamento): o chat o preenche e corrige, e
+                as respostas prontas do próximo passo mandam a frase como se fosse escrita. */}
+            {rascunho && tela === "eventos" && (
+              <RascunhoDoEvento rascunho={rascunho} locais={locais} hoje={hojeEmBrasilia()} criando={criando} erro={erroDoRascunho}
+                onCriar={() => void confirmar()} onDescartar={descartar} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />
+            )}
             {podeEditar && lojaId && (
               <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)
                   : tela === "espacos" && focoDoEspaco ? (focoDoEspaco.dica ? [focoDoEspaco.dica, ...DICA_DO_ESPACO.filter(d => d !== focoDoEspaco.dica)] : DICA_DO_ESPACO)

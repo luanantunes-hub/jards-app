@@ -6,7 +6,7 @@ import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { precoDaMeia } from "@/lib/ticketeria/comecar";
 import { lerEvento, lerLocal, lerSessao, mensagemDoErroDoEvento } from "@/lib/ticketeria/eventos";
 import { salaDaSessao } from "@/lib/ticketeria/salas";
-import type { EspacoConhecido, EventoExtraido } from "@/lib/ticketeria/extrair-evento";
+import { emendarEvento, type EspacoConhecido, type EventoExtraido } from "@/lib/ticketeria/extrair-evento";
 import { garantirLoja } from "@/components/ticketeria/FolhasDosEventos";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 
@@ -92,11 +92,43 @@ export async function criarDoRascunho(r: EventoExtraido, locais: readonly LocalD
   return { evento };
 }
 
-/** A linha do rascunho, no estilo da lista: o nome e, abaixo, o que foi entendido; o que falta, em cinza claro. */
-export function RascunhoDoEvento({ rascunho: r, locais, criando, erro, onCriar, onDescartar }: {
-  rascunho: EventoExtraido; locais: readonly LocalDoRascunho[]; criando: boolean; erro: string | null; onCriar: () => void; onDescartar: () => void;
+/**
+ * O próximo passo do rascunho, como acompanhamento (padrão "Follow-up" do shapeof.ai, Luan, 18/12/2026): uma pergunta sobre o que
+ * falta, ancorada no que acabou de ser dito, e até 4 respostas prontas para tocar. Toda resposta é uma frase que o próprio chat
+ * entende (emendarEvento), então tocar é o mesmo que escrever; quem quiser outra resposta escreve no chat.
+ */
+export function proximoPasso(r: EventoExtraido, locais: readonly LocalDoRascunho[], hoje: string): { pergunta: string; opcoes: { rotulo: string; frase: string }[] } {
+  const temOnde = Boolean(r.espaco || r.espacoNovo);
+  if (!r.titulo) return { pergunta: "Qual o nome do evento?", opcoes: [] };
+  if (!r.datas.length) {
+    const vistas = new Set<string>();
+    const opcoes = [["Hoje", "hoje"], ["Amanhã", "amanhã"], ["Sexta", "sexta"], ["Sábado", "sábado"], ["Domingo", "domingo"]]
+      .filter(([, frase]) => {
+        const dia = emendarEvento(r, frase, locais, hoje).rascunho.datas[0];
+        if (!dia || vistas.has(dia)) return false;
+        vistas.add(dia);
+        return true;
+      })
+      .slice(0, 4).map(([rotulo, frase]) => ({ rotulo, frase }));
+    return { pergunta: "Quando vai ser?", opcoes };
+  }
+  if (!temOnde) return { pergunta: "Onde vai ser?", opcoes: locais.filter(l => !l.arquivado).slice(0, 4).map(l => ({ rotulo: l.titulo, frase: `no ${l.titulo}` })) };
+  if (!r.hora) return { pergunta: "Que horas começa?", opcoes: ["19h", "20h", "21h"].map(h => ({ rotulo: h, frase: `às ${h}` })) };
+  if (r.preco === null) return { pergunta: "Quanto custa o ingresso?", opcoes: [{ rotulo: "Gratuito", frase: "gratuito" }, { rotulo: "R$ 30 com meia", frase: "R$ 30 com meia" }, { rotulo: "R$ 50 com meia", frase: "R$ 50 com meia" }] };
+  if (r.espacoNovo && !r.lugares) return { pergunta: "Quantos lugares cabem?", opcoes: [100, 200, 300].map(n => ({ rotulo: `${n} lugares`, frase: `${n} lugares` })) };
+  return { pergunta: "Tudo certo. Pode criar?", opcoes: [] };
+}
+
+/**
+ * O rascunho em cima do chat, como o Claude mostra o que está em andamento acima do campo (Luan, 18/12/2026): o nome, o que já foi
+ * entendido em pílulas, e embaixo a pergunta do próximo passo com as respostas prontas.
+ */
+export function RascunhoDoEvento({ rascunho: r, locais, hoje, criando, erro, onCriar, onDescartar, aoResponder }: {
+  rascunho: EventoExtraido; locais: readonly LocalDoRascunho[]; hoje: string; criando: boolean; erro: string | null; onCriar: () => void; onDescartar: () => void; aoResponder: (frase: string) => void;
 }) {
-  const { local, falta } = planoDoRascunho(r, locais);
+  const { local } = planoDoRascunho(r, locais);
+  const passo = proximoPasso(r, locais, hoje);
+  const pronto = passo.opcoes.length === 0 && Boolean(r.titulo);
   const onde = local ? local.titulo : r.espacoNovo ? `${r.espacoNovo}${r.cidade ? ` · ${r.cidade}` : ""}${r.uf ? `/${r.uf}` : ""} (novo)` : null;
   const preco = r.preco === null ? null : r.preco === 0 ? "Gratuito" : `${dinheiro(r.preco)}${r.meia ? ` · meia ${dinheiro(precoDaMeia(r.preco))}` : ""}`;
   const partes: { texto: string | null; vazio: string }[] = [
@@ -107,14 +139,16 @@ export function RascunhoDoEvento({ rascunho: r, locais, criando, erro, onCriar, 
     ...(r.espacoNovo ? [{ texto: r.lugares ? `${r.lugares.toLocaleString("pt-BR")} lugares` : null, vazio: "sem lotação" }] : []),
   ];
   return (
-    <section aria-label="Evento novo, em rascunho" className="painel-entra -mx-2 rounded bg-[#7259B5]/[.045] px-2 py-2.5">
+    <section aria-label="Evento novo, em rascunho" className="painel-entra mb-2 rounded-2xl border border-black/[.08] bg-[#FAF9FC] px-4 pb-3 pt-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="truncate text-[0.9375rem] text-[#282525]">{r.titulo ?? <span className="text-black/35">Evento novo</span>}<span className="ml-2 text-[0.6875rem] text-[#5B4596]">Rascunho</span></p>
-          <p className="mt-0.5 flex flex-wrap gap-x-2.5 gap-y-0.5 text-[0.75rem] tabular-nums">
-            {partes.map((p, i) => <span key={i} className={p.texto ? "text-black/60" : "text-black/30"}>{p.texto ?? p.vazio}</span>)}
-          </p>
-          <p role="status" aria-live="polite" className={`mt-1 text-[0.75rem] ${erro ? "text-[#B23B3B]" : "text-black/40"}`}>{erro ?? falta ?? "Tudo certo. Diga \"pode criar\" ou toque em Criar."}</p>
+          <p className="flex items-center gap-2 text-[0.6875rem] text-[#5B4596]">Evento novo</p>
+          <p className="mt-0.5 truncate text-[0.9375rem] text-[#282525]">{r.titulo ?? <span className="text-black/35">Sem nome ainda</span>}</p>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5 text-[0.75rem] tabular-nums" aria-label="O que já foi entendido">
+            {partes.map((p, i) => (
+              <li key={i} className={`rounded-full px-2 py-0.5 ${p.texto ? "bg-black/[.05] text-black/65" : "border border-dashed border-black/15 text-black/35"}`}>{p.texto ?? p.vazio}</li>
+            ))}
+          </ul>
         </div>
         <div className="flex flex-none items-center gap-1">
           {criando ? <PolvoCarregando tamanho={24} rotulo="Criando o evento" /> : (
@@ -122,10 +156,19 @@ export function RascunhoDoEvento({ rascunho: r, locais, criando, erro, onCriar, 
               <button type="button" onClick={onDescartar} aria-label="Descartar o rascunho" title="Descartar"
                 className="grid size-7 place-items-center rounded text-black/35 transition hover:bg-black/[.05] hover:text-black/65 focus-visible:outline-2 focus-visible:outline-[#7259B5]"><X size={14} aria-hidden="true" /></button>
               <button type="button" onClick={onCriar} disabled={!r.titulo}
-                className="h-7 rounded bg-[#1C0E33] px-3 text-[0.75rem] text-white transition hover:bg-[#2a1748] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-40">Criar</button>
+                className={`h-7 rounded px-3 text-[0.75rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-40 ${pronto ? "bg-[#1C0E33] text-white hover:bg-[#2a1748]" : "text-black/55 hover:bg-black/[.05] hover:text-[#282525]"}`}>Criar</button>
             </>
           )}
         </div>
+      </div>
+      {/* O próximo passo: a pergunta e as respostas prontas. Separado do que já foi entendido por um respiro, como convite leve. */}
+      <div className="mt-3 flex flex-wrap items-center gap-1.5">
+        <p role="status" aria-live="polite" className={`mr-1 text-[0.8125rem] ${erro ? "text-[#B23B3B]" : "text-[#282525]"}`}>{erro ?? passo.pergunta}</p>
+        {!erro && !criando && passo.opcoes.map(o => (
+          <button key={o.frase} type="button" onClick={() => aoResponder(o.frase)}
+            className="h-7 rounded-full border border-black/12 bg-white px-3 text-[0.75rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">{o.rotulo}</button>
+        ))}
+        {!erro && !criando && !pronto && <span className="text-[0.75rem] text-black/35">ou escreva no chat</span>}
       </div>
     </section>
   );
