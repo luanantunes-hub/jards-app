@@ -22,7 +22,7 @@ import { arquivarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, irAo
 
 type Catalogo = { id: string; titulo: string }[];
 type Situacao = "aprovada" | "pendente" | "bloqueada" | "sem_conta";
-type Inicio = { catalogo: Catalogo; eventos: { id: string; titulo: string }[]; conta_situacao: Situacao; tem_vendas: boolean; pagas_hoje: number; capa?: { imagem: string; titulo: string } | null };
+type Inicio = { catalogo: Catalogo; eventos: { id: string; titulo: string }[]; conta_situacao: Situacao; tem_vendas: boolean; pagas_hoje: number; capa?: { imagem: string; titulo: string } | null; proxima?: { titulo: string; inicio: string } | null; nome?: string | null };
 type Aberto = { painel: PainelCalculado; receita: Receita; id?: string; novo?: boolean };
 type Pedido = { id?: string; receita?: Receita; pergunta?: string; aberto?: Receita; periodo?: Periodo; evento?: string | null };
 
@@ -48,6 +48,12 @@ const formatarCurto = (v: number, f: Formato) => (f === "moeda" ? formatarValorC
 // com o valor exato no `title`. O tamanho da letra acompanha a largura da célula (container query), para nada estourar.
 const formatarGrande = (v: number, f: Formato) => (f === "moeda" ? (Math.abs(v) >= 10_000_000 ? formatarValorCurto(v / 100) : formatar(v, f)) : formatarCurto(v, f));
 const variacao = (d: number) => (Math.abs(d) > 999 ? `${d > 0 ? "+" : "−"}999%` : `${d > 0 ? "+" : ""}${d}%`);
+// O subtítulo da saudação: a próxima sessão da casa; sem sessão marcada, as vendas de hoje.
+const QUANDO = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+function subtituloDoAlto(i: { proxima?: { titulo: string; inicio: string } | null; pagas_hoje: number }): string {
+  if (i.proxima) return `Próxima sessão: ${i.proxima.titulo}, ${QUANDO.format(new Date(i.proxima.inicio)).replace(/:00$/, "h").replace(/ (\d{2}):(\d{2})$/, " $1h$2")}`;
+  return i.pagas_hoje === 0 ? "Nenhuma venda hoje ainda" : `${i.pagas_hoje.toLocaleString("pt-BR")} ${i.pagas_hoje === 1 ? "venda" : "vendas"} hoje`;
+}
 const saudacao = () => { const h = new Date().getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 /** Para useSyncExternalStore com valores que só existem no navegador e não avisam quando mudam. */
 const semAviso = () => () => {};
@@ -170,7 +176,7 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
 
   return (
     <div className="pb-28">
-      <Topo capa={inicio ? inicio.capa ?? null : undefined} exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })} />
+      <Topo capa={inicio ? inicio.capa ?? null : undefined} nome={inicio?.nome ?? null} subtitulo={inicio ? subtituloDoAlto(inicio) : null} exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })} />
       {inicio && inicio.conta_situacao !== "aprovada" && (
         <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
@@ -264,7 +270,7 @@ function BotaoMicrofone({ ouvindo, comecar, parar }: { ouvindo: boolean; comecar
 }
 
 /** O alto da página: a saudação e o campo arredondado, com exemplos que se revezam. Ao rolar, o campo flutuante aparece embaixo. */
-function Topo({ capa, exemplos, ocupado, estado, perguntar, avisar }: { capa?: { imagem: string } | null; exemplos: string[]; ocupado: boolean; estado: { texto: string; erro?: boolean }; perguntar: (q: string) => Promise<boolean>; avisar: (texto: string) => void }) {
+function Topo({ capa, nome, subtitulo, exemplos, ocupado, estado, perguntar, avisar }: { capa?: { imagem: string } | null; nome: string | null; subtitulo: string | null; exemplos: string[]; ocupado: boolean; estado: { texto: string; erro?: boolean }; perguntar: (q: string) => Promise<boolean>; avisar: (texto: string) => void }) {
   const [texto, setTexto] = useState("");
   const [texto2, setTexto2] = useState("");
   // Um microfone para cada campo: o do alto e o flutuante.
@@ -301,7 +307,8 @@ function Topo({ capa, exemplos, ocupado, estado, perguntar, avisar }: { capa?: {
     <>
       {/* Uma camada só (Luan, 18/12/2026): a saudação no alto da foto e o chat mais abaixo, sobre a mesma imagem. */}
       <section ref={camadaDoChat} className="mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[clamp(34rem,78vh,52rem)] flex-col rounded-[clamp(1.5rem,3vw,2.5rem)] bg-[#3B2E5A] bg-cover bg-[center_32%] px-[clamp(1rem,4vw,2.5rem)] text-center" style={{ backgroundImage: fundoDoAlto(capa) }}>
-        <h1 className="m-0 pt-[clamp(2.75rem,7vw,5rem)] text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-white [text-shadow:0_2px_28px_rgba(20,10,45,.35)]">{ola}</h1>
+        <h1 className="m-0 pt-[clamp(2.75rem,7vw,5rem)] text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-white [text-shadow:0_2px_28px_rgba(20,10,45,.35)]">{nome ? `${ola}, ${nome}` : ola}</h1>
+        <p className={`mx-auto mb-0 mt-[clamp(.75rem,1.6vw,1.125rem)] min-h-[1.5em] max-w-[40rem] text-balance text-[clamp(1rem,1.7vw,1.25rem)] text-white/85 [text-shadow:0_1px_16px_rgba(20,10,45,.45)] transition-opacity duration-300 ${subtitulo ? "opacity-100" : "opacity-0"}`}>{subtitulo}</p>
         <div className="flex flex-1 flex-col justify-end pb-[clamp(2.5rem,7vw,5rem)] pt-[clamp(3rem,8vw,6rem)]">
         <form onSubmit={e => void enviar(e, texto, () => setTexto(""))}
           className="mx-auto w-full max-w-[52rem] rounded-[2.25rem] bg-white py-6 pl-8 pr-4 text-left shadow-[0_2px_6px_rgba(20,10,45,.12),0_24px_60px_-12px_rgba(20,10,45,.45)] ring-1 ring-black/5 transition-shadow duration-200 focus-within:ring-2 focus-within:ring-white/70 max-sm:pl-5">

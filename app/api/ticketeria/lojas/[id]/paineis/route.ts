@@ -1,6 +1,7 @@
 // /api/ticketeria/lojas/{id}/paineis: os painéis do Início da Ticketeria.
 // GET: o catálogo (cada painel pronto com o seu número de destaque), os eventos, a situação da conta de recebimento
-//   e a capa do próximo evento publicado com sessão por vir (o fundo do alto do Início; sem capa, a tela usa a foto padrão).
+//   a capa do próximo evento publicado com sessão por vir (o fundo do alto do Início; sem capa, a tela usa a foto padrão),
+//   a próxima sessão (o subtítulo da saudação) e o primeiro nome de quem vê ("Boa noite, Luan").
 // POST: um painel calculado, a partir de um painel pronto (id), de uma receita (um painel salvo) ou de uma pergunta.
 //   A pergunta tenta primeiro o atalho local (sem custo); sem atalho, vai ao Claude, que só devolve a receita.
 // Quem pede precisa EDITAR a Ticketeria da organização (as listas de compras têm nome de comprador). Só leitura.
@@ -26,14 +27,17 @@ export async function GET(_req: NextRequest, rota: { params: Promise<{ id: strin
     const [dados, { data: conta }, capa] = await Promise.all([
       dadosDosPaineis(admin, a.loja.id),
       a.admin.from("ticketeria_contas_asaas").select("situacao").eq("loja_id", a.loja.id).maybeSingle(),
-      capaDoProximoEvento(a.admin, a.loja.id).catch(() => null),
+      alto(a.admin, a.loja.id).catch(() => ({ capa: null, proxima: null })),
     ]);
+    const { data: perfil } = await admin.from("profiles").select("full_name").eq("id", a.user.id).maybeSingle();
+    const nomeCompleto = String(perfil?.full_name ?? a.user.user_metadata?.full_name ?? a.user.user_metadata?.name ?? "").trim();
+    const nome = nomeCompleto.split(/\s+/)[0] || null;
     const catalogo = CATALOGO.filter(p => !p.precisaEvento).map(p => ({ id: p.id, titulo: p.receita.titulo, destaque: destaqueDoPainel(dados, p.receita) }));
     const situacao = conta?.situacao === "aprovada" || conta?.situacao === "pendente" || conta?.situacao === "bloqueada" ? conta.situacao : "sem_conta";
     const pagasHoje = calcularPainel(dados, { titulo: "", periodo: "hoje", evento: null, blocos: [{ tipo: "numero", medida: "pedidos", comparar: false }] }).blocos[0];
     return resposta({
       catalogo, eventos: dados.eventos, conta_situacao: situacao,
-      tem_vendas: dados.pedidos.length > 0, pagas_hoje: pagasHoje.tipo === "numero" ? pagasHoje.valor : 0, capa,
+      tem_vendas: dados.pedidos.length > 0, pagas_hoje: pagasHoje.tipo === "numero" ? pagasHoje.valor : 0, capa: capa.capa, proxima: capa.proxima, nome,
     });
   } catch (erro) {
     console.error("[ticketeria] painéis:", erro instanceof Error ? erro.message : erro);
@@ -52,15 +56,20 @@ function enderecoSeguro(valor: string | null): string | null {
   }
 }
 
-/** A capa do evento publicado com a sessão mais próxima (não cancelada) que tenha imagem. */
-async function capaDoProximoEvento(t: ReturnType<typeof clienteDaTicketeria>, lojaId: string): Promise<{ imagem: string; titulo: string } | null> {
-  const { data: eventos } = await t.from("ticketeria_eventos").select("id, titulo, imagem_url").eq("loja_id", lojaId).eq("situacao", "publicado").not("imagem_url", "is", null);
-  const comCapa = (eventos ?? []).map(e => ({ ...e, imagem: enderecoSeguro(e.imagem_url) })).filter(e => e.imagem);
-  if (!comCapa.length) return null;
-  const { data: sessao } = await t.from("ticketeria_sessoes").select("evento_id").in("evento_id", comCapa.map(e => e.id)).is("cancelada_em", null)
-    .gte("inicio", new Date().toISOString()).order("inicio").limit(1).maybeSingle();
-  const evento = comCapa.find(e => e.id === sessao?.evento_id);
-  return evento?.imagem ? { imagem: evento.imagem, titulo: evento.titulo } : null;
+/** O alto do Início: a próxima sessão de um evento publicado e a capa do próximo evento que tenha imagem. */
+async function alto(t: ReturnType<typeof clienteDaTicketeria>, lojaId: string): Promise<{ capa: { imagem: string; titulo: string } | null; proxima: { titulo: string; inicio: string } | null }> {
+  const { data: eventos } = await t.from("ticketeria_eventos").select("id, titulo, imagem_url").eq("loja_id", lojaId).eq("situacao", "publicado");
+  const lista = (eventos ?? []).map(e => ({ ...e, imagem: enderecoSeguro(e.imagem_url) }));
+  if (!lista.length) return { capa: null, proxima: null };
+  const { data: sessoes } = await t.from("ticketeria_sessoes").select("evento_id, inicio").in("evento_id", lista.map(e => e.id)).is("cancelada_em", null)
+    .gte("inicio", new Date().toISOString()).order("inicio").limit(50);
+  const primeira = sessoes?.[0];
+  const doEvento = (id: string) => lista.find(e => e.id === id);
+  const comCapa = (sessoes ?? []).map(s => doEvento(s.evento_id)).find(e => e?.imagem);
+  return {
+    proxima: primeira && doEvento(primeira.evento_id) ? { titulo: doEvento(primeira.evento_id)!.titulo, inicio: primeira.inicio } : null,
+    capa: comCapa?.imagem ? { imagem: comCapa.imagem, titulo: comCapa.titulo } : null,
+  };
 }
 
 type Corpo = { id?: unknown; receita?: unknown; pergunta?: unknown; aberto?: unknown; periodo?: unknown; evento?: unknown };
