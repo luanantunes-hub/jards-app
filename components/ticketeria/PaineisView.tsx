@@ -22,7 +22,7 @@ import { arquivarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, irAo
 
 type Catalogo = { id: string; titulo: string }[];
 type Situacao = "aprovada" | "pendente" | "bloqueada" | "sem_conta";
-type Inicio = { catalogo: Catalogo; eventos: { id: string; titulo: string }[]; conta_situacao: Situacao; tem_vendas: boolean; pagas_hoje: number };
+type Inicio = { catalogo: Catalogo; eventos: { id: string; titulo: string }[]; conta_situacao: Situacao; tem_vendas: boolean; pagas_hoje: number; capa?: { imagem: string; titulo: string } | null };
 type Aberto = { painel: PainelCalculado; receita: Receita; id?: string; novo?: boolean };
 type Pedido = { id?: string; receita?: Receita; pergunta?: string; aberto?: Receita; periodo?: Periodo; evento?: string | null };
 
@@ -33,7 +33,11 @@ const ROXO = "#7259B5";
 const CURVA = "ease-[cubic-bezier(.22,1,.36,1)]";
 // Provisório (Luan, 18/12/2026): o polvo no Martinelli atrás do campo.
 // O alto do Início numa camada só (Luan, 18/12/2026): a foto inteira, com uma sombra suave no topo para a saudação branca.
-const FUNDO_DO_ALTO = "linear-gradient(180deg,rgba(20,10,45,.62) 0%,rgba(20,10,45,.18) 38%,rgba(20,10,45,.22) 62%,rgba(20,10,45,.5) 100%),url(/assets/ticketeria-polvo-inicio.webp)";
+// A foto é a capa do próximo evento da casa (vem de /paineis); sem capa, o polvo no Martinelli.
+const SOMBRA_DO_ALTO = "linear-gradient(180deg,rgba(20,10,45,.62) 0%,rgba(20,10,45,.18) 38%,rgba(20,10,45,.22) 62%,rgba(20,10,45,.5) 100%)";
+const FOTO_PADRAO = "/assets/ticketeria-polvo-inicio.webp";
+// Enquanto o Início carrega (capa ainda indefinida), só o roxo: assim o polvo não pisca antes da capa do evento.
+const fundoDoAlto = (capa: { imagem: string } | null | undefined) => (capa === undefined ? SOMBRA_DO_ALTO : `${SOMBRA_DO_ALTO},url(${JSON.stringify(capa?.imagem || FOTO_PADRAO)})`);
 // O volume discreto do roxo noite (o mesmo de .acao-principal, que dentro da Ticketeria vira branco).
 const ROXO_NOITE = "bg-[linear-gradient(180deg,#28164B_0%,#1C0E33_55%,#160A2A_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.14),inset_0_-1px_0_rgba(0,0,0,.3),0_1px_2px_rgba(13,13,13,.28),0_4px_12px_-4px_rgba(13,13,13,.45)]";
 
@@ -166,7 +170,7 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
 
   return (
     <div className="pb-28">
-      <Topo exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })} />
+      <Topo capa={inicio ? inicio.capa ?? null : undefined} exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })} />
       {inicio && inicio.conta_situacao !== "aprovada" && (
         <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
@@ -260,7 +264,7 @@ function BotaoMicrofone({ ouvindo, comecar, parar }: { ouvindo: boolean; comecar
 }
 
 /** O alto da página: a saudação e o campo arredondado, com exemplos que se revezam. Ao rolar, o campo flutuante aparece embaixo. */
-function Topo({ exemplos, ocupado, estado, perguntar, avisar }: { exemplos: string[]; ocupado: boolean; estado: { texto: string; erro?: boolean }; perguntar: (q: string) => Promise<boolean>; avisar: (texto: string) => void }) {
+function Topo({ capa, exemplos, ocupado, estado, perguntar, avisar }: { capa?: { imagem: string } | null; exemplos: string[]; ocupado: boolean; estado: { texto: string; erro?: boolean }; perguntar: (q: string) => Promise<boolean>; avisar: (texto: string) => void }) {
   const [texto, setTexto] = useState("");
   const [texto2, setTexto2] = useState("");
   // Um microfone para cada campo: o do alto e o flutuante.
@@ -296,7 +300,7 @@ function Topo({ exemplos, ocupado, estado, perguntar, avisar }: { exemplos: stri
   return (
     <>
       {/* Uma camada só (Luan, 18/12/2026): a saudação no alto da foto e o chat mais abaixo, sobre a mesma imagem. */}
-      <section ref={camadaDoChat} className="mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[clamp(34rem,78vh,52rem)] flex-col rounded-[clamp(1.5rem,3vw,2.5rem)] bg-[#3B2E5A] bg-cover bg-[center_32%] px-[clamp(1rem,4vw,2.5rem)] text-center" style={{ backgroundImage: FUNDO_DO_ALTO }}>
+      <section ref={camadaDoChat} className="mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[clamp(34rem,78vh,52rem)] flex-col rounded-[clamp(1.5rem,3vw,2.5rem)] bg-[#3B2E5A] bg-cover bg-[center_32%] px-[clamp(1rem,4vw,2.5rem)] text-center" style={{ backgroundImage: fundoDoAlto(capa) }}>
         <h1 className="m-0 pt-[clamp(2.75rem,7vw,5rem)] text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-white [text-shadow:0_2px_28px_rgba(20,10,45,.35)]">{ola}</h1>
         <div className="flex flex-1 flex-col justify-end pb-[clamp(2.5rem,7vw,5rem)] pt-[clamp(3rem,8vw,6rem)]">
         <form onSubmit={e => void enviar(e, texto, () => setTexto(""))}

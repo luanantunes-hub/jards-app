@@ -1,5 +1,6 @@
 // /api/ticketeria/lojas/{id}/paineis: os painéis do Início da Ticketeria.
-// GET: o catálogo (cada painel pronto com o seu número de destaque), os eventos e a situação da conta de recebimento.
+// GET: o catálogo (cada painel pronto com o seu número de destaque), os eventos, a situação da conta de recebimento
+//   e a capa do próximo evento publicado com sessão por vir (o fundo do alto do Início; sem capa, a tela usa a foto padrão).
 // POST: um painel calculado, a partir de um painel pronto (id), de uma receita (um painel salvo) ou de uma pergunta.
 //   A pergunta tenta primeiro o atalho local (sem custo); sem atalho, vai ao Claude, que só devolve a receita.
 // Quem pede precisa EDITAR a Ticketeria da organização (as listas de compras têm nome de comprador). Só leitura.
@@ -7,6 +8,7 @@
 import { type NextRequest } from "next/server";
 import { autorizarLoja, resposta } from "@/lib/ticketeria/pagamento/autorizar-loja";
 import { createAdminClient } from "@/lib/supabase/admin";
+import type { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { isRateLimited } from "@/lib/mcp/rateLimit";
 import { CATALOGO, PERIODOS, acharLocal, painelPronto, validarReceita, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 import { calcularPainel, destaqueDoPainel } from "@/lib/ticketeria/paineis-calculo";
@@ -21,21 +23,44 @@ export async function GET(_req: NextRequest, rota: { params: Promise<{ id: strin
   if (a.erro) return a.erro;
   try {
     const admin = createAdminClient();
-    const [dados, { data: conta }] = await Promise.all([
+    const [dados, { data: conta }, capa] = await Promise.all([
       dadosDosPaineis(admin, a.loja.id),
       a.admin.from("ticketeria_contas_asaas").select("situacao").eq("loja_id", a.loja.id).maybeSingle(),
+      capaDoProximoEvento(a.admin, a.loja.id).catch(() => null),
     ]);
     const catalogo = CATALOGO.filter(p => !p.precisaEvento).map(p => ({ id: p.id, titulo: p.receita.titulo, destaque: destaqueDoPainel(dados, p.receita) }));
     const situacao = conta?.situacao === "aprovada" || conta?.situacao === "pendente" || conta?.situacao === "bloqueada" ? conta.situacao : "sem_conta";
     const pagasHoje = calcularPainel(dados, { titulo: "", periodo: "hoje", evento: null, blocos: [{ tipo: "numero", medida: "pedidos", comparar: false }] }).blocos[0];
     return resposta({
       catalogo, eventos: dados.eventos, conta_situacao: situacao,
-      tem_vendas: dados.pedidos.length > 0, pagas_hoje: pagasHoje.tipo === "numero" ? pagasHoje.valor : 0,
+      tem_vendas: dados.pedidos.length > 0, pagas_hoje: pagasHoje.tipo === "numero" ? pagasHoje.valor : 0, capa,
     });
   } catch (erro) {
     console.error("[ticketeria] painéis:", erro instanceof Error ? erro.message : erro);
     return resposta({ error: "falha_ao_ler" }, 500);
   }
+}
+
+/** Só endereço https entra no fundo (vai para dentro de um url() de CSS). */
+function enderecoSeguro(valor: string | null): string | null {
+  if (!valor) return null;
+  try {
+    const u = new URL(valor);
+    return u.protocol === "https:" ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+/** A capa do evento publicado com a sessão mais próxima (não cancelada) que tenha imagem. */
+async function capaDoProximoEvento(t: ReturnType<typeof clienteDaTicketeria>, lojaId: string): Promise<{ imagem: string; titulo: string } | null> {
+  const { data: eventos } = await t.from("ticketeria_eventos").select("id, titulo, imagem_url").eq("loja_id", lojaId).eq("situacao", "publicado").not("imagem_url", "is", null);
+  const comCapa = (eventos ?? []).map(e => ({ ...e, imagem: enderecoSeguro(e.imagem_url) })).filter(e => e.imagem);
+  if (!comCapa.length) return null;
+  const { data: sessao } = await t.from("ticketeria_sessoes").select("evento_id").in("evento_id", comCapa.map(e => e.id)).is("cancelada_em", null)
+    .gte("inicio", new Date().toISOString()).order("inicio").limit(1).maybeSingle();
+  const evento = comCapa.find(e => e.id === sessao?.evento_id);
+  return evento?.imagem ? { imagem: evento.imagem, titulo: evento.titulo } : null;
 }
 
 type Corpo = { id?: unknown; receita?: unknown; pergunta?: unknown; aberto?: unknown; periodo?: unknown; evento?: unknown };
