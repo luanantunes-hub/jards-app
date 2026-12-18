@@ -1,28 +1,28 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, Loader2, Pause, Play, X } from "lucide-react";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
-import { formatarValorCompleto, formatarValorCurto } from "@/lib/valor";
+import { formatarValorCurto } from "@/lib/valor";
 import { normalizar, PERIODOS, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 import type { BlocoCalculado, Formato, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
+import { idDoSeu, useVisualizacoes, type Lembrado } from "@/lib/ticketeria/visualizacoes";
 
 // O Início da Ticketeria: um campo arredondado no alto ("o que você quer ver?") e, embaixo, o painel aberto e o catálogo.
-// A pergunta nunca vira texto: abre um painel pronto ou um painel novo, que fica em "Painéis". Ao rolar a página,
+// A pergunta nunca vira texto: abre uma visualização pronta ou uma nova, que entra na lista do menu lateral
+// (components/ticketeria/VisualizacoesDoMenu.tsx, que abre o Início em /ingressos?v=…). Ao rolar a página,
 // o mesmo campo aparece flutuando embaixo. Sem textos explicativos: só rótulos, números e exemplos no próprio campo.
-// Os números vêm de /api/ticketeria/lojas/{id}/paineis; os painéis salvos e as perguntas já feitas ficam neste navegador.
+// Os números vêm de /api/ticketeria/lojas/{id}/paineis; as visualizações criadas e as perguntas já feitas ficam neste navegador (lib/ticketeria/visualizacoes.ts).
 // Segue o DESIGN.md e docs/design-visual.md: texto grafite, cor só no gráfico, dado antes do rótulo, separação por fundo e espaço.
 
-type Destaque = { valor: number; formato: Formato; rotulo: string };
-type Catalogo = { id: string; titulo: string; destaque: Destaque | null }[];
+type Catalogo = { id: string; titulo: string }[];
 type Situacao = "aprovada" | "pendente" | "bloqueada" | "sem_conta";
 type Inicio = { catalogo: Catalogo; eventos: { id: string; titulo: string }[]; conta_situacao: Situacao; tem_vendas: boolean; pagas_hoje: number };
 type Aberto = { painel: PainelCalculado; receita: Receita; id?: string; novo?: boolean };
-type Lembrado = { id?: string; receita?: Receita; periodo?: Periodo; evento?: string | null };
-type Guardado = { seus: { chave: string; receita: Receita }[]; lembra: Record<string, Lembrado> };
 type Pedido = { id?: string; receita?: Receita; pergunta?: string; aberto?: Receita; periodo?: Periodo; evento?: string | null };
 
 const TINTA = "text-[#282525]";
@@ -43,28 +43,18 @@ const MENSAGENS: Record<string, string> = {
   falha: "Não deu certo. Tente de novo.", fora: "Não achei um painel para isso.",
 };
 
-function useGuardado(lojaId: string) {
-  const chave = `ticketeria-paineis:${lojaId}`;
-  const [g, setG] = useState<Guardado>({ seus: [], lembra: {} });
-  useEffect(() => {
-    try { const v = JSON.parse(localStorage.getItem(chave) ?? "null") as Guardado | null; if (v?.seus && v.lembra) setG(v); } catch { /* sem armazenamento: começa vazio */ }
-  }, [chave]);
-  const mudar = useCallback((f: (g: Guardado) => Guardado) => setG(atual => {
-    const novo = f(atual);
-    try { localStorage.setItem(chave, JSON.stringify(novo)); } catch { /* sem armazenamento: fica só nesta visita */ }
-    return novo;
-  }), [chave]);
-  return [g, mudar] as const;
-}
-
-export function PaineisView({ lojaId }: { lojaId: string }) {
+export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }) {
   const [inicio, setInicio] = useState<Inicio | null>(null);
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const [estado, setEstado] = useState<{ texto: string; erro?: boolean }>({ texto: "" });
   const [ocupado, setOcupado] = useState(false);
   const [perguntando, setPerguntando] = useState(false);
-  const [guardado, mudarGuardado] = useGuardado(lojaId);
+  const [guardado, mudarGuardado] = useVisualizacoes(orgId);
   const titulo = useRef<HTMLHeadingElement>(null);
+  const router = useRouter();
+  const v = useSearchParams().get("v");
+  // A visualização aberta, para o endereço (?v=…) que esta tela mesma escreve não abrir o painel de novo.
+  const aberta = useRef<string | null>(null);
   const url = `/api/ticketeria/lojas/${lojaId}/paineis`;
 
   // O aviso some sozinho depois de alguns segundos ("Montando…" fica até a resposta chegar).
@@ -89,6 +79,12 @@ export function PaineisView({ lojaId }: { lojaId: string }) {
     } catch { return { erro: "falha" }; } finally { setOcupado(false); }
   }, [url]);
 
+  /** Marca no endereço a visualização aberta (o menu lateral acende a dela) sem abrir de novo. */
+  const marcar = useCallback((id: string | null) => {
+    aberta.current = id;
+    router.replace(id ? `/ingressos?v=${encodeURIComponent(id)}` : "/ingressos", { scroll: false });
+  }, [router]);
+
   useEffect(() => {
     let ativo = true;
     void (async () => {
@@ -97,10 +93,24 @@ export function PaineisView({ lojaId }: { lojaId: string }) {
       if (!ativo) return;
       if (!j) { setEstado({ texto: "Não foi possível carregar. Recarregue a página.", erro: true }); return; }
       setInicio(j);
-      await pedir({ id: j.pagas_hoje >= 5 ? "hoje" : "vendas" }, false);
     })();
     return () => { ativo = false; };
-  }, [url, pedir]);
+  }, [url]);
+
+  // Abre a visualização do endereço (clique no menu lateral); sem nenhuma, a de hoje quando o dia já vende, senão a de vendas.
+  // Só reage quando o endereço muda (ou quando a lista guardada chega e a visualização pedida ainda não tinha sido achada).
+  const tratado = useRef<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!inicio || v === tratado.current) return;
+    tratado.current = v;
+    if (v && v === aberta.current) return;
+    if (!v) { const id = inicio.pagas_hoje >= 5 ? "hoje" : "vendas"; marcar(id); void pedir({ id }, false); return; }
+    if (!v.startsWith("seu:")) { aberta.current = v; void pedir({ id: v }); return; }
+    const seu = guardado.seus.find(s => idDoSeu(s.chave) === v);
+    if (!seu) { tratado.current = undefined; return; }
+    aberta.current = v;
+    void pedir({ receita: seu.receita });
+  }, [inicio, v, guardado.seus, marcar, pedir]);
 
   const perguntar = useCallback(async (texto: string) => {
     const q = texto.trim();
@@ -112,16 +122,24 @@ export function PaineisView({ lojaId }: { lojaId: string }) {
     const resultado = await (lembrado ? pedir({ id: lembrado.id, receita: lembrado.receita, periodo: lembrado.periodo, evento: lembrado.evento ?? null }) : pedir({ pergunta: q, aberto: aberto?.receita })).finally(() => setPerguntando(false));
     if (!resultado || "erro" in resultado) { setEstado({ texto: MENSAGENS[resultado?.erro ?? "falha"] ?? MENSAGENS.falha, erro: true }); return false; }
     setEstado({ texto: "" });
-    if (!lembrado) {
-      const memoria: Lembrado = resultado.novo ? { receita: resultado.receita } : { id: resultado.id, periodo: resultado.painel.periodo, evento: resultado.painel.evento?.id ?? null };
-      mudarGuardado(g => ({
-        lembra: { ...g.lembra, [chave]: memoria },
-        seus: resultado.novo && !g.seus.some(s => JSON.stringify(s.receita) === JSON.stringify(resultado.receita))
-          ? [{ chave: `${Date.now()}`, receita: resultado.receita }, ...g.seus].slice(0, 24) : g.seus,
-      }));
-    }
+    // A visualização que a pergunta abriu: uma pronta, uma criada antes (mesma receita) ou uma nova, que entra no alto da lista.
+    // Se estava arquivada, volta para a lista.
+    const mesma = (r: Receita) => JSON.stringify(r) === JSON.stringify(resultado.receita);
+    let id: string | null = resultado.id ?? null;
+    mudarGuardado(g => {
+      let seus = g.seus;
+      if (!resultado.id) {
+        const existente = g.seus.find(s => mesma(s.receita));
+        const chaveNova = existente?.chave ?? `${Date.now()}`;
+        if (!existente) seus = [{ chave: chaveNova, receita: resultado.receita }, ...g.seus].slice(0, 40);
+        id = idDoSeu(chaveNova);
+      }
+      const memoria: Lembrado = resultado.id ? { id: resultado.id, periodo: resultado.painel.periodo, evento: resultado.painel.evento?.id ?? null } : { receita: resultado.receita };
+      return { seus, lembra: lembrado ? g.lembra : { ...g.lembra, [chave]: memoria }, arquivadas: g.arquivadas.filter(x => x !== id) };
+    });
+    marcar(id);
     return true;
-  }, [aberto, guardado.lembra, mudarGuardado, ocupado, pedir]);
+  }, [aberto, guardado.lembra, marcar, mudarGuardado, ocupado, pedir]);
 
   const filtrar = (periodo: Periodo, evento: string | null) => {
     if (!aberto) return;
@@ -140,43 +158,7 @@ export function PaineisView({ lojaId }: { lojaId: string }) {
         <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
       {aberto ? <Painel aberto={aberto} eventos={inicio?.eventos ?? []} filtrar={filtrar} ocupado={ocupado} titulo={titulo} /> : !estado.erro && <PainelCarregando />}
-      {inicio && (
-        <section aria-labelledby="titulo-catalogo" className="mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(3rem,6vw,4.5rem)] rounded-[clamp(1.5rem,3vw,2.5rem)] bg-[#F3F3F1] py-[clamp(2rem,5vw,3.5rem)]">
-          <div className="mx-auto max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]">
-            <h2 id="titulo-catalogo" className={`m-0 mb-6 text-[clamp(1.75rem,3.6vw,2.5rem)] font-medium leading-[1.05] tracking-[-.035em] ${TINTA}`}>Painéis</h2>
-            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 p-0">
-              {guardado.seus.map(s => (
-                <li key={s.chave} className="group/cartao relative">
-                  <Cartao titulo={s.receita.titulo} seu atual={!aberto?.id && aberto?.receita.titulo === s.receita.titulo} abrir={() => void pedir({ receita: s.receita })} />
-                  <button type="button" aria-label={`Tirar ${s.receita.titulo}`} onClick={() => mudarGuardado(g => ({ ...g, seus: g.seus.filter(x => x.chave !== s.chave) }))} className="absolute right-3 top-3 grid size-8 place-items-center rounded-full text-black/40 opacity-0 transition duration-200 hover:bg-black/5 hover:text-[#282525] focus-visible:opacity-100 group-hover/cartao:opacity-100 max-sm:opacity-100"><X size={15} aria-hidden="true" /></button>
-                </li>
-              ))}
-              {inicio.catalogo.map(c => (
-                <li key={c.id}><Cartao titulo={c.titulo} destaque={c.destaque} atual={aberto?.id === c.id} abrir={() => void pedir({ id: c.id })} /></li>
-              ))}
-            </ul>
-          </div>
-        </section>
-      )}
     </div>
-  );
-}
-
-function Cartao({ titulo, destaque, seu, atual, abrir }: { titulo: string; destaque?: Destaque | null; seu?: boolean; atual: boolean; abrir: () => void }) {
-  return (
-    <button type="button" onClick={abrir} aria-current={atual || undefined}
-      className={`flex min-h-[8.5rem] w-full flex-col rounded-3xl bg-white p-5 text-left shadow-[0_1px_2px_rgba(13,13,13,.04)] transition duration-200 ${CURVA} hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgba(13,13,13,.05),0_12px_28px_-8px_rgba(13,13,13,.14)] motion-reduce:hover:translate-y-0 ${atual ? "ring-1 ring-[#282525]" : ""}`}>
-      <span className="flex items-center gap-2 pr-7">
-        <b className={`text-[1rem] font-medium leading-snug tracking-[-.01em] ${TINTA}`}>{titulo}</b>
-        {seu && <span className="rounded-full border border-black/10 px-2 py-px text-[0.6875rem] text-black/55">Seu</span>}
-      </span>
-      {destaque && (
-        <span className="mt-auto pt-5">
-          <span title={destaque.formato === "moeda" ? formatarValorCompleto(destaque.valor / 100) : undefined} className={`block text-[1.625rem] font-semibold leading-none tracking-[-.03em] tabular-nums ${destaque.valor ? TINTA : "text-black/30"}`}>{formatarCurto(destaque.valor, destaque.formato)}</span>
-          <span className="mt-1.5 block text-[0.75rem] text-black/45">{destaque.rotulo}</span>
-        </span>
-      )}
-    </button>
   );
 }
 

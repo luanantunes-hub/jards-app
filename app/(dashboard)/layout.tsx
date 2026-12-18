@@ -67,6 +67,7 @@ import { TaxonomiasComerciaisProvider } from "@/contexts/TaxonomiasComerciaisCon
 import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { BuscaDoTopo } from "@/components/ticketeria/BuscaDoTopo";
+import { VisualizacoesDoMenu } from "@/components/ticketeria/VisualizacoesDoMenu";
 import { AjudaFlutuante } from "@/components/suporte/AjudaFlutuante";
 import { SeletorDeModulo, type OpcaoDeModulo } from "@/components/navegacao/SeletorDeModulo";
 import { ConvitePrestacao } from "@/components/navegacao/ConvitePrestacao";
@@ -552,8 +553,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       aria-label={!isExpanded ? label : undefined}
                       aria-current={active ? "page" : undefined}
                       className={`flex items-center rounded text-[0.8125rem] font-medium transition-colors whitespace-nowrap overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#7259B5] ${
-                        // Na Ticketeria o item da página aberta fica branco, com o contorno e o nome em violeta íris (a cor da logo); nos outros módulos, roxo noite cheio.
-                        active ? (menuFixoAberto ? "bg-white text-[#6450D2] ring-1 ring-inset ring-[#6450D2]" : "bg-[#1C0E33] text-white") : "text-black/40 hover:text-[#282525] hover:bg-black/[0.05]"
+                        // Na Ticketeria o item da página aberta fica num cinza claro com o nome em grafite, como num assistente (pedido do dono em 18/12/2026); nos outros módulos, roxo noite cheio.
+                        active ? (menuFixoAberto ? "rounded-lg bg-black/[.06] text-[#282525]" : "bg-[#1C0E33] text-white") : menuFixoAberto ? "rounded-lg text-black/55 hover:text-[#282525] hover:bg-black/[.04]" : "text-black/40 hover:text-[#282525] hover:bg-black/[0.05]"
                       }`}
                       style={{
                         gap: isExpanded ? 10 : 0,
@@ -829,6 +830,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   })}
                 </div>
               )}
+              {/* Na Ticketeria, abaixo das páginas, a lista de visualizações do Início (as prontas e as criadas perguntando), com arquivar. */}
+              {menuFixoAberto && isExpanded && <Suspense fallback={null}><VisualizacoesDoMenu orgId={organizationId} /></Suspense>}
             </>
           )}
           {usaCaptacao && <BotaoUpgrade expandido={isExpanded} />}

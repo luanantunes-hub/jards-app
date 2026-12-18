@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Plus, Ticket } from "lucide-react";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
@@ -29,7 +29,7 @@ export default function IngressosInicioPage() {
   }, [organizationId]);
 
   if (loja === undefined || !organizationId) return <DetailPageSkeleton />;
-  if (loja.id) return <PaineisView lojaId={loja.id} />;
+  if (loja.id) return <Suspense fallback={<DetailPageSkeleton />}><PaineisView lojaId={loja.id} orgId={organizationId} /></Suspense>;
   return (
     <>
       <ListPageHeader title="Início" />
