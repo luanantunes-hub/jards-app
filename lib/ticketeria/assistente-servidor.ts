@@ -10,6 +10,7 @@ import { type autorizarLoja } from "@/lib/ticketeria/pagamento/autorizar-loja";
 import { MAX_TITULO, type EventoDoAssistente, type Intencao } from "@/lib/ticketeria/assistente";
 import { type EspacoDoAssistente, type IntencaoDeEspaco } from "@/lib/ticketeria/assistente-espacos";
 import { lerEvento, lerLocal, lerSessao, lerSetor, mensagemDoErroDoEvento, partesNoFuso, quandoDaSessao } from "@/lib/ticketeria/eventos";
+import { lerNomeDaSala, nomeDaPrimeiraAoDividir } from "@/lib/ticketeria/salas";
 
 const UMA_HORA = 3600_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -20,7 +21,12 @@ type Mudanca = { tipo: "criar"; evento: string; titulo: string } | { tipo: "reno
 type MudancaDoEspaco =
   | { tipo: "criar"; espaco: string; nome: string }
   | { tipo: "renomear"; espaco: string; antes: string; depois: string }
-  | { tipo: "setor"; espaco: string; setor: string; nome: string; lugares: number };
+  | { tipo: "setor"; espaco: string; setor: string; nome: string; lugares: number }
+  | { tipo: "lugares"; espaco: string; setor: string; nome: string; antes: number; depois: number }
+  | { tipo: "editar"; espaco: string; antes: DadosDoEspaco; depois: DadosDoEspaco }
+  | { tipo: "arquivar"; espaco: string; arquivado: boolean }
+  | { tipo: "sala"; espaco: string; sala: string; nome: string; renomeada: { id: string; antes: string } | null };
+type DadosDoEspaco = { cidade: string | null; uf: string | null; endereco: string | null; fuso: string };
 
 // ─── Eventos ────────────────────────────────────────────────────────────────
 
@@ -161,9 +167,53 @@ export async function resolverEspaco(a: Autorizado, intencao: IntencaoDeEspaco, 
     if (!sala) return { aviso: `${espaco.titulo} não tem sala em uso.` };
     const leitura = lerSetor({ nome: intencao.nome, lugares: String(intencao.lugares) });
     if (!leitura.ok) return { aviso: leitura.erro };
+    // Setor que já existe na sala (mesmo nome): muda os lugares ("Plateia com 350 lugares").
+    const { data: existentes } = await t.from("ticketeria_setores").select("id, nome, lugares").eq("local_id", espaco.id).eq("sala_id", sala).eq("arquivado", false);
+    const mesmo = (existentes ?? []).find(x => x.nome.trim().toLowerCase() === leitura.valor.nome.trim().toLowerCase());
+    if (mesmo) {
+      if (mesmo.lugares === leitura.valor.lugares) return { aviso: `${mesmo.nome} já tem ${mesmo.lugares.toLocaleString("pt-BR")} lugares.` };
+      const { error } = await t.from("ticketeria_setores").update({ lugares: leitura.valor.lugares }).eq("id", mesmo.id);
+      return error ? { aviso: mensagemDoErroDoEvento(error) } : { mudanca: { tipo: "lugares", espaco: espaco.id, setor: mesmo.id, nome: mesmo.nome, antes: mesmo.lugares, depois: leitura.valor.lugares } satisfies MudancaDoEspaco };
+    }
     const { data, error } = await t.from("ticketeria_setores").insert({ organization_id: a.loja.organization_id, local_id: espaco.id, sala_id: sala, ...leitura.valor }).select("id").single();
     if (error || !data) return { aviso: mensagemDoErroDoEvento(error ?? {}) };
     return { mudanca: { tipo: "setor", espaco: espaco.id, setor: data.id, nome: leitura.valor.nome, lugares: leitura.valor.lugares } satisfies MudancaDoEspaco };
+  }
+
+  if (intencao.acao === "editar" && espaco) {
+    const { data: atual } = await t.from("ticketeria_locais").select("nome, cidade, uf, endereco, fuso").eq("id", espaco.id).maybeSingle();
+    if (!atual) return { aviso: "Não achei esse espaço." };
+    const depois: DadosDoEspaco = {
+      cidade: intencao.cidade ?? atual.cidade, uf: intencao.uf ?? (intencao.cidade ? null : atual.uf), endereco: intencao.endereco ?? atual.endereco, fuso: intencao.fuso ?? atual.fuso,
+    };
+    const leitura = lerLocal({ nome: atual.nome, endereco: depois.endereco ?? "", cidade: depois.cidade ?? "", uf: depois.uf ?? "", fuso: depois.fuso });
+    if (!leitura.ok) return { aviso: leitura.erro };
+    const { error } = await t.from("ticketeria_locais").update({ cidade: leitura.valor.cidade, uf: leitura.valor.uf, endereco: leitura.valor.endereco, fuso: leitura.valor.fuso }).eq("id", espaco.id);
+    const antes: DadosDoEspaco = { cidade: atual.cidade, uf: atual.uf, endereco: atual.endereco, fuso: atual.fuso };
+    return error ? { aviso: mensagemDoErroDoEvento(error) } : { mudanca: { tipo: "editar", espaco: espaco.id, antes, depois: { cidade: leitura.valor.cidade, uf: leitura.valor.uf, endereco: leitura.valor.endereco, fuso: leitura.valor.fuso } } satisfies MudancaDoEspaco };
+  }
+
+  if (intencao.acao === "arquivar" && espaco) {
+    if (espaco.arquivado === intencao.arquivar) return { aviso: intencao.arquivar ? `${espaco.titulo} já está arquivado.` : `${espaco.titulo} já está em uso.` };
+    const { error } = await t.from("ticketeria_locais").update({ arquivado: intencao.arquivar }).eq("id", espaco.id);
+    return error ? { aviso: mensagemDoErroDoEvento(error) } : { mudanca: { tipo: "arquivar", espaco: espaco.id, arquivado: intencao.arquivar } satisfies MudancaDoEspaco };
+  }
+
+  if (intencao.acao === "sala" && espaco) {
+    if (espaco.arquivado) return { aviso: `${espaco.titulo} está arquivado.` };
+    const leitura = lerNomeDaSala(intencao.nome);
+    if (!leitura.ok) return { aviso: leitura.erro };
+    const { data: salas } = await t.from("ticketeria_salas").select("id, nome, ordem, arquivado").eq("local_id", espaco.id);
+    const lista = salas ?? [];
+    if (lista.some(x => !x.arquivado && x.nome.trim().toLowerCase() === leitura.nome.toLowerCase())) return { aviso: `${espaco.titulo} já tem a ${leitura.nome}.` };
+    // Dividir o espaço: a única sala, ainda com o nome padrão, vira "Sala 1" (a mesma regra da tela).
+    const emUso = lista.filter(x => !x.arquivado);
+    const unica = emUso.length === 1 && nomeDaPrimeiraAoDividir(emUso[0].nome) !== emUso[0].nome ? emUso[0] : null;
+    if (unica) { const { error } = await t.from("ticketeria_salas").update({ nome: nomeDaPrimeiraAoDividir(unica.nome) }).eq("id", unica.id); if (error) return { aviso: mensagemDoErroDoEvento(error) }; }
+    const ordem = lista.reduce((maior, x) => Math.max(maior, x.ordem), -1) + 1;
+    const { data, error } = await t.from("ticketeria_salas").insert({ organization_id: a.loja.organization_id, local_id: espaco.id, nome: leitura.nome, ordem }).select("id").single();
+    if (error || !data) return { aviso: mensagemDoErroDoEvento(error ?? {}) };
+    return { mudanca: { tipo: "sala", espaco: espaco.id, sala: data.id, nome: leitura.nome, renomeada: unica ? { id: unica.id, antes: unica.nome } : null } satisfies MudancaDoEspaco };
   }
 
   return { aviso: "Não achei esse espaço." };
@@ -197,6 +247,34 @@ export async function desfazerEspaco(a: Autorizado, bruta: unknown, espacos: Esp
     if (!recente(data?.created_at)) return { aviso: "Esse setor já mudou: arquive-o." };
     const { error } = await t.from("ticketeria_setores").delete().eq("id", m.setor);
     return error ? { aviso: "Esse setor já está em uso: arquive-o." } : { desfeito: true };
+  }
+  if (m.tipo === "lugares" && typeof m.setor === "string" && UUID.test(m.setor) && typeof m.antes === "number") {
+    const { error } = await t.from("ticketeria_setores").update({ lugares: m.antes }).eq("id", m.setor).eq("local_id", espaco.id);
+    return error ? { aviso: mensagemDoErroDoEvento(error) } : { desfeito: true };
+  }
+  if (m.tipo === "editar" && m.antes && typeof m.antes === "object") {
+    const d = m.antes as Record<string, unknown>;
+    const texto = (v: unknown) => (typeof v === "string" ? v : "");
+    const leitura = lerLocal({ nome: espaco.titulo, endereco: texto(d.endereco), cidade: texto(d.cidade), uf: texto(d.uf), fuso: texto(d.fuso) || "America/Sao_Paulo" });
+    if (!leitura.ok) return { aviso: "Não deu para desfazer." };
+    const { error } = await t.from("ticketeria_locais").update({ cidade: leitura.valor.cidade, uf: leitura.valor.uf, endereco: leitura.valor.endereco, fuso: leitura.valor.fuso }).eq("id", espaco.id);
+    return error ? { aviso: mensagemDoErroDoEvento(error) } : { desfeito: true };
+  }
+  if (m.tipo === "arquivar" && typeof m.arquivado === "boolean") {
+    const { error } = await t.from("ticketeria_locais").update({ arquivado: !m.arquivado }).eq("id", espaco.id);
+    return error ? { aviso: mensagemDoErroDoEvento(error) } : { desfeito: true };
+  }
+  if (m.tipo === "sala" && typeof m.sala === "string" && UUID.test(m.sala)) {
+    const [{ data }, { count }] = await Promise.all([
+      t.from("ticketeria_salas").select("created_at").eq("id", m.sala).eq("local_id", espaco.id).maybeSingle(),
+      t.from("ticketeria_setores").select("id", { count: "exact", head: true }).eq("sala_id", m.sala),
+    ]);
+    if (!recente(data?.created_at) || (count ?? 0) > 0) return { aviso: "Essa sala já mudou: arquive-a." };
+    const { error } = await t.from("ticketeria_salas").delete().eq("id", m.sala);
+    if (error) return { aviso: "Essa sala já está em uso: arquive-a." };
+    const r = m.renomeada as { id?: unknown; antes?: unknown } | null;
+    if (r && typeof r.id === "string" && UUID.test(r.id) && typeof r.antes === "string") await t.from("ticketeria_salas").update({ nome: r.antes }).eq("id", r.id).eq("local_id", espaco.id);
+    return { desfeito: true };
   }
   return { aviso: "Não deu para desfazer." };
 }

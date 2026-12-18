@@ -12,7 +12,7 @@ import { DESTINOS, type Pedido, type Tela } from "@/lib/ticketeria/assistente-pr
 // a IA fica desligada.
 
 const RespostaZ = z.object({
-  acao: z.enum(["tela", "informar_evento", "filtrar", "colunas", "criar_evento", "renomear_evento", "sessao", "informar_espaco", "arquivados", "criar_espaco", "renomear_espaco", "setor", "fora"]),
+  acao: z.enum(["tela", "informar_evento", "filtrar", "colunas", "criar_evento", "renomear_evento", "sessao", "informar_espaco", "arquivados", "criar_espaco", "renomear_espaco", "setor", "editar_espaco", "arquivar_espaco", "sala", "fora"]),
   tela: z.enum(DESTINOS).nullable(),
   evento: z.string().nullable(),
   espaco: z.string().nullable(),
@@ -29,6 +29,9 @@ const RespostaZ = z.object({
   cidade: z.string().nullable(),
   uf: z.string().nullable(),
   lugares: z.number().int().nullable(),
+  endereco: z.string().nullable(),
+  fuso: z.enum(["America/Sao_Paulo", "America/Manaus", "America/Rio_Branco", "America/Noronha"]).nullable(),
+  arquivar: z.boolean().nullable(),
 });
 
 const SISTEMA = [
@@ -44,7 +47,11 @@ const SISTEMA = [
   "- arquivados: a pessoa quer ver os espaços arquivados.",
   "- criar_espaco: um espaço novo. nome; cidade e uf (sigla) se a pessoa disse.",
   "- renomear_espaco: trocar o nome de um espaço. espaco = o id; nome = o nome novo.",
-  "- setor: um setor novo num espaço (Plateia, Pista, Balcão). espaco = o id; sala = o id da sala se a pessoa disse; nome; lugares.",
+  "- setor: um setor novo num espaço (Plateia, Pista, Balcão), ou mudar os lugares de um setor que já existe (mesmo nome). espaco = o id; sala = o id da sala se a pessoa disse; nome; lugares.",
+  "- editar_espaco: mudar a cidade, o estado (uf), o endereço ou o fuso de um espaço. espaco = o id; só os campos ditos.",
+  "- arquivar_espaco: arquivar (arquivar = true) ou tirar do arquivo (false) um espaço. espaco = o id.",
+  "- sala: uma sala nova num espaço. espaco = o id; nome = o nome da sala.",
+  "Sem espaço na frase, vale o \"Espaço em foco\" do pedido, se houver.",
   "- fora: qualquer outra coisa.",
 ].join("\n");
 
@@ -62,7 +69,7 @@ function paraPedido(r: z.infer<typeof RespostaZ>, eventos: readonly EventoDoAssi
     const intencao = validarIntencao({ ...r, acao: doEvento[r.acao as keyof typeof doEvento], titulo: r.nome }, eventos, hoje);
     return intencao ? { alvo: "eventos", intencao } : null;
   }
-  const doEspaco = { informar_espaco: "informar", arquivados: "arquivados", criar_espaco: "criar", renomear_espaco: "renomear", setor: "setor" } as const;
+  const doEspaco = { informar_espaco: "informar", arquivados: "arquivados", criar_espaco: "criar", renomear_espaco: "renomear", setor: "setor", editar_espaco: "editar", arquivar_espaco: "arquivar", sala: "sala" } as const;
   if (r.acao in doEspaco) {
     const intencao = validarIntencaoDeEspaco({ ...r, acao: doEspaco[r.acao as keyof typeof doEspaco] }, espacos);
     return intencao ? { alvo: "espacos", intencao } : null;
@@ -70,7 +77,7 @@ function paraPedido(r: z.infer<typeof RespostaZ>, eventos: readonly EventoDoAssi
   return null;
 }
 
-export async function entenderComClaude(frase: string, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string, aberta: Tela = "eventos"): Promise<ResultadoDoAssistente> {
+export async function entenderComClaude(frase: string, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string, aberta: Tela = "eventos", foco: string | null = null): Promise<ResultadoDoAssistente> {
   if (!process.env.ANTHROPIC_API_KEY) return { tipo: "erro", motivo: "desligada" };
   const semana = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(new Date(`${hoje}T12:00:00Z`));
   const contexto = [
@@ -78,6 +85,7 @@ export async function entenderComClaude(frase: string, eventos: readonly EventoD
     `Eventos: ${eventos.length ? eventos.map(e => `${e.id} = ${e.titulo}`).join("; ") : "nenhum"}.`,
     `Espaços: ${espacos.length ? espacos.map(e => `${e.id} = ${e.titulo}${e.salas.length > 1 ? ` (salas: ${e.salas.map(s => `${s.id} = ${s.titulo}`).join(", ")})` : ""}`).join("; ") : "nenhum"}.`,
     `Tela aberta: ${aberta === "espacos" ? "espaços" : "eventos"}.`,
+    ...(foco ? [`Espaço em foco: ${foco}.`] : []),
     `Pedido: ${frase}`,
   ].join("\n");
   try {

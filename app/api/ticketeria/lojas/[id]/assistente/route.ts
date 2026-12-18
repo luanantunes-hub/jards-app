@@ -24,7 +24,7 @@ const MAX_PERGUNTA = 300;
 export async function POST(req: NextRequest, rota: { params: Promise<{ id: string }> }) {
   const a = await autorizarLoja(rota, { chave: "assistente", max: 60 });
   if (a.erro) return a.erro;
-  let corpo: { pergunta?: unknown; tela?: unknown; desfazer?: unknown; alvo?: unknown; extrair?: unknown };
+  let corpo: { pergunta?: unknown; tela?: unknown; desfazer?: unknown; alvo?: unknown; extrair?: unknown; foco?: unknown };
   try { corpo = (await req.json()) as typeof corpo; } catch { return resposta({ error: "corpo_invalido" }, 400); }
   try {
     const t = a.ticketeria;
@@ -58,10 +58,12 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
     const hoje = partesNoFuso(new Date().toISOString(), FUSO).dia;
     // A tela aberta decide de quem são as colunas pedidas ("mostra quantas sessões").
     const aberta = corpo.tela === "espacos" ? "espacos" : "eventos";
-    let pedido: Pedido | null = acharPedido(pergunta, eventos, espacos, hoje, aberta);
+    // O espaço em que o chat está (o lápis da lista): "arquive", "fica em Curitiba/PR" sem repetir o nome.
+    const foco = typeof corpo.foco === "string" && espacos.some(e => e.id === corpo.foco) ? corpo.foco : null;
+    let pedido: Pedido | null = acharPedido(pergunta, eventos, espacos, hoje, aberta, foco);
     if (!pedido) {
       if (isRateLimited(`assistente-ia:${a.user.id}`, 20)) return resposta({ aviso: "Muitos pedidos seguidos. Espere um minuto." });
-      const r = await entenderComClaude(pergunta, eventos, espacos, hoje, aberta);
+      const r = await entenderComClaude(pergunta, eventos, espacos, hoje, aberta, foco);
       if (r.tipo === "erro") return resposta({ aviso: r.motivo === "desligada" ? "Não entendi. Ex.: sessão de Hamlet domingo 20h" : "Não deu agora. Tente de novo." });
       if (r.tipo === "fora") return resposta({ aviso: "Peça algo sobre eventos ou espaços." });
       pedido = r.pedido;

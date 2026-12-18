@@ -25,6 +25,9 @@ const DICA: Record<Tela, readonly string[]> = {
 
 // Com o rascunho na lista, o campo ensina a descrever e a corrigir.
 const DESCREVA = ["Descreva: Hamlet no Teatro Guaíra, 20/12 às 20h, R$ 50"];
+// Com um espaço em foco (o lápis da lista), o que dá para pedir sobre ele; "Novo espaço" mostra como criar.
+const DICA_DO_ESPACO = ["Fica em Curitiba/PR", "Renomeie para …", "Sala Mezanino", "Setor Plateia com 300 lugares", "Endereço Rua XV, 100", "Fuso do Acre", "Arquive"];
+const DICA_DE_ESPACO_NOVO = ["Crie o espaço Teatro Guaíra em Curitiba/PR"];
 const DICA_DO_RASCUNHO = ["Às 21h", "E dia 22/12", "No Teatro Guaíra", "300 lugares", "Sem meia", "O nome é Hamlet 2027", "Pode criar"];
 
 /**
@@ -52,6 +55,10 @@ function Programacao() {
   const [criando, setCriando] = useState(false);
   const [erroDoRascunho, setErroDoRascunho] = useState<string | null>(null);
   const [locais, setLocais] = useState<LocalDoRascunho[]>([]);
+  // O espaço em que o chat está (o lápis, um setor, ou o último espaço citado): as frases sem espaço são dele.
+  const [focoDoEspaco, setFocoDoEspaco] = useState<{ id: string; nome: string; dica: string | null } | null>(null);
+  const [espacoNovo, setEspacoNovo] = useState(false);
+  const focarChat = () => requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus());
   // A IA desligada (sem chave) responde vazio: aí não pergunta de novo.
   const semIA = useRef(false);
 
@@ -123,24 +130,38 @@ function Programacao() {
       const { rascunho: novo } = emendarEvento(NADA_EXTRAIDO, pergunta, locais, hoje);
       if (novo.datas.length || novo.espaco || novo.espacoNovo || novo.preco !== null || novo.lugares) { setRascunho(novo); completarComIA(pergunta); return Promise.resolve({}); }
     }
-    return pedirAProgramacao(lojaId!, { pergunta, tela });
+    setEspacoNovo(false);
+    return pedirAProgramacao(lojaId!, { pergunta, tela, foco: tela === "espacos" ? focoDoEspaco?.id ?? null : null });
+  };
+  const editarEspaco = (espaco: { id: string; nome: string }, dica: string) => {
+    setFocoDoEspaco({ ...espaco, dica });
+    setEtiquetas(atual => ({ ...atual, espacos: espaco.nome }));
+    setEspacoNovo(false);
+    focarChat();
   };
 
   const responder = (r: RespostaDaProgramacao) => {
     if (!r.alvo) return;
     if (r.eventos) { const e = eventos.current?.responder(r.eventos) ?? null; setEtiquetas(atual => ({ ...atual, eventos: e })); }
-    if (r.espacos) { const e = espacos.current?.responder(r.espacos) ?? null; setEtiquetas(atual => ({ ...atual, espacos: e })); }
+    if (r.espacos) {
+      const e = espacos.current?.responder(r.espacos) ?? null;
+      // O espaço citado vira o foco do chat; uma mudança mantém o foco que já havia.
+      const foco = r.espacos.foco?.espaco ?? (r.espacos.mudanca ? focoDoEspaco?.id : null) ?? null;
+      if (r.espacos.foco && e) setFocoDoEspaco({ id: r.espacos.foco.espaco, nome: e, dica: null });
+      else if (!foco) setFocoDoEspaco(null);
+      setEtiquetas(atual => ({ ...atual, espacos: e ?? (foco ? focoDoEspaco?.nome ?? null : null) }));
+    }
     if (r.alvo === "vendas") router.push("/ingressos?v=quando");
     else if (r.alvo !== tela) irPara(r.alvo);
   };
   const limpar = () => {
     if (tela === "eventos") eventos.current?.limpar();
-    if (tela === "espacos") espacos.current?.limpar();
+    if (tela === "espacos") { espacos.current?.limpar(); setFocoDoEspaco(null); }
     setEtiquetas(atual => ({ ...atual, [tela]: null }));
   };
 
   // Criar mora dentro do chat, à esquerda do microfone (pedido do dono, 18/12/2026), e muda com a tela. No celular, só o "+".
-  const criarNaTela = tela === "espacos" ? () => espacos.current?.novo() : criarEvento;
+  const criarNaTela = tela === "espacos" ? () => { espacos.current?.novo(); setFocoDoEspaco(null); setEtiquetas(atual => ({ ...atual, espacos: null })); setEspacoNovo(true); focarChat(); } : criarEvento;
   const rotuloDeCriar = tela === "espacos" ? "Novo espaço" : "Novo evento";
   const criar = !podeEditar ? undefined : (
     <button type="button" onClick={criarNaTela} aria-label={rotuloDeCriar} title={rotuloDeCriar}
@@ -164,7 +185,7 @@ function Programacao() {
             <RascunhoDoEvento rascunho={rascunho} locais={locais} criando={criando} erro={erroDoRascunho} onCriar={() => void confirmar()} onDescartar={descartar} />
           )}
           <div hidden={tela !== "eventos"}><EventosDaProgramacao ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} /></div>
-          <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} /></div>
+          <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} aoEditar={editarEspaco} /></div>
           {/* A barra do chat: presa ao pé, com espaço próprio (a lista rola acima dela, nunca por baixo de algo flutuando). Sem linha
               divisória (teste pedido pelo dono, 18/12/2026): o fundo branco basta para separar. */}
           <div className="sticky bottom-0 z-20 -mx-4 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:-mx-8 md:px-8">
@@ -177,7 +198,9 @@ function Programacao() {
               ))}
             </nav>
             {podeEditar && lojaId && (
-              <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA) : DICA[tela]} etiqueta={etiquetas[tela] ?? null}
+              <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)
+                  : tela === "espacos" && focoDoEspaco ? (focoDoEspaco.dica ? [focoDoEspaco.dica, ...DICA_DO_ESPACO.filter(d => d !== focoDoEspaco.dica)] : DICA_DO_ESPACO)
+                  : tela === "espacos" && espacoNovo ? DICA_DE_ESPACO_NOVO : DICA[tela]} etiqueta={etiquetas[tela] ?? null}
                 aoLimpar={limpar} aoResponder={responder} className="sm:max-w-2xl" acao={criar} />
             )}
           </div>

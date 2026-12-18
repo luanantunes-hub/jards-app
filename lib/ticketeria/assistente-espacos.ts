@@ -30,7 +30,29 @@ export type IntencaoDeEspaco =
   | { acao: "arquivados" }
   | { acao: "criar"; nome: string; cidade: string | null; uf: string | null }
   | { acao: "renomear"; espaco: string; nome: string }
-  | { acao: "setor"; espaco: string; sala: string | null; nome: string; lugares: number };
+  | { acao: "setor"; espaco: string; sala: string | null; nome: string; lugares: number }
+  // Sem janelas ("tudo vira chat", 18/12/2026): o que a folha do espaço e a da sala faziam, o chat faz.
+  | { acao: "editar"; espaco: string; cidade: string | null; uf: string | null; endereco: string | null; fuso: string | null }
+  | { acao: "arquivar"; espaco: string; arquivar: boolean }
+  | { acao: "sala"; espaco: string; nome: string };
+
+/** Os fusos que a frase pode citar ("fuso do Acre", "horário de Manaus"). */
+const FUSOS: readonly [string, RegExp][] = [
+  ["America/Manaus", /\b(?:manaus|amazonas|mato grosso|cuiaba|rondonia|porto velho|roraima|boa vista)\b/],
+  ["America/Rio_Branco", /\b(?:acre|rio branco)\b/],
+  ["America/Noronha", /\bnoronha\b/],
+  ["America/Sao_Paulo", /\b(?:brasilia|sao paulo)\b/],
+];
+const FUSOS_VALIDOS = new Set(FUSOS.map(([id]) => id));
+
+/** "Curitiba/PR", "Curitiba, PR", "Curitiba - PR" ou só "Curitiba". */
+function cidadeEUf(bruto: string): { cidade: string | null; uf: string | null } {
+  const m = bruto.trim().match(/^(.+?)(?:\s*[,/-]\s*|\s+)([A-Za-z]{2})\.?$/);
+  if (m && UFS.has(m[2].toUpperCase())) return { cidade: limparTitulo(m[1]).slice(0, 120) || null, uf: m[2].toUpperCase() };
+  const so = bruto.trim();
+  if (UFS.has(so.toUpperCase()) && so.length === 2) return { cidade: null, uf: so.toUpperCase() };
+  return { cidade: limparTitulo(so).slice(0, 120) || null, uf: null };
+}
 
 const UFS = new Set("AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN RS RO RR SC SP SE TO".split(" "));
 const MAX_LUGARES = 200_000;
@@ -38,15 +60,20 @@ const MAX_LUGARES = 200_000;
 /** "1.200" ou "1200" vira 1200; fora de 1 a 200.000, null. */
 const lerLugares = (bruto: string) => { const n = Number(bruto.replace(/\./g, "")); return Number.isInteger(n) && n >= 1 && n <= MAX_LUGARES ? n : null; };
 
-/** O atalho local dos espaços. Null quando não entende (aí vai à IA). */
-export function acharIntencaoDeEspaco(frase: string, espacos: readonly EspacoDoAssistente[]): IntencaoDeEspaco | null {
+/**
+ * O atalho local dos espaços. Null quando não entende (aí vai à IA). `foco`: o espaço em que o chat está (o lápis da lista, ou o
+ * último citado): sem outro espaço na frase, o pedido é dele ("renomeie para Guaíra", "arquive", "fica em Curitiba/PR").
+ */
+export function acharIntencaoDeEspaco(frase: string, espacos: readonly EspacoDoAssistente[], foco: string | null = null): IntencaoDeEspaco | null {
   const original = frase.normalize("NFC").trim();
   const f = normalizar(original);
   if (!f) return null;
+  const doFoco = foco ? espacos.find(e => e.id === foco) ?? null : null;
+  const citado = (trecho: string) => acharEvento(trecho, espacos) ?? doFoco;
 
   const renomear = f.match(/\b(?:renomear|renomeia|renomeie|(?:troca|trocar|troque|muda|mudar|mude) o nome)\b(.*?)\bpara\b/);
   if (renomear) {
-    const espaco = acharEvento(renomear[1], espacos);
+    const espaco = renomear[1].trim() ? acharEvento(renomear[1], espacos) : doFoco;
     const nome = limparTitulo(original.slice((renomear.index ?? 0) + renomear[0].length));
     return espaco && nome ? { acao: "renomear", espaco: espaco.id, nome } : null;
   }
@@ -54,7 +81,7 @@ export function acharIntencaoDeEspaco(frase: string, espacos: readonly EspacoDoA
   // Setor: "setor Plateia com 300 lugares no Teatro X", "Pista de 500 lugares no Galpão".
   const lugares = f.match(/\b(\d{1,3}(?:\.\d{3})+|\d{1,6})\s*lugares\b/);
   if (/\bsetor\b/.test(f) || lugares) {
-    const espaco = acharEvento(f, espacos);
+    const espaco = citado(f);
     const n = lugares ? lerLugares(lugares[1]) : null;
     if (!espaco || !n) return null;
     const sala = espaco.salas.length > 1 ? acharEvento(f, espaco.salas) : null;
@@ -79,6 +106,46 @@ export function acharIntencaoDeEspaco(frase: string, espacos: readonly EspacoDoA
     const generico = f.match(/\b(teatro|casa)\b/)?.[1];
     const nomeFinal = nome && generico && !normalizar(nome).startsWith(generico) && /\b(?:teatro|casa)\b/.test(normalizar(original.slice(0, criar[0].length))) ? `${generico[0].toUpperCase()}${generico.slice(1)} ${nome}` : nome;
     return nomeFinal ? { acao: "criar", nome: nomeFinal.slice(0, 200), cidade, uf } : null;
+  }
+
+  // Arquivar e tirar do arquivo ("arquive o Teatro X", "desarquive", "volta a usar o Galpão").
+  if (/^(?:arquiv[ae]r?|guard[ae]r?)\b/.test(f) || /\b(?:desarquiv\w*|tir[ae]r? do arquivo|reativ\w*|volt[ae]r? a usar)\b/.test(f)) {
+    const espaco = citado(f);
+    return espaco ? { acao: "arquivar", espaco: espaco.id, arquivar: /^(?:arquiv|guard)/.test(f) } : null;
+  }
+
+  // Sala nova: "sala Térreo no Teatro X", "crie a sala 2", "nova sala Mezanino".
+  const sala = f.match(/^(?:(?:quero\s+)?(?:cri[ae]r?|adicion[ae]r?|nova|mais uma)\s+)?(?:(?:a|uma)\s+)?(?:nova\s+)?sala\b\s*/);
+  if (sala) {
+    let resto = original.slice(sala[0].length);
+    const espaco = acharEvento(f, espacos);
+    if (espaco) {
+      // Corta "no Teatro X" do nome da sala.
+      const i = normalizar(resto).search(new RegExp(`\\s+(?:no|na|em|do|da)\\s+(?:o\\s+|a\\s+)?${normalizar(espaco.titulo).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
+      if (i >= 0) resto = resto.slice(0, i);
+    }
+    const alvo = espaco ?? doFoco;
+    const nome = limparTitulo(resto.replace(/^(?:chamad[ao]|com o nome|de nome)\s+/i, "")).slice(0, 120);
+    return alvo && nome ? { acao: "sala", espaco: alvo.id, nome } : null;
+  }
+
+  // Dados do espaço: "o Teatro X fica em Curitiba/PR", "cidade: Curitiba", "endereço Rua XV, 100", "fuso do Acre".
+  const fica = f.match(/\b(?:fica|esta|e)\s+em\s+/);
+  const cidadeDita = f.match(/\bcidade\b(?:\s+(?:do|da|de)\s+.*?)?\s*(?:e|:|para|passa a ser)\s+/);
+  const enderecoDito = f.match(/\bendereco\b(?:\s+(?:do|da|de)\s+.*?)?\s*(?:e|:|para|passa a ser)?\s+(?=\S)/) ?? f.match(/^(?:rua|r\.|avenida|av\.|alameda|travessa|praca|rodovia|estrada)\s/);
+  const fusoDito = /\b(?:fuso|horario)\b/.test(f) ? FUSOS.find(([, re]) => re.test(f))?.[0] ?? null : null;
+  if (fica || cidadeDita || enderecoDito || fusoDito) {
+    const espaco = citado(f);
+    if (!espaco) return null;
+    let cidade: string | null = null, uf: string | null = null, endereco: string | null = null;
+    if (enderecoDito) {
+      const inicio = enderecoDito[0].startsWith("rua") || /^(?:r\.|av|alameda|travessa|praca|rodovia|estrada)/.test(enderecoDito[0]) ? 0 : (enderecoDito.index ?? 0) + enderecoDito[0].length;
+      endereco = original.slice(inicio).trim().replace(/[.!]+$/, "").slice(0, 300) || null;
+    } else if (fica || cidadeDita) {
+      const m = (cidadeDita ?? fica)!;
+      ({ cidade, uf } = cidadeEUf(original.slice((m.index ?? 0) + m[0].length).replace(/[.!]+$/, "")));
+    }
+    return cidade || uf || endereco || fusoDito ? { acao: "editar", espaco: espaco.id, cidade, uf, endereco, fuso: fusoDito } : null;
   }
 
   if (/\barquivad[oa]s?\b/.test(f)) return { acao: "arquivados" };
@@ -107,6 +174,15 @@ export function validarIntencaoDeEspaco(bruta: unknown, espacos: readonly Espaco
       const sala = typeof r.sala === "string" && espaco?.salas.some(s => s.id === r.sala) ? r.sala : null;
       return espaco && nome && lugares ? { acao: "setor", espaco: espaco.id, sala, nome: nome.slice(0, 120), lugares } : null;
     }
+    case "editar": {
+      const texto = (v: unknown, max: number) => (typeof v === "string" && v.trim() ? v.trim().slice(0, max) : null);
+      const uf = typeof r.uf === "string" && UFS.has(r.uf.toUpperCase()) ? r.uf.toUpperCase() : null;
+      const fuso = typeof r.fuso === "string" && FUSOS_VALIDOS.has(r.fuso) ? r.fuso : null;
+      const cidade = texto(r.cidade, 120), endereco = texto(r.endereco, 300);
+      return espaco && (cidade || uf || endereco || fuso) ? { acao: "editar", espaco: espaco.id, cidade, uf, endereco, fuso } : null;
+    }
+    case "arquivar": return espaco && typeof r.arquivar === "boolean" ? { acao: "arquivar", espaco: espaco.id, arquivar: r.arquivar } : null;
+    case "sala": return espaco && nome ? { acao: "sala", espaco: espaco.id, nome: nome.slice(0, 120) } : null;
     default: return null;
   }
 }

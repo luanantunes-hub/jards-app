@@ -15,7 +15,12 @@ export type RespostaDosEventos = { filtro?: Recorte; colunas?: PedidoDeColunas; 
 export type MudancaDoEspaco =
   | { tipo: "criar"; espaco: string; nome: string }
   | { tipo: "renomear"; espaco: string; antes: string; depois: string }
-  | { tipo: "setor"; espaco: string; setor: string; nome: string; lugares: number };
+  | { tipo: "setor"; espaco: string; setor: string; nome: string; lugares: number }
+  | { tipo: "lugares"; espaco: string; setor: string; nome: string; antes: number; depois: number }
+  | { tipo: "editar"; espaco: string; antes: DadosDoEspaco; depois: DadosDoEspaco }
+  | { tipo: "arquivar"; espaco: string; arquivado: boolean }
+  | { tipo: "sala"; espaco: string; sala: string; nome: string; renomeada: { id: string; antes: string } | null };
+export type DadosDoEspaco = { cidade: string | null; uf: string | null; endereco: string | null; fuso: string };
 export type FocoDoEspaco = { espaco: string; arquivado: boolean; sessoesPorVir: number };
 export type RespostaDosEspacos = { arquivados?: boolean; colunas?: PedidoDeColunas<ColunaDoEspaco>; foco?: FocoDoEspaco; mudanca?: MudancaDoEspaco };
 /** A resposta do chat: a tela (`alvo`) e o que mostrar nela; ou um `aviso`, que fica no campo. */
@@ -25,7 +30,7 @@ export type RespostaDaProgramacao = { alvo?: Destino; eventos?: RespostaDosEvent
 export type AlcaDaTela<R> = { responder: (r: R) => string | null; limpar: () => void; novo: () => void };
 
 /** Fala com a rota do chat: um pedido ({ pergunta }) ou o desfazer de uma mudança ({ desfazer, alvo }). */
-export async function pedirAProgramacao(lojaId: string, corpo: { pergunta: string; tela?: "eventos" | "espacos" } | { desfazer: Mudanca; alvo: "eventos" } | { desfazer: MudancaDoEspaco; alvo: "espacos" }): Promise<RespostaDaProgramacao> {
+export async function pedirAProgramacao(lojaId: string, corpo: { pergunta: string; tela?: "eventos" | "espacos"; /** O espaço em que o chat está. */ foco?: string | null } | { desfazer: Mudanca; alvo: "eventos" } | { desfazer: MudancaDoEspaco; alvo: "espacos" }): Promise<RespostaDaProgramacao> {
   try {
     const r = await fetch(`/api/ticketeria/lojas/${lojaId}/assistente`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
     return r.ok ? ((await r.json()) as RespostaDaProgramacao) : { aviso: "Não deu agora. Tente de novo." };
@@ -76,7 +81,7 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
       )}
       <label htmlFor="assistente-programacao" className="sr-only">Pedir ao assistente</label>
       <input id="assistente-programacao" value={texto} onChange={e => { setTexto(e.target.value); setAviso(null); }} autoComplete="off" maxLength={300}
-        placeholder={ditado.ouvindo ? "Ouvindo…" : aviso ?? (etiqueta ? "" : exemplos.length > 1 ? exemplos[vez % exemplos.length] : "Pergunte ou peça")} title={aviso ?? exemplos.join(" · ")}
+        placeholder={ditado.ouvindo ? "Ouvindo…" : aviso ?? (exemplos.length ? exemplos[vez % exemplos.length] : "Pergunte ou peça")} title={aviso ?? exemplos.join(" · ")}
         className={`min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.875rem] text-[#282525] outline-none ${aviso ? "placeholder:text-[#B23B3B]/80" : "placeholder:text-black/40"}`} />
       <span role="status" aria-live="polite" className="sr-only">{aviso ?? ""}</span>
       {acao}

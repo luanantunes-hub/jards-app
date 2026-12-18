@@ -157,3 +157,24 @@ test("colunas dos espaços: a tela aberta decide", () => {
   const setor = acharPedido("setor Plateia com 300 lugares no Teatro Guaíra", EVENTOS, ESPACOS, hoje, "espacos");
   assert.equal(setor && "intencao" in setor ? setor.intencao.acao : null, "setor", "setor novo, não coluna");
 });
+
+test("espaços pelo chat, sem janelas: cidade, endereço, fuso, arquivar, sala e o espaço em foco", async () => {
+  const { acharIntencaoDeEspaco } = await import("../lib/ticketeria/assistente-espacos");
+  const E = [
+    { id: "g", titulo: "Teatro Guaíra", arquivado: false, salas: [{ id: "s1", titulo: "Sala única" }] },
+    { id: "z", titulo: "Galpão Zé", arquivado: true, salas: [] },
+  ];
+  assert.deepEqual(acharIntencaoDeEspaco("O Teatro Guaíra fica em Curitiba/PR", E), { acao: "editar", espaco: "g", cidade: "Curitiba", uf: "PR", endereco: null, fuso: null });
+  assert.deepEqual(acharIntencaoDeEspaco("fica em São José dos Pinhais, PR", E, "g"), { acao: "editar", espaco: "g", cidade: "São José dos Pinhais", uf: "PR", endereco: null, fuso: null });
+  assert.deepEqual(acharIntencaoDeEspaco("endereço Rua XV de Novembro, 100", E, "g"), { acao: "editar", espaco: "g", cidade: null, uf: null, endereco: "Rua XV de Novembro, 100", fuso: null });
+  assert.deepEqual(acharIntencaoDeEspaco("fuso do Acre", E, "g"), { acao: "editar", espaco: "g", cidade: null, uf: null, endereco: null, fuso: "America/Rio_Branco" });
+  assert.deepEqual(acharIntencaoDeEspaco("arquive o Teatro Guaíra", E), { acao: "arquivar", espaco: "g", arquivar: true });
+  assert.deepEqual(acharIntencaoDeEspaco("arquive", E, "g"), { acao: "arquivar", espaco: "g", arquivar: true });
+  assert.deepEqual(acharIntencaoDeEspaco("tire do arquivo o Galpão Zé", E), { acao: "arquivar", espaco: "z", arquivar: false });
+  assert.deepEqual(acharIntencaoDeEspaco("mostre os arquivados", E), { acao: "arquivados" });
+  assert.deepEqual(acharIntencaoDeEspaco("sala Mezanino no Teatro Guaíra", E), { acao: "sala", espaco: "g", nome: "Mezanino" });
+  assert.deepEqual(acharIntencaoDeEspaco("crie a sala 2", E, "g"), { acao: "sala", espaco: "g", nome: "2" });
+  assert.deepEqual(acharIntencaoDeEspaco("renomeie para Guaíra", E, "g"), { acao: "renomear", espaco: "g", nome: "Guaíra" });
+  assert.equal(acharIntencaoDeEspaco("renomeie Hamlet para Hamlet 2", E, "g"), null, "nome que não é espaço vai para os eventos");
+  assert.deepEqual(acharIntencaoDeEspaco("Plateia com 350 lugares", E, "g"), { acao: "setor", espaco: "g", sala: null, nome: "Plateia", lugares: 350 });
+});

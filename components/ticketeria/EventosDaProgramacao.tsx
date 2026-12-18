@@ -295,7 +295,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
               };
               const pedacos = visiveis.map(c => [c, noCelular(c)] as const).filter(([, v]) => v !== null);
               return (
-                <li key={evento.id} data-marcado={marcada || undefined} className={`flex items-center rounded-lg transition-colors duration-200 ${marcada ? "bg-[#7259B5]/[.07]" : ""}`}>
+                <li key={evento.id} data-marcado={marcada || undefined} className={`flex flex-wrap items-center rounded-lg transition-colors duration-200 ${marcada ? "bg-[#7259B5]/[.07]" : ""}`}>
                   {/* Como uma lista de compras (Luan, 18/12/2026): o nome manda; ao lado, em colunas alinhadas, o que a pessoa pediu ao
                       chat (data, onde, sessões, vendidos, situação). No celular, as colunas descem para uma linha só. */}
                   <Link href={`/ingressos/eventos/${evento.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-lg px-3 py-2.5 transition-colors hover:bg-black/[.035] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
@@ -314,7 +314,6 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                           {focado.porVir === 0 ? "Sem sessão por vir" : `${focado.porVir} ${focado.porVir === 1 ? "sessão por vir" : "sessões por vir"} · ${focado.lugares > 0 ? `${focado.vendidos.toLocaleString("pt-BR")} de ${focado.lugares.toLocaleString("pt-BR")} lugares vendidos` : `${focado.vendidos.toLocaleString("pt-BR")} vendidos`}`}
                         </span>
                       )}
-                      {marcada && marca && <span className="painel-entra mt-0.5 block truncate text-[0.75rem] text-[#5B4596]">{textoDaMarca(marca)}</span>}
                     </span>
                     {visiveis.map(c => (
                       <span key={c} className={`painel-entra hidden flex-none truncate text-[0.8125rem] sm:block ${DA_COLUNA[c].direita ? "text-right tabular-nums" : ""} ${c === "quando" ? `tabular-nums ${destacaData ? "text-[#282525]" : "text-black/60"}` : "text-black/60"}`} style={{ width: `${DA_COLUNA[c].largura}rem` }}>
@@ -322,8 +321,12 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                       </span>
                     ))}
                   </Link>
-                  {marcada && (
-                    <button type="button" onClick={() => void desfazer()} disabled={desfazendo} className="painel-entra mr-2 h-7 flex-none rounded-full px-2.5 text-[0.75rem] text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50">Desfazer</button>
+                  {/* O que mudou e o Desfazer numa linha própria, embaixo: as colunas não se mexem. */}
+                  {marcada && marca && (
+                    <div className="painel-entra -mt-2 flex basis-full items-center gap-1 px-3 pb-1.5 text-[0.75rem]">
+                      <span className="min-w-0 truncate text-[#5B4596]">{textoDaMarca(marca)}</span>
+                      <button type="button" onClick={() => void desfazer()} disabled={desfazendo} className="h-6 flex-none rounded-full px-2 text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50">Desfazer</button>
+                    </div>
                   )}
                 </li>
               );

@@ -34,7 +34,7 @@ export function acharTela(frase: string): Destino | null {
 const DE_ESPACO = /\b(espacos?|locais|local|setor(es)?|salas?|lugares|arquivad\w*)\b|^(criar?|crie|cadastrar?|cadastre|adicionar?|adicione|novo|nova)\s+(o |um |uma )?(novo |nova )?(teatro|casa)\b/;
 
 /** Quem entende a frase: a tela, os eventos ou os espaços. Null quando ninguém entende (aí vai à IA). */
-export function acharPedido(frase: string, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string, aberta: Tela = "eventos"): Pedido | null {
+export function acharPedido(frase: string, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string, aberta: Tela = "eventos", /** O espaço em que o chat está (lápis da lista). */ focoDoEspaco: string | null = null): Pedido | null {
   const tela = acharTela(frase);
   if (tela) return { alvo: "tela", tela };
   // Colunas são da tela aberta ("mostra quantas sessões" nos Espaços conta as sessões de cada espaço).
@@ -42,6 +42,7 @@ export function acharPedido(frase: string, eventos: readonly EventoDoAssistente[
   const colunasDoEspaco = () => { const c = lerColunasDoEspaco(f, Boolean(acharEvento(f, espacos))); return c ? ({ alvo: "espacos", intencao: { acao: "colunas", colunas: c } } as const) : null; };
   if (aberta === "espacos") { const c = colunasDoEspaco(); if (c) return c; }
   const deEvento = () => { const i = acharIntencao(frase, eventos, hoje); return i ? ({ alvo: "eventos", intencao: i } as const) : null; };
-  const deEspaco = () => { const i = acharIntencaoDeEspaco(frase, espacos); return i ? ({ alvo: "espacos", intencao: i } as const) : null; };
-  return (DE_ESPACO.test(f) ? deEspaco() ?? deEvento() : deEvento() ?? deEspaco()) ?? colunasDoEspaco();
+  const deEspaco = () => { const i = acharIntencaoDeEspaco(frase, espacos, focoDoEspaco); return i ? ({ alvo: "espacos", intencao: i } as const) : null; };
+  // Na tela de Espaços (ou com um espaço em foco), o pedido é primeiro dos espaços ("arquive", "fica em Curitiba").
+  return (DE_ESPACO.test(f) || aberta === "espacos" || focoDoEspaco ? deEspaco() ?? deEvento() : deEvento() ?? deEspaco()) ?? colunasDoEspaco();
 }
