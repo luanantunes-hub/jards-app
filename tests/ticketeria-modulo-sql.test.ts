@@ -89,7 +89,8 @@ test("a página /ingressos é protegida no servidor e tem estado vazio (desde a 
   assert.ok(!/^["']use client["']/m.test(layout), "o layout é de servidor");
   assert.ok(layout.includes('await exigirModulo("ticketeria")'));
   const pagina = await readFile("app/(dashboard)/ingressos/eventos/page.tsx", "utf8");
-  assert.match(pagina, /ListEmptyState/);
+  // Desde a Programação (dez/2026), a lista e o estado vazio moram em EventosDaProgramacao.
+  assert.match(await readFile("components/ticketeria/EventosDaProgramacao.tsx", "utf8"), /ListEmptyState/);
   // A T2 lê os eventos da Ticketeria; dinheiro (Stripe, provedor de pagamento) segue fora.
   assert.doesNotMatch(pagina, /stripe/i);
   for (const tabela of pagina.matchAll(/from\("(\w+)"\)/g)) assert.match(tabela[1], /^ticketeria_/, `a lista de eventos só lê tabelas da Ticketeria (${tabela[1]})`);

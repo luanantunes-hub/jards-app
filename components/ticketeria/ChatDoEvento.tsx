@@ -1,0 +1,217 @@
+"use client";
+
+import { useState } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
+import { ROTULO_DA_CLASSIFICACAO, lerEvento, lerSessao, mensagemDoErroDoEvento, partesNoFuso, quandoDaSessao } from "@/lib/ticketeria/eventos";
+import type { ClassificacaoIndicativa, SituacaoDoEvento } from "@/lib/ticketeria/estados";
+import { salaDaSessao, type SalaDoEspaco } from "@/lib/ticketeria/salas";
+import { normalizar } from "@/lib/ticketeria/assistente";
+import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
+import { entenderNoEvento, type AcaoDoEvento } from "@/lib/ticketeria/chat-do-evento";
+import { AssistentePequeno } from "@/components/ticketeria/AssistenteDaProgramacao";
+
+/**
+ * O chat da página do evento, preso ao pé da tela ("tudo vira chat", dono, 18/12/2026): no lugar das janelas de editar o evento, de
+ * nova sessão e de editar sessão, e das confirmações de cancelar e apagar. A frase vira ação (lib/ticketeria/chat-do-evento.ts) e
+ * grava na hora, com "Desfazer" na linha logo acima do campo; cancelar e apagar o evento pedem um "sim" ali mesmo, sem janela.
+ */
+
+export type EventoDoChat = { id: string; titulo: string; descricao: string | null; imagem_url: string | null; classificacao: string | null; artista?: string | null; situacao: SituacaoDoEvento };
+export type SessaoDaPagina = { id: string; local_id: string; sala_id: string | null; inicio: string; fim: string | null; abertura_portas: string | null; cancelada_em: string | null };
+export type LocalDaPagina = { id: string; nome: string; fuso: string; arquivado: boolean };
+export type Confirmacao = "cancelar-evento" | "apagar-evento";
+type Marca = { texto: string; desfazer?: () => Promise<string | null> };
+type Resultado = Marca | { aviso: string } | { confirmar: Confirmacao };
+
+const FUSO = "America/Sao_Paulo";
+const lista = (itens: string[]) => (itens.length <= 1 ? itens.join("") : `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1]}`);
+
+export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, foco, aoLimparFoco, dica, confirmar, setConfirmar, onMudou, onApagado }: {
+  organizationId: string; evento: EventoDoChat; sessoes: readonly SessaoDaPagina[]; locais: readonly LocalDaPagina[]; salas: readonly SalaDoEspaco[];
+  /** A sessão em que o chat está (o "Editar" da linha). */ foco: string | null; aoLimparFoco: () => void;
+  dica: readonly string[]; confirmar: Confirmacao | null; setConfirmar: (c: Confirmacao | null) => void; onMudou: () => void; onApagado: () => void;
+}) {
+  const [marca, setMarca] = useState<Marca | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const t = () => clienteDaTicketeria(createClient());
+  const fusoDe = (localId: string) => locais.find(l => l.id === localId)?.fuso ?? FUSO;
+  const quando = (s: { inicio: string; local_id: string }) => quandoDaSessao(s.inicio, fusoDe(s.local_id));
+  const sessaoEmFoco = foco ? sessoes.find(s => s.id === foco) ?? null : null;
+
+  async function mudarEvento(campos: Partial<{ titulo: string; descricao: string; imagem: string; classificacao: string; artista: string }>, texto: string): Promise<Resultado> {
+    const atual = { titulo: evento.titulo, descricao: evento.descricao ?? "", imagem: evento.imagem_url ?? "", classificacao: evento.classificacao ?? "", artista: evento.artista ?? "" };
+    const novo = lerEvento({ ...atual, ...campos });
+    if (!novo.ok) return { aviso: novo.erro };
+    const antes = lerEvento(atual);
+    const { error } = await t().from("ticketeria_eventos").update(novo.valor).eq("id", evento.id);
+    if (error) return { aviso: mensagemDoErroDoEvento(error) };
+    return { texto, desfazer: antes.ok ? async () => { const r = await t().from("ticketeria_eventos").update(antes.valor).eq("id", evento.id); return r.error ? mensagemDoErroDoEvento(r.error) : null; } : undefined };
+  }
+
+  async function executar(a: AcaoDoEvento): Promise<Resultado> {
+    switch (a.tipo) {
+      case "renomear": return mudarEvento({ titulo: a.titulo }, `Nome: ${a.titulo} (antes: ${evento.titulo})`);
+      case "artista": return mudarEvento({ artista: a.artista ?? "" }, a.artista ? `Artista: ${a.artista}` : "Sem artista");
+      case "classificacao": return mudarEvento({ classificacao: a.classificacao ?? "" }, a.classificacao ? `Classificação: ${ROTULO_DA_CLASSIFICACAO[a.classificacao as ClassificacaoIndicativa]}` : "Sem classificação");
+      case "descricao": return mudarEvento({ descricao: a.descricao ?? "" }, a.descricao ? "Descrição nova" : "Sem descrição");
+      case "imagem": return mudarEvento({ imagem: a.imagem ?? "" }, a.imagem ? "Imagem nova" : "Sem imagem");
+      case "situacao": {
+        if (evento.situacao === a.situacao) return { aviso: a.situacao === "publicado" ? "Já está publicado." : "Já está em rascunho." };
+        if (evento.situacao === "cancelado") return { aviso: "O evento foi cancelado." };
+        const antes = evento.situacao;
+        const { error } = await t().from("ticketeria_eventos").update({ situacao: a.situacao }).eq("id", evento.id);
+        if (error) return { aviso: mensagemDoErroDoEvento(error) };
+        return { texto: a.situacao === "publicado" ? "Publicado" : "De volta a rascunho", desfazer: async () => { const r = await t().from("ticketeria_eventos").update({ situacao: antes }).eq("id", evento.id); return r.error ? mensagemDoErroDoEvento(r.error) : null; } };
+      }
+      case "cancelar-evento":
+        return evento.situacao === "rascunho" ? { aviso: "Em rascunho, o evento se apaga: diga \"apague o evento\"." } : { confirmar: "cancelar-evento" };
+      case "apagar-evento":
+        return evento.situacao === "rascunho" ? { confirmar: "apagar-evento" } : { aviso: "Só rascunho se apaga. Diga \"cancele o evento\"." };
+      case "sessoes-novas": {
+        const fuso = fusoDe(a.local);
+        const sala = salaDaSessao(salas, a.local) || null;
+        const criadas: { id: string; inicio: string }[] = [];
+        for (const dia of a.dias) {
+          const s = lerSessao({ dia, hora: a.hora, fim: a.fim ?? "", portas: a.portas ?? "" }, fuso);
+          if (!s.ok) return { aviso: s.erro };
+          const { data, error } = await t().from("ticketeria_sessoes").insert({ organization_id: organizationId, evento_id: evento.id, local_id: a.local, ...(sala ? { sala_id: sala } : {}), ...s.valor }).select("id, inicio").single();
+          if (error || !data) return { aviso: mensagemDoErroDoEvento(error ?? {}) };
+          criadas.push(data);
+        }
+        const nomes = criadas.map(c => quandoDaSessao(c.inicio, fuso));
+        return {
+          texto: `${criadas.length === 1 ? "Sessão nova" : `${criadas.length} sessões novas`}: ${lista(nomes)}`,
+          desfazer: async () => {
+            const ids = criadas.map(c => c.id);
+            const apagou = await t().from("ticketeria_sessoes").delete().in("id", ids);
+            // Publicado, o banco não apaga sessão: ela se cancela.
+            if (apagou.error) { const r = await t().from("ticketeria_sessoes").update({ cancelada_em: new Date().toISOString() }).in("id", ids); return r.error ? mensagemDoErroDoEvento(r.error) : null; }
+            return null;
+          },
+        };
+      }
+      case "mudar-sessao": {
+        const s = sessoes.find(x => x.id === a.sessao);
+        if (!s) return { aviso: "Não achei essa sessão." };
+        if (s.cancelada_em) return { aviso: "Essa sessão está cancelada." };
+        const fusoAntes = fusoDe(s.local_id);
+        const local = a.local ?? s.local_id;
+        const fuso = fusoDe(local);
+        const p = partesNoFuso(s.inicio, fusoAntes);
+        const leitura = lerSessao({ dia: a.dia ?? p.dia, hora: a.hora ?? p.hora, fim: a.fim ?? (s.fim ? partesNoFuso(s.fim, fusoAntes).hora : ""), portas: a.portas ?? (s.abertura_portas ? partesNoFuso(s.abertura_portas, fusoAntes).hora : "") }, fuso);
+        if (!leitura.ok) return { aviso: leitura.erro };
+        const sala = (local === s.local_id ? s.sala_id : salaDaSessao(salas, local)) || undefined;
+        const { error } = await t().from("ticketeria_sessoes").update({ local_id: local, sala_id: sala, ...leitura.valor }).eq("id", s.id);
+        if (error) return { aviso: mensagemDoErroDoEvento(error) };
+        const partes = [
+          a.dia || a.hora ? quandoDaSessao(leitura.valor.inicio, fuso) : null,
+          a.local ? locais.find(l => l.id === local)?.nome ?? null : null,
+          a.portas ? `portas às ${a.portas}` : null,
+          a.fim ? `até ${a.fim}` : null,
+        ].filter(Boolean) as string[];
+        return {
+          texto: `Sessão: ${partes.join(" · ")} (antes: ${quando(s)})`,
+          desfazer: async () => { const r = await t().from("ticketeria_sessoes").update({ local_id: s.local_id, sala_id: s.sala_id ?? undefined, inicio: s.inicio, fim: s.fim, abertura_portas: s.abertura_portas }).eq("id", s.id); return r.error ? mensagemDoErroDoEvento(r.error) : null; },
+        };
+      }
+      case "cancelar-sessao": {
+        const s = sessoes.find(x => x.id === a.sessao);
+        if (!s) return { aviso: "Não achei essa sessão." };
+        if (a.cancelar && evento.situacao === "rascunho") return { aviso: "Em rascunho, a sessão se apaga: diga \"apague\"." };
+        if (Boolean(s.cancelada_em) === a.cancelar) return { aviso: a.cancelar ? "Essa sessão já está cancelada." : "Essa sessão não está cancelada." };
+        const { error } = await t().from("ticketeria_sessoes").update({ cancelada_em: a.cancelar ? new Date().toISOString() : null }).eq("id", s.id);
+        if (error) return { aviso: mensagemDoErroDoEvento(error) };
+        return {
+          texto: `${a.cancelar ? "Cancelada" : "Reaberta"}: ${quando(s)}`,
+          desfazer: async () => { const r = await t().from("ticketeria_sessoes").update({ cancelada_em: s.cancelada_em }).eq("id", s.id); return r.error ? mensagemDoErroDoEvento(r.error) : null; },
+        };
+      }
+      case "apagar-sessao": {
+        const s = sessoes.find(x => x.id === a.sessao);
+        if (!s) return { aviso: "Não achei essa sessão." };
+        if (evento.situacao !== "rascunho") return { aviso: "Publicado, a sessão se cancela: diga \"cancele\"." };
+        const { error } = await t().from("ticketeria_sessoes").delete().eq("id", s.id);
+        if (error) return { aviso: mensagemDoErroDoEvento(error) };
+        if (foco === s.id) aoLimparFoco();
+        return {
+          texto: `Apagada: ${quando(s)}`,
+          desfazer: async () => {
+            const r = await t().from("ticketeria_sessoes").insert({ organization_id: organizationId, evento_id: evento.id, local_id: s.local_id, ...(s.sala_id ? { sala_id: s.sala_id } : {}), inicio: s.inicio, fim: s.fim, abertura_portas: s.abertura_portas });
+            return r.error ? mensagemDoErroDoEvento(r.error) : null;
+          },
+        };
+      }
+    }
+  }
+
+  async function confirmarAgora(c: Confirmacao) {
+    setOcupado(true);
+    const r = c === "cancelar-evento"
+      ? await t().from("ticketeria_eventos").update({ situacao: "cancelado" }).eq("id", evento.id)
+      : await t().from("ticketeria_eventos").delete().eq("id", evento.id);
+    setOcupado(false);
+    setConfirmar(null);
+    if (r.error) { setMarca({ texto: mensagemDoErroDoEvento(r.error) }); return; }
+    if (c === "apagar-evento") onApagado();
+    else { setMarca({ texto: "Evento cancelado" }); onMudou(); }
+  }
+
+  async function pedir(frase: string): Promise<{ aviso?: string }> {
+    // Com a confirmação na tela, "sim" confirma e "não" desiste.
+    if (confirmar) {
+      const f = normalizar(frase).trim();
+      if (/^(?:sim|pode|confirm\w*|isso|ok)\b/.test(f)) { await confirmarAgora(confirmar); return {}; }
+      if (/^(?:nao|deixa|esquece|desist\w*)\b/.test(f)) { setConfirmar(null); return {}; }
+    }
+    const acao = entenderNoEvento(frase, {
+      sessoes: sessoes.map(s => ({ id: s.id, local_id: s.local_id, inicio: s.inicio, cancelada: Boolean(s.cancelada_em), fuso: fusoDe(s.local_id) })),
+      locais: locais.map(l => ({ id: l.id, titulo: l.nome, fuso: l.fuso, arquivado: l.arquivado })),
+      foco, hoje: hojeEmBrasilia(),
+    });
+    if (!acao) return { aviso: "Não entendi. Ex.: sessão sábado 20h" };
+    if ("aviso" in acao) return acao;
+    const r = await executar(acao);
+    if ("aviso" in r) return r;
+    if ("confirmar" in r) { setMarca(null); setConfirmar(r.confirmar); return {}; }
+    setConfirmar(null);
+    setMarca(r);
+    onMudou();
+    return {};
+  }
+
+  async function desfazer() {
+    if (!marca?.desfazer) return;
+    setOcupado(true);
+    const erro = await marca.desfazer();
+    setOcupado(false);
+    setMarca(erro ? { texto: erro } : null);
+    onMudou();
+  }
+
+  return (
+    <div className="sticky bottom-0 z-20 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:px-10">
+      <div className="mx-auto max-w-pagina">
+        {confirmar ? (
+          <div role="alert" className="painel-entra mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-[#282525]">
+            <span>{confirmar === "cancelar-evento" ? `Cancelar “${evento.titulo}”? Não volta; as sessões ficam registradas.` : `Apagar “${evento.titulo}” e as sessões dele?`}</span>
+            <span className="flex items-center gap-1">
+              <button type="button" onClick={() => setConfirmar(null)} disabled={ocupado} className="h-7 rounded px-2.5 text-[0.75rem] text-black/45 hover:text-black/70">Não</button>
+              <button type="button" onClick={() => void confirmarAgora(confirmar)} disabled={ocupado} className="h-7 rounded bg-[#B23B3B] px-3 text-[0.75rem] text-white transition hover:bg-[#9b3232] disabled:opacity-50">{confirmar === "cancelar-evento" ? "Cancelar o evento" : "Apagar"}</button>
+            </span>
+          </div>
+        ) : marca && (
+          <p role="status" aria-live="polite" className="painel-entra mb-2 flex items-center gap-1 text-[0.75rem]">
+            <span className="min-w-0 truncate text-[#5B4596]">{marca.texto}</span>
+            {marca.desfazer && <button type="button" onClick={() => void desfazer()} disabled={ocupado} className="h-6 flex-none rounded-full px-2 text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50">Desfazer</button>}
+          </p>
+        )}
+        <AssistentePequeno pedir={pedir} dica={dica} etiqueta={sessaoEmFoco ? quando(sessaoEmFoco) : null} aoLimpar={aoLimparFoco} aoResponder={() => undefined} className="sm:max-w-2xl" />
+      </div>
+    </div>
+  );
+}
+
+/** "Sessão 26/12 às 21:00": a frase que o chat entende, para os exemplos ("e se eu acrescentar uma sessão?"). */
+export const fraseDaSessao = (dia: string, hora: string) => `Sessão ${dia.slice(8, 10)}/${dia.slice(5, 7)} às ${hora}`;
+export const horaDe = (iso: string, fuso: string) => partesNoFuso(iso, fuso).hora;
