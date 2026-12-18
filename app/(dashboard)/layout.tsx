@@ -544,8 +544,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 {items.map(({ label, href, icon: Icon }) => {
                   const active = href === hrefAtivo;
                   return (
+                    <div key={href}>
                     <Link
-                      key={href}
                       href={href}
                       // Sem antecipar a página: cada item do menu antecipado era uma página inteira pedida ao servidor (com a checagem de login), e dezenas delas disputavam a banda com a página que a pessoa abriu.
                       prefetch={false}
@@ -565,6 +565,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <Icon size={16} className="flex-shrink-0" aria-hidden="true" />
                       {isExpanded && <span>{label}</span>}
                     </Link>
+                    {/* Na Ticketeria, as visualizações do Início (as prontas e as criadas perguntando) ficam alinhadas como subitens dele, com arquivar. */}
+                    {menuFixoAberto && isExpanded && href === "/ingressos" && <Suspense fallback={null}><VisualizacoesDoMenu orgId={organizationId} /></Suspense>}
+                    </div>
                   );
                 })}
               </div>
@@ -830,8 +833,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   })}
                 </div>
               )}
-              {/* Na Ticketeria, abaixo das páginas, a lista de visualizações do Início (as prontas e as criadas perguntando), com arquivar. */}
-              {menuFixoAberto && isExpanded && <Suspense fallback={null}><VisualizacoesDoMenu orgId={organizationId} /></Suspense>}
             </>
           )}
           {usaCaptacao && <BotaoUpgrade expandido={isExpanded} />}

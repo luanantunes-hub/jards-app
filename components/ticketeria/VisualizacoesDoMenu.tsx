@@ -7,7 +7,8 @@ import { Archive, ArchiveRestore, ChevronDown } from "lucide-react";
 import { arquivarVisualizacao, estaArquivada, idDoSeu, PRONTAS, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
 
 /**
- * A lista de visualizações no menu lateral da Ticketeria, como o histórico de um assistente: as que a pessoa criou
+ * As visualizações do Início no menu lateral da Ticketeria, alinhadas como subitens de "Início" (pedido do dono, 18/12/2026),
+ * como o histórico de um assistente: as que a pessoa criou
  * perguntando (mais novas em cima) e as prontas. Cada uma abre o Início nela (`/ingressos?v=…`) e pode ser arquivada;
  * as arquivadas ficam num grupo recolhido no fim, de onde voltam.
  */
@@ -26,15 +27,14 @@ export function VisualizacoesDoMenu({ orgId }: { orgId: string | null }) {
   const desarquivar = (id: string) => void arquivarVisualizacao(id, false);
 
   return (
-    <section aria-label="Visualizações" className="mt-6">
-      <p className="mb-1 px-2.5 text-[0.6875rem] text-black/40">Visualizações</p>
+    <section aria-label="Visualizações do Início" className="mb-1.5 ml-[1.125rem] mt-0.5 border-l border-black/[.08] pl-1.5">
       <ul className="m-0 list-none space-y-px p-0">
         {ativas.map(i => (
           <Item key={i.id} id={i.id} titulo={i.titulo} ativo={atual === i.id} acao={{ rotulo: `Arquivar ${i.titulo}`, Icone: Archive, fazer: () => arquivar(i.id) }} />
         ))}
       </ul>
       {guardadas.length > 0 && (
-        <div className="mt-3">
+        <div className="mt-1">
           <button type="button" aria-expanded={verArquivadas} aria-controls={idLista} onClick={() => setVerArquivadas(a => !a)}
             className="flex w-full items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-left text-[0.75rem] text-black/40 transition-colors hover:bg-black/[.04] hover:text-[#282525]">
             <span>Arquivadas</span>

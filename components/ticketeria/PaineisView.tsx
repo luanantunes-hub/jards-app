@@ -6,7 +6,7 @@ import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, 
 import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, Loader2, Pause, Play, X } from "lucide-react";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { formatarValorCurto } from "@/lib/valor";
-import { normalizar, PERIODOS, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
+import { normalizar, painelPronto, PERIODOS, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 import type { BlocoCalculado, Formato, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
@@ -126,11 +126,23 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     const resultado = await (lembrado ? pedir({ id: lembrado.id, receita: lembrado.receita, periodo: lembrado.periodo, evento: lembrado.evento ?? null }) : pedir({ pergunta: q, aberto: aberto?.receita })).finally(() => setPerguntando(false));
     if (!resultado || "erro" in resultado) { setEstado({ texto: MENSAGENS[resultado?.erro ?? "falha"] ?? MENSAGENS.falha, erro: true }); return false; }
     setEstado({ texto: "" });
-    // A visualização que a pergunta abriu: uma pronta, ou uma criada, que o banco guarda (a mesma receita não se repete) e que
-    // entra no alto da lista do menu. Se estava arquivada, volta para a lista.
+    // Toda pergunta vira uma visualização nova, que o banco guarda e que entra no alto da lista do menu, com o nome da pergunta
+    // quando ela caiu num painel pronto ("Vendas da semana" é o pronto de vendas em 7 dias). A mesma receita não se repete;
+    // se estava arquivada, volta. Exceção: a pergunta que dá exatamente um pronto, sem mudar período nem evento, só abre o pronto.
     if (!lembrado) lembrar(orgId, chave, resultado.id ? { id: resultado.id, periodo: resultado.painel.periodo, evento: resultado.painel.evento?.id ?? null } : { receita: resultado.receita });
-    const id = resultado.id ?? await guardarVisualizacao(resultado.receita);
-    if (id && resultado.id && estaArquivada(visualizacoes, id)) void arquivarVisualizacao(id, false);
+    const pronto = resultado.id ? painelPronto(resultado.id) : null;
+    const igualAoPronto = pronto && resultado.painel.periodo === pronto.receita.periodo && !resultado.painel.evento;
+    let id: string | null;
+    if (pronto && igualAoPronto) {
+      id = pronto.id;
+      if (estaArquivada(visualizacoes, id)) void arquivarVisualizacao(id, false);
+    } else {
+      const titulo = pronto ? (q.charAt(0).toUpperCase() + q.slice(1)).replace(/[?.!]+$/, "").slice(0, 60) : resultado.receita.titulo;
+      const receita: Receita = pronto ? { ...pronto.receita, titulo, periodo: resultado.painel.periodo, evento: resultado.painel.evento?.id ?? null } : resultado.receita;
+      id = await guardarVisualizacao(receita);
+      // A tela passa a mostrar a visualização criada (o nome da pergunta e os filtros dela), marcada como nova.
+      if (id) setAberto(atual => (atual ? { ...atual, id: undefined, receita, novo: true, painel: { ...atual.painel, titulo: receita.titulo } } : atual));
+    }
     if (id) marcar(id);
     return true;
   }, [aberto, marcar, ocupado, orgId, pedir, visualizacoes]);
