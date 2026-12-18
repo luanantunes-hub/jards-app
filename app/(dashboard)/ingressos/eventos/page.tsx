@@ -11,8 +11,9 @@ import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { ROTULO_DA_SITUACAO_DO_EVENTO, proximaSessao, quandoDaSessao } from "@/lib/ticketeria/eventos";
 import { ComoCadaDiaVende, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
+import { AcoesNaBarra } from "@/components/ticketeria/AcoesDaBarra";
 import { AssistentePequeno, pedirAoAssistente, type Foco, type Mudanca, type RespostaDoAssistente } from "@/components/ticketeria/AssistenteDaProgramacao";
-import { ListContent, ListEmptyState, ListPageHeader, ListTableSurface, PrimaryListAction } from "@/components/list/ListPagePrimitives";
+import { ListContent, ListEmptyState, ListTableSurface, PrimaryListAction } from "@/components/list/ListPagePrimitives";
 
 type Evento = { id: string; titulo: string; situacao: SituacaoDoEvento };
 type Sessao = { id: string; evento_id: string; local_id: string; inicio: string; fim: string | null; cancelada_em: string | null };
@@ -106,12 +107,13 @@ export default function IngressosPage() {
 
   return (
     <>
-      <ListPageHeader title="Programação" actions={eventos && eventos.length > 0 ? (
-        <div className="flex w-full items-start gap-3 sm:w-auto">
+      <h1 className="sr-only">Programação</h1>
+      {eventos && eventos.length > 0 && <AcoesNaBarra>
+        <div className="flex w-full items-center gap-3 sm:w-auto">
           {podeEditar && lojaId && <AssistentePequeno pedir={pergunta => pedirAoAssistente(lojaId, { pergunta })} dica="Ex.: sessão de Hamlet domingo 20h" etiqueta={etiqueta} aoLimpar={() => { setFiltro(null); setFoco(null); }} aoResponder={responder} />}
           <div className="flex-none">{novo}</div>
         </div>
-      ) : undefined} />
+      </AcoesNaBarra>}
       <ListContent>
         {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
         {previsao && <ComoCadaDiaVende dias={previsao.dias} frase={previsao.frase} />}

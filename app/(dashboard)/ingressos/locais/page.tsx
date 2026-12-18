@@ -7,12 +7,13 @@ import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 import { FUSOS_DO_BRASIL, capacidadeDoLocal } from "@/lib/ticketeria/eventos";
-import { ListContent, ListEmptyState, ListPageHeader, ListTableSurface, PrimaryListAction } from "@/components/list/ListPagePrimitives";
+import { ListContent, ListEmptyState, ListTableSurface, PrimaryListAction } from "@/components/list/ListPagePrimitives";
 import { LocalSheet, type LocalEditavel } from "@/components/ticketeria/FolhasDosEventos";
 import { SetorSheet, type SetorEditavel } from "@/components/ticketeria/SetorDoLocal";
 import { SalaSheet } from "@/components/ticketeria/SalaDoEspaco";
 import { DesenhoDaSalaSheet } from "@/components/ticketeria/DesenhoDaSalaSheet";
 import { salasDoEspaco, type SalaDoEspaco } from "@/lib/ticketeria/salas";
+import { AcoesNaBarra } from "@/components/ticketeria/AcoesDaBarra";
 import { AssistentePequeno, pedirAoAssistenteDosEspacos } from "@/components/ticketeria/AssistenteDaProgramacao";
 
 type MudancaDoEspaco =
@@ -117,15 +118,16 @@ export default function LocaisPage() {
 
   return (
     <>
-      <ListPageHeader title="Espaços" actions={locais && locais.length > 0 ? (
-        <div className="flex w-full items-start gap-3 sm:w-auto">
+      <h1 className="sr-only">Espaços</h1>
+      {locais && locais.length > 0 && <AcoesNaBarra>
+        <div className="flex w-full items-center gap-3 sm:w-auto">
           {podeEditar && lojaId && (
             <AssistentePequeno<RespostaDosEspacos> pedir={pergunta => pedirAoAssistenteDosEspacos<RespostaDosEspacos>(lojaId, { pergunta })} dica="Ex.: setor Plateia com 300 lugares no Teatro X"
               etiqueta={etiqueta} aoLimpar={() => { setFoco(null); setArquivados(false); }} aoResponder={responder} />
           )}
           <div className="flex-none">{novo}</div>
         </div>
-      ) : undefined} />
+      </AcoesNaBarra>}
       <ListContent>
         {aviso && <p role="status" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{aviso} <button type="button" onClick={() => setAviso(null)} className="ml-1 underline underline-offset-2">Fechar</button></p>}
         {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
