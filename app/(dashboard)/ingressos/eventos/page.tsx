@@ -177,8 +177,10 @@ function Programacao() {
       <h1 className="sr-only">Programação</h1>
       {/* O chat fica preso ao pé da área da lista (centrado nela, não na janela): com lista curta, desce até o fim da tela; com lista
           longa, acompanha a rolagem. Quem rola é a área principal do painel, por isso aqui não há rolagem própria. */}
-      <div className="flex flex-1 flex-col px-4 pt-6 md:px-8 md:pt-8">
-        <div className="flex flex-1 flex-col gap-6">
+      <div className="flex flex-1 flex-col px-4 pt-6 md:pl-8 md:pr-12 md:pt-8">
+        {/* Largura (Luan, 18/12/2026): lista, filtros e chat ocupam o espaço até 68rem, encostados à esquerda. Assim acompanham o menu
+            quando ele muda de largura e, em tela larga, não grudam na borda direita. */}
+        <div className="flex w-full max-w-[68rem] flex-1 flex-col gap-6">
           {/* As duas listas ficam montadas: o chat responde na tela certa mesmo antes de ela aparecer. */}
           {/* O evento novo, em rascunho no alto da lista: o chat o preenche e corrige. */}
           {rascunho && tela === "eventos" && (
