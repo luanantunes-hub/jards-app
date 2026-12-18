@@ -193,7 +193,7 @@ function Programacao() {
               <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)
                   : tela === "espacos" && focoDoEspaco ? (focoDoEspaco.dica ? [focoDoEspaco.dica, ...DICA_DO_ESPACO.filter(d => d !== focoDoEspaco.dica)] : DICA_DO_ESPACO)
                   : tela === "espacos" && espacoNovo ? DICA_DE_ESPACO_NOVO : DICA[tela]} etiqueta={etiquetas[tela] ?? null}
-                aoLimpar={limpar} aoResponder={responder} className="sm:max-w-2xl" acao={criar} />
+                aoLimpar={limpar} aoResponder={responder} acao={criar} />
             )}
             {/* Eventos · Espaços embaixo do chat (Luan, 18/12/2026): primeiro o pedido, depois para onde olhar. */}
             <nav aria-label="Telas da Programação" className="mt-2 flex items-center gap-1">

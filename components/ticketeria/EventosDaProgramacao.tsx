@@ -235,7 +235,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       {/* As peças do pedido: a lista é uma resposta do chat, e cada parte do pedido fica à vista para tirar ou trocar. */}
       {/* Sem pedido, nada em cima: a lista começa direto nas colunas (Luan, 18/12/2026). */}
       {eventos !== null && eventos.length > 0 && temRecorte && (
-        <div className="mb-4 flex max-w-[54.5rem] flex-wrap items-center gap-1.5" aria-label="Recorte da lista">
+        <div className="mb-4 flex flex-wrap items-center gap-1.5" aria-label="Recorte da lista">
           {filtro.situacao && <Peca rotulo={ROTULO_DO_FILTRO[filtro.situacao]} aoTrocar={() => trocar({ situacao: seguinte(SITUACOES, filtro.situacao!) })} aoTirar={() => trocar({ situacao: null })} />}
           {filtro.quando && <Peca rotulo={ROTULO_DO_QUANDO[filtro.quando]} icone={<CalendarDays size={13} aria-hidden="true" className="text-black/45" />} aoTrocar={() => trocar({ quando: seguinte(QUANDOS, filtro.quando!) })} aoTirar={() => trocar({ quando: null })} />}
           {filtro.ordem && <Peca rotulo={ROTULO_DA_ORDEM[filtro.ordem]} icone={<ArrowDownUp size={13} aria-hidden="true" className="text-black/45" />} aoTrocar={() => trocar({ ordem: seguinte(ORDENS, filtro.ordem!) })} aoTirar={() => trocar({ ordem: null })} />}
@@ -249,7 +249,8 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
         </div>
       )}
       {/* Estilo solto (Luan, 18/12/2026): sem caixa nem divisórias; título maior e o resto numa linha só. O cinza só ao passar o mouse. */}
-      <div className="-mx-3" style={{ maxWidth: `${26 + visiveis.reduce((t, c) => t + DA_COLUNA[c].largura + 1, 0)}rem` }}>
+      {/* A lista ocupa toda a largura da área (Luan, 18/12/2026): o nome cresce, as outras colunas mantêm a largura delas. */}
+      <div className="-mx-3">
         {/* Os títulos das colunas, discretos, para o olho saber o que está lendo (só no computador). */}
         {eventos !== null && linhas.length > 0 && (
           <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.6875rem] text-black/35 sm:flex">

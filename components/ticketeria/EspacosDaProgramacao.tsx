@@ -185,7 +185,8 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
             <Peca rotulo="Arquivados" aoTrocar={() => setArquivados(false)} aoTirar={() => setArquivados(false)} />
           </div>
         )}
-        <div className="-mx-3" style={{ maxWidth: `${28 + colunas.reduce((t, c) => t + DA_COLUNA[c].largura + 1, 0)}rem` }}>
+        {/* A lista ocupa toda a largura da área (Luan, 18/12/2026): o nome cresce, as outras colunas mantêm a largura delas. */}
+        <div className="-mx-3">
           {locais !== null && visiveis.length > 0 && (
             <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.6875rem] text-black/35 sm:flex">
               <span className="flex-1">Espaço</span>
