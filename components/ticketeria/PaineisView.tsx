@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, Loader2, Mic, Pause, Play, Square, X } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, CornerDownLeft, Loader2, Mic, Pause, Play, Square, X } from "lucide-react";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { formatarValorCurto } from "@/lib/valor";
 import { normalizar, painelPronto, PERIODOS, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
@@ -217,30 +217,42 @@ function AvisoDaConta({ lojaId, situacao }: { lojaId: string; situacao: Exclude<
   );
 }
 
-type ModoDoBotao = "enviar" | "falar" | "ouvindo" | "ocupado" | "vazio";
+type ModoDoBotao = "enviar" | "vazio" | "ocupado";
 
 /**
- * O botão do campo troca de ícone conforme o estado, como num assistente: microfone com o campo vazio (falar a pergunta),
- * quadrado de parar enquanto ouve, seta com texto (ver o painel) e o círculo girando enquanto monta. Sem ditado no navegador,
- * o campo vazio mostra a seta apagada. Os ícones se cruzam com escala e opacidade (transform/opacity, 200ms).
+ * O botão de enviar troca de ícone (não só de cor): seta para cima, apagada, com o campo vazio; com texto, a seta de "enter" (↵) no
+ * roxo noite; o círculo girando enquanto monta. Os ícones se cruzam com escala e opacidade (transform/opacity, 200ms).
+ * O microfone é outro botão, ao lado (BotaoMicrofone).
  */
-function BotaoEnviar({ modo, grande, desativado, falar, parar }: { modo: ModoDoBotao; grande?: boolean; desativado?: boolean; falar: () => void; parar: () => void }) {
-  const escuro = modo === "enviar" || modo === "ouvindo" || modo === "ocupado";
+function BotaoEnviar({ modo, grande, desativado }: { modo: ModoDoBotao; grande?: boolean; desativado?: boolean }) {
+  const escuro = modo !== "vazio";
   const tam = grande ? 22 : 20;
-  const rotulo = { enviar: "Ver painel", falar: "Falar a pergunta", ouvindo: "Parar de ouvir", ocupado: "Montando…", vazio: "Ver painel" }[modo];
-  const icone = (visivel: boolean) => `[grid-area:1/1] transition-[opacity,transform] duration-200 ${CURVA} motion-reduce:transition-none ${visivel ? "scale-100 opacity-100" : "scale-50 opacity-0"}`;
   return (
-    <button type={modo === "enviar" || modo === "vazio" ? "submit" : "button"} disabled={desativado || modo === "ocupado"} aria-label={rotulo} title={rotulo}
-      onClick={modo === "falar" ? falar : modo === "ouvindo" ? parar : undefined}
-      className={`relative grid flex-none place-items-center rounded-full transition-transform duration-200 ${CURVA} active:scale-95 motion-reduce:transition-none ${grande ? "size-14" : "size-12"} ${modo === "vazio" ? "scale-[.86]" : "scale-100"}`}>
-      {modo === "ouvindo" && <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-[#7259B5]/30 motion-reduce:hidden" />}
+    <button type="submit" disabled={desativado || modo === "ocupado"} aria-label={modo === "ocupado" ? "Montando…" : "Ver painel"} title="Ver painel"
+      className={`relative grid flex-none place-items-center rounded-full transition-transform duration-200 ${CURVA} active:scale-95 motion-reduce:transition-none ${grande ? "size-14" : "size-12"} ${escuro ? "scale-100" : "scale-[.86]"}`}>
       <span aria-hidden="true" className={`absolute inset-0 rounded-full bg-[#F0F0EE] transition-opacity duration-200 ${escuro ? "opacity-0" : "opacity-100"}`} />
       <span aria-hidden="true" className={`absolute inset-0 rounded-full ${ROXO_NOITE} transition-[opacity,transform] duration-200 ${CURVA} motion-reduce:transition-none ${escuro ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} />
       <span aria-hidden="true" className="relative grid place-items-center">
-        <Mic size={tam} className={`${icone(modo === "falar")} text-[#282525]`} />
-        <ArrowUp size={tam} className={`${icone(modo === "enviar" || modo === "vazio")} ${modo === "enviar" ? "text-white" : "text-black/35"}`} />
-        <Square size={grande ? 15 : 13} fill="currentColor" className={`${icone(modo === "ouvindo")} rounded-[2px] text-white`} />
-        <Loader2 size={tam} className={`${icone(modo === "ocupado")} text-white ${modo === "ocupado" ? "animate-spin motion-reduce:animate-none" : ""}`} />
+        <ArrowUp size={tam} className={`${trocaDeIcone(modo === "vazio")} text-black/35`} />
+        <CornerDownLeft size={tam} className={`${trocaDeIcone(modo === "enviar")} text-white`} />
+        <Loader2 size={tam} className={`${trocaDeIcone(modo === "ocupado")} text-white ${modo === "ocupado" ? "animate-spin motion-reduce:animate-none" : ""}`} />
+      </span>
+    </button>
+  );
+}
+
+const trocaDeIcone = (visivel: boolean) => `[grid-area:1/1] transition-[opacity,transform] duration-200 ${CURVA} motion-reduce:transition-none ${visivel ? "scale-100 opacity-100" : "scale-50 opacity-0"}`;
+
+/** O microfone, ao lado do enviar: fala a pergunta no campo; enquanto ouve vira um quadrado de parar com uma onda em volta. */
+function BotaoMicrofone({ ouvindo, comecar, parar }: { ouvindo: boolean; comecar: () => void; parar: () => void }) {
+  const rotulo = ouvindo ? "Parar de ouvir" : "Falar a pergunta";
+  return (
+    <button type="button" onClick={ouvindo ? parar : comecar} aria-label={rotulo} title={rotulo} aria-pressed={ouvindo}
+      className={`relative grid size-10 flex-none place-items-center rounded-full transition-colors ${ouvindo ? "bg-[#7259B5]/10 text-[#7259B5]" : "text-black/45 hover:bg-black/5 hover:text-[#282525]"}`}>
+      {ouvindo && <span aria-hidden="true" className="absolute inset-0 animate-ping rounded-full bg-[#7259B5]/20 motion-reduce:hidden" />}
+      <span aria-hidden="true" className="relative grid place-items-center">
+        <Mic size={17} className={trocaDeIcone(!ouvindo)} />
+        <Square size={12} fill="currentColor" className={`${trocaDeIcone(ouvindo)} rounded-[2px]`} />
       </span>
     </button>
   );
@@ -273,8 +285,7 @@ function Topo({ exemplos, ocupado, estado, perguntar, avisar }: { exemplos: stri
   }, []);
 
   const exemplo = exemplos[i % exemplos.length] ?? "";
-  const modo = (valor: string, d: typeof ditado, meu: boolean): ModoDoBotao =>
-    ocupado && meu ? "ocupado" : d.ouvindo ? "ouvindo" : valor.trim() ? "enviar" : d.suportado ? "falar" : "vazio";
+  const modo = (valor: string, meu: boolean): ModoDoBotao => (ocupado && meu ? "ocupado" : valor.trim() ? "enviar" : "vazio");
   const enviar = async (e: FormEvent, valor: string, limpar: () => void) => {
     e.preventDefault();
     if (await perguntar(valor.trim() || exemplo)) limpar();
@@ -299,7 +310,8 @@ function Topo({ exemplos, ocupado, estado, perguntar, avisar }: { exemplos: stri
             <button type="button" onClick={() => setPausado(p => !p)} aria-label={pausado ? "Voltar a trocar os exemplos" : "Parar de trocar os exemplos"} className="grid size-10 place-items-center rounded-full text-black/40 transition hover:bg-black/5 hover:text-[#282525]">
               {pausado ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
             </button>
-            <BotaoEnviar grande modo={modo(texto, ditado, !doca)} falar={ditado.comecar} parar={ditado.parar} />
+            {ditado.suportado && <BotaoMicrofone ouvindo={ditado.ouvindo} comecar={ditado.comecar} parar={ditado.parar} />}
+            <BotaoEnviar grande modo={modo(texto, !doca)} />
           </div>
         </form>
         <p role="status" aria-live="polite" className={`mx-auto mb-0 mt-4 min-h-[1.375rem] max-w-[52rem] text-[0.9375rem] ${estado.erro ? "text-[#FFD2D2]" : "text-white/85"}`}>{doca ? "" : estado.texto}</p>
@@ -310,7 +322,8 @@ function Topo({ exemplos, ocupado, estado, perguntar, avisar }: { exemplos: stri
         <form onSubmit={e => void enviar(e, texto2, () => setTexto2(""))} className="flex items-center gap-2 rounded-full bg-white py-2 pl-6 pr-2 shadow-[0_2px_6px_rgba(13,13,13,.08),0_16px_44px_-10px_rgba(20,10,45,.35)] ring-1 ring-black/10 focus-within:ring-[#282525]/40">
           <label htmlFor="pergunta-flutuante" className="sr-only">O que você quer ver?</label>
           <input id="pergunta-flutuante" value={texto2} onChange={e => setTexto2(e.target.value)} placeholder={ditado2.ouvindo ? "Ouvindo…" : "O que você quer ver?"} autoComplete="off" maxLength={300} className={`min-h-11 flex-1 border-0 bg-transparent p-0 text-[1.125rem] outline-none placeholder:text-black/40 max-sm:text-[1rem] ${TINTA}`} />
-          <BotaoEnviar modo={modo(texto2, ditado2, doca)} desativado={modo(texto2, ditado2, doca) === "vazio"} falar={ditado2.comecar} parar={ditado2.parar} />
+          {ditado2.suportado && <BotaoMicrofone ouvindo={ditado2.ouvindo} comecar={ditado2.comecar} parar={ditado2.parar} />}
+          <BotaoEnviar modo={modo(texto2, doca)} desativado={!texto2.trim()} />
         </form>
       </div>
     </>
