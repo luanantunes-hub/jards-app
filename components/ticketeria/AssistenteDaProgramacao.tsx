@@ -58,9 +58,9 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
   }
 
   return (
-    <form onSubmit={e => void enviar(e)} className={`flex h-8 w-full items-center gap-1 rounded-full border border-black/12 bg-white pl-3.5 pr-1 transition-colors focus-within:border-[#282525]/40 ${className}`}>
+    <form onSubmit={e => void enviar(e)} className={`flex h-10 w-full items-center gap-1 rounded-full border border-black/12 bg-white pl-4 pr-1.5 transition-colors focus-within:border-[#282525]/40 ${className}`}>
       {etiqueta && (
-        <span className="painel-entra inline-flex max-w-[45%] flex-none items-center gap-1 rounded-full bg-black/[.06] py-0.5 pl-2 pr-1 text-[0.6875rem] text-[#282525]">
+        <span className="painel-entra inline-flex max-w-[45%] flex-none items-center gap-1 rounded-full bg-black/[.06] py-0.5 pl-2.5 pr-1 text-[0.75rem] text-[#282525]">
           <span className="truncate">{etiqueta}</span>
           <button type="button" onClick={aoLimpar} aria-label={`Tirar ${etiqueta}`} className="grid size-4 place-items-center rounded-full text-black/45 hover:bg-black/10 hover:text-[#282525]"><X size={10} aria-hidden="true" /></button>
         </span>
@@ -68,18 +68,18 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
       <label htmlFor="assistente-programacao" className="sr-only">Pedir ao assistente</label>
       <input id="assistente-programacao" value={texto} onChange={e => { setTexto(e.target.value); setAviso(null); }} autoComplete="off" maxLength={300}
         placeholder={ditado.ouvindo ? "Ouvindo…" : aviso ?? (etiqueta ? "" : "Pergunte ou peça")} title={aviso ?? dica}
-        className={`min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.8125rem] text-[#282525] outline-none ${aviso ? "placeholder:text-[#B23B3B]/80" : "placeholder:text-black/40"}`} />
+        className={`min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.875rem] text-[#282525] outline-none ${aviso ? "placeholder:text-[#B23B3B]/80" : "placeholder:text-black/40"}`} />
       <span role="status" aria-live="polite" className="sr-only">{aviso ?? ""}</span>
       {acao}
       {ditado.suportado && (
         <button type="button" onClick={ditado.ouvindo ? ditado.parar : ditado.comecar} aria-label={ditado.ouvindo ? "Parar de ouvir" : "Falar"} aria-pressed={ditado.ouvindo}
-          className={`grid size-6 flex-none place-items-center rounded-full transition-colors ${ditado.ouvindo ? "bg-[#7259B5]/10 text-[#7259B5]" : "text-black/40 hover:bg-black/5 hover:text-[#282525]"}`}>
-          {ditado.ouvindo ? <Square size={10} fill="currentColor" aria-hidden="true" /> : <Mic size={14} aria-hidden="true" />}
+          className={`grid size-7 flex-none place-items-center rounded-full transition-colors ${ditado.ouvindo ? "bg-[#7259B5]/10 text-[#7259B5]" : "text-black/40 hover:bg-black/5 hover:text-[#282525]"}`}>
+          {ditado.ouvindo ? <Square size={11} fill="currentColor" aria-hidden="true" /> : <Mic size={15} aria-hidden="true" />}
         </button>
       )}
       <button type="submit" aria-label="Enviar" disabled={ocupado}
-        className={`grid size-6 flex-none place-items-center rounded-full transition-colors ${texto.trim() || ocupado ? "bg-[#1C0E33] text-white" : "text-black/30"}`}>
-        {ocupado ? <Loader2 size={13} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <CornerDownLeft size={13} aria-hidden="true" />}
+        className={`grid size-7 flex-none place-items-center rounded-full transition-colors ${texto.trim() || ocupado ? "bg-[#1C0E33] text-white" : "text-black/30"}`}>
+        {ocupado ? <Loader2 size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <CornerDownLeft size={14} aria-hidden="true" />}
       </button>
     </form>
   );
