@@ -8,6 +8,7 @@ import { formatarValorCompleto, formatarValorCurto } from "@/lib/valor";
 import { normalizar, PERIODOS, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 import type { BlocoCalculado, Formato, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView";
+import { CustomDropdown } from "@/components/ui/CustomDropdown";
 
 // O Início da Ticketeria: um campo arredondado no alto ("o que você quer ver?") e, embaixo, o painel aberto e o catálogo.
 // A pergunta nunca vira texto: abre um painel pronto ou um painel novo, que fica em "Painéis". Ao rolar a página,
@@ -330,10 +331,9 @@ function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto;
             ))}
           </div>
           {eventos.length > 1 && (
-            <select aria-label="Evento" value={painel.evento?.id ?? ""} onChange={e => filtrar(painel.periodo, e.target.value || null)} className={`min-h-11 max-w-[16.875rem] rounded-full border-0 bg-[#F3F3F1] px-4 text-[0.8125rem] ${TINTA}`}>
-              <option value="">Todos os eventos</option>
-              {eventos.map(e => <option key={e.id} value={e.id}>{e.titulo}</option>)}
-            </select>
+            <CustomDropdown value={painel.evento?.id ?? "todos"} onChange={v => filtrar(painel.periodo, v === "todos" ? null : v)} emphasized={false}
+              options={[{ value: "todos", label: "Todos os eventos" }, ...eventos.map(e => ({ value: e.id, label: e.titulo }))]}
+              className="w-[15rem] max-w-full [&>button]:min-h-11 [&>button]:w-full [&>button]:rounded-full [&>button]:border-transparent [&>button]:bg-[#F3F3F1] [&>button]:px-4 [&>button]:text-[0.8125rem] [&>button]:hover:border-black/10" />
           )}
         </div>
       </div>
