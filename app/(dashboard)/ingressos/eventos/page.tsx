@@ -66,20 +66,20 @@ function Programacao() {
     : <PrimaryListAction onClick={criarEvento}><Plus size={13} aria-hidden="true" /> Novo evento</PrimaryListAction>;
 
   return (
-    <>
+    <div className="flex min-h-full flex-col">
       <header className="flex shrink-0 justify-end px-4 pt-6 md:px-8 md:pt-8">
         <h1 className="sr-only">Programação</h1>
         {novo}
       </header>
       {/* O chat fica preso ao pé da área da lista (centrado nela, não na janela): com lista curta, desce até o fim da tela; com lista
           longa, acompanha a rolagem. Quem rola é a área principal do painel, por isso aqui não há rolagem própria. */}
-      <div className="px-4 pt-5 md:px-8 md:pt-6">
-        <div className="flex min-h-[calc(100dvh-8.5rem)] flex-col gap-6">
+      <div className="flex flex-1 flex-col px-4 pt-5 md:px-8 md:pt-6">
+        <div className="flex flex-1 flex-col gap-6">
           {/* As duas listas ficam montadas: o chat responde na tela certa mesmo antes de ela aparecer. */}
           <div hidden={tela !== "eventos"}><EventosDaProgramacao ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} /></div>
           <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} /></div>
           {/* A barra do chat: presa ao pé, com espaço próprio (a lista rola acima dela, nunca por baixo de algo flutuando). */}
-          <div className="sticky bottom-0 z-20 -mx-4 mt-auto border-t bg-white px-4 pb-4 pt-3 md:-mx-8 md:px-8 max-sm:pb-[4.75rem]" style={{ borderColor: "rgba(13,13,13,.08)" }}>
+          <div className="sticky bottom-0 z-20 -mx-4 mt-auto border-t bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:-mx-8 md:px-8" style={{ borderColor: "rgba(13,13,13,.08)" }}>
             <nav aria-label="Telas da Programação" className="mb-2 flex items-center gap-1">
               {TELAS.map(t => (
                 <button key={t} type="button" onClick={() => irPara(t)} aria-pressed={t === tela}
@@ -95,6 +95,6 @@ function Programacao() {
           </div>
         </div>
       </div>
-    </>
+    </div>
   );
 }

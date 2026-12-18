@@ -13,7 +13,9 @@ export const metadata: Metadata = { title: tituloDaPagina("/ingressos") };
 // prática só o super admin chega aqui. Quem não usa a ticketeria vai para a
 // página inicial do módulo que usa. A rota é /ingressos, não /ticketeria:
 // jards.com.br/ticketeria é a página pública do produto.
+// h-full: a altura da área do painel chega às páginas (a Programação prende o chat ao pé com min-h-full); o que passa dela
+// transborda e a área rola como antes.
 export default async function Layout({ children }: { children: React.ReactNode }) {
   await exigirModulo("ticketeria");
-  return <div className={CLASSE_FONTE_TICKETERIA}><SubmenuDaTicketeria />{children}</div>;
+  return <div className={`${CLASSE_FONTE_TICKETERIA} h-full`}><SubmenuDaTicketeria />{children}</div>;
 }
