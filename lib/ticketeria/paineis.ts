@@ -11,6 +11,12 @@ export const MEDIDAS = {
   compradores: "Compradores",
   aguardando: "Aguardando pagamento",
   cancelado: "Canceladas",
+  // Lugares, porta e público (18/12/2026): a lotação das sessões, quem entrou de fato e quem compra pela primeira vez ou volta.
+  ocupacao: "Lotação",
+  presentes: "Entraram",
+  comparecimento: "Comparecimento",
+  novos: "Compradores novos",
+  voltaram: "Compradores que voltaram",
 } as const;
 export type Medida = keyof typeof MEDIDAS;
 
@@ -25,6 +31,10 @@ export const AGRUPAMENTOS = {
   comprador: "Comprador",
   antecedencia: "Antecedência",
   cupom: "Cupom",
+  dia: "Dia",
+  semana: "Semana",
+  mes: "Mês",
+  fidelidade: "Novo ou de volta",
 } as const;
 export type Agrupamento = keyof typeof AGRUPAMENTOS;
 
@@ -36,7 +46,27 @@ export type Escala = (typeof ESCALAS)[number];
 export const SITUACOES = ["todas", "pago", "aguardando", "cancelado"] as const;
 export type SituacaoDaLista = (typeof SITUACOES)[number];
 
+/** Os agrupamentos que são o tempo da compra: a linha só anda sobre eles (ou sobre a hora e o dia da semana, que têm ordem). */
+export const TEMPORAIS = ["dia", "semana", "mes"] as const satisfies readonly Agrupamento[];
+const ORDENADOS: readonly Agrupamento[] = [...TEMPORAIS, "hora", "dia_da_semana", "antecedencia"];
+
+/** Como mostrar o bloco montado (o Lego): a IA escolhe a medida, por onde separar, a segunda separação e o filtro; o desenho é este. */
+export const VISUAIS = {
+  numero: "Número",
+  barras: "Barras",
+  empilhadas: "Barras empilhadas",
+  linha: "Linha",
+  rosca: "Rosca",
+  tabela: "Tabela",
+  calor: "Mapa de calor",
+} as const;
+export type Visual = keyof typeof VISUAIS;
+/** Um recorte do bloco: só o que tiver este valor neste agrupamento ("canal" = "Instagram", "pagamento" = "Pix"). */
+export type Filtro = { campo: Agrupamento; valor: string };
+export const MAX_FILTROS = 3;
+
 export type Bloco =
+  | { tipo: "grafico"; visual: Visual; medida: Medida; por: Agrupamento | null; serie: Agrupamento | null; filtros: Filtro[]; limite: number; titulo: string | null }
   | { tipo: "numero"; medida: Medida; comparar: boolean }
   | { tipo: "barras"; medida: Medida; por: Agrupamento; limite: number }
   | { tipo: "linha"; medida: Medida; escala: Escala }
@@ -79,8 +109,41 @@ export function validarBloco(b: unknown): Bloco | null {
     case "linha": return dentro(o.medida, MEDIDAS) ? { tipo: "linha", medida: o.medida, escala: dentro(o.escala, ESCALAS) ? o.escala : "dia" } : null;
     case "sessoes": return { tipo: "sessoes", limite: limite(o.limite, 8, 24) };
     case "pedidos": return { tipo: "pedidos", situacao: dentro(o.situacao, SITUACOES) ? o.situacao : "todas", limite: limite(o.limite, 8, 30) };
+    case "grafico": return validarGrafico(o);
     default: return null;
   }
+}
+
+/**
+ * O bloco montado: cada desenho pede as suas peças. Número não separa; barras, rosca e tabela separam por um agrupamento;
+ * empilhadas e mapa de calor precisam de dois; a linha anda no tempo (sem agrupamento de tempo, vai por dia).
+ * Peça que não serve ao desenho fica de fora, em vez de recusar o bloco inteiro.
+ */
+function validarGrafico(o: Record<string, unknown>): Bloco | null {
+  if (!dentro(o.visual, VISUAIS) || !dentro(o.medida, MEDIDAS)) return null;
+  const visual = o.visual;
+  let por: Agrupamento | null = dentro(o.por, AGRUPAMENTOS) ? o.por : null;
+  let serie: Agrupamento | null = dentro(o.serie, AGRUPAMENTOS) ? o.serie : null;
+  if (serie === por) serie = null;
+  if (visual === "numero") { por = null; serie = null; }
+  if (visual === "linha") {
+    if (por && !ORDENADOS.includes(por)) { serie = serie ?? por; por = "dia"; }
+    por = por ?? "dia";
+    if (serie === por) serie = null;
+  }
+  if ((visual === "barras" || visual === "rosca" || visual === "tabela") && !por) return null;
+  if (visual === "rosca") serie = null;
+  if ((visual === "empilhadas" || visual === "calor") && (!por || !serie)) return null;
+  const filtros = (Array.isArray(o.filtros) ? o.filtros : [])
+    .map((f): Filtro | null => {
+      const x = (f && typeof f === "object" ? f : {}) as Record<string, unknown>;
+      const valor = typeof x.valor === "string" ? x.valor.trim().slice(0, 60) : "";
+      return dentro(x.campo, AGRUPAMENTOS) && valor ? { campo: x.campo, valor } : null;
+    })
+    .filter((f): f is Filtro => f !== null)
+    .slice(0, MAX_FILTROS);
+  const titulo = typeof o.titulo === "string" && o.titulo.trim() ? o.titulo.trim().replace(/\.$/, "").slice(0, 60) : null;
+  return { tipo: "grafico", visual, medida: o.medida, por, serie, filtros, limite: limite(o.limite, visual === "rosca" ? 6 : 10, 24), titulo };
 }
 
 /** Confere uma receita inteira. Sem nenhum bloco válido, não há painel. O evento só vale se for um dos da loja. */
@@ -117,4 +180,21 @@ export function acharLocal(pergunta: string, eventos: { id: string; titulo: stri
   for (const p of CATALOGO) if (p.raizes.some(r => q.includes(r))) return { id: p.id, ...(periodo ? { periodo } : {}) };
   if (periodo === "hoje") return { id: "hoje" };
   return null;
+}
+
+/** De onde vem um dado que os painéis ainda não leem: das campanhas de anúncio (e de qual) ou de lugar nenhum no Jards. */
+export type FonteQueFalta = "meta" | "google_ads" | "anuncios" | "nenhuma";
+
+/**
+ * Perguntas sobre anúncios (gasto, campanha, clique, alcance) dependem das conexões de mídia, que os painéis ainda não leem:
+ * reconhecidas aqui, sem gastar a IA, e respondidas com o acompanhamento (conectar ou pedir à equipe).
+ */
+export function faltaLocal(pergunta: string): { fonte: FonteQueFalta; oQue: string } | null {
+  const q = normalizar(pergunta);
+  // "Quem gastou mais" é comprador, não anúncio: gasto e investimento só contam junto de uma rede, mídia ou tráfego.
+  const anuncio = /\b(anunci\w*|campanha\w*|clique\w*|impress\w*|alcance|cpc|cpm|roas|ads|impulsion\w*|trafego pago)\b/.test(q)
+    || (/\b(gast\w*|investi\w*|custo)\b/.test(q) && /\b(meta|instagram|insta|facebook|face|google|midia|trafego|rede social|redes sociais)\b/.test(q));
+  if (!anuncio) return null;
+  const fonte: FonteQueFalta = /\bgoogle\b/.test(q) ? "google_ads" : /\b(meta|instagram|facebook|insta|face)\b/.test(q) ? "meta" : "anuncios";
+  return { fonte, oQue: "os números das campanhas" };
 }

@@ -5,9 +5,11 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, CornerDownLeft, Mic, Pause, Play, Square, X } from "lucide-react";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
-import { formatarValorCurto } from "@/lib/valor";
+import { formatar, formatarCurto, formatarGrande } from "@/lib/ticketeria/paineis-formato";
 import { normalizar, painelPronto, PERIODOS, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
-import type { BlocoCalculado, Formato, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
+import type { BlocoCalculado, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
+import { GraficoDoPainel, graficoLargo } from "@/components/ticketeria/GraficoDoPainel";
+import { AcompanhamentoDoPainel, type Acompanhamento } from "@/components/ticketeria/AcompanhamentoDoPainel";
 import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
@@ -63,12 +65,6 @@ function useFotoDoAlto(capa: { imagem: string } | null | undefined): { pronta: b
 // O volume discreto do roxo noite (o mesmo de .acao-principal, que dentro da Ticketeria vira branco).
 const ROXO_NOITE = "bg-[linear-gradient(180deg,#28164B_0%,#1C0E33_55%,#160A2A_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.14),inset_0_-1px_0_rgba(0,0,0,.3),0_1px_2px_rgba(13,13,13,.28),0_4px_12px_-4px_rgba(13,13,13,.45)]";
 
-const formatar = (v: number, f: Formato) => (f === "moeda" ? formatarMoeda(v).replace(/,00$/, "") : v.toLocaleString("pt-BR"));
-const COMPACTO = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
-const formatarCurto = (v: number, f: Formato) => (f === "moeda" ? formatarValorCurto(v / 100) : Math.abs(v) >= 1_000_000 ? COMPACTO.format(v) : v.toLocaleString("pt-BR"));
-// Os números grandes dos painéis: exatos enquanto cabem (até R$ 99.999,99 e 999.999 unidades), abreviados daí em diante ("R$ 1,5 mi"),
-// com o valor exato no `title`. O tamanho da letra acompanha a largura da célula (container query), para nada estourar.
-const formatarGrande = (v: number, f: Formato) => (f === "moeda" ? (Math.abs(v) >= 10_000_000 ? formatarValorCurto(v / 100) : formatar(v, f)) : formatarCurto(v, f));
 const variacao = (d: number) => (Math.abs(d) > 999 ? `${d > 0 ? "+" : "−"}999%` : `${d > 0 ? "+" : ""}${d}%`);
 // O subtítulo da saudação (Luan, 18/12/2026): uma carta das Estratégias Oblíquas por dia, a mesma o dia todo, da tabela da tela de
 // entrada (estrategias_obliquas, leitura pública), sem as cartas negativas (lib/ticketeria/frase-do-dia.ts).
@@ -99,6 +95,8 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
   const [estado, setEstado] = useState<{ texto: string; erro?: boolean }>({ texto: "" });
   const [ocupado, setOcupado] = useState(false);
   const [perguntando, setPerguntando] = useState(false);
+  // O acompanhamento em cima/embaixo do campo quando o pedido esbarra num dado que falta (conectar, pedir à equipe, sugestões).
+  const [acompanhamento, setAcompanhamento] = useState<{ pergunta: string; a: Acompanhamento } | null>(null);
   const visualizacoes = useVisualizacoes(orgId);
   const titulo = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
@@ -114,11 +112,12 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     return () => clearTimeout(t);
   }, [estado]);
 
-  const pedir = useCallback(async (corpo: Pedido, focar = true): Promise<Aberto | { erro: string } | null> => {
+  const pedir = useCallback(async (corpo: Pedido, focar = true): Promise<Aberto | { erro: string } | { falta: Acompanhamento } | null> => {
     setOcupado(true);
     try {
       const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
-      const j = (await r.json()) as Partial<Aberto> & { erro?: string; fora?: boolean; error?: string };
+      const j = (await r.json()) as Partial<Aberto> & { erro?: string; fora?: boolean; error?: string; falta?: Acompanhamento };
+      if (j.falta) return { falta: j.falta };
       if (j.painel && j.receita) {
         // "Novo" só quando a pergunta acabou de criar a visualização; reaberta pelo menu, não.
         const novo: Aberto = { painel: j.painel, receita: j.receita, id: j.id, novo: corpo.pergunta !== undefined && j.novo };
@@ -168,10 +167,12 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     const q = texto.trim();
     if (!q || ocupado) return false;
     setEstado({ texto: "Montando…" });
+    setAcompanhamento(null);
     setPerguntando(true);
     const chave = normalizar(q);
     const lembrado = lembradoDe(orgId, chave);
     const resultado = await (lembrado ? pedir({ id: lembrado.id, receita: lembrado.receita, periodo: lembrado.periodo, evento: lembrado.evento ?? null }) : pedir({ pergunta: q, aberto: aberto?.receita })).finally(() => setPerguntando(false));
+    if (resultado && "falta" in resultado) { setEstado({ texto: "" }); setAcompanhamento({ pergunta: q, a: resultado.falta }); return true; }
     if (!resultado || "erro" in resultado) { setEstado({ texto: MENSAGENS[resultado?.erro ?? "falha"] ?? MENSAGENS.falha, erro: true }); return false; }
     setEstado({ texto: "" });
     // Toda pergunta vira uma visualização nova, que o banco guarda e que entra no alto da lista do menu, com o nome da pergunta
@@ -202,12 +203,13 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
 
   const exemplos = [
     ...(inicio?.eventos[0] ? [`Como está ${inicio.eventos[0].titulo}?`] : []),
-    "Vendas por canal no mês", "Pix parados", "Lotação das próximas sessões", "Qual dia da semana vende mais?", "Quem mais compra", "Meia e inteira",
+    "Vendas por canal no mês", "Pix e cartão mês a mês", "A que horas compram em cada dia da semana", "Compradores novos e os que voltaram", "Comparecimento por sessão", "Pix parados", "Quem mais compra", "Meia e inteira",
   ];
 
   return (
     <div className="pb-28">
-      <Topo capa={inicio ? inicio.capa ?? null : undefined} nome={inicio?.nome ?? null} exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })} />
+      <Topo capa={inicio ? inicio.capa ?? null : undefined} nome={inicio?.nome ?? null} exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })}
+        acompanhamento={acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
       {inicio && inicio.conta_situacao !== "aprovada" && (
         <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
@@ -301,7 +303,7 @@ function BotaoMicrofone({ ouvindo, comecar, parar }: { ouvindo: boolean; comecar
 }
 
 /** O alto da página: a saudação e o campo arredondado, com exemplos que se revezam. Ao rolar, o campo flutuante aparece embaixo. */
-function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar }: { capa?: { imagem: string } | null; nome: string | null; exemplos: string[]; ocupado: boolean; estado: { texto: string; erro?: boolean }; perguntar: (q: string) => Promise<boolean>; avisar: (texto: string) => void }) {
+function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar, acompanhamento }: { capa?: { imagem: string } | null; nome: string | null; exemplos: string[]; ocupado: boolean; estado: { texto: string; erro?: boolean }; perguntar: (q: string) => Promise<boolean>; avisar: (texto: string) => void; acompanhamento?: React.ReactNode }) {
   const [texto, setTexto] = useState("");
   const [texto2, setTexto2] = useState("");
   // Um microfone para cada campo: o do alto e o flutuante.
@@ -366,12 +368,15 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar }: { ca
             <BotaoEnviar grande modo={modo(texto, !doca)} />
           </div>
         </form>
-        <p role="status" aria-live="polite" className={`mx-auto mb-0 mt-4 min-h-[1.375rem] max-w-[52rem] text-[0.9375rem] ${estado.erro ? "text-[#FFD2D2]" : "text-white/85"}`}>{doca ? "" : estado.texto}</p>
+        {acompanhamento && !doca
+          ? <div className="mt-3">{acompanhamento}</div>
+          : <p role="status" aria-live="polite" className={`mx-auto mb-0 mt-4 min-h-[1.375rem] max-w-[52rem] text-[0.9375rem] ${estado.erro ? "text-[#FFD2D2]" : "text-white/85"}`}>{doca ? "" : estado.texto}</p>}
         </div>
         </div>
       </section>
 
       <div inert={!doca} className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 max-sm:bottom-[max(4.75rem,env(safe-area-inset-bottom))] z-30 w-[min(42.5rem,calc(100%-1.5rem))] -translate-x-1/2 transition duration-200 ${CURVA} motion-reduce:transition-none ${doca ? "opacity-100" : "pointer-events-none translate-y-6 opacity-0"}`}>
+        {doca && acompanhamento && <div className="mb-2">{acompanhamento}</div>}
         {doca && estado.texto && <p role="status" aria-live="polite" className="painel-entra mx-auto mb-2 w-fit max-w-full rounded-full border border-black/10 bg-white px-4 py-2 text-[0.875rem] text-[#282525] shadow-[0_8px_24px_-8px_rgba(13,13,13,.25)]">{estado.texto}</p>}
         <form onSubmit={e => void enviar(e, texto2, () => setTexto2(""))} className="flex items-center gap-2 rounded-full bg-white py-2 pl-6 pr-2 shadow-[0_2px_6px_rgba(13,13,13,.08),0_16px_44px_-10px_rgba(20,10,45,.35)] ring-1 ring-black/10 focus-within:ring-[#282525]/40">
           <label htmlFor="pergunta-flutuante" className="sr-only">O que você quer ver?</label>
@@ -390,8 +395,11 @@ function PainelCarregando() {
 
 function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto; eventos: { id: string; titulo: string }[]; filtrar: (p: Periodo, e: string | null) => void; ocupado: boolean; titulo: React.RefObject<HTMLHeadingElement | null> }) {
   const { painel } = aberto;
-  const numeros = painel.blocos.filter(b => b.tipo === "numero");
-  const outros = painel.blocos.filter(b => b.tipo !== "numero");
+  // O número montado (bloco do Lego com visual "número") entra na mesma faixa dos números.
+  const ehNumero = (b: BlocoCalculado) => b.tipo === "numero" || (b.tipo === "grafico" && b.visual === "numero");
+  const numeros = painel.blocos.filter(ehNumero).map((b): Extract<BlocoCalculado, { tipo: "numero" }> =>
+    b.tipo === "grafico" ? { tipo: "numero", rotulo: [b.rotulo, ...b.filtros].join(" · "), formato: b.formato, valor: b.total, anterior: b.anterior, sobre: b.sobre } : b as Extract<BlocoCalculado, { tipo: "numero" }>);
+  const outros = painel.blocos.filter(b => !ehNumero(b));
   const chave = `${painel.titulo}|${painel.periodo}|${painel.evento?.id ?? ""}`;
   return (
     <section id="painel-aberto" aria-label="Painel" aria-busy={ocupado} className="mx-auto max-w-[72.5rem] scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2rem,5vw,3.5rem)]">
@@ -417,7 +425,7 @@ function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto;
       <div key={chave} className={`painel-entra grid grid-cols-1 gap-4 transition-opacity duration-200 md:grid-cols-2 ${ocupado ? "opacity-55" : ""}`}>
         {numeros.length > 0 && (
           <div className={`col-span-full grid grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] gap-x-6 gap-y-5 px-6 py-6 ${SUPERFICIE}`}>
-            {numeros.map((b, n) => b.tipo === "numero" && <Numero key={n} b={b} />)}
+            {numeros.map((b, n) => <Numero key={n} b={b} />)}
           </div>
         )}
         {outros.map((b, n) => <Bloco key={n} b={b} />)}
@@ -444,11 +452,15 @@ function Numero({ b }: { b: Extract<BlocoCalculado, { tipo: "numero" }> }) {
 }
 
 function Bloco({ b }: { b: BlocoCalculado }) {
-  const larga = b.tipo === "pedidos" || b.tipo === "linha" || b.tipo === "sessoes" ? "col-span-full" : "";
+  const larga = b.tipo === "pedidos" || b.tipo === "linha" || b.tipo === "sessoes" || (b.tipo === "grafico" && graficoLargo(b)) ? "col-span-full" : "";
   const rotulo = b.tipo === "sessoes" ? "Próximas sessões" : b.tipo === "numero" ? "" : b.rotulo;
   return (
     <section aria-label={rotulo} className={`min-w-0 p-6 ${SUPERFICIE} ${larga}`}>
-      <h3 className={`m-0 mb-5 text-[0.9375rem] font-medium tracking-[-.01em] ${TINTA}`}>{rotulo}</h3>
+      <div className="mb-5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+        <h3 className={`m-0 text-[0.9375rem] font-medium tracking-[-.01em] ${TINTA}`}>{rotulo}</h3>
+        {b.tipo === "grafico" && b.filtros.map(f => <span key={f} className="rounded-full bg-white px-2.5 py-0.5 text-[0.75rem] text-black/55">{f}</span>)}
+      </div>
+      {b.tipo === "grafico" && <GraficoDoPainel g={b} />}
       {b.tipo === "barras" && <Barras b={b} />}
       {b.tipo === "linha" && <Linha b={b} />}
       {b.tipo === "sessoes" && <Sessoes b={b} />}

@@ -2,7 +2,7 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
-import { AGRUPAMENTOS, CATALOGO, ESCALAS, MEDIDAS, PERIODOS, SITUACOES, painelPronto, validarReceita, type Agrupamento, type Medida, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
+import { AGRUPAMENTOS, CATALOGO, ESCALAS, MEDIDAS, PERIODOS, SITUACOES, VISUAIS, painelPronto, validarReceita, type Agrupamento, type FonteQueFalta, type Medida, type Periodo, type Receita, type Visual } from "@/lib/ticketeria/paineis";
 
 // A pergunta que não tem atalho vira painel com o Claude: primeiro o Haiku (rápido e barato); se a resposta não passar na
 // validação, uma segunda tentativa com o Sonnet, dizendo o que estava errado. O modelo recebe só o vocabulário, o catálogo,
@@ -13,22 +13,30 @@ const MODELO_RAPIDO = "claude-haiku-5-5";
 const MODELO_RESERVA = "claude-sonnet-5-5";
 
 const chaves = <T extends string>(o: Record<T, unknown>) => Object.keys(o) as [T, ...T[]];
+const AgrupamentoZ = z.enum(chaves<Agrupamento>(AGRUPAMENTOS));
 const BlocoZ = z.object({
-  tipo: z.enum(["numero", "barras", "linha", "sessoes", "pedidos"]),
+  tipo: z.enum(["grafico", "sessoes", "pedidos"]),
+  visual: z.enum(chaves<Visual>(VISUAIS)).nullable(),
+  serie: AgrupamentoZ.nullable(),
+  filtros: z.array(z.object({ campo: AgrupamentoZ, valor: z.string() })).nullable(),
+  titulo: z.string().nullable(),
   medida: z.enum(chaves<Medida>(MEDIDAS)).nullable(),
-  por: z.enum(chaves<Agrupamento>(AGRUPAMENTOS)).nullable(),
+  por: AgrupamentoZ.nullable(),
   escala: z.enum(ESCALAS).nullable(),
   situacao: z.enum(SITUACOES).nullable(),
   comparar: z.boolean().nullable(),
   limite: z.number().int().nullable(),
 });
 const RespostaZ = z.object({
-  acao: z.enum(["usar", "novo", "fora"]),
+  acao: z.enum(["usar", "novo", "falta", "fora"]),
   usar: z.string().nullable(),
   periodo: z.enum(chaves<Periodo>(PERIODOS)).nullable(),
   evento: z.string().nullable(),
   titulo: z.string().nullable(),
   blocos: z.array(BlocoZ).nullable(),
+  falta_o_que: z.string().nullable(),
+  falta_fonte: z.enum(["meta", "google_ads", "anuncios", "nenhuma"]).nullable(),
+  alternativas: z.array(z.string()).nullable(),
 });
 type Resposta = z.infer<typeof RespostaZ>;
 
@@ -36,6 +44,7 @@ export type ResultadoDaIa =
   | { tipo: "usar"; id: string; periodo?: Periodo; evento?: string }
   | { tipo: "novo"; receita: Receita }
   | { tipo: "fora" }
+  | { tipo: "falta"; oQue: string; fonte: FonteQueFalta; alternativas: string[] }
   | { tipo: "erro"; motivo: "desligada" | "ocupada" | "nao_entendi" | "falha" };
 
 const SISTEMA = [
@@ -43,14 +52,17 @@ const SISTEMA = [
   "Responda só o JSON pedido.",
   "- acao \"usar\": a pergunta é atendida por um painel pronto; ponha o id em usar (e periodo/evento se a pergunta disser).",
   "- acao \"novo\": monte titulo (curto, até 40 letras, sem ponto final), periodo, evento (o id, ou null) e de 1 a 6 blocos.",
-  "- acao \"fora\": a pergunta não é sobre vendas, compras, sessões ou público.",
-  "Blocos (campos que não se aplicam ficam null):",
-  "- numero: medida, comparar (compara com o período anterior).",
-  "- barras: medida, por (o agrupamento), limite (quantas barras).",
-  "- linha: medida, escala (hora, dia, semana, mes).",
+  "- acao \"falta\": a pergunta precisa de um dado que não está nas medidas nem nos agrupamentos abaixo (ex.: idade, gênero ou cidade de quem compra, gasto com anúncio, cliques, concorrentes). Não invente um painel parecido: diga em falta_o_que o que falta (curto, minúsculo, ex.: \"a idade de quem compra\"), em falta_fonte de onde viria (meta ou google_ads para anúncios dessas redes, anuncios para anúncios sem rede dita, nenhuma para o resto) e em alternativas até 3 perguntas curtas, sem ponto final, que os dados de hoje respondem e que chegam perto do que a pessoa queria.",
+  "- acao \"fora\": a pergunta não é sobre vendas, compras, sessões, porta ou público.",
+  "Blocos (campos que não se aplicam ficam null). O bloco principal é o grafico, montado como Lego:",
+  "- grafico: visual, medida, por (o agrupamento do eixo, das fatias ou das linhas da tabela), serie (uma segunda separação: uma cor por valor), filtros (lista de {campo, valor}: só o que tiver aquele valor; valor é o nome como a pessoa vê, ex.: canal Instagram, pagamento Pix, tipo_ingresso Meia, evento com o título), titulo (opcional, curto), limite (quantas barras/fatias/linhas), comparar (só no numero: compara com o período anterior).",
+  `  Visuais: ${Object.entries(VISUAIS).map(([k, v]) => `${k} (${v})`).join(", ")}.`,
+  "  numero não usa por nem serie. barras, rosca e tabela precisam de por (tabela com serie vira tabela cruzada). empilhadas e calor precisam de por e serie. linha anda no tempo: por = dia, semana, mes, hora ou dia_da_semana, e serie opcional para várias linhas.",
+  "  Escolha o visual pela pergunta: quanto foi = numero; comparar grupos = barras; como mudou no tempo = linha; parte do todo = rosca (só medidas que somam: vendido, ingressos, pedidos, presentes); dois cortes juntos = empilhadas ou tabela; quando acontece (dia da semana × hora) = calor.",
   "- sessoes: as próximas sessões com a ocupação; limite.",
   "- pedidos: a lista das compras; situacao (todas, pago, aguardando, cancelado); limite.",
   `Medidas: ${Object.entries(MEDIDAS).map(([k, v]) => `${k} (${v})`).join(", ")}.`,
+  "  ocupacao = % dos lugares das sessões que foi vendido; presentes = ingressos que passaram pela porta; comparecimento = % dos vendidos que entrou (só sessões que já começaram); novos = compradores na primeira compra; voltaram = compradores que já tinham comprado antes.",
   `Agrupamentos: ${Object.entries(AGRUPAMENTOS).map(([k, v]) => `${k} (${v})`).join(", ")}.`,
   `Períodos: ${Object.entries(PERIODOS).map(([k, v]) => `${k} (${v})`).join(", ")}.`,
   "Painéis prontos:",
@@ -59,6 +71,10 @@ const SISTEMA = [
 
 function interpretar(r: Resposta, idsDosEventos: string[]): ResultadoDaIa | string {
   if (r.acao === "fora") return { tipo: "fora" };
+  if (r.acao === "falta") {
+    const alternativas = (r.alternativas ?? []).map(a => a.trim().replace(/[.?!]+$/, "").slice(0, 80)).filter(Boolean).slice(0, 3);
+    return { tipo: "falta", oQue: (r.falta_o_que ?? "").trim().replace(/\.$/, "").slice(0, 80) || "esse dado", fonte: r.falta_fonte ?? "nenhuma", alternativas };
+  }
   const evento = r.evento && idsDosEventos.includes(r.evento) ? r.evento : undefined;
   if (r.acao === "usar") {
     const pronto = r.usar ? painelPronto(r.usar) : null;
@@ -67,7 +83,7 @@ function interpretar(r: Resposta, idsDosEventos: string[]): ResultadoDaIa | stri
     return { tipo: "usar", id: pronto.id, ...(r.periodo ? { periodo: r.periodo } : {}), ...(evento ? { evento } : {}) };
   }
   const receita = validarReceita({ titulo: r.titulo, periodo: r.periodo, evento: r.evento, blocos: r.blocos }, idsDosEventos);
-  if (!receita) return "Nenhum bloco é válido: cada bloco precisa dos campos do seu tipo (numero, barras e linha precisam de medida; barras precisa de por).";
+  if (!receita) return "Nenhum bloco é válido: o grafico precisa de visual e medida; barras, rosca e tabela precisam de por; empilhadas e calor precisam de por e serie.";
   return { tipo: "novo", receita };
 }
 

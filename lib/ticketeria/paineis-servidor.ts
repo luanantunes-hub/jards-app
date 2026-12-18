@@ -36,18 +36,31 @@ export async function dadosDosPaineis(admin: Admin, lojaId: string, agora: numbe
   ]);
   const categoria = new Map((ingressos ?? []).map(i => [i.id, i.categoria]));
   const itens: ItemDoPainel[] = [];
+  // Quem passou pela porta: os ingressos emitidos com hora de uso (e não cancelados), contados por item da compra.
+  const entradas: Record<string, number> = {};
   const ids = pedidos.map(p => p.id);
   const lotes: string[][] = [];
   for (let i = 0; i < ids.length; i += 100) lotes.push(ids.slice(i, i + 100));
   await Promise.all(lotes.map(async lote => {
-    const { data } = await t.from("ticketeria_pedido_itens").select("pedido_id, quantidade, preco_centavos, ingresso_id").in("pedido_id", lote);
-    for (const it of data ?? []) itens.push({ pedido_id: it.pedido_id, quantidade: it.quantidade, preco_centavos: it.preco_centavos, categoria: categoria.get(it.ingresso_id) ?? "outra" });
+    const [{ data }, { data: usados }] = await Promise.all([
+      t.from("ticketeria_pedido_itens").select("id, pedido_id, quantidade, preco_centavos, ingresso_id").in("pedido_id", lote),
+      t.from("ticketeria_ingressos_emitidos").select("item_id").in("pedido_id", lote).not("usado_em", "is", null).is("cancelado_em", null),
+    ]);
+    for (const it of data ?? []) itens.push({ id: it.id, pedido_id: it.pedido_id, quantidade: it.quantidade, preco_centavos: it.preco_centavos, categoria: categoria.get(it.ingresso_id) ?? "outra" });
+    for (const u of usados ?? []) entradas[u.item_id] = (entradas[u.item_id] ?? 0) + 1;
   }));
   const lugaresDaSala: Record<string, number> = {};
   for (const s of setores ?? []) lugaresDaSala[s.sala_id] = (lugaresDaSala[s.sala_id] ?? 0) + s.lugares;
   const lista = (eventos ?? []).map(e => ({ id: e.id, titulo: e.titulo }));
   return {
-    pedidos, itens, sessoes: (sessoes ?? []) as SessaoDoPainel[], lugaresDaSala, agora,
+    pedidos, itens, sessoes: (sessoes ?? []) as SessaoDoPainel[], lugaresDaSala, agora, entradas,
     tituloDoEvento: Object.fromEntries(lista.map(e => [e.id, e.titulo])), eventos: lista,
   };
+}
+
+/** As fontes de anúncio ligadas na loja (Meta, Google Ads): a conexão ativa é a que já lê os números. */
+export async function conexoesDeMidia(admin: Admin, lojaId: string): Promise<Record<"meta" | "google_ads", boolean>> {
+  const { data } = await clienteDaTicketeria(admin).from("ticketeria_conexoes_midia").select("provedor, situacao").eq("loja_id", lojaId);
+  const ativa = (p: string) => (data ?? []).some(c => c.provedor === p && c.situacao === "ativa");
+  return { meta: ativa("meta"), google_ads: ativa("google_ads") };
 }
