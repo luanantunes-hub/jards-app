@@ -8,14 +8,14 @@ import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { ORDENS, QUANDOS, recorteVazio, type Ordem, type Quando, type Recorte } from "@/lib/ticketeria/assistente";
-import { ROTULO_DA_SITUACAO_DO_EVENTO, proximaSessao, quandoDaSessao } from "@/lib/ticketeria/eventos";
+import { ROTULO_DA_SITUACAO_DO_EVENTO, partesNoFuso, proximaSessao } from "@/lib/ticketeria/eventos";
 import { pedirAProgramacao, type AlcaDaTela, type Foco, type Mudanca, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { ListEmptyState } from "@/components/list/ListPagePrimitives";
 
 type Evento = { id: string; titulo: string; situacao: SituacaoDoEvento };
 type Sessao = { id: string; evento_id: string; local_id: string; sala_id: string | null; inicio: string; fim: string | null; cancelada_em: string | null };
 type Vendas = { vendidos: number; lugares: number };
-type Local = { id: string; nome: string; fuso: string };
+type Local = { id: string; nome: string; cidade: string | null; fuso: string };
 
 const ROTULO_DO_FILTRO: Record<SituacaoDoEvento, string> = { rascunho: "Rascunhos", publicado: "Publicados", cancelado: "Cancelados" };
 const SITUACOES: readonly SituacaoDoEvento[] = ["rascunho", "publicado", "cancelado"];
@@ -32,6 +32,15 @@ function limiteDoQuando(quando: Exclude<Quando, "sem_sessao">): number {
   if (quando === "mes") d.setMonth(d.getMonth() + 1, 0);
   d.setHours(23, 59, 59, 999);
   return d.getTime();
+}
+
+const DIA_CURTO = new Map<string, Intl.DateTimeFormat>();
+/** O dia da sessão como se fala numa lista: "dom. 20 dez" (com o ano só quando não é este ano), no fuso do local. */
+function diaCurto(iso: string, fuso: string): string {
+  let formato = DIA_CURTO.get(fuso);
+  if (!formato) { formato = new Intl.DateTimeFormat("pt-BR", { timeZone: fuso, weekday: "short", day: "numeric", month: "short", year: "numeric" }); DIA_CURTO.set(fuso, formato); }
+  const p = Object.fromEntries(formato.formatToParts(new Date(iso)).map(x => [x.type, x.value.replace(".", "")]));
+  return `${p.weekday}. ${p.day} ${p.month}${p.year !== String(new Date().getFullYear()) ? ` ${p.year}` : ""}`;
 }
 
 /** Uma peça do recorte: tocar troca o valor; o "x" tira. */
@@ -121,7 +130,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       const [ev, se, lo] = await Promise.all([
         ticketeria.from("ticketeria_eventos").select("id, titulo, situacao").eq("organization_id", organizationId).order("created_at", { ascending: false }),
         ticketeria.from("ticketeria_sessoes").select("id, evento_id, local_id, sala_id, inicio, fim, cancelada_em").eq("organization_id", organizationId).order("inicio"),
-        ticketeria.from("ticketeria_locais").select("id, nome, fuso").eq("organization_id", organizationId),
+        ticketeria.from("ticketeria_locais").select("id, nome, cidade, fuso").eq("organization_id", organizationId),
       ]);
       if (!ativo) return;
       setEventos((ev.data ?? []) as Evento[]);
@@ -175,7 +184,8 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       const porVir = delas.filter(s => !s.cancelada_em && Date.parse(s.fim ?? s.inicio) >= agora);
       return {
         evento, porVir, inicioDaProxima: proxima ? Date.parse(proxima.inicio) : null, venda: vendas?.get(evento.id) ?? { vendidos: 0, lugares: 0 },
-        total: delas.filter(sessao => !sessao.cancelada_em).length, proxima: proxima && local ? `${quandoDaSessao(proxima.inicio, local.fuso)} · ${local.nome}` : null,
+
+        proxima: proxima && local ? { dia: diaCurto(proxima.inicio, local.fuso), hora: partesNoFuso(proxima.inicio, local.fuso).hora, local: local.nome, cidade: local.cidade && local.cidade !== local.nome ? local.cidade : null } : null,
       };
     }).filter(({ porVir }) => {
       if (!filtro.quando) return true;
@@ -184,7 +194,8 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       return porVir.some(s => Date.parse(s.inicio) <= limite);
     });
     if (filtro.ordem === "nome") lista.sort((a, b) => a.evento.titulo.localeCompare(b.evento.titulo, "pt-BR"));
-    if (filtro.ordem === "data") lista.sort((a, b) => (a.inicioDaProxima ?? Infinity) - (b.inicioDaProxima ?? Infinity));
+    // Sem ordem pedida, a lista vem como uma agenda: da sessão mais próxima para a mais longe, e os sem data no fim.
+    if (filtro.ordem === "data" || !filtro.ordem) lista.sort((a, b) => (a.inicioDaProxima ?? Infinity) - (b.inicioDaProxima ?? Infinity));
     if (filtro.ordem === "vendas") lista.sort((a, b) => b.venda.vendidos - a.venda.vendidos);
     return lista;
   }, [eventos, sessoes, locais, filtro, foco, vendas, agora]);
@@ -200,7 +211,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
       {/* As peças do pedido: a lista é uma resposta do chat, e cada parte do pedido fica à vista para tirar ou trocar. */}
       {eventos !== null && eventos.length > 0 && (
-        <div className="mb-3 flex flex-wrap items-center gap-1.5" aria-label="Recorte da lista">
+        <div className="mb-4 flex max-w-[54.5rem] flex-wrap items-center gap-1.5" aria-label="Recorte da lista">
           <span className="mr-0.5 text-[0.8125rem] text-[#282525]">{temRecorte ? "Eventos" : "Todos os eventos"}</span>
           {filtro.situacao && <Peca rotulo={ROTULO_DO_FILTRO[filtro.situacao]} aoTrocar={() => trocar({ situacao: seguinte(SITUACOES, filtro.situacao!) })} aoTirar={() => trocar({ situacao: null })} />}
           {filtro.quando && <Peca rotulo={ROTULO_DO_QUANDO[filtro.quando]} icone={<CalendarDays size={13} aria-hidden="true" className="text-black/45" />} aoTrocar={() => trocar({ quando: seguinte(QUANDOS, filtro.quando!) })} aoTirar={() => trocar({ quando: null })} />}
@@ -216,7 +227,16 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
         </div>
       )}
       {/* Estilo solto (Luan, 18/12/2026): sem caixa nem divisórias; título maior e o resto numa linha só. O cinza só ao passar o mouse. */}
-      <div className="-mx-3">
+      <div className="-mx-3 max-w-[56rem]">
+        {/* Os títulos das colunas, discretos, para o olho saber o que está lendo (só no computador). */}
+        {eventos !== null && linhas.length > 0 && (
+          <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.6875rem] text-black/35 sm:flex">
+            <span className="flex-1">Evento</span>
+            <span className="w-56 flex-none">Próxima sessão</span>
+            <span className={`flex-none ${pedeVendas ? "w-36" : "w-52"}`}>Onde</span>
+            {pedeVendas && <span className="w-32 flex-none text-right">Vendidos</span>}
+          </div>
+        )}
         {eventos === null ? (
           <div className="mx-3 h-32 rounded-xl bg-black/[.02] motion-safe:animate-pulse" />
         ) : eventos.length === 0 ? (
@@ -225,19 +245,24 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
           <ListEmptyState icon={Ticket} title="Nenhum evento aqui" />
         ) : (
           <ul key={`${filtro.situacao}-${filtro.quando}-${filtro.ordem}`} className="painel-entra space-y-0.5">
-            {linhas.map(({ evento, total, proxima, venda }) => {
+            {linhas.map(({ evento, proxima, venda, porVir }) => {
               const marcada = marca?.evento === evento.id;
               const focado = foco?.evento === evento.id ? foco : null;
-              const data = proxima ?? (total === 0 ? "Sem sessões" : "Nenhuma sessão por vir");
+              const mais = porVir.length - 1;
+              const situacaoAVista = evento.situacao !== "publicado";
               return (
                 <li key={evento.id} data-marcado={marcada || undefined} className={`flex items-center rounded-lg transition-colors duration-200 ${marcada ? "bg-[#7259B5]/[.07]" : ""}`}>
+                  {/* Como uma lista de compras (Luan, 18/12/2026): o nome manda; ao lado, em colunas alinhadas, quando e onde. A situação
+                      só aparece quando foge da regra (rascunho ou cancelado). No celular, quando e onde descem para uma linha só. */}
                   <Link href={`/ingressos/eventos/${evento.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-lg px-3 py-2.5 transition-colors hover:bg-black/[.035] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[0.9375rem] font-normal text-[#282525]">{evento.titulo}</span>
-                      <span className="mt-0.5 block truncate text-[0.75rem] text-black/45">
-                        <span className={destacaData ? "text-[#282525]" : undefined}>{data}</span>
-                        {!pedeVendas && <> · <span className="tabular-nums">{total} {total === 1 ? "sessão" : "sessões"}</span></>}
-                        {" · "}<span style={{ color: COR_DA_SITUACAO[evento.situacao] }}>{ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao]}</span>
+                      <span className="flex min-w-0 items-baseline gap-2">
+                        <span className="truncate text-[0.9375rem] font-normal text-[#282525]">{evento.titulo}</span>
+                        {situacaoAVista && <span className="flex-none text-[0.75rem]" style={{ color: COR_DA_SITUACAO[evento.situacao] }}>{ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao]}</span>}
+                      </span>
+                      {/* No celular: a próxima sessão e o lugar, numa linha. */}
+                      <span className="mt-0.5 block truncate text-[0.75rem] text-black/45 sm:hidden">
+                        {proxima ? <><span className={destacaData ? "text-[#282525]" : undefined}>{proxima.dia} · {proxima.hora}</span> · {proxima.local}</> : "Sem data"}
                       </span>
                       {focado && (
                         <span className="painel-entra mt-0.5 block truncate text-[0.75rem] tabular-nums text-[#282525]">
@@ -246,9 +271,17 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                       )}
                       {marcada && marca && <span className="painel-entra mt-0.5 block truncate text-[0.75rem] text-[#5B4596]">{textoDaMarca(marca)}</span>}
                     </span>
+                    {/* Quando: o dia e a hora da próxima sessão; "+3 datas" se há mais por vir. */}
+                    <span className={`hidden w-56 flex-none truncate text-[0.8125rem] tabular-nums sm:block ${destacaData ? "text-[#282525]" : "text-black/60"}`}>
+                      {proxima ? <>{proxima.dia} <span className="text-black/40">· {proxima.hora}</span>{mais > 0 && <span className="text-black/40"> · +{mais} {mais === 1 ? "data" : "datas"}</span>}</> : <span className="text-black/30">Sem data</span>}
+                    </span>
+                    {/* Onde: o local e, menor, a cidade. */}
+                    <span className={`hidden flex-none truncate text-[0.8125rem] text-black/60 sm:block ${pedeVendas ? "w-36" : "w-52"}`}>
+                      {proxima ? <>{proxima.local}{proxima.cidade && <span className="text-black/40"> · {proxima.cidade}</span>}</> : null}
+                    </span>
                     {pedeVendas && (
                       // Pedindo vendas, a coluna que responde vem para frente: vendidos (de quantos lugares), com a barra.
-                      <span className="w-28 flex-none text-right tabular-nums sm:w-32">
+                      <span className="w-24 flex-none text-right tabular-nums sm:w-32">
                         <span className="block text-[0.8125rem] text-[#282525]">{vendas === null ? "…" : venda.lugares > 0 ? `${venda.vendidos.toLocaleString("pt-BR")} de ${venda.lugares.toLocaleString("pt-BR")}` : `${venda.vendidos.toLocaleString("pt-BR")} vendidos`}</span>
                         {venda.lugares > 0 && <span className="mt-1 block h-1 overflow-hidden rounded-full bg-black/[.07]"><span className="block h-full rounded-full bg-[#282525]" style={{ width: `${Math.min(100, Math.round((venda.vendidos / venda.lugares) * 100))}%` }} /></span>}
                       </span>
