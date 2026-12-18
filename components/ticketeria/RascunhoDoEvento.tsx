@@ -6,7 +6,7 @@ import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { precoDaMeia } from "@/lib/ticketeria/comecar";
 import { lerEvento, lerLocal, lerSessao, mensagemDoErroDoEvento } from "@/lib/ticketeria/eventos";
 import { salaDaSessao } from "@/lib/ticketeria/salas";
-import { emendarEvento, type EspacoConhecido, type EventoExtraido } from "@/lib/ticketeria/extrair-evento";
+import { diasDoPeriodo, emendarEvento, type EspacoConhecido, type EventoExtraido } from "@/lib/ticketeria/extrair-evento";
 import { garantirLoja } from "@/components/ticketeria/FolhasDosEventos";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 
@@ -39,8 +39,9 @@ function textoDaSemana(semana: number[] | null): string {
 
 /** Os dias do rascunho numa pílula: poucos, um a um; muitos, do primeiro ao último. */
 function textoDosDias(r: EventoExtraido): string | null {
+  if (r.periodo && !r.periodo.ate) return `a partir de ${rotuloCurto(r.periodo.de)} · até quando?`;
   if (!r.datas.length) return null;
-  if (r.periodo) return `${rotuloCurto(r.periodo.de)} a ${rotuloCurto(r.periodo.ate)} · ${textoDaSemana(r.periodo.semana)} · ${r.datas.length} dias`;
+  if (r.periodo?.ate) return `${rotuloCurto(r.periodo.de)} a ${rotuloCurto(r.periodo.ate)} · ${textoDaSemana(r.periodo.semana)} · ${r.datas.length} dias${r.periodo.pular.length ? ` · sem ${juntar(r.periodo.pular)}` : ""}`;
   if (r.datas.length > 4) return `${rotuloCurto(r.datas[0])} a ${rotuloCurto(r.datas[r.datas.length - 1])} · ${r.datas.length} dias`;
   return r.datas.map(rotuloDoDia).join(", ");
 }
@@ -72,9 +73,19 @@ export async function criarDoRascunho(r: EventoExtraido, locais: readonly LocalD
   const ticketeria = clienteDaTicketeria(createClient());
   const loja = await garantirLoja(ticketeria, organizationId, nomeDaOrganizacao);
   if (typeof loja !== "string") return loja;
-  const criado = await ticketeria.from("ticketeria_eventos").insert({ organization_id: organizationId, loja_id: loja, ...ev.valor }).select("id").single();
-  if (criado.error || !criado.data) return { erro: mensagemDoErroDoEvento(criado.error ?? {}) };
-  const evento = criado.data.id;
+  let evento: string;
+  if (r.evento) {
+    // Mudanças num evento que já existe: o nome novo, se mudou; depois o lugar e as sessões, como no evento novo.
+    evento = r.evento.id;
+    if (ev.valor.titulo !== r.evento.titulo) {
+      const { error } = await ticketeria.from("ticketeria_eventos").update({ titulo: ev.valor.titulo }).eq("id", evento);
+      if (error) return { erro: mensagemDoErroDoEvento(error) };
+    }
+  } else {
+    const criado = await ticketeria.from("ticketeria_eventos").insert({ organization_id: organizationId, loja_id: loja, ...ev.valor }).select("id").single();
+    if (criado.error || !criado.data) return { erro: mensagemDoErroDoEvento(criado.error ?? {}) };
+    evento = criado.data.id;
+  }
   const { local, sessoes } = planoDoRascunho(r, locais);
   if (!sessoes) return { evento };
 
@@ -99,7 +110,7 @@ export async function criarDoRascunho(r: EventoExtraido, locais: readonly LocalD
   const linhas = r.datas.flatMap(dia => r.horas.map(hora => lerSessao({ dia, hora, fim: r.duracao ? horaDoFim(hora, r.duracao) : "", portas: "" }, fuso)))
     .flatMap(s => (s.ok ? [{ organization_id: organizationId, evento_id: evento, local_id: localId, ...(sala ? { sala_id: sala } : {}), ...s.valor }] : []));
   for (let i = 0; i < linhas.length; i += 200) await ticketeria.from("ticketeria_sessoes").insert(linhas.slice(i, i + 200));
-  if (r.preco === null) return { evento };
+  if (r.preco === null || r.evento) return { evento };
 
   let alvo = setores.filter(s => !s.arquivado && (!sala || !s.sala_id || s.sala_id === sala)).map(s => ({ id: s.id, lugares: s.lugares }));
   if (!alvo.length) {
@@ -126,7 +137,10 @@ export async function criarDoRascunho(r: EventoExtraido, locais: readonly LocalD
  */
 export function proximoPasso(r: EventoExtraido, locais: readonly LocalDoRascunho[], hoje: string): { pergunta: string; opcoes: { rotulo: string; frase: string }[] } {
   const temOnde = Boolean(r.espaco || r.espacoNovo);
+  const p = r.periodo;
   if (!r.titulo) return { pergunta: "Qual o nome do evento?", opcoes: [] };
+  // A temporada sem fim dito: pergunta por quanto tempo, ancorada no começo entendido.
+  if (p && !p.ate) return { pergunta: `A partir de ${rotuloCurto(p.de)}, por quanto tempo?`, opcoes: [4, 8, 12].map(n => ({ rotulo: `${n} semanas`, frase: `${n} semanas` })) };
   if (!r.datas.length) {
     const vistas = new Set<string>();
     const opcoes = [["Hoje", "hoje"], ["Amanhã", "amanhã"], ["Sexta", "sexta"], ["Sábado", "sábado"], ["Domingo", "domingo"]]
@@ -140,14 +154,28 @@ export function proximoPasso(r: EventoExtraido, locais: readonly LocalDoRascunho
     return { pergunta: "Quando vai ser?", opcoes };
   }
   // A temporada sem dias da semana ditos: todo dia é só um palpite, então pergunta (Luan, 18/12/2026: o que não ficou claro se
-  // acerta no acompanhamento).
-  // A pergunta se ancora no que foi entendido (padrão "Follow up"): o período dito, e o que faltou nele.
-  if (r.periodo && !r.periodo.semana) return { pergunta: `De ${rotuloCurto(r.periodo.de)} a ${rotuloCurto(r.periodo.ate)}, sem os dias da semana: todo dia ou só alguns?`, opcoes: [
+  // acerta no acompanhamento). A pergunta se ancora no que foi entendido (padrão "Follow up"): o período dito, e o que faltou nele.
+  if (p?.ate && !p.semana) return { pergunta: `De ${rotuloCurto(p.de)} a ${rotuloCurto(p.ate)}, sem os dias da semana: todo dia ou só alguns?`, opcoes: [
     { rotulo: "Todo dia", frase: "todos os dias" }, { rotulo: "Qui a dom", frase: "só de quinta a domingo" },
-    { rotulo: "Sex e sáb", frase: "só sextas e sábados" }, { rotulo: "Ter a dom", frase: "só de terça a domingo" },
+    { rotulo: "Sex e sáb", frase: "só sextas e sábados" }, { rotulo: "Sáb e dom", frase: "só sábados e domingos" },
   ] };
+  // Pulou carnaval ou feriados numa temporada contada em semanas: sobram menos sessões; pergunta se estende para repor.
+  if (p?.ate && p.semanas && p.pular.length && !p.conferido) {
+    const todos = diasDoPeriodo(p, false);
+    const pulados = todos.filter(d => !r.datas.includes(d));
+    if (pulados.length) {
+      const porSemana = Math.max(1, p.semana?.length ?? 7);
+      const semanas = Math.ceil(pulados.length / porSemana);
+      return {
+        pergunta: `Sem ${juntar(p.pular)}, saem ${pulados.length === 1 ? "1 dia" : `${pulados.length} dias`} (${juntar(pulados.slice(0, 3).map(rotuloCurto))}${pulados.length > 3 ? "…" : ""}). Estender para manter as ${p.semanas} semanas?`,
+        opcoes: [{ rotulo: `Estender ${semanas} semana${semanas > 1 ? "s" : ""}`, frase: `estende ${semanas} semana${semanas > 1 ? "s" : ""}` }, { rotulo: "Assim está bom", frase: "assim está bom" }],
+      };
+    }
+  }
   if (!temOnde) return { pergunta: "Onde vai ser?", opcoes: locais.filter(l => !l.arquivado).slice(0, 4).map(l => ({ rotulo: l.titulo, frase: `no ${l.titulo}` })) };
   if (!r.horas.length) return { pergunta: "Que horas começa?", opcoes: ["19h", "20h", "21h"].map(h => ({ rotulo: h, frase: `às ${h}` })) };
+  // Num evento que já existe, os ingressos já estão lá: o rascunho só muda nome, lugar e sessões.
+  if (r.evento) return { pergunta: "Tudo certo. Aplico as mudanças?", opcoes: [] };
   if (r.preco === null) return { pergunta: "Quanto custa o ingresso?", opcoes: [{ rotulo: "Gratuito", frase: "gratuito" }, { rotulo: "R$ 30 com meia", frase: "R$ 30 com meia" }, { rotulo: "R$ 50 com meia", frase: "R$ 50 com meia" }] };
   if (r.espacoNovo && !r.lugares) return { pergunta: "Quantos lugares cabem?", opcoes: [100, 200, 300].map(n => ({ rotulo: `${n} lugares`, frase: `${n} lugares` })) };
   return { pergunta: "Tudo certo. Pode criar?", opcoes: [] };
@@ -163,6 +191,7 @@ export function RascunhoDoEvento({ rascunho: r, locais, hoje, criando, erro, onC
   const { local, sessoes } = planoDoRascunho(r, locais);
   const passo = proximoPasso(r, locais, hoje);
   const pronto = passo.opcoes.length === 0 && Boolean(r.titulo);
+  const renomeia = r.evento && r.titulo && r.titulo !== r.evento.titulo;
   const onde = local ? local.titulo : r.espacoNovo ? `${r.espacoNovo}${r.cidade ? ` · ${r.cidade}` : ""}${r.uf ? `/${r.uf}` : ""} (novo)` : null;
   const preco = r.preco === null ? null : r.preco === 0 ? "Gratuito" : `${dinheiro(r.preco)}${r.meia ? ` · meia ${dinheiro(precoDaMeia(r.preco))}` : ""}`;
   const partes: { texto: string | null; vazio: string }[] = [
@@ -170,17 +199,18 @@ export function RascunhoDoEvento({ rascunho: r, locais, hoje, criando, erro, onC
     { texto: r.horas.length ? juntar(r.horas) : null, vazio: "sem hora" },
     ...(r.duracao ? [{ texto: textoDaDuracao(r.duracao), vazio: "" }] : []),
     { texto: onde, vazio: "sem lugar" },
-    { texto: preco, vazio: "sem preço" },
-    ...(r.espacoNovo ? [{ texto: r.lugares ? `${r.lugares.toLocaleString("pt-BR")} lugares` : null, vazio: "sem lotação" }] : []),
+    // Num evento que já existe, preço e lotação ficam com os ingressos dele.
+    ...(r.evento ? [] : [{ texto: preco, vazio: "sem preço" }]),
+    ...(r.espacoNovo && !r.evento ? [{ texto: r.lugares ? `${r.lugares.toLocaleString("pt-BR")} lugares` : null, vazio: "sem lotação" }] : []),
     // Quantas sessões o "Criar" vai gravar, quando passa de uma por dia ou de uns poucos dias.
     ...(sessoes > 4 || (sessoes > 0 && r.horas.length > 1) ? [{ texto: `${sessoes.toLocaleString("pt-BR")} sessões`, vazio: "" }] : []),
   ];
   return (
-    <section aria-label="Evento novo, em rascunho" className="painel-entra mb-2 rounded-2xl border border-black/[.08] bg-[#FAF9FC] px-4 pb-3 pt-3">
+    <section aria-label={r.evento ? `Mudanças em ${r.evento.titulo}, em rascunho` : "Evento novo, em rascunho"} className="painel-entra mb-2 rounded-2xl border border-black/[.08] bg-[#FAF9FC] px-4 pb-3 pt-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-[0.6875rem] text-[#5B4596]">Evento novo</p>
-          <p className="mt-0.5 truncate text-[0.9375rem] text-[#282525]">{r.titulo ?? <span className="text-black/35">Sem nome ainda</span>}</p>
+          <p className="flex items-center gap-2 text-[0.6875rem] text-[#5B4596]">{r.evento ? `Mudanças em ${r.evento.titulo}` : "Evento novo"}</p>
+          <p className="mt-0.5 truncate text-[0.9375rem] text-[#282525]">{renomeia ? <><span className="text-black/35 line-through">{r.evento!.titulo}</span> {r.titulo}</> : r.titulo ?? <span className="text-black/35">Sem nome ainda</span>}</p>
           <ul className="mt-1.5 flex flex-wrap gap-1.5 text-[0.75rem] tabular-nums" aria-label="O que já foi entendido">
             {partes.map((p, i) => (
               <li key={i} className={`rounded-full px-2 py-0.5 ${p.texto ? "bg-black/[.05] text-black/65" : "border border-dashed border-black/15 text-black/35"}`}>{p.texto ?? p.vazio}</li>
@@ -193,7 +223,7 @@ export function RascunhoDoEvento({ rascunho: r, locais, hoje, criando, erro, onC
               <button type="button" onClick={onDescartar} aria-label="Descartar o rascunho" title="Descartar"
                 className="grid size-7 place-items-center rounded text-black/35 transition hover:bg-black/[.05] hover:text-black/65 focus-visible:outline-2 focus-visible:outline-[#7259B5]"><X size={14} aria-hidden="true" /></button>
               <button type="button" onClick={onCriar} disabled={!r.titulo}
-                className={`h-7 rounded px-3 text-[0.75rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-40 ${pronto ? "bg-[#1C0E33] text-white hover:bg-[#2a1748]" : "text-black/55 hover:bg-black/[.05] hover:text-[#282525]"}`}>Criar</button>
+                className={`h-7 rounded px-3 text-[0.75rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-40 ${pronto ? "bg-[#1C0E33] text-white hover:bg-[#2a1748]" : "text-black/55 hover:bg-black/[.05] hover:text-[#282525]"}`}>{r.evento ? "Aplicar" : "Criar"}</button>
             </>
           )}
         </div>

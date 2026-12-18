@@ -16,7 +16,10 @@ import { acharPedido, type Pedido } from "@/lib/ticketeria/assistente-programaca
 import { entenderComClaude, extrairEventoComClaude } from "@/lib/ticketeria/assistente-ia";
 import { desfazerEspaco, desfazerEvento, resolverEspaco, resolverEvento } from "@/lib/ticketeria/assistente-servidor";
 import { partesNoFuso } from "@/lib/ticketeria/eventos";
-import { extrairEvento } from "@/lib/ticketeria/extrair-evento";
+import { extrairEvento, lerNovoNome } from "@/lib/ticketeria/extrair-evento";
+import { acharEvento, normalizar } from "@/lib/ticketeria/assistente";
+
+const normalizarFrase = (f: string) => normalizar(f).trim();
 
 export const dynamic = "force-dynamic";
 const FUSO = "America/Sao_Paulo";
@@ -63,12 +66,34 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
     const aberta = corpo.tela === "espacos" ? "espacos" : "eventos";
     // O espaço em que o chat está (o lápis da lista): "arquive", "fica em Curitiba/PR" sem repetir o nome.
     const foco = typeof corpo.foco === "string" && espacos.some(e => e.id === corpo.foco) ? corpo.foco : null;
+
+    // Na lista de eventos, nada que a pessoa escreva pode cair num aviso escondido nem numa ação pela metade (Luan, 18/12/2026):
+    // a frase que descreve um evento, ou que não deu para fazer inteira, vira rascunho, e o acompanhamento pergunta o que falta.
+    const x = aberta === "eventos" ? extrairEvento(pergunta, espacos.filter(e => !e.arquivado).map(e => ({ id: e.id, titulo: e.titulo, cidade: null, uf: null })), hoje) : null;
+    const citado = acharEvento(pergunta, eventos.filter(e => e.titulo.trim().length >= 3));
+    const novoNome = lerNovoNome(pergunta);
+    // Consulta ("eventos de 1 a 10 de janeiro", "quais têm sessão sábado") nunca vira rascunho: vai para a IA.
+    const consulta = /^(?:(?:me\s+)?(?:mostr|list|filtr|quais|quantos|quantas|cade|ver\b|veja|exib|ordene|tire a coluna)\w*|(?:os\s+)?eventos?\b|so\s+(?:os|as)\b)/.test(normalizarFrase(pergunta));
+    const temAlgo = !consulta && Boolean(x && (x.datas.length || x.periodo || x.horas.length || x.espaco || x.espacoNovo || x.duracao));
+    const comoRascunho = (eventoId?: string | null) => {
+      const alvo = eventos.find(e => e.id === (eventoId ?? citado?.id)) ?? null;
+      return resposta({ alvo: "eventos", rascunho: { ...x!, evento: alvo ? { id: alvo.id, titulo: alvo.titulo } : null, titulo: novoNome ?? alvo?.titulo ?? x!.titulo } });
+    };
+    // Temporada, lugar novo, várias horas, duração, nome novo junto com outra mudança, ou mais de uma frase com quando: é descrição.
+    // Filtro, colunas e consulta ("eventos de 1 a 10 de janeiro") seguem como pedido; só criar, sessão e nome novo podem virar rascunho.
     let pedido: Pedido | null = acharPedido(pergunta, eventos, espacos, hoje, aberta, foco);
+    const lido = pedido?.alvo === "eventos" ? pedido.intencao.acao : pedido ? "outro" : null;
+    const descreve = x && !consulta && (lido === null || lido === "criar" || lido === "sessao" || lido === "renomear")
+      && (x.periodo || x.espacoNovo || x.duracao || x.horas.length > 1 || (novoNome && temAlgo) || (/[.;!]\s+\S/.test(pergunta) && temAlgo));
+    if (descreve) return comoRascunho();
+
     if (!pedido) {
-      if (isRateLimited(`assistente-ia:${a.user.id}`, 20)) return resposta({ aviso: "Muitos pedidos seguidos. Espere um minuto." });
+      if (isRateLimited(`assistente-ia:${a.user.id}`, 20)) return temAlgo ? comoRascunho() : resposta({ aviso: "Muitos pedidos seguidos. Espere um minuto." });
       const r = await entenderComClaude(pergunta, eventos, espacos, hoje, aberta, foco);
-      if (r.tipo === "erro") return resposta({ aviso: r.motivo === "desligada" ? "Não entendi. Ex.: sessão de Hamlet domingo 20h" : "Não deu agora. Tente de novo." });
-      if (r.tipo === "fora") return resposta({ aviso: "Peça algo sobre eventos ou espaços." });
+      if (r.tipo !== "ok") {
+        if (temAlgo) return comoRascunho();
+        return resposta({ aviso: r.tipo === "fora" ? "Não entendi." : r.motivo === "desligada" ? "Não entendi." : "Não deu agora." });
+      }
       pedido = r.pedido;
     }
     if (pedido.alvo === "tela") return resposta({ alvo: pedido.tela });
@@ -79,6 +104,8 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
       if (x.datas.length || x.horas.length || x.espaco || x.espacoNovo) return resposta({ alvo: "eventos", rascunho: { ...x, titulo: nomeDoRascunho(pedido.intencao.titulo, x.titulo) } });
     }
     const r = pedido.alvo === "eventos" ? await resolverEvento(a, pedido.intencao, eventos) : await resolverEspaco(a, pedido.intencao, espacos);
+    // Faltou algo para fazer (a sessão sem lugar, a data que passou): o rascunho mostra o que foi entendido e pergunta o resto.
+    if ("aviso" in r && pedido.alvo === "eventos" && temAlgo) return comoRascunho("evento" in pedido.intencao ? pedido.intencao.evento : null);
     // O aviso fica no campo, sem trocar de tela; o resto vai para a tela de quem entendeu.
     return resposta("aviso" in r ? r : { alvo: pedido.alvo, [pedido.alvo]: r });
   } catch (erro) {

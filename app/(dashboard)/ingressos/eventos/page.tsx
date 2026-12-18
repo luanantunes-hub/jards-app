@@ -12,6 +12,8 @@ import { AssistentePequeno, pedirAProgramacao, type AlcaDaTela, type RespostaDaP
 import { EventosDaProgramacao } from "@/components/ticketeria/EventosDaProgramacao";
 import { EspacosDaProgramacao } from "@/components/ticketeria/EspacosDaProgramacao";
 import { PrimaryListAction } from "@/components/list/ListPagePrimitives";
+import { DuvidaDoChat } from "@/components/ticketeria/DuvidaDoChat";
+import { duvidaDoChat, type Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import { RascunhoDoEvento, criarDoRascunho, type LocalDoRascunho } from "@/components/ticketeria/RascunhoDoEvento";
 import { normalizar } from "@/lib/ticketeria/assistente";
 import { NADA_EXTRAIDO, comandoDoRascunho, emendarEvento, type EventoExtraido } from "@/lib/ticketeria/extrair-evento";
@@ -122,8 +124,11 @@ function Programacao() {
   // Com rascunho, o chat é dele: "pode criar" grava, "descarta" desiste e o resto o corrige ("às 21h", "e dia 22"). Sem rascunho,
   // quem descreve o evento ("Crie Hamlet no Teatro Guaíra dia 20 às 20h, R$ 50") ganha o rascunho para conferir; só o nome
   // ("Crie o evento Festa Junina") segue criando direto, como antes.
+  // O que o chat não entendeu inteiro vira acompanhamento em cima dele, nunca um aviso escondido no campo.
+  const [duvida, setDuvida] = useState<Duvida | null>(null);
   const pedir = (pergunta: string): Promise<RespostaDaProgramacao> => {
     const hoje = hojeEmBrasilia();
+    setDuvida(null);
     if (rascunho) {
       const comando = comandoDoRascunho(pergunta);
       if (comando === "criar") { void confirmar(); return Promise.resolve({}); }
@@ -142,6 +147,7 @@ function Programacao() {
     }
     setEspacoNovo(false);
     return pedirAProgramacao(lojaId!, { pergunta, tela, foco: tela === "espacos" ? focoDoEspaco?.id ?? null : null }).then(r => {
+      if (r.aviso) { setDuvida(duvidaDoChat(pergunta, r.aviso, tela)); return {}; }
       if (!r.rascunho) return r;
       setRascunho(r.rascunho);
       setErroDoRascunho(null);
@@ -209,6 +215,7 @@ function Programacao() {
               <RascunhoDoEvento rascunho={rascunho} locais={locais} hoje={hojeEmBrasilia()} criando={criando} erro={erroDoRascunho}
                 onCriar={() => void confirmar()} onDescartar={descartar} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />
             )}
+            {duvida && <DuvidaDoChat duvida={duvida} aoFechar={() => setDuvida(null)} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />}
             {podeEditar && lojaId && (
               <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)
                   : tela === "espacos" && focoDoEspaco ? (focoDoEspaco.dica ? [focoDoEspaco.dica, ...DICA_DO_ESPACO.filter(d => d !== focoDoEspaco.dica)] : DICA_DO_ESPACO)

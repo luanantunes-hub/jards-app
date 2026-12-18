@@ -75,7 +75,7 @@ test("temporada numa frase: de… até…, várias horas, duração e dias da se
   const hoje = "2026-12-18";
   const e = extrairEvento("Cabaré das sombras estreia dia 7 de janeiro e vai ate 13 de maio, sessões as 15h e as 16h, duração de uma hora e meia.", [], hoje);
   assert.equal(e.titulo, "Cabaré das sombras");
-  assert.deepEqual(e.periodo, { de: "2027-01-07", ate: "2027-05-13", semana: null });
+  assert.deepEqual(e.periodo, { de: "2027-01-07", ate: "2027-05-13", semana: null, semanas: null, pular: [], conferido: false });
   assert.equal(e.datas.length, 127);
   assert.deepEqual(e.horas, ["15:00", "16:00"]);
   assert.equal(e.duracao, 90);

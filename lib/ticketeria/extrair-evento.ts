@@ -5,6 +5,7 @@
 
 import { acharEvento, lerDia, normalizar, somarDias } from "@/lib/ticketeria/assistente";
 import { centavosDe, UFS_DO_COMECAR } from "@/lib/ticketeria/comecar";
+import { feriadosNacionais, pascoa } from "@/lib/prestacao/calendario";
 
 export type EspacoConhecido = { id: string; titulo: string; cidade: string | null; uf: string | null };
 
@@ -20,7 +21,9 @@ export type EventoExtraido = {
   datas: string[];
   /** A temporada ("estreia 7/1 e vai até 13/5"): os dias saem dela, filtrados pelos dias da semana (semana null = a frase não
    *  disse, e o acompanhamento pergunta; os 7 = todo dia, dito). null = dias soltos. */
-  periodo: { de: string; ate: string; semana: number[] | null } | null;
+  periodo: Periodo | null;
+  /** O evento que já existe e que a frase muda ("Shapiro na casa norte mudou de nome…"); null = evento novo. Vem do servidor. */
+  evento: { id: string; titulo: string } | null;
   /** A primeira hora (a de `horas[0]`), para quem só precisa de uma. */
   hora: string | null;
   /** Todas as horas de sessão do dia ("às 15h e às 16h"), em ordem. */
@@ -33,13 +36,20 @@ export type EventoExtraido = {
   meia: boolean | null;
 };
 
-export const NADA_EXTRAIDO: EventoExtraido = { titulo: null, espaco: null, espacoNovo: null, cidade: null, uf: null, datas: [], periodo: null, hora: null, horas: [], duracao: null, lugares: null, preco: null, meia: null };
+/**
+ * A temporada. `ate` null = a frase não disse até quando (o acompanhamento pergunta). `semanas`: quantas a frase pediu ("sete
+ * semanas"). `pular`: carnaval e feriados nacionais ficam fora. `conferido`: a pessoa já respondeu se estende a temporada
+ * para repor o que foi pulado.
+ */
+export type Periodo = { de: string; ate: string | null; semana: number[] | null; semanas: number | null; pular: ("carnaval" | "feriados")[]; conferido: boolean };
+
+export const NADA_EXTRAIDO: EventoExtraido = { titulo: null, espaco: null, espacoNovo: null, cidade: null, uf: null, datas: [], periodo: null, evento: null, hora: null, horas: [], duracao: null, lugares: null, preco: null, meia: null };
 
 const MESES = ["janeiro", "fevereiro", "marco", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const MES = `(${MESES.join("|")}|${MESES.map(m => m.slice(0, 3)).join("|")})`;
 const MES_SEM_GRUPO = `(?:${MESES.join("|")}|${MESES.map(m => m.slice(0, 3)).join("|")})`;
 /** Palavras que abrem o nome de um lugar ("no Teatro…", "na Casa…"); sem elas, "em Curitiba" é a cidade. */
-const LUGAR = /^(?:teatro|casa|sala|espaco|auditorio|centro|galpao|bar|arena|parque|praca|igreja|clube|cine|cinema|estadio|ginasio|anfiteatro|concha|museu|biblioteca|sesc|circo|boate|pub|bistro|cafe|restaurante|associacao|instituto|fundacao|memorial|palacio|quadra|largo|sitio|fazenda|chacara|hotel|pavilhao|armazem|usina|fabrica|estacao|ponto|rua|avenida|lona|tenda)\b/;
+const LUGAR = /^(?:teatro|shopping|mall|galeria|estudio|livraria|cervejaria|casa|sala|espaco|auditorio|centro|galpao|bar|arena|parque|praca|igreja|clube|cine|cinema|estadio|ginasio|anfiteatro|concha|museu|biblioteca|sesc|circo|boate|pub|bistro|cafe|restaurante|associacao|instituto|fundacao|memorial|palacio|quadra|largo|sitio|fazenda|chacara|hotel|pavilhao|armazem|usina|fabrica|estacao|ponto|rua|avenida|lona|tenda)\b/;
 const UFS = new Set(UFS_DO_COMECAR);
 const dois = (n: number) => String(n).padStart(2, "0");
 
@@ -106,23 +116,78 @@ export function lerDiasDaSemana(f: string): number[] | null {
   return unicos.length ? unicos : null;
 }
 
-/** Os dias de uma temporada, do primeiro ao último, só nos dias da semana pedidos (null = todos). */
-export function diasDoPeriodo(periodo: { de: string; ate: string; semana: number[] | null }): string[] {
+/** Os dias que a temporada pula: o fim de semana e os dias do carnaval (sábado a quarta de cinzas) e os feriados nacionais. */
+export function diasPulados(pular: readonly ("carnaval" | "feriados")[], de: string, ate: string): Set<string> {
+  const fora = new Set<string>();
+  for (let ano = Number(de.slice(0, 4)); ano <= Number(ate.slice(0, 4)); ano++) {
+    if (pular.includes("carnaval")) { const p = pascoa(ano); for (let i = -50; i <= -46; i++) fora.add(somarDias(p, i)); }
+    if (pular.includes("feriados")) for (const f of feriadosNacionais(ano)) fora.add(f.data);
+  }
+  return fora;
+}
+
+/** Os dias de uma temporada, do primeiro ao último, só nos dias da semana pedidos (null = todos), sem os dias pulados. */
+export function diasDoPeriodo(periodo: Periodo, comPulos = true): string[] {
+  if (!periodo.ate) return [];
+  const fora = comPulos ? diasPulados(periodo.pular, periodo.de, periodo.ate) : new Set<string>();
   const dias: string[] = [];
   for (let d = periodo.de, i = 0; d <= periodo.ate && i < MAX_DIAS; d = somarDias(d, 1), i++) {
-    if (!periodo.semana || periodo.semana.length === 7 || periodo.semana.includes(new Date(`${d}T12:00:00Z`).getUTCDay())) dias.push(d);
+    if ((!periodo.semana || periodo.semana.length === 7 || periodo.semana.includes(new Date(`${d}T12:00:00Z`).getUTCDay())) && !fora.has(d)) dias.push(d);
   }
   return dias;
 }
 
-/** A temporada da frase ("de 7/1 até 13/5", com os dias da semana se ditos) e a frase sem ela. */
-export function lerPeriodo(f: string, hoje: string): { periodo: { de: string; ate: string; semana: number[] | null } | null; resto: string } {
+const NUMEROS: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, onze: 11, doze: 12 };
+const QUANTAS = "(\\d{1,2}|um|uma|dois|duas|tres|quatro|cinco|seis|sete|oito|nove|dez|onze|doze)";
+const numero = (t: string) => NUMEROS[t] ?? Number(t);
+/** "sete semanas", "4 fins de semana", "por 3 semanas". */
+export function lerSemanas(f: string): number | null {
+  const m = f.match(new RegExp(`\\b${QUANTAS}\\s+(?:semanas|fins? de semana)\\b`));
+  const n = m ? numero(m[1]) : null;
+  return n && n >= 1 && n <= 52 ? n : null;
+}
+/** "pulando carnaval e feriados", "sem os feriados", "exceto o carnaval". */
+export function lerPulos(f: string): ("carnaval" | "feriados")[] {
+  const pulos: ("carnaval" | "feriados")[] = [];
+  const pula = "\\b(?:pulando|pula|pular|sem|exceto|menos|fora|tirando|tira|evitando|nao (?:tem|ter|havera) sessao (?:no|nos|em))\\b[^.;!?]*";
+  if (new RegExp(`${pula}\\bcarnaval\\b`).test(f)) pulos.push("carnaval");
+  if (new RegExp(`${pula}\\bferiados?\\b`).test(f)) pulos.push("feriados");
+  return pulos;
+}
+const ORDEM_DA_SEMANA: Record<string, number> = { primeira: 1, "1a": 1, segunda: 2, "2a": 2, terceira: 3, "3a": 3, quarta: 4, "4a": 4 };
+/** O começo da temporada sem o dia exato: "a partir da primeira semana de fevereiro", "do início de março", "a partir de abril". */
+const COMECO = new RegExp(`\\b(?:a partir d[aeo]s?|comecando (?:em|n[ao]|na)|desde|estreia(?:ndo)? (?:em|n[ao]))\\s+(?:(primeira|1a|segunda|2a|terceira|3a|quarta|4a|ultima)\\s+semana\\s+de\\s+${MES}|(?:inicio|comeco)\\s+de\\s+${MES}|${MES}\\b(?!\\s+de\\s+\\d)|(?:o\\s+)?(?:dia\\s+)?(${UMA_DATA}))`);
+
+/** A temporada da frase ("de 7/1 até 13/5", "a partir da primeira semana de fevereiro, sete semanas") e a frase sem ela. */
+export function lerPeriodo(f: string, hoje: string): { periodo: Periodo | null; resto: string } {
+  const comum = { semana: lerDiasDaSemana(f), semanas: lerSemanas(f), pular: lerPulos(f), conferido: false };
   const m = f.match(FAIXA);
-  if (!m) return { periodo: null, resto: f };
-  const de = umaData((m[1] ?? m[3]).replace(/\s+/g, " ").trim(), hoje);
-  const ate = de ? umaData((m[2] ?? m[4]).replace(/\s+/g, " ").trim(), de) : null;
-  if (!de || !ate || ate <= de || de > somarDias(hoje, 730)) return { periodo: null, resto: f };
-  return { periodo: { de, ate: ate > somarDias(de, MAX_DIAS - 1) ? somarDias(de, MAX_DIAS - 1) : ate, semana: lerDiasDaSemana(f) }, resto: f.replace(m[0], " ") };
+  if (m) {
+    const de = umaData((m[1] ?? m[3]).replace(/\s+/g, " ").trim(), hoje);
+    const ate = de ? umaData((m[2] ?? m[4]).replace(/\s+/g, " ").trim(), de) : null;
+    if (de && ate && ate > de && de <= somarDias(hoje, 730)) return { periodo: { ...comum, de, ate: ate > somarDias(de, MAX_DIAS - 1) ? somarDias(de, MAX_DIAS - 1) : ate }, resto: f.replace(m[0], " ") };
+  }
+  const c = f.match(COMECO);
+  if (!c) return { periodo: null, resto: f };
+  let de: string | null = null;
+  const mesDe = (nome: string) => MESES.findIndex(x => x === nome || x.slice(0, 3) === nome) + 1;
+  if (c[1] && c[2]) {
+    const mes = mesDe(c[2]);
+    if (c[1] === "ultima") { const fim = dataDe(1, mes === 12 ? 1 : mes + 1, null, hoje); de = fim ? somarDias(fim, -7) : null; }
+    else de = dataDe(1 + (ORDEM_DA_SEMANA[c[1]] - 1) * 7, mes, null, hoje);
+  } else if (c[3] || c[4]) de = dataDe(1, mesDe((c[3] ?? c[4])!), null, hoje);
+  else if (c[5]) de = umaData(c[5].replace(/\s+/g, " ").trim(), hoje);
+  if (!de || de > somarDias(hoje, 730)) return { periodo: null, resto: f };
+  // Até quando: "até 13/5" na frase, ou as semanas pedidas; sem nenhum dos dois, fica em aberto (o acompanhamento pergunta).
+  const ateDito = f.replace(c[0], " ").match(new RegExp(`\\bate\\s+${ANTES_DA_DATA}(${UMA_DATA})`));
+  const ate = ateDito ? umaData(ateDito[1].replace(/\s+/g, " ").trim(), de) : comum.semanas ? somarDias(de, comum.semanas * 7 - 1) : null;
+  return { periodo: { ...comum, de, ate }, resto: f.replace(c[0], " ").replace(ateDito?.[0] ?? "\u0000", " ") };
+}
+
+/** O nome novo de um evento que já existe ("mudou de nome para Shapiro, again", "agora se chama X", "renomeie para X"). */
+export function lerNovoNome(original: string): string | null {
+  const m = original.match(/(?:mudou\s+(?:de|o)\s+nome\s+para|(?:agora|passa\s+a|passou\s+a|vai)\s+se\s+chamar|agora\s+se\s+chama|renomei[ea](?:\s+\S+)?\s+para|novo\s+nome(?:\s+[ée])?:?)\s+["“'‘]?(.+?)["”'’]?(?:\.(?:\s|$)|;|\n|$)/i);
+  return m ? m[1].trim().slice(0, 200) || null : null;
 }
 
 export function lerDatas(f: string, hoje: string): string[] {
@@ -275,7 +340,8 @@ export function extrairEvento(texto: string, espacos: readonly EspacoConhecido[]
   const { periodo } = lerPeriodo(semDuracao, hoje);
   const horas = lerHorasDoEvento(semDuracao.replace(/\b\d{1,2}\/\d{1,2}(?:\/\d{2,4})?\b/g, " "));
   return {
-    titulo,
+    titulo: lerNovoNome(original) ?? titulo,
+    evento: null,
     espaco: conhecido?.id ?? null,
     espacoNovo,
     cidade,
@@ -300,7 +366,7 @@ export type ComandoDoRascunho = "criar" | "descartar" | null;
 /** "Pode criar", "cria", "confirma", "ok": grava. "Descarta", "cancela", "esquece": desiste. Outra coisa: emenda. */
 export function comandoDoRascunho(frase: string): ComandoDoRascunho {
   const f = normalizar(frase).trim().replace(/[.!]+$/, "");
-  if (/^(?:pode\s+)?(?:cri[ae]r?|confirm[ae]r?|confirmo|grav[ae]r?|salv[ae]r?)(?:\s+(?:o\s+)?evento)?(?:\s+(?:ai|agora|ja))?$|^(?:ok|isso|sim|pronto|fechado|beleza|perfeito)$/.test(f)) return "criar";
+  if (/^(?:pode\s+)?(?:cri[ae]r?|confirm[ae]r?|confirmo|grav[ae]r?|salv[ae]r?|aplic[ae]r?|aplico)(?:\s+(?:o\s+)?(?:evento|as mudancas|tudo))?(?:\s+(?:ai|agora|ja))?$|^(?:ok|isso|sim|pronto|fechado|beleza|perfeito)$/.test(f)) return "criar";
   if (/^(?:descart[ae]r?|cancel[ae]r?|esquec[ae]r?|deix[ae]\s+pra\s+la|desist[oa]|apag[ae]r?)(?:\s+(?:o\s+)?(?:evento|rascunho))?$/.test(f)) return "descartar";
   return null;
 }
@@ -321,8 +387,26 @@ export function emendarEvento(atual: EventoExtraido, frase: string, espacos: rea
   else { if (x.cidade) r.cidade = x.cidade; if (x.uf) r.uf = x.uf; }
   // Só os dias da semana ("só de quinta a domingo", "exceto segunda") refazem os dias da temporada que já está no rascunho.
   const semana = lerDiasDaSemana(f);
-  const soDiasDaSemana = r.periodo && !/\d/.test(f) && semana;
-  if (soDiasDaSemana && r.periodo) { r.periodo = { ...r.periodo, semana }; r.datas = diasDoPeriodo(r.periodo); }
+  const novoNome = lerNovoNome(frase);
+  if (novoNome) r.titulo = novoNome;
+  // A temporada que já está no rascunho se ajusta pelas frases curtas do acompanhamento: dias da semana, "4 semanas",
+  // "estende 1 semana", "até 13/5", "pula o carnaval", "assim está bom".
+  const p = r.periodo;
+  if (p && !x.periodo) {
+    const semanas = lerSemanas(f);
+    const estende = f.match(new RegExp(`\\b(?:estend\\w*|aument\\w*|mais|acrescent\\w*)\\s+${QUANTAS}\\s+semanas?\\b`));
+    const ateDito = f.match(new RegExp(`\\bate\\s+${ANTES_DA_DATA}(${UMA_DATA})`));
+    const pulos = lerPulos(f);
+    let q: Periodo = p;
+    if (semana && !/\d/.test(f.replace(/\b\d{1,2}\s+(?:semanas?|fins? de semana)\b/, ""))) q = { ...q, semana };
+    if (estende && q.ate) q = { ...q, ate: somarDias(q.ate, numero(estende[1]) * 7), semanas: q.semanas ? q.semanas + numero(estende[1]) : null, conferido: true };
+    else if (semanas) q = { ...q, semanas, ate: somarDias(q.de, semanas * 7 - 1) };
+    if (ateDito) { const ate = umaData(ateDito[1].replace(/\s+/g, " ").trim(), q.de); if (ate && ate > q.de) q = { ...q, ate }; }
+    if (pulos.length) q = { ...q, pular: [...new Set([...q.pular, ...pulos])] };
+    if (/^(?:assim (?:esta|ta) bom|pode ser assim|mant[ea]\w*|deixa assim|nao estend\w*|sem estender)\b/.test(f)) q = { ...q, conferido: true };
+    if (q !== p) { r.periodo = q; r.datas = diasDoPeriodo(q); }
+  }
+  if (r.periodo !== p) { /* já ajustado acima */ }
   else if (x.datas.length) {
     if (/^(?:tir[ae]r?|remov[ae]r?|sem|menos)\b/.test(f)) r.datas = r.datas.filter(d => !x.datas.includes(d));
     else if (/^(?:e|mais)\b|\b(?:tambem|outra sessao|mais uma)\b/.test(f)) r.datas = [...new Set([...r.datas, ...x.datas])].sort();

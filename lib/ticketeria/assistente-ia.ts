@@ -166,10 +166,11 @@ export async function extrairEventoComClaude(texto: string, espacos: readonly Es
     const ehDia = (d: string | null): d is string => Boolean(d && /^\d{4}-\d{2}-\d{2}$/.test(d));
     const semana = [...new Set(r.dias_da_semana.filter(d => d >= 0 && d <= 6))].sort((a, b) => a - b);
     const periodo = ehDia(r.periodo_de) && ehDia(r.periodo_ate) && r.periodo_de >= hoje && r.periodo_de < r.periodo_ate && r.periodo_ate <= ateLimite
-      ? { de: r.periodo_de, ate: r.periodo_ate, semana: semana.length ? semana : null } : null;
+      ? { de: r.periodo_de, ate: r.periodo_ate, semana: semana.length ? semana : null, semanas: null, pular: [], conferido: false } : null;
     const horas = [...new Set(r.horas.filter(h => /^([01]\d|2[0-3]):[0-5]\d$/.test(h)))].sort().slice(0, 8);
     return {
       titulo: texto200(r.titulo),
+      evento: null,
       espaco: r.espaco && espacos.some(e => e.id === r.espaco && !e.arquivado) ? r.espaco : null,
       espacoNovo: texto200(r.espaco_novo),
       cidade: r.cidade ? r.cidade.trim().slice(0, 120) || null : null,
