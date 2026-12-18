@@ -12,7 +12,7 @@ import { ROTULO_DA_CLASSIFICACAO, ROTULO_DA_SITUACAO_DO_EVENTO, mensagemDoErroDo
 import { PaginaDoEventoNoSite } from "@/components/ticketeria/PaginaDoEventoNoSite";
 import { DetailBackLink, DetailNotFound, DetailPageContent, DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
 import { SecondaryListAction } from "@/components/list/ListPagePrimitives";
-import { CatalogoDoEvento } from "@/components/ticketeria/CatalogoDoEvento";
+import { CatalogoDoEvento, useCatalogoDoEvento } from "@/components/ticketeria/CatalogoDoEvento";
 import { temVariasSalas, type SalaDoEspaco } from "@/lib/ticketeria/salas";
 import { QuadroDePrecificacao } from "@/components/ticketeria/QuadroDePrecificacao";
 import { PrecoDinamicoDoEvento } from "@/components/ticketeria/PrecoDinamicoDoEvento";
@@ -21,7 +21,7 @@ import { SubAbas } from "@/components/producao/SubAbas";
 import { abaDoEndereco, abasDoEvento, type AbaDoEvento } from "@/lib/ticketeria/abas-do-evento";
 import { Aviso, type EventoEditavel, type LocalDaSessao, type SessaoEditavel } from "@/components/ticketeria/FolhasDosEventos";
 import { ProcuraSobrandoAviso, VendaDaSessao, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
-import { ChatDoEvento, fraseDaSessao, type Confirmacao } from "@/components/ticketeria/ChatDoEvento";
+import { ChatDoEvento, fraseDaSessao, type Confirmacao, type FocoDoChat } from "@/components/ticketeria/ChatDoEvento";
 
 type Evento = EventoEditavel & { situacao: SituacaoDoEvento; loja_id: string; slug: string };
 type Sessao = SessaoEditavel & { cancelada_em: string | null };
@@ -48,10 +48,11 @@ export default function EventoPage() {
   const [versaoDoCatalogo, setVersaoDoCatalogo] = useState(0);
   const [locais, setLocais] = useState<LocalDaSessao[]>([]);
   const [salas, setSalas] = useState<SalaDoEspaco[]>([]);
-  const [foco, setFoco] = useState<string | null>(null);
+  const [foco, setFoco] = useState<FocoDoChat | null>(null);
   const [dica, setDica] = useState<readonly string[]>(DICA_DO_EVENTO);
   const [confirmar, setConfirmar] = useState<Confirmacao | null>(null);
-  const pedirAoChat = (novaDica: readonly string[], sessao: string | null = null) => { setDica(novaDica); setFoco(sessao); setConfirmar(null); focarChat(); };
+  const pedirAoChat = (novaDica: readonly string[], novoFoco: FocoDoChat | null = null) => { setDica(novaDica); setFoco(novoFoco); setConfirmar(null); focarChat(); };
+  const catalogo = useCatalogoDoEvento(organizationId, id, versaoDoCatalogo);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
@@ -157,7 +158,7 @@ export default function EventoPage() {
           ) : (
             <ul className="divide-y divide-black/[.06] overflow-hidden rounded-xl border bg-white" style={{ borderColor: "rgba(13,13,13,.08)" }}>
               {linhas.map(({ sessao, local, sala, quando, situacao, detalhes }) => (
-                <li key={sessao.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors ${foco === sessao.id ? "bg-[#7259B5]/[.06]" : ""}`}>
+                <li key={sessao.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors ${foco?.tipo === "sessao" && foco.id === sessao.id ? "bg-[#7259B5]/[.06]" : ""}`}>
                   <span className="min-w-0 flex-1 basis-60">
                     <span className={`block text-[0.8125rem] font-normal tabular-nums ${situacao === "cancelada" ? "text-black/40 line-through" : "text-[#282525]"}`}>{quando}</span>
                     <span className="flex items-center gap-1.5 truncate text-[0.6875rem] text-black/45"><MapPin size={12} aria-hidden="true" className="shrink-0 text-black/40" />{[local?.nome ?? "Local", sala?.nome, detalhes].filter(Boolean).join(" · ")}</span>
@@ -167,7 +168,7 @@ export default function EventoPage() {
                   {evento.situacao === "publicado" && situacao === "agendada" && <LinkDeVenda sessaoId={sessao.id} />}
                   {editavel && (
                     <span className="flex items-center gap-1">
-                      {situacao !== "cancelada" && <button type="button" onClick={() => pedirAoChat(dicaDaSessao(evento.situacao === "publicado"), sessao.id)} className="h-8 rounded-xl px-2.5 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Editar</button>}
+                      {situacao !== "cancelada" && <button type="button" onClick={() => pedirAoChat(dicaDaSessao(evento.situacao === "publicado"), { tipo: "sessao", id: sessao.id })} className="h-8 rounded-xl px-2.5 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Editar</button>}
                       {evento.situacao === "publicado" && situacao !== "realizada" && <button type="button" onClick={() => void cancelarSessao(sessao, situacao !== "cancelada")} className="h-8 rounded-xl px-2.5 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">{situacao === "cancelada" ? "Desfazer cancelamento" : "Cancelar"}</button>}
                     </span>
                   )}
@@ -179,7 +180,7 @@ export default function EventoPage() {
         )}
         {aba === "ingressos" && (
           <div className="[&>section:first-child]:mt-0">
-            <CatalogoDoEvento organizationId={organizationId} eventoId={evento.id} locaisDasSessoes={[...new Set(sessoes.map(sessao => sessao.local_id))]} podeEditar={editavel} onMudou={() => setVersaoDoCatalogo(v => v + 1)} />
+            <CatalogoDoEvento dados={catalogo.dados} erro={catalogo.erro} podeEditar={editavel} foco={foco && foco.tipo !== "sessao" ? { tipo: foco.tipo, id: foco.id } : null} aoPedir={(novaDica, novoFoco) => pedirAoChat(novaDica, novoFoco)} />
           </div>
         )}
         {aba === "precificacao" && editavel && (
@@ -191,14 +192,14 @@ export default function EventoPage() {
         {editavel && (
           <div className="mt-12">
             {evento.situacao === "rascunho"
-              ? <button type="button" onClick={() => { setConfirmar("apagar-evento"); focarChat(); }} className="text-[0.75rem] font-normal text-black/45 underline underline-offset-2 hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Apagar este evento</button>
-              : <button type="button" onClick={() => { setConfirmar("cancelar-evento"); focarChat(); }} className="text-[0.75rem] font-normal text-black/45 underline underline-offset-2 hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Cancelar este evento</button>}
+              ? <button type="button" onClick={() => { setConfirmar({ tipo: "apagar-evento" }); focarChat(); }} className="text-[0.75rem] font-normal text-black/45 underline underline-offset-2 hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Apagar este evento</button>
+              : <button type="button" onClick={() => { setConfirmar({ tipo: "cancelar-evento" }); focarChat(); }} className="text-[0.75rem] font-normal text-black/45 underline underline-offset-2 hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Cancelar este evento</button>}
           </div>
         )}
       </DetailPageContent>
       {editavel && (
-        <ChatDoEvento organizationId={organizationId} evento={evento} sessoes={sessoes} locais={locais} salas={salas} foco={foco} aoLimparFoco={() => { setFoco(null); setDica(DICA_DO_EVENTO); }}
-          dica={dica} confirmar={confirmar} setConfirmar={setConfirmar} onMudou={recarregar} onApagado={() => router.push("/ingressos/eventos")} />
+        <ChatDoEvento organizationId={organizationId} evento={evento} sessoes={sessoes} locais={locais} salas={salas} catalogo={catalogo.dados} foco={foco} aoLimparFoco={() => { setFoco(null); setDica(DICA_DO_EVENTO); }}
+          dica={dica} confirmar={confirmar} setConfirmar={setConfirmar} onMudou={() => { recarregar(); setVersaoDoCatalogo(v => v + 1); }} aoMudarCatalogo={() => { setVersaoDoCatalogo(v => v + 1); if (aba === "sessoes") escolherAba("ingressos"); }} onApagado={() => router.push("/ingressos/eventos")} />
       )}
     </div>
   );

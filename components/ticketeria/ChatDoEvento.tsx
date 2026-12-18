@@ -9,6 +9,9 @@ import { salaDaSessao, type SalaDoEspaco } from "@/lib/ticketeria/salas";
 import { normalizar } from "@/lib/ticketeria/assistente";
 import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
 import { entenderNoEvento, type AcaoDoEvento } from "@/lib/ticketeria/chat-do-evento";
+import { DE_INGRESSO, entenderNoCatalogo } from "@/lib/ticketeria/chat-dos-ingressos";
+import { apagarIngresso, executarNoCatalogo } from "@/components/ticketeria/acoes-do-catalogo";
+import type { DadosDoCatalogo } from "@/components/ticketeria/CatalogoDoEvento";
 import { AssistentePequeno } from "@/components/ticketeria/AssistenteDaProgramacao";
 
 /**
@@ -20,16 +23,19 @@ import { AssistentePequeno } from "@/components/ticketeria/AssistenteDaProgramac
 export type EventoDoChat = { id: string; titulo: string; descricao: string | null; imagem_url: string | null; classificacao: string | null; artista?: string | null; situacao: SituacaoDoEvento };
 export type SessaoDaPagina = { id: string; local_id: string; sala_id: string | null; inicio: string; fim: string | null; abertura_portas: string | null; cancelada_em: string | null };
 export type LocalDaPagina = { id: string; nome: string; fuso: string; arquivado: boolean };
-export type Confirmacao = "cancelar-evento" | "apagar-evento";
+export type Confirmacao = { tipo: "cancelar-evento" } | { tipo: "apagar-evento" } | { tipo: "apagar-ingresso"; id: string; nome: string };
+/** Onde o chat está: uma sessão (o Editar da linha), um ingresso ou um lote (a aba Ingressos). */
+export type FocoDoChat = { tipo: "sessao" | "ingresso" | "lote"; id: string };
 type Marca = { texto: string; desfazer?: () => Promise<string | null> };
 type Resultado = Marca | { aviso: string } | { confirmar: Confirmacao };
 
 const FUSO = "America/Sao_Paulo";
 const lista = (itens: string[]) => (itens.length <= 1 ? itens.join("") : `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1]}`);
 
-export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, foco, aoLimparFoco, dica, confirmar, setConfirmar, onMudou, onApagado }: {
+export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, catalogo, foco, aoLimparFoco, dica, confirmar, setConfirmar, onMudou, aoMudarCatalogo, onApagado }: {
   organizationId: string; evento: EventoDoChat; sessoes: readonly SessaoDaPagina[]; locais: readonly LocalDaPagina[]; salas: readonly SalaDoEspaco[];
-  /** A sessão em que o chat está (o "Editar" da linha). */ foco: string | null; aoLimparFoco: () => void;
+  /** Os ingressos e lotes do evento (a aba Ingressos), para o chat mexer neles. */ catalogo: DadosDoCatalogo | null; aoMudarCatalogo: () => void;
+  foco: FocoDoChat | null; aoLimparFoco: () => void;
   dica: readonly string[]; confirmar: Confirmacao | null; setConfirmar: (c: Confirmacao | null) => void; onMudou: () => void; onApagado: () => void;
 }) {
   const [marca, setMarca] = useState<Marca | null>(null);
@@ -37,7 +43,12 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, f
   const t = () => clienteDaTicketeria(createClient());
   const fusoDe = (localId: string) => locais.find(l => l.id === localId)?.fuso ?? FUSO;
   const quando = (s: { inicio: string; local_id: string }) => quandoDaSessao(s.inicio, fusoDe(s.local_id));
-  const sessaoEmFoco = foco ? sessoes.find(s => s.id === foco) ?? null : null;
+  const sessaoEmFoco = foco?.tipo === "sessao" ? sessoes.find(s => s.id === foco.id) ?? null : null;
+  const ingressoDoLote = (loteId: string) => { const l = catalogo?.lotes.find(x => x.id === loteId); return l ? { lote: l, ingresso: catalogo?.ingressos.find(i => i.id === l.ingresso_id) } : null; };
+  const etiqueta = sessaoEmFoco ? quando(sessaoEmFoco)
+    : foco?.tipo === "ingresso" ? catalogo?.ingressos.find(i => i.id === foco.id)?.nome ?? null
+    : foco?.tipo === "lote" ? (() => { const x = ingressoDoLote(foco.id); return x ? `${x.ingresso?.nome ?? "Ingresso"} · ${x.lote.nome}` : null; })()
+    : null;
 
   async function mudarEvento(campos: Partial<{ titulo: string; descricao: string; imagem: string; classificacao: string; artista: string }>, texto: string): Promise<Resultado> {
     const atual = { titulo: evento.titulo, descricao: evento.descricao ?? "", imagem: evento.imagem_url ?? "", classificacao: evento.classificacao ?? "", artista: evento.artista ?? "" };
@@ -65,9 +76,9 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, f
         return { texto: a.situacao === "publicado" ? "Publicado" : "De volta a rascunho", desfazer: async () => { const r = await t().from("ticketeria_eventos").update({ situacao: antes }).eq("id", evento.id); return r.error ? mensagemDoErroDoEvento(r.error) : null; } };
       }
       case "cancelar-evento":
-        return evento.situacao === "rascunho" ? { aviso: "Em rascunho, o evento se apaga: diga \"apague o evento\"." } : { confirmar: "cancelar-evento" };
+        return evento.situacao === "rascunho" ? { aviso: "Em rascunho, o evento se apaga: diga \"apague o evento\"." } : { confirmar: { tipo: "cancelar-evento" } };
       case "apagar-evento":
-        return evento.situacao === "rascunho" ? { confirmar: "apagar-evento" } : { aviso: "Só rascunho se apaga. Diga \"cancele o evento\"." };
+        return evento.situacao === "rascunho" ? { confirmar: { tipo: "apagar-evento" } } : { aviso: "Só rascunho se apaga. Diga \"cancele o evento\"." };
       case "sessoes-novas": {
         const fuso = fusoDe(a.local);
         const sala = salaDaSessao(salas, a.local) || null;
@@ -133,7 +144,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, f
         if (evento.situacao !== "rascunho") return { aviso: "Publicado, a sessão se cancela: diga \"cancele\"." };
         const { error } = await t().from("ticketeria_sessoes").delete().eq("id", s.id);
         if (error) return { aviso: mensagemDoErroDoEvento(error) };
-        if (foco === s.id) aoLimparFoco();
+        if (foco?.id === s.id) aoLimparFoco();
         return {
           texto: `Apagada: ${quando(s)}`,
           desfazer: async () => {
@@ -147,13 +158,22 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, f
 
   async function confirmarAgora(c: Confirmacao) {
     setOcupado(true);
-    const r = c === "cancelar-evento"
+    if (c.tipo === "apagar-ingresso") {
+      const falhou = await apagarIngresso(c.id);
+      setOcupado(false);
+      setConfirmar(null);
+      setMarca({ texto: falhou ?? `Apagado: ${c.nome}` });
+      if (!falhou && foco && foco.tipo !== "sessao") aoLimparFoco();
+      aoMudarCatalogo();
+      return;
+    }
+    const r = c.tipo === "cancelar-evento"
       ? await t().from("ticketeria_eventos").update({ situacao: "cancelado" }).eq("id", evento.id)
       : await t().from("ticketeria_eventos").delete().eq("id", evento.id);
     setOcupado(false);
     setConfirmar(null);
     if (r.error) { setMarca({ texto: mensagemDoErroDoEvento(r.error) }); return; }
-    if (c === "apagar-evento") onApagado();
+    if (c.tipo === "apagar-evento") onApagado();
     else { setMarca({ texto: "Evento cancelado" }); onMudou(); }
   }
 
@@ -164,10 +184,30 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, f
       if (/^(?:sim|pode|confirm\w*|isso|ok)\b/.test(f)) { await confirmarAgora(confirmar); return {}; }
       if (/^(?:nao|deixa|esquece|desist\w*)\b/.test(f)) { setConfirmar(null); return {}; }
     }
+    // A aba Ingressos: com um ingresso ou lote em foco, ou quando a frase fala de ingresso, lote, meia, cortesia…
+    if (catalogo && ((foco && foco.tipo !== "sessao") || DE_INGRESSO.test(normalizar(frase)))) {
+      const usados = new Set(sessoes.map(s => s.local_id));
+      const setores = catalogo.setores.filter(s => !s.arquivado && (usados.size === 0 || usados.has(s.local_id)));
+      const doCatalogo = entenderNoCatalogo(frase, {
+        ingressos: catalogo.ingressos, lotes: catalogo.lotes, setores: setores.length ? setores : catalogo.setores.filter(s => !s.arquivado),
+        foco: foco && foco.tipo !== "sessao" ? { tipo: foco.tipo, id: foco.id } : null, hoje: hojeEmBrasilia(),
+      });
+      if (doCatalogo) {
+        if ("aviso" in doCatalogo) return doCatalogo;
+        const r = await executarNoCatalogo(doCatalogo, catalogo, { organizationId, eventoId: evento.id });
+        if ("aviso" in r) return r;
+        if ("confirmar" in r) { setMarca(null); setConfirmar(r.confirmar); return {}; }
+        setConfirmar(null);
+        setMarca(r);
+        if (doCatalogo.tipo === "apagar-lote" && foco?.id === doCatalogo.lote) aoLimparFoco();
+        aoMudarCatalogo();
+        return {};
+      }
+    }
     const acao = entenderNoEvento(frase, {
       sessoes: sessoes.map(s => ({ id: s.id, local_id: s.local_id, inicio: s.inicio, cancelada: Boolean(s.cancelada_em), fuso: fusoDe(s.local_id) })),
       locais: locais.map(l => ({ id: l.id, titulo: l.nome, fuso: l.fuso, arquivado: l.arquivado })),
-      foco, hoje: hojeEmBrasilia(),
+      foco: foco?.tipo === "sessao" ? foco.id : null, hoje: hojeEmBrasilia(),
     });
     if (!acao) return { aviso: "Não entendi. Ex.: sessão sábado 20h" };
     if ("aviso" in acao) return acao;
@@ -194,10 +234,10 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, f
       <div className="mx-auto max-w-pagina">
         {confirmar ? (
           <div role="alert" className="painel-entra mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-[#282525]">
-            <span>{confirmar === "cancelar-evento" ? `Cancelar “${evento.titulo}”? Não volta; as sessões ficam registradas.` : `Apagar “${evento.titulo}” e as sessões dele?`}</span>
+            <span>{confirmar.tipo === "cancelar-evento" ? `Cancelar “${evento.titulo}”? Não volta; as sessões ficam registradas.` : confirmar.tipo === "apagar-ingresso" ? `Apagar “${confirmar.nome}”? Leva a meia, os lotes e os cupons dele.` : `Apagar “${evento.titulo}” e as sessões dele?`}</span>
             <span className="flex items-center gap-1">
               <button type="button" onClick={() => setConfirmar(null)} disabled={ocupado} className="h-7 rounded px-2.5 text-[0.75rem] text-black/45 hover:text-black/70">Não</button>
-              <button type="button" onClick={() => void confirmarAgora(confirmar)} disabled={ocupado} className="h-7 rounded bg-[#B23B3B] px-3 text-[0.75rem] text-white transition hover:bg-[#9b3232] disabled:opacity-50">{confirmar === "cancelar-evento" ? "Cancelar o evento" : "Apagar"}</button>
+              <button type="button" onClick={() => void confirmarAgora(confirmar)} disabled={ocupado} className="h-7 rounded bg-[#B23B3B] px-3 text-[0.75rem] text-white transition hover:bg-[#9b3232] disabled:opacity-50">{confirmar.tipo === "cancelar-evento" ? "Cancelar o evento" : "Apagar"}</button>
             </span>
           </div>
         ) : marca && (
@@ -206,7 +246,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, f
             {marca.desfazer && <button type="button" onClick={() => void desfazer()} disabled={ocupado} className="h-6 flex-none rounded-full px-2 text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50">Desfazer</button>}
           </p>
         )}
-        <AssistentePequeno pedir={pedir} dica={dica} etiqueta={sessaoEmFoco ? quando(sessaoEmFoco) : null} aoLimpar={aoLimparFoco} aoResponder={() => undefined} className="sm:max-w-2xl" />
+        <AssistentePequeno pedir={pedir} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimparFoco} aoResponder={() => undefined} className="sm:max-w-2xl" />
       </div>
     </div>
   );

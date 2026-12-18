@@ -50,7 +50,7 @@ function diasDaLista(lista: string): number[] {
   return (lista.match(/\d{1,2}/g) ?? []).map(Number);
 }
 
-function lerDatas(f: string, hoje: string): string[] {
+export function lerDatas(f: string, hoje: string): string[] {
   const achadas: string[] = [];
   let resto = f;
   // "20, 21 e 22/12", "20/12 e 21/12", "20/12/2027".
@@ -74,7 +74,7 @@ function lerDatas(f: string, hoje: string): string[] {
   return [...new Set(achadas)].filter(d => d >= hoje && d <= somarDias(hoje, 730)).sort();
 }
 
-function lerHoraDoEvento(f: string): string | null {
+export function lerHoraDoEvento(f: string): string | null {
   const m = f.match(/\b(\d{1,2})\s*(?:h|:)\s*(\d{2})?(?!\d)/) ?? f.match(/\b(?:as|a partir das)\s+(\d{1,2})(?:\s*horas?)?\b(?!\s*(?:lugares|ingressos|pessoas|reais|\/))/) ?? f.match(/\b(\d{1,2})\s*horas?\b/);
   if (!m) return null;
   let h = Number(m[1]);
@@ -83,14 +83,14 @@ function lerHoraDoEvento(f: string): string | null {
   return h <= 23 && min <= 59 ? `${dois(h)}:${dois(min)}` : null;
 }
 
-function lerLugares(f: string): number | null {
+export function lerLugares(f: string): number | null {
   const m = f.match(/\b(\d{1,3}(?:\.\d{3})+|\d{1,6})\s*(?:lugares|ingressos|pessoas|assentos|cadeiras|vagas|convidados)\b/) ?? f.match(/\b(?:capacidade|lotacao)(?:\s+(?:de|para|maxima))?\s*(?:de\s+)?(\d{1,3}(?:\.\d{3})+|\d{1,6})\b/);
   if (!m) return null;
   const n = Number(m[1].replace(/\./g, ""));
   return n >= 1 && n <= 200_000 ? n : null;
 }
 
-function lerPreco(f: string): number | null {
+export function lerPreco(f: string): number | null {
   if (/\b(?:gratuit[oa]s?|gratis|de graca|entrada (?:franca|livre|gratuita)|sem cobranca|free)\b/.test(f)) return 0;
   const m = f.match(/r\$\s*(\d[\d.]*(?:,\d{1,2})?)/) ?? f.match(/\b(\d[\d.]*(?:,\d{1,2})?)\s*(?:reais|real)\b/) ?? f.match(/\b(?:ingresso|inteira|entrada|preco|valor)s?\s*(?:a|de|por|:)?\s*(\d[\d.]*(?:,\d{1,2})?)\b(?!\s*(?:lugares|pessoas|\/|h\b))/);
   if (!m) return null;
