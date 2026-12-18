@@ -81,6 +81,9 @@ function maybeCleanupRateLimits() {
 }
 
 function isRateLimited(key: string, limit: number): boolean {
+  // No localhost (next dev) não há limite: as recargas e os testes de várias sessões contavam como uma pessoa só e davam 429
+  // (18/12/2026). O site no ar roda o build de produção, onde NODE_ENV é "production" e o limite vale como sempre.
+  if (process.env.NODE_ENV === "development") return false;
   maybeCleanupRateLimits();
   const now = Date.now();
   const entry = rateLimitStore.get(key);
