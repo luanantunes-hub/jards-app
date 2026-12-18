@@ -165,7 +165,7 @@ function Programacao() {
   const rotuloDeCriar = tela === "espacos" ? "Novo espaço" : "Novo evento";
   const criar = !podeEditar ? undefined : (
     <button type="button" onClick={criarNaTela} aria-label={rotuloDeCriar} title={rotuloDeCriar}
-      className="flex h-8 flex-none items-center gap-1 rounded-full px-1.5 text-[0.8125rem] text-black/45 transition-colors hover:bg-black/[.04] hover:text-black/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5] sm:px-3">
+      className="flex h-7 flex-none items-center gap-1 rounded-full px-1.5 text-[0.8125rem] text-black/45 transition-colors hover:bg-black/[.04] hover:text-black/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5] sm:px-3">
       <Plus size={14} aria-hidden="true" /><span className="max-sm:hidden">{rotuloDeCriar}</span>
     </button>
   );
