@@ -17,6 +17,8 @@ import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView"
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { useDitado } from "@/lib/ticketeria/ditado";
+import { useOrganizationName } from "@/contexts/OrganizationContext";
+import { useRascunhoDoEvento } from "@/components/ticketeria/useRascunhoDoEvento";
 import { createClient } from "@/lib/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fraseDoDia } from "@/lib/ticketeria/frase-do-dia";
@@ -104,6 +106,9 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
   // O acompanhamento em cima/embaixo do campo quando o pedido esbarra num dado que falta (conectar, pedir à equipe, sugestões).
   const [acompanhamento, setAcompanhamento] = useState<{ pergunta: string; a: Acompanhamento } | null>(null);
   const visualizacoes = useVisualizacoes(orgId);
+  // O mesmo chat que lê (painéis) também cria: a frase que pede um evento abre o rascunho dele, para conferir e criar.
+  const nomeDaOrganizacao = useOrganizationName();
+  const eventoNovo = useRascunhoDoEvento({ organizationId: orgId, nomeDaOrganizacao, lojaId });
   const titulo = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
   const v = useSearchParams().get("v");
@@ -172,8 +177,9 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
   const perguntar = useCallback(async (texto: string) => {
     const q = texto.trim();
     if (!q || ocupado) return false;
-    setEstado({ texto: "Montando…" });
     setAcompanhamento(null);
+    if (eventoNovo.tratar(q)) { setEstado({ texto: "" }); return true; }
+    setEstado({ texto: "Montando…" });
     setPerguntando(true);
     const chave = normalizar(q);
     const lembrado = lembradoDe(orgId, chave);
@@ -206,7 +212,7 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     }
     if (id) marcar(id);
     return true;
-  }, [aberto, marcar, ocupado, orgId, pedir, visualizacoes]);
+  }, [aberto, eventoNovo, marcar, ocupado, orgId, pedir, visualizacoes]);
 
   /** Guarda a receita mudada: na visualização criada que está aberta, ou numa nova (quando o que estava aberto era um pronto). */
   const guardarEdicao = useCallback(async (receita: Receita) => {
@@ -237,13 +243,13 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
 
   const exemplos = [
     ...(inicio?.eventos[0] ? [`Como está ${inicio.eventos[0].titulo}?`] : []),
-    "Vendas por canal no mês", "Pix e cartão mês a mês", "A que horas compram em cada dia da semana", "Compradores novos e os que voltaram", "Gasto com divulgação por semana", "Comparecimento por sessão", "Aberturas dos e-mails de divulgação", "Pix parados", "Quem mais compra", "Meia e inteira",
+    "Vendas por canal no mês", "Pix e cartão mês a mês", "A que horas compram em cada dia da semana", "Compradores novos e os que voltaram", "Gasto com divulgação por semana", "Novo evento: Hamlet no sábado às 20h, R$ 50 com meia", "Comparecimento por sessão", "Aberturas dos e-mails de divulgação", "Pix parados", "Quem mais compra", "Meia e inteira",
   ];
 
   return (
     <div className="pb-28">
       <Topo capa={inicio ? inicio.capa ?? null : undefined} nome={inicio?.nome ?? null} exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })}
-        acompanhamento={acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
+        acompanhamento={eventoNovo.bloco || acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
       {inicio && inicio.conta_situacao !== "aprovada" && (
         <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
