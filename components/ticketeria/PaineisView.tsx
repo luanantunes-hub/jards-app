@@ -10,7 +10,7 @@ import { normalizar, painelPronto, PERIODOS, type Periodo, type Receita } from "
 import type { BlocoCalculado, Formato, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
-import { arquivarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, lembrado as lembradoDe, lembrar, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
+import { arquivarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, irAoPainel, lembrado as lembradoDe, lembrar, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
 
 // O Início da Ticketeria: um campo arredondado no alto ("o que você quer ver?") e, embaixo, o painel aberto e o catálogo.
 // A pergunta nunca vira texto: abre uma visualização pronta ou uma nova, que entra na lista do menu lateral
@@ -36,7 +36,12 @@ const FUNDO = "linear-gradient(180deg,rgba(20,10,45,.28) 0%,rgba(20,10,45,.52) 1
 const ROXO_NOITE = "bg-[linear-gradient(180deg,#28164B_0%,#1C0E33_55%,#160A2A_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.14),inset_0_-1px_0_rgba(0,0,0,.3),0_1px_2px_rgba(13,13,13,.28),0_4px_12px_-4px_rgba(13,13,13,.45)]";
 
 const formatar = (v: number, f: Formato) => (f === "moeda" ? formatarMoeda(v).replace(/,00$/, "") : v.toLocaleString("pt-BR"));
-const formatarCurto = (v: number, f: Formato) => (f === "moeda" ? formatarValorCurto(v / 100) : v.toLocaleString("pt-BR"));
+const COMPACTO = new Intl.NumberFormat("pt-BR", { notation: "compact", maximumFractionDigits: 1 });
+const formatarCurto = (v: number, f: Formato) => (f === "moeda" ? formatarValorCurto(v / 100) : Math.abs(v) >= 1_000_000 ? COMPACTO.format(v) : v.toLocaleString("pt-BR"));
+// Os números grandes dos painéis: exatos enquanto cabem (até R$ 99.999,99 e 999.999 unidades), abreviados daí em diante ("R$ 1,5 mi"),
+// com o valor exato no `title`. O tamanho da letra acompanha a largura da célula (container query), para nada estourar.
+const formatarGrande = (v: number, f: Formato) => (f === "moeda" ? (Math.abs(v) >= 10_000_000 ? formatarValorCurto(v / 100) : formatar(v, f)) : formatarCurto(v, f));
+const variacao = (d: number) => (Math.abs(d) > 999 ? `${d > 0 ? "+" : "−"}999%` : `${d > 0 ? "+" : ""}${d}%`);
 const saudacao = () => { const h = new Date().getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 /** Para useSyncExternalStore com valores que só existem no navegador e não avisam quando mudam. */
 const semAviso = () => () => {};
@@ -75,7 +80,7 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
         // "Novo" só quando a pergunta acabou de criar a visualização; reaberta pelo menu, não.
         const novo: Aberto = { painel: j.painel, receita: j.receita, id: j.id, novo: corpo.pergunta !== undefined && j.novo };
         setAberto(novo);
-        if (focar) requestAnimationFrame(() => { titulo.current?.focus({ preventScroll: true }); titulo.current?.scrollIntoView({ behavior: "smooth", block: "start" }); });
+        if (focar) requestAnimationFrame(() => { titulo.current?.focus({ preventScroll: true }); irAoPainel(); });
         return novo;
       }
       return { erro: j.fora ? "fora" : j.erro ?? "falha" };
@@ -308,10 +313,10 @@ function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto;
   const outros = painel.blocos.filter(b => b.tipo !== "numero");
   const chave = `${painel.titulo}|${painel.periodo}|${painel.evento?.id ?? ""}`;
   return (
-    <section aria-label="Painel" aria-busy={ocupado} className="mx-auto max-w-[72.5rem] scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2rem,5vw,3.5rem)]">
+    <section id="painel-aberto" aria-label="Painel" aria-busy={ocupado} className="mx-auto max-w-[72.5rem] scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2rem,5vw,3.5rem)]">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <h2 ref={titulo} tabIndex={-1} className={`m-0 text-balance text-[clamp(1.875rem,4vw,2.875rem)] font-medium leading-[1.02] tracking-[-.035em] outline-none ${TINTA}`}>{painel.titulo}</h2>
+        <div className="flex min-w-0 items-center gap-3">
+          <h2 ref={titulo} tabIndex={-1} className={`m-0 min-w-0 break-words text-balance text-[clamp(1.875rem,4vw,2.875rem)] font-medium leading-[1.02] tracking-[-.035em] outline-none ${TINTA}`}>{painel.titulo}</h2>
           {aberto.novo && <span className="rounded-full border border-black/10 px-2.5 py-0.5 text-[0.75rem] text-black/55">Novo</span>}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -344,13 +349,13 @@ function Numero({ b }: { b: Extract<BlocoCalculado, { tipo: "numero" }> }) {
   const delta = b.anterior !== null && b.anterior > 0 ? Math.round(((b.valor - b.anterior) / b.anterior) * 100) : null;
   const Seta = delta !== null && delta < 0 ? ArrowDownRight : ArrowUpRight;
   return (
-    <div className="min-w-0">
-      <div className={`whitespace-nowrap text-[clamp(1.875rem,3vw,2.625rem)] font-semibold leading-none tracking-[-.035em] tabular-nums ${b.valor ? TINTA : "text-black/30"}`}>{formatar(b.valor, b.formato)}</div>
+    <div className="@container min-w-0">
+      <div title={formatar(b.valor, b.formato)} className={`overflow-hidden text-ellipsis whitespace-nowrap text-[clamp(1.5rem,13cqi,2.625rem)] font-semibold leading-none tracking-[-.035em] tabular-nums ${b.valor ? TINTA : "text-black/30"}`}>{formatarGrande(b.valor, b.formato)}</div>
       <div className={`mt-2.5 ${ROTULO}`}>{b.rotulo}</div>
       {delta !== null && b.sobre && (
         <div className="mt-1.5 flex items-center gap-1 text-[0.75rem] text-black/50">
           <Seta size={12} aria-hidden="true" className="text-black/40" />
-          <span><span className="tabular-nums">{delta > 0 ? "+" : ""}{delta}%</span> sobre {b.sobre}</span>
+          <span className="min-w-0"><span className="tabular-nums">{variacao(delta)}</span> sobre {b.sobre}</span>
         </div>
       )}
     </div>
@@ -385,7 +390,7 @@ function Barras({ b }: { b: Extract<BlocoCalculado, { tipo: "barras" }> }) {
           <span className="h-2.5 overflow-hidden rounded-full bg-black/[.06]">
             <span className="barra-cresce block h-full rounded-full" style={{ width: `${Math.max(1.5, (i.valor / maior) * 100)}%`, background: ROXO, animationDelay: `${n * 40}ms` }} />
           </span>
-          <span className={`min-w-[4.5rem] text-right tabular-nums ${TINTA}`} title={total ? `${Math.round((i.valor / total) * 100)}% do total` : undefined}>{formatarCurto(i.valor, b.formato)}</span>
+          <span className={`min-w-[4.5rem] whitespace-nowrap text-right tabular-nums ${TINTA}`} title={`${formatar(i.valor, b.formato)}${total ? ` · ${Math.round((i.valor / total) * 100)}% do total` : ""}`}>{formatarCurto(i.valor, b.formato)}</span>
         </li>
       ))}
     </ul>

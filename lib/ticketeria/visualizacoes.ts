@@ -94,3 +94,27 @@ export function lembrar(orgId: string, pergunta: string, m: Lembrado) {
     localStorage.setItem(chaveDaLembranca(orgId), JSON.stringify({ ...todas, [pergunta]: m }));
   } catch { /* sem armazenamento: pergunta de novo */ }
 }
+
+/** Rola a página até o painel aberto do Início (sem animação para quem pediu menos movimento). */
+export function irAoPainel() {
+  const alvo = document.getElementById("painel-aberto");
+  if (!alvo) return;
+  const calmo = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  alvo.scrollIntoView({ behavior: calmo ? "auto" : "smooth", block: "start" });
+}
+
+// A lista de visualizações aberta ou recolhida sob "Início" no menu (lembrada neste navegador; começa aberta).
+const CHAVE_DO_MENU = "ticketeria-menu-visualizacoes";
+const ouvintesDoMenu = new Set<() => void>();
+export function useListaAberta() {
+  const aberta = useSyncExternalStore(
+    f => { ouvintesDoMenu.add(f); return () => { ouvintesDoMenu.delete(f); }; },
+    () => { try { return localStorage.getItem(CHAVE_DO_MENU) !== "fechada"; } catch { return true; } },
+    () => true,
+  );
+  const alternar = () => {
+    try { localStorage.setItem(CHAVE_DO_MENU, aberta ? "fechada" : "aberta"); } catch { /* sem armazenamento: só nesta visita não lembra */ }
+    ouvintesDoMenu.forEach(f => f());
+  };
+  return [aberta, alternar] as const;
+}

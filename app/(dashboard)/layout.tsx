@@ -544,7 +544,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 {items.map(({ label, href, icon: Icon }) => {
                   const active = href === hrefAtivo;
                   return (
-                    <div key={href}>
+                    <div key={href} className="relative">
                     <Link
                       href={href}
                       // Sem antecipar a página: cada item do menu antecipado era uma página inteira pedida ao servidor (com a checagem de login), e dezenas delas disputavam a banda com a página que a pessoa abriu.
