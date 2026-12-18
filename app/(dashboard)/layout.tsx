@@ -1014,7 +1014,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             aria-valuemin={MENU_LARGURA_MIN} aria-valuemax={MENU_LARGURA_MAX} aria-valuenow={larguraDoMenu}
             onPointerDown={arrastarMenu} onKeyDown={larguraPeloTeclado}
             onDoubleClick={() => { setLarguraDoMenu(MENU_LARGURA_PADRAO); guardarLarguraDoMenu(MENU_LARGURA_PADRAO); }}
-            className={`absolute inset-y-0 right-0 z-10 w-1.5 cursor-col-resize touch-none transition-colors hover:bg-black/[.08] focus-visible:bg-[#7259B5]/40 focus-visible:outline-none max-md:hidden ${arrastandoMenu ? "bg-black/[.08]" : ""}`} />
+            className="group absolute inset-y-0 right-0 z-10 w-1.5 cursor-col-resize touch-none focus-visible:outline-none max-md:hidden">
+            {/* Parada, a borda é a de sempre (sem cinza, Luan 18/12/2026); só escurece enquanto é arrastada ou com o foco do teclado. */}
+            <span aria-hidden="true" className={`absolute inset-y-0 right-0 w-0.5 transition-colors group-focus-visible:bg-[#282525] ${arrastandoMenu ? "bg-[#282525]" : "bg-transparent"}`} />
+          </div>
         )}
       </aside>
       {/* Main */}
