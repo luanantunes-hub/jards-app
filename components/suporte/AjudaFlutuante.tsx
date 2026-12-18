@@ -136,6 +136,9 @@ export function AjudaFlutuante() {
   const ultimaPergunta = [...trocas].reverse().find((t) => t.pergunta)?.pergunta;
   const textoDoWhatsapp = ultimaPergunta ? `Olá! Preciso de ajuda no Jards: ${ultimaPergunta}` : "Olá! Preciso de ajuda no Jards.";
 
+  // O Início da Ticketeria já tem o campo de pergunta no alto: o "?" sai dali (Luan, 18/12/2026).
+  if (caminho === "/ingressos") return null;
+
   return (
     <>
       <button
