@@ -25,10 +25,10 @@ export function normalizar(texto: string): string {
   return [...texto.normalize("NFC")].map(c => { const r = c.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); return r.length === c.length ? r : c; }).join("");
 }
 
-const limparTitulo = (t: string) => t.trim().replace(/^["“'‘]+|["”'’.!?]+$/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_TITULO);
+export const limparTitulo = (t: string) => t.trim().replace(/^["“'‘]+|["”'’.!?]+$/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_TITULO);
 
-/** O evento citado na frase: o título mais longo que aparece nela (ou a frase inteira dentro de um título, com 4 letras ou mais). */
-export function acharEvento(frase: string, eventos: readonly EventoDoAssistente[]): EventoDoAssistente | null {
+/** O evento (ou espaço) citado na frase: o título mais longo que aparece nela (ou a frase inteira dentro de um título, com 4 letras ou mais). */
+export function acharEvento<T extends { titulo: string }>(frase: string, eventos: readonly T[]): T | null {
   const f = normalizar(frase);
   // O título vale como palavra inteira; título de uma ou duas letras só se for a frase toda.
   const citados = eventos.filter(e => {

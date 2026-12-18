@@ -57,3 +57,23 @@ test("validar o que vem de fora", () => {
   assert.equal(validarIntencao({ acao: "renomear", evento: "outro", titulo: "X" }, EVENTOS, HOJE), null);
   assert.deepEqual(validarIntencao({ acao: "criar", titulo: "  “Bodas”  " }, EVENTOS, HOJE), { acao: "criar", titulo: "Bodas" });
 });
+
+import { acharIntencaoDeEspaco, validarIntencaoDeEspaco } from "../lib/ticketeria/assistente-espacos";
+
+const ESPACOS = [
+  { id: "l1", titulo: "Teatro Guaíra", arquivado: false, salas: [{ id: "s1", titulo: "Sala única" }] },
+  { id: "l2", titulo: "Galpão Cultural", arquivado: false, salas: [{ id: "s2", titulo: "Palco Grande" }, { id: "s3", titulo: "Sala Pequena" }] },
+];
+
+test("espaços: criar, renomear, setor, arquivados e informar", () => {
+  assert.deepEqual(acharIntencaoDeEspaco("criar espaço Casa Hoffmann em Curitiba, PR", ESPACOS), { acao: "criar", nome: "Casa Hoffmann", cidade: "Curitiba", uf: "PR" });
+  assert.deepEqual(acharIntencaoDeEspaco("novo local Cine Passeio", ESPACOS), { acao: "criar", nome: "Cine Passeio", cidade: null, uf: null });
+  assert.deepEqual(acharIntencaoDeEspaco("renomear galpão cultural para Galpão do Centro", ESPACOS), { acao: "renomear", espaco: "l2", nome: "Galpão do Centro" });
+  assert.deepEqual(acharIntencaoDeEspaco("setor Plateia com 1.200 lugares no Teatro Guaíra", ESPACOS), { acao: "setor", espaco: "l1", sala: null, nome: "Plateia", lugares: 1200 });
+  assert.deepEqual(acharIntencaoDeEspaco("criar setor Pista de 500 lugares no Galpão Cultural, palco grande", ESPACOS), { acao: "setor", espaco: "l2", sala: "s2", nome: "Pista", lugares: 500 });
+  assert.deepEqual(acharIntencaoDeEspaco("arquivados", ESPACOS), { acao: "arquivados" });
+  assert.deepEqual(acharIntencaoDeEspaco("teatro guaira", ESPACOS), { acao: "informar", espaco: "l1" });
+  assert.equal(acharIntencaoDeEspaco("setor Plateia no Teatro Guaíra", ESPACOS), null);
+  assert.equal(validarIntencaoDeEspaco({ acao: "setor", espaco: "l1", nome: "Frisa", lugares: 0 }, ESPACOS), null);
+  assert.deepEqual(validarIntencaoDeEspaco({ acao: "criar", nome: "Ópera de Arame", cidade: "Curitiba", uf: "pr" }, ESPACOS), { acao: "criar", nome: "Ópera de Arame", cidade: "Curitiba", uf: "PR" });
+});

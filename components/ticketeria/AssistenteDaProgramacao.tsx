@@ -9,8 +9,6 @@ export type Mudanca = { tipo: "criar"; evento: string; titulo: string } | { tipo
 export type Foco = { evento: string; porVir: number; vendidos: number; lugares: number };
 export type RespostaDoAssistente = { filtro?: SituacaoDoEvento; foco?: Foco; mudanca?: Mudanca; aviso?: string; desfeito?: boolean };
 
-const DICA = "Ex.: sessão de Hamlet domingo 20h";
-
 /** Fala com a rota do assistente: um pedido ({ pergunta }) ou o desfazer de uma mudança ({ desfazer }). */
 export async function pedirAoAssistente(lojaId: string, corpo: { pergunta: string } | { desfazer: Mudanca }): Promise<RespostaDoAssistente> {
   try {
@@ -21,12 +19,23 @@ export async function pedirAoAssistente(lojaId: string, corpo: { pergunta: strin
   }
 }
 
+/** A rota do assistente nos Espaços: o mesmo corpo, com as mudanças dos espaços. */
+export async function pedirAoAssistenteDosEspacos<R>(lojaId: string, corpo: { pergunta: string } | { desfazer: unknown }): Promise<R | { aviso: string }> {
+  try {
+    const r = await fetch(`/api/ticketeria/lojas/${lojaId}/assistente-espacos`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
+    return r.ok ? ((await r.json()) as R) : { aviso: "Não deu agora. Tente de novo." };
+  } catch {
+    return { aviso: "Sem conexão. Tente de novo." };
+  }
+}
+
 /**
- * O assistente pequeno da Programação (pedido do dono, 18/12/2026): só um campo curto no cabeçalho, ao lado de "Novo evento".
- * A resposta é a própria lista: o pedido filtra, foca um evento ou muda um dado, e a linha que mudou fica marcada (na página).
- * O filtro ou o evento em foco aparece como etiqueta dentro do campo; o que não deu aparece no lugar do texto de exemplo.
+ * O assistente pequeno da Ticketeria (pedido do dono, 18/12/2026), na Programação e nos Espaços: só um campo curto no cabeçalho,
+ * ao lado do botão de criar. A resposta é a própria lista: o pedido filtra, foca um item ou muda um dado, e a linha que mudou fica
+ * marcada (na página). O filtro ou o item em foco aparece como etiqueta dentro do campo; o que não deu aparece no lugar do texto
+ * de exemplo. `pedir` fala com a rota da tela.
  */
-export function AssistenteDaProgramacao({ lojaId, etiqueta, aoLimpar, aoResponder }: { lojaId: string; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: RespostaDoAssistente) => void }) {
+export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder }: { pedir: (pergunta: string) => Promise<R>; dica: string; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void }) {
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -39,7 +48,7 @@ export function AssistenteDaProgramacao({ lojaId, etiqueta, aoLimpar, aoResponde
     if (ditado.ouvindo) ditado.parar();
     setOcupado(true);
     setAviso(null);
-    const r = await pedirAoAssistente(lojaId, { pergunta });
+    const r = await pedir(pergunta);
     setOcupado(false);
     if (r.aviso) { setAviso(r.aviso); return; }
     setTexto("");
@@ -56,7 +65,7 @@ export function AssistenteDaProgramacao({ lojaId, etiqueta, aoLimpar, aoResponde
       )}
       <label htmlFor="assistente-programacao" className="sr-only">Pedir ao assistente</label>
       <input id="assistente-programacao" value={texto} onChange={e => { setTexto(e.target.value); setAviso(null); }} autoComplete="off" maxLength={300}
-        placeholder={ditado.ouvindo ? "Ouvindo…" : aviso ?? (etiqueta ? "" : "Pergunte ou peça")} title={aviso ?? DICA}
+        placeholder={ditado.ouvindo ? "Ouvindo…" : aviso ?? (etiqueta ? "" : "Pergunte ou peça")} title={aviso ?? dica}
         className={`min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.8125rem] text-[#282525] outline-none ${aviso ? "placeholder:text-[#B23B3B]/80" : "placeholder:text-black/40"}`} />
       <span role="status" aria-live="polite" className="sr-only">{aviso ?? ""}</span>
       {ditado.suportado && (

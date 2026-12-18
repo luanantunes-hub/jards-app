@@ -11,7 +11,7 @@ import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { ROTULO_DA_SITUACAO_DO_EVENTO, proximaSessao, quandoDaSessao } from "@/lib/ticketeria/eventos";
 import { ComoCadaDiaVende, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
-import { AssistenteDaProgramacao, pedirAoAssistente, type Foco, type Mudanca, type RespostaDoAssistente } from "@/components/ticketeria/AssistenteDaProgramacao";
+import { AssistentePequeno, pedirAoAssistente, type Foco, type Mudanca, type RespostaDoAssistente } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { ListContent, ListEmptyState, ListPageHeader, ListTableSurface, PrimaryListAction } from "@/components/list/ListPagePrimitives";
 
 type Evento = { id: string; titulo: string; situacao: SituacaoDoEvento };
@@ -108,7 +108,7 @@ export default function IngressosPage() {
     <>
       <ListPageHeader title="Programação" actions={eventos && eventos.length > 0 ? (
         <div className="flex w-full items-start gap-3 sm:w-auto">
-          {podeEditar && lojaId && <AssistenteDaProgramacao lojaId={lojaId} etiqueta={etiqueta} aoLimpar={() => { setFiltro(null); setFoco(null); }} aoResponder={responder} />}
+          {podeEditar && lojaId && <AssistentePequeno pedir={pergunta => pedirAoAssistente(lojaId, { pergunta })} dica="Ex.: sessão de Hamlet domingo 20h" etiqueta={etiqueta} aoLimpar={() => { setFiltro(null); setFoco(null); }} aoResponder={responder} />}
           <div className="flex-none">{novo}</div>
         </div>
       ) : undefined} />

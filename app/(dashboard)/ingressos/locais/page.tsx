@@ -13,6 +13,20 @@ import { SetorSheet, type SetorEditavel } from "@/components/ticketeria/SetorDoL
 import { SalaSheet } from "@/components/ticketeria/SalaDoEspaco";
 import { DesenhoDaSalaSheet } from "@/components/ticketeria/DesenhoDaSalaSheet";
 import { salasDoEspaco, type SalaDoEspaco } from "@/lib/ticketeria/salas";
+import { AssistentePequeno, pedirAoAssistenteDosEspacos } from "@/components/ticketeria/AssistenteDaProgramacao";
+
+type MudancaDoEspaco =
+  | { tipo: "criar"; espaco: string; nome: string }
+  | { tipo: "renomear"; espaco: string; antes: string; depois: string }
+  | { tipo: "setor"; espaco: string; setor: string; nome: string; lugares: number };
+type RespostaDosEspacos = { aviso?: string; arquivados?: boolean; foco?: { espaco: string; arquivado: boolean; sessoesPorVir: number }; mudanca?: MudancaDoEspaco; desfeito?: boolean };
+
+/** A marca do espaço que o assistente mudou, em poucas palavras. */
+function textoDaMarca(m: MudancaDoEspaco): string {
+  if (m.tipo === "criar") return "Novo";
+  if (m.tipo === "renomear") return `Antes: ${m.antes}`;
+  return `Setor novo: ${m.nome} · ${m.lugares.toLocaleString("pt-BR")} lugares`;
+}
 
 type Setor = SetorEditavel & { local_id: string; sala_id: string; ordem: number };
 type Folha = { tipo: "local"; local?: LocalEditavel } | { tipo: "setor"; local: LocalEditavel; sala?: SalaDoEspaco; setor?: Setor } | { tipo: "sala"; local: LocalEditavel; sala?: SalaDoEspaco } | { tipo: "mapa-sala"; local: LocalEditavel; sala: SalaDoEspaco };
@@ -34,28 +48,61 @@ export default function LocaisPage() {
   const [versao, setVersao] = useState(0);
   const podeEditar = podeEditarATicketeria(papel);
   const recarregar = () => setVersao(atual => atual + 1);
+  // O assistente responde na própria lista (como na Programação): foca um espaço, mostra os arquivados ou muda um dado e marca o
+  // espaço que mudou, com "Desfazer".
+  const [lojaId, setLojaId] = useState<string | null>(null);
+  const [foco, setFoco] = useState<RespostaDosEspacos["foco"] | null>(null);
+  const [marca, setMarca] = useState<MudancaDoEspaco | null>(null);
+  const [desfazendo, setDesfazendo] = useState(false);
+  const responder = (r: RespostaDosEspacos) => {
+    setFoco(r.foco ?? null);
+    setMarca(r.mudanca ?? null);
+    setArquivados(Boolean(r.arquivados || r.foco?.arquivado));
+    const m = r.mudanca;
+    if (!m) return;
+    // A lista muda na hora; a leitura de novo confirma com o banco.
+    if (m.tipo === "criar") setLocais(lista => [{ id: m.espaco, nome: m.nome, endereco: null, cidade: null, uf: null, fuso: "America/Sao_Paulo", arquivado: false } as LocalEditavel, ...(lista ?? [])]);
+    if (m.tipo === "renomear") setLocais(lista => (lista ?? []).map(l => (l.id === m.espaco ? { ...l, nome: m.depois } : l)));
+    recarregar();
+  };
+  const desfazer = async () => {
+    if (!marca || !lojaId) return;
+    const m = marca;
+    setDesfazendo(true);
+    const r = await pedirAoAssistenteDosEspacos<RespostaDosEspacos>(lojaId, { desfazer: m });
+    setDesfazendo(false);
+    if (!("desfeito" in r) || !r.desfeito) { if (r.aviso) setAviso(r.aviso); return; }
+    setMarca(null);
+    if (m.tipo === "criar") setLocais(lista => (lista ?? []).filter(l => l.id !== m.espaco));
+    if (m.tipo === "renomear") setLocais(lista => (lista ?? []).map(l => (l.id === m.espaco ? { ...l, nome: m.antes } : l)));
+    if (m.tipo === "setor") setSetores(lista => lista.filter(s => s.id !== m.setor));
+    recarregar();
+  };
 
   useEffect(() => {
     if (!organizationId) return;
     let ativo = true;
     void (async () => {
       const ticketeria = clienteDaTicketeria(createClient());
-      const [lo, se, sa] = await Promise.all([
+      const [lo, se, sa, loja] = await Promise.all([
 
         ticketeria.from("ticketeria_locais").select("id, nome, endereco, cidade, uf, fuso, arquivado").eq("organization_id", organizationId).order("nome"),
         ticketeria.from("ticketeria_setores").select("id, local_id, sala_id, nome, lugares, numerado, corredor_no_meio, ordem, arquivado").eq("organization_id", organizationId).order("ordem").order("nome"),
         ticketeria.from("ticketeria_salas").select("id, local_id, nome, ordem, arquivado").eq("organization_id", organizationId),
+        ticketeria.from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle(),
       ]);
       if (!ativo) return;
       setLocais((lo.data ?? []) as LocalEditavel[]);
       setSetores((se.data ?? []) as Setor[]);
       setSalas((sa.data ?? []) as SalaDoEspaco[]);
+      setLojaId(loja.data?.id ?? null);
       setErro(lo.error || se.error || sa.error ? "Não foi possível carregar os locais. Recarregue a página." : null);
     })();
     return () => { ativo = false; };
   }, [organizationId, versao]);
 
-  const visiveis = useMemo(() => (locais ?? []).filter(local => local.arquivado === arquivados), [locais, arquivados]);
+  const visiveis = useMemo(() => (locais ?? []).filter(local => (foco ? local.id === foco.espaco : local.arquivado === arquivados)), [locais, arquivados, foco]);
+  const etiqueta = foco ? (locais ?? []).find(l => l.id === foco.espaco)?.nome ?? null : arquivados ? "Arquivados" : null;
   const temArquivados = (locais ?? []).some(local => local.arquivado);
   const novo = podeEditar ? <PrimaryListAction onClick={() => setFolha({ tipo: "local" })}><Plus size={13} aria-hidden="true" /> Novo local</PrimaryListAction> : undefined;
 
@@ -70,7 +117,15 @@ export default function LocaisPage() {
 
   return (
     <>
-      <ListPageHeader title="Espaços" actions={locais && locais.length > 0 ? novo : undefined} />
+      <ListPageHeader title="Espaços" actions={locais && locais.length > 0 ? (
+        <div className="flex w-full items-start gap-3 sm:w-auto">
+          {podeEditar && lojaId && (
+            <AssistentePequeno<RespostaDosEspacos> pedir={pergunta => pedirAoAssistenteDosEspacos<RespostaDosEspacos>(lojaId, { pergunta })} dica="Ex.: setor Plateia com 300 lugares no Teatro X"
+              etiqueta={etiqueta} aoLimpar={() => { setFoco(null); setArquivados(false); }} aoResponder={responder} />
+          )}
+          <div className="flex-none">{novo}</div>
+        </div>
+      ) : undefined} />
       <ListContent>
         {aviso && <p role="status" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{aviso} <button type="button" onClick={() => setAviso(null)} className="ml-1 underline underline-offset-2">Fechar</button></p>}
         {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
@@ -92,13 +147,17 @@ export default function LocaisPage() {
               const salasDele = salasDoEspaco(salas, local.id);
               const capacidade = capacidadeDoLocal(deles);
               const fuso = local.fuso !== "America/Sao_Paulo" ? FUSOS_DO_BRASIL.find(item => item.id === local.fuso)?.curto : null;
+              const marcado = marca?.espaco === local.id;
               return (
-                <li key={local.id} className="overflow-hidden rounded-xl border bg-white" style={{ borderColor: "rgba(13,13,13,.08)" }}>
+                <li key={local.id} className={`overflow-hidden rounded-xl border transition-colors duration-200 ${marcado ? "bg-[#7259B5]/[.05]" : "bg-white"}`} style={{ borderColor: marcado ? "rgba(114,89,181,.28)" : "rgba(13,13,13,.08)" }}>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
                     <div className="min-w-0 flex-1 basis-56">
                       <p className="truncate text-[0.8125rem] font-normal text-[#282525]">{local.nome}</p>
                       <p className="truncate text-[0.6875rem] text-black/45">{[local.cidade && local.uf ? `${local.cidade}, ${local.uf}` : local.cidade ?? local.uf, capacidade > 0 ? `${numero(capacidade)} lugares` : "sem setores", fuso].filter(Boolean).join(" · ")}</p>
+                      {foco?.espaco === local.id && <p className="painel-entra mt-0.5 truncate text-[0.6875rem] tabular-nums text-[#282525]">{foco.sessoesPorVir === 0 ? "Nenhuma sessão por vir aqui" : `${foco.sessoesPorVir} ${foco.sessoesPorVir === 1 ? "sessão por vir" : "sessões por vir"} aqui`}{salasDele.length > 1 ? ` · ${salasDele.length} salas` : ""}</p>}
+                      {marcado && marca && <p className="painel-entra mt-0.5 truncate text-[0.6875rem] text-[#5B4596]">{textoDaMarca(marca)}</p>}
                     </div>
+                    {marcado && <button type="button" onClick={() => void desfazer()} disabled={desfazendo} className="painel-entra h-7 rounded-full px-2.5 text-[0.75rem] text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50">Desfazer</button>}
                     {podeEditar && (
                       <button type="button" onClick={() => setFolha({ tipo: "local", local })} aria-label={`Editar ${local.nome}`} title="Editar" className="flex h-8 w-8 items-center justify-center rounded-xl text-black/40 transition hover:bg-black/[.05] hover:text-black/70 focus-visible:outline-2 focus-visible:outline-[#7259B5]"><Pencil size={14} aria-hidden="true" /></button>
                     )}
