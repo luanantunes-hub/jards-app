@@ -40,8 +40,26 @@ const CURVA = "ease-[cubic-bezier(.22,1,.36,1)]";
 // A foto é a capa do próximo evento da casa (vem de /paineis); sem capa, o polvo no Martinelli.
 const SOMBRA_DO_ALTO = "linear-gradient(180deg,rgba(20,10,45,.62) 0%,rgba(20,10,45,.18) 38%,rgba(20,10,45,.22) 62%,rgba(20,10,45,.5) 100%)";
 const FOTO_PADRAO = "/assets/ticketeria-polvo-inicio.webp";
-// Enquanto o Início carrega (capa ainda indefinida), só o roxo: assim o polvo não pisca antes da capa do evento.
-const fundoDoAlto = (capa: { imagem: string } | null | undefined) => (capa === undefined ? SOMBRA_DO_ALTO : `${SOMBRA_DO_ALTO},url(${JSON.stringify(capa?.imagem || FOTO_PADRAO)})`);
+// Enquanto a foto não chega, o alto fica cinza e vazio: a saudação e o chat só aparecem junto com a foto (Luan, 18/12/2026).
+const CINZA_DO_ALTO = "#E6E6E4";
+/** Baixa a foto antes de mostrar o alto. Se a capa do evento falhar, tenta o polvo; se nada vier, mostra sem foto. */
+function useFotoDoAlto(capa: { imagem: string } | null | undefined): { pronta: boolean; foto: string } {
+  const url = capa === undefined ? null : capa?.imagem || FOTO_PADRAO;
+  const [baixada, setBaixada] = useState<{ de: string; foto: string } | null>(null);
+  useEffect(() => {
+    if (!url) return;
+    let vivo = true;
+    const tentar = (src: string, senao?: string) => {
+      const img = new Image();
+      img.onload = () => { if (vivo) setBaixada({ de: url, foto: src }); };
+      img.onerror = () => { if (!vivo) return; if (senao) tentar(senao); else setBaixada({ de: url, foto: "" }); };
+      img.src = src;
+    };
+    tentar(url, url !== FOTO_PADRAO ? FOTO_PADRAO : undefined);
+    return () => { vivo = false; };
+  }, [url]);
+  return baixada && baixada.de === url ? { pronta: true, foto: baixada.foto } : { pronta: false, foto: "" };
+}
 // O volume discreto do roxo noite (o mesmo de .acao-principal, que dentro da Ticketeria vira branco).
 const ROXO_NOITE = "bg-[linear-gradient(180deg,#28164B_0%,#1C0E33_55%,#160A2A_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.14),inset_0_-1px_0_rgba(0,0,0,.3),0_1px_2px_rgba(13,13,13,.28),0_4px_12px_-4px_rgba(13,13,13,.45)]";
 
@@ -297,6 +315,7 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar }: { ca
   // A saudação depende da hora de quem vê: no servidor sai "Olá".
   const ola = useSyncExternalStore(semAviso, saudacao, () => "Olá");
   const subtitulo = useFraseDoDia();
+  const alto = useFotoDoAlto(capa);
   useEffect(() => {
     if (pausado || texto) return;
     const t = setInterval(() => setI(n => (n + 1) % exemplos.length), 3800);
@@ -321,7 +340,10 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar }: { ca
     <>
       {/* A primeira dobra (Luan, 18/12/2026): o box ocupa a tela visível inteira (menos a margem; no celular, menos a barra do menu) e a saudação
           e o chat ficam no centro vertical dela. O resto do Início só aparece ao rolar. */}
-      <section ref={camadaDoChat} className="mx-[clamp(.375rem,1.2vw,.875rem)] my-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[calc(100dvh_-_3.5rem_-_2_*_clamp(.375rem,1.2vw,.875rem))] flex-col justify-center rounded-[clamp(1.5rem,3vw,2.5rem)] py-[clamp(2rem,5vh,3.5rem)] md:min-h-[calc(100dvh_-_2_*_clamp(.375rem,1.2vw,.875rem))] bg-[#3B2E5A] bg-cover bg-[center_32%] px-[clamp(1rem,4vw,2.5rem)] text-center" style={{ backgroundImage: fundoDoAlto(capa) }}>
+      <section ref={camadaDoChat} className="mx-[clamp(.375rem,1.2vw,.875rem)] my-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[calc(100dvh_-_3.5rem_-_2_*_clamp(.375rem,1.2vw,.875rem))] flex-col justify-center rounded-[clamp(1.5rem,3vw,2.5rem)] py-[clamp(2rem,5vh,3.5rem)] md:min-h-[calc(100dvh_-_2_*_clamp(.375rem,1.2vw,.875rem))] relative isolate overflow-hidden px-[clamp(1rem,4vw,2.5rem)] text-center" style={{ backgroundColor: CINZA_DO_ALTO }}>
+        <div aria-hidden="true" className={`absolute inset-0 -z-10 bg-cover bg-[center_32%] transition-opacity duration-500 motion-reduce:transition-none ${alto.pronta ? "opacity-100" : "opacity-0"}`}
+          style={alto.pronta ? { backgroundColor: alto.foto ? undefined : "#4A4A48", backgroundImage: alto.foto ? `${SOMBRA_DO_ALTO},url(${JSON.stringify(alto.foto)})` : SOMBRA_DO_ALTO } : undefined} />
+        <div inert={!alto.pronta} className={`transition-opacity duration-500 motion-reduce:transition-none ${alto.pronta ? "opacity-100" : "opacity-0"}`}>
         <h1 className="m-0 text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-white [text-shadow:0_2px_28px_rgba(20,10,45,.35)]">{nome ? `${ola}, ${nome}` : ola}</h1>
         <p className={`mx-auto mb-0 mt-[clamp(.75rem,1.6vw,1.125rem)] min-h-[1.5em] max-w-[40rem] text-balance text-[clamp(1rem,1.7vw,1.25rem)] text-white/85 [text-shadow:0_1px_16px_rgba(20,10,45,.45)] transition-opacity duration-300 ${subtitulo ? "opacity-100" : "opacity-0"}`}>{subtitulo}</p>
         <div className="pt-[clamp(2.5rem,7vh,4.5rem)]">
@@ -345,6 +367,7 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar }: { ca
           </div>
         </form>
         <p role="status" aria-live="polite" className={`mx-auto mb-0 mt-4 min-h-[1.375rem] max-w-[52rem] text-[0.9375rem] ${estado.erro ? "text-[#FFD2D2]" : "text-white/85"}`}>{doca ? "" : estado.texto}</p>
+        </div>
         </div>
       </section>
 
