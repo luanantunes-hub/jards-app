@@ -84,7 +84,8 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
   const [agora] = useState(() => Date.now());
   const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set());
   const alternar = (id: string) => setAbertos(atual => { const novo = new Set(atual); if (novo.has(id)) novo.delete(id); else novo.add(id); return novo; });
-  const { colunas, mudar: mudarColunas } = useColunasGuardadas("jards:programacao-colunas-espacos", COLUNAS_DO_ESPACO, COLUNAS_DO_ESPACO_PADRAO);
+  // "-2" desde 18/12/2026: as colunas padrão trocaram "Salas" por "Setores", e a escolha guardada antes ainda trazia "Salas".
+  const { colunas, mudar: mudarColunas } = useColunasGuardadas("jards:programacao-colunas-espacos-2", COLUNAS_DO_ESPACO, COLUNAS_DO_ESPACO_PADRAO);
   useImperativeHandle(ref, () => ({
     responder(r) {
       // Pôr ou tirar coluna não mexe no resto da tela.
