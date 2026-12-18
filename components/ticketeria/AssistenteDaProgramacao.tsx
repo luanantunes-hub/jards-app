@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { CornerDownLeft, Loader2, Mic, Square, X } from "lucide-react";
+import { CornerDownLeft, Mic, Square, X } from "lucide-react";
+import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { useDitado } from "@/lib/ticketeria/ditado";
 
 import type { Destino } from "@/lib/ticketeria/assistente-programacao";
@@ -85,9 +86,10 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
           {ditado.ouvindo ? <Square size={11} fill="currentColor" aria-hidden="true" /> : <Mic size={15} aria-hidden="true" />}
         </button>
       )}
-      <button type="submit" aria-label="Enviar" disabled={ocupado}
+      {/* Enquanto o chat pensa, o polvo (branco) mexe os tentáculos no lugar da seta. */}
+      <button type="submit" aria-label={ocupado ? "Pensando" : "Enviar"} aria-busy={ocupado || undefined} disabled={ocupado}
         className={`grid size-7 flex-none place-items-center rounded-full transition-colors ${texto.trim() || ocupado ? "bg-[#1C0E33] text-white" : "text-black/30"}`}>
-        {ocupado ? <Loader2 size={14} aria-hidden="true" className="animate-spin motion-reduce:animate-none" /> : <CornerDownLeft size={14} aria-hidden="true" />}
+        {ocupado ? <PolvoCarregando tamanho={20} claro enfeite /> : <CornerDownLeft size={14} aria-hidden="true" />}
       </button>
     </form>
   );

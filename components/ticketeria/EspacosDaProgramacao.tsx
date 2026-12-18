@@ -9,6 +9,7 @@ import { FUSOS_DO_BRASIL, capacidadeDoLocal } from "@/lib/ticketeria/eventos";
 import { ListEmptyState } from "@/components/list/ListPagePrimitives";
 import { Peca } from "@/components/ticketeria/EventosDaProgramacao";
 import { useColunasGuardadas } from "@/components/ticketeria/colunas-guardadas";
+import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { COLUNAS_DO_ESPACO, COLUNAS_DO_ESPACO_PADRAO, type ColunaDoEspaco } from "@/lib/ticketeria/assistente-espacos";
 import { aplicarColunas } from "@/lib/ticketeria/assistente";
 import { LocalSheet, type LocalEditavel } from "@/components/ticketeria/FolhasDosEventos";
@@ -165,7 +166,7 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo }: { ref?: 
             </div>
           )}
         {locais === null ? (
-          <div className="mx-3 h-32 rounded-xl bg-black/[.02] motion-safe:animate-pulse" />
+          <div aria-busy="true" className="grid place-items-center py-16"><PolvoCarregando tamanho={72} rotulo={"Carregando os espaços"} /></div>
         ) : visiveis.length === 0 ? (
           <ListEmptyState icon={MapPin} title={locais.length === 0 ? "Nenhum espaço ainda" : "Nenhum espaço aqui"} action={locais.length === 0 ? novo : undefined} />
         ) : (

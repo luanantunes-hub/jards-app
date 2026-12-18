@@ -12,6 +12,7 @@ import { ROTULO_DA_SITUACAO_DO_EVENTO, partesNoFuso, proximaSessao } from "@/lib
 import { pedirAProgramacao, type AlcaDaTela, type Foco, type Mudanca, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { ListEmptyState } from "@/components/list/ListPagePrimitives";
 import { useColunasGuardadas } from "@/components/ticketeria/colunas-guardadas";
+import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 
 type Evento = { id: string; titulo: string; situacao: SituacaoDoEvento };
 type Sessao = { id: string; evento_id: string; local_id: string; sala_id: string | null; inicio: string; fim: string | null; cancelada_em: string | null };
@@ -257,7 +258,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
           </div>
         )}
         {eventos === null ? (
-          <div className="mx-3 h-32 rounded-xl bg-black/[.02] motion-safe:animate-pulse" />
+          <div aria-busy="true" className="grid place-items-center py-16"><PolvoCarregando tamanho={72} rotulo={"Carregando os eventos"} /></div>
         ) : eventos.length === 0 ? (
           <ListEmptyState icon={Ticket} title="Nenhum evento ainda" action={novo} />
         ) : linhas.length === 0 ? (
@@ -280,7 +281,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                 if (c === "situacao") return situacao;
                 return (
                   <>
-                    <span className="block text-[#282525]">{textoVendido || <span className="text-black/30">Nenhum</span>}</span>
+                    <span className="block text-[#282525]">{vendas === null ? <PolvoCarregando tamanho={24} rotulo="Contando as vendas" className="justify-end" /> : textoVendido || <span className="text-black/30">Nenhum</span>}</span>
                     {venda.lugares > 0 && <span className="mt-1 block h-1 overflow-hidden rounded-full bg-black/[.07]"><span className="block h-full rounded-full bg-[#282525]" style={{ width: `${Math.min(100, Math.round((venda.vendidos / venda.lugares) * 100))}%` }} /></span>}
                   </>
                 );
