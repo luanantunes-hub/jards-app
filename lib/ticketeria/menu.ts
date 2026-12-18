@@ -1,5 +1,5 @@
-// As abas da Ticketeria. O menu lateral tem seis itens e, dentro de Financeiro, Marketing e Configurações, uma barra de abas leva às páginas que
-// antes eram itens soltos. A Programação não tem abas: gira em torno do chat, e Eventos, Espaços e Vendas por dia são telas dele
+// As páginas agrupadas da Ticketeria. O menu lateral tem seis itens; Financeiro e Marketing abrem as suas páginas como subitens no próprio menu
+// (SUBITENS_DO_MENU; desde 18/12/2026 não há mais barra de abas no alto da página). A Programação não tem abas: gira em torno do chat, e Eventos, Espaços e Vendas por dia são telas dele
 // (app/(dashboard)/ingressos/eventos/page.tsx). Vendas não tem abas: é uma página de caixas, uma por forma de vender (lib/ticketeria/vender.ts), e as páginas de cada caixa
 // (a Bilheteria, a Loja online) têm um "← Vendas" no lugar da barra. O espaço de trabalho se ajusta ao que o produtor faz (migration
 // ticketeria_canais_da_loja): o que falta aparece como um "+" na própria barra.
@@ -42,6 +42,12 @@ const TODAS: Record<GrupoId, Aba[]> = {
   financeiro: [RECEBIMENTOS, PEDIDOS, ENTRADA],
   divulgacao: DIVULGACAO,
   configuracoes: [INTEGRACOES],
+};
+
+/** Os subitens do menu lateral, pelo href do item-mãe: aparecem embaixo dele quando ele está aberto. */
+export const SUBITENS_DO_MENU: Readonly<Record<string, readonly Aba[]>> = {
+  "/ingressos/recebimentos": TODAS.financeiro,
+  "/ingressos/divulgacao": TODAS.divulgacao,
 };
 
 /** As abas e os "+" de um grupo para esta loja. */

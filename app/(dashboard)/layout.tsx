@@ -66,8 +66,9 @@ import { EtiquetasProvider } from "@/contexts/EtiquetasContext";
 import { TaxonomiasComerciaisProvider } from "@/contexts/TaxonomiasComerciaisContext";
 import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { BuscaDoTopo } from "@/components/ticketeria/BuscaDoTopo";
 import { VisualizacoesDoMenu } from "@/components/ticketeria/VisualizacoesDoMenu";
+import { SUBITENS_DO_MENU } from "@/lib/ticketeria/menu";
+import { SubitensDoMenu } from "@/components/ticketeria/SubitensDoMenu";
 import { AjudaFlutuante } from "@/components/suporte/AjudaFlutuante";
 import { SeletorDeModulo, type OpcaoDeModulo } from "@/components/navegacao/SeletorDeModulo";
 import { ConvitePrestacao } from "@/components/navegacao/ConvitePrestacao";
@@ -203,7 +204,7 @@ const NAV_POR_MODULO: Record<ModuloId, { section: string; icone?: React.ElementT
         { label: "Vendas", href: "/ingressos/vender", icon: Receipt },
         { label: "Financeiro", href: "/ingressos/recebimentos", icon: Wallet },
         { label: "Marketing", href: "/ingressos/divulgacao", icon: Megaphone },
-        // Integrações e espaços moram aqui; a barra de abas (SubmenuDaTicketeria) leva de um a outro. O href é o da primeira aba.
+        // O href é o da primeira página do grupo (lib/ticketeria/menu.ts); Financeiro e Marketing abrem as suas páginas como subitens.
         { label: "Configurações", href: "/ingressos/integracoes", icon: Settings },
       ],
     },
@@ -567,6 +568,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                     </Link>
                     {/* Na Ticketeria, as visualizações do Início (as prontas e as criadas perguntando) ficam alinhadas como subitens dele, com arquivar. */}
                     {menuFixoAberto && isExpanded && href === "/ingressos" && <Suspense fallback={null}><VisualizacoesDoMenu orgId={organizationId} /></Suspense>}
+                    {/* As páginas de Financeiro e Marketing, que eram abas no alto da página, viram subitens do item aberto (Luan, 18/12/2026). */}
+                    {menuFixoAberto && isExpanded && active && SUBITENS_DO_MENU[href] && <SubitensDoMenu rotulo={label} abas={SUBITENS_DO_MENU[href]} path={path} />}
                     </div>
                   );
                 })}
@@ -838,7 +841,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {usaCaptacao && <BotaoUpgrade expandido={isExpanded} />}
         </nav>
 
-        {/* Bottom (na Ticketeria não há rodapé no menu: configurações e notificações ficam na barra do topo) */}
+        {/* Na Ticketeria o pé do menu tem as notificações e as configurações da conta (saíram da barra do topo em 18/12/2026). */}
+        {menuFixoAberto && (
+          <div className="flex flex-shrink-0 items-center gap-1 border-t px-3 py-2.5" style={{ borderColor: "rgba(13,13,13,.07)" }}>
+            {user && <NotificationBell userId={user.id} modulo="ticketeria" noMenu />}
+            <Link
+              href="/configuracoes"
+              prefetch={false}
+              title="Conta e organização"
+              aria-label="Conta e organização"
+              aria-current={correspondeRota(path, "/configuracoes") ? "page" : undefined}
+              className={`flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-black/[.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${correspondeRota(path, "/configuracoes") ? "bg-black/[.06] text-[#282525]" : "text-black/45 hover:text-[#282525]"}`}
+            >
+              <Settings size={16} aria-hidden="true" />
+            </Link>
+          </div>
+        )}
+        {/* Bottom */}
         {!menuFixoAberto && <div className="px-2 py-2.5 border-t space-y-0.5 flex-shrink-0" style={{ borderColor: "rgba(13,13,13,.07)" }}>
           {isSuperAdmin && !isWorkspaceCaptador && (
             <Link
@@ -933,7 +952,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* Top bar */}
         <header
-          className={`flex-shrink-0 flex items-center justify-end px-4 md:px-8 border-b ${telaCheia ? "hidden" : ""}`}
+          className={`flex-shrink-0 flex items-center justify-end px-4 md:px-8 border-b ${telaCheia ? "hidden" : menuFixoAberto ? "md:hidden" : ""}`}
           style={{ height: "3.5rem", background: "#FFFFFF", borderColor: "rgba(13,13,13,.08)" }}
         >
           <div className={`${menuFixoAberto ? "" : "mr-auto"} flex items-center gap-2 md:hidden`}>
@@ -949,22 +968,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </button>
             {!menuFixoAberto && <img src="/jards-icon.svg" alt="Jards" className="h-6 w-6" />}
           </div>
-          {/* Na Ticketeria a barra do topo tem a busca, as notificações e as configurações */}
-          {menuFixoAberto && <BuscaDoTopo organizationId={organizationId} />}
+          {/* Na Ticketeria não há menu no topo (Luan, 18/12/2026): no computador a barra some; no celular fica só o botão do menu.
+              As notificações e as configurações da conta moram no pé do menu lateral. */}
           {/* Right actions */}
-          <div className={`flex items-center gap-3 ${menuFixoAberto ? "ml-auto shrink-0 pl-3" : ""}`}>
-            {user && <NotificationBell userId={user.id} modulo={menuFixoAberto ? "ticketeria" : undefined} />}
-            {menuFixoAberto && (
-              <Link
-                href="/configuracoes"
-                title="Configurações"
-                aria-label="Configurações"
-                aria-current={correspondeRota(path, "/configuracoes") ? "page" : undefined}
-                className={`flex h-9 w-9 items-center justify-center rounded-xl transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${correspondeRota(path, "/configuracoes") ? "bg-black/[.05] text-[#282525]" : "text-black/45 hover:text-[#282525]"}`}
-              >
-                <Settings size={18} aria-hidden="true" />
-              </Link>
-            )}
+          <div className={`flex items-center gap-3 ${menuFixoAberto ? "hidden" : ""}`}>
+            {user && !menuFixoAberto && <NotificationBell userId={user.id} />}
             {/* Na Ticketeria o nome da organização fica no topo do menu: aqui não há o botão de trocar. */}
             {memberships.length > 1 && !menuFixoAberto ? (
               <div className="relative">

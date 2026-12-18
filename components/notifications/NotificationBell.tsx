@@ -116,7 +116,8 @@ function relativeTime(value: string) {
 }
 
 /** Com `modulo`, o sino mostra só as notificações desse módulo (sem os editais com prazo perto, que são da captação). */
-export function NotificationBell({ userId, modulo }: { userId: string; modulo?: ModuloDeNotificacao }) {
+/** noMenu: o sino está no pé do menu lateral (Ticketeria); o painel abre ao lado do menu, para cima, fora do menu (que corta o que passa da borda). */
+export function NotificationBell({ userId, modulo, noMenu = false }: { userId: string; modulo?: ModuloDeNotificacao; noMenu?: boolean }) {
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -303,7 +304,7 @@ export function NotificationBell({ userId, modulo }: { userId: string; modulo?: 
       </button>
 
       {open && (
-        <div className="absolute right-0 top-10 z-50 w-[22.5rem] overflow-hidden rounded bg-white border elevacao-1">
+        <div className={`${noMenu ? "fixed bottom-16 left-3 max-w-[calc(100vw-1.5rem)] md:bottom-3 md:left-[14.5rem]" : "absolute right-0 top-10"} z-50 w-[22.5rem] overflow-hidden rounded bg-white border elevacao-1`}>
           <div className="flex items-center justify-between border-b border-black/[.07] px-4 py-3">
             <div>
               <p className="text-[0.8125rem] font-bold text-[#282525]">Notificações</p>
