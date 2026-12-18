@@ -13,6 +13,8 @@ export const MEDIDAS = {
   cancelado: "Canceladas",
   // Lugares, porta e público (18/12/2026): a lotação das sessões, quem entrou de fato e quem compra pela primeira vez ou volta.
   ocupacao: "Lotação",
+  /** Quantos lugares ainda estão à venda nas sessões por vir (só cabe em número: não se soma no tempo nem se separa). */
+  lugares_livres: "Lugares que faltam vender",
   presentes: "Entraram",
   comparecimento: "Comparecimento",
   novos: "Compradores novos",
@@ -58,6 +60,8 @@ export const SITUACOES = ["todas", "pago", "aguardando", "cancelado"] as const;
 export type SituacaoDaLista = (typeof SITUACOES)[number];
 
 /** As medidas de marketing: vêm das conexões, das ações e dos e-mails, não das compras. */
+/** Medidas que só cabem num número (não andam no tempo nem se separam). */
+export const SO_NUMERO = new Set<Medida>(["lugares_livres"]);
 export const MEDIDAS_DE_MARKETING = new Set<Medida>(["gasto", "impressoes", "alcance", "cliques", "visitas", "emails_enviados", "aberturas", "cliques_email", "custo_por_ingresso"]);
 /** Por onde o marketing se separa. Os outros agrupamentos são das compras (pagamento, cupom, comprador…). */
 export const AGRUPAMENTOS_DE_MARKETING = new Set<Agrupamento>(["dia", "semana", "mes", "dia_da_semana", "canal", "evento", "campanha"]);
@@ -100,8 +104,8 @@ const barras = (medida: Medida, por: Agrupamento, limite = 8): Bloco => ({ tipo:
 export const CATALOGO: PainelPronto[] = [
   { id: "hoje", raizes: ["hoje", "agora", "dia de hoje"], receita: { titulo: "Hoje", periodo: "hoje", evento: null, blocos: [num("vendido"), num("ingressos"), num("pedidos"), num("aguardando", false), { tipo: "linha", medida: "vendido", escala: "hora" }, { tipo: "pedidos", situacao: "todas", limite: 8 }] } },
   { id: "vendas", raizes: ["venda", "vendi", "vendeu", "faturamento", "receita", "quanto entrou", "resumo"], receita: { titulo: "Vendas", periodo: "30d", evento: null, blocos: [num("vendido"), num("ingressos"), num("ticket_medio"), num("compradores"), { tipo: "linha", medida: "vendido", escala: "dia" }, barras("vendido", "evento")] } },
-  { id: "sessoes", raizes: ["sessao", "sessoes", "lotacao", "ocupacao", "lugares", "esgot", "proxima", "agenda"], receita: { titulo: "Próximas sessões", periodo: "futuro", evento: null, blocos: [num("ingressos", false), num("vendido", false), { tipo: "sessoes", limite: 12 }] } },
-  { id: "evento", raizes: [], precisaEvento: true, receita: { titulo: "Evento", periodo: "tudo", evento: null, blocos: [num("vendido", false), num("ingressos", false), num("compradores", false), num("ticket_medio", false), { tipo: "sessoes", limite: 8 }, { tipo: "linha", medida: "ingressos", escala: "dia" }, barras("ingressos", "tipo_ingresso")] } },
+  { id: "sessoes", raizes: ["sessao", "sessoes", "lotacao", "lotad", "ocupacao", "lugar", "lugares", "esgot", "vaga", "sobr", "proxima", "agenda"], receita: { titulo: "Próximas sessões", periodo: "futuro", evento: null, blocos: [num("lugares_livres", false), num("ocupacao", false), num("ingressos", false), num("vendido", false), { tipo: "sessoes", limite: 12 }] } },
+  { id: "evento", raizes: [], precisaEvento: true, receita: { titulo: "Evento", periodo: "tudo", evento: null, blocos: [num("vendido", false), num("ingressos", false), num("lugares_livres", false), num("compradores", false), { tipo: "sessoes", limite: 8 }, { tipo: "linha", medida: "ingressos", escala: "dia" }, barras("ingressos", "tipo_ingresso")] } },
   { id: "publico", raizes: ["publico", "comprador", "quem compra", "cliente", "fiel", "fieis", "volta"], receita: { titulo: "Público", periodo: "90d", evento: null, blocos: [num("compradores"), num("ticket_medio"), barras("vendido", "comprador", 10), barras("pedidos", "canal")] } },
   { id: "quando", raizes: ["quando", "horario", "dia da semana", "antecedencia", "antes"], receita: { titulo: "Quando compram", periodo: "90d", evento: null, blocos: [barras("pedidos", "dia_da_semana", 7), barras("pedidos", "hora", 24), barras("ingressos", "antecedencia", 6)] } },
   { id: "pagamentos", raizes: ["pix", "cartao", "pagamento", "parado", "aguardando", "pendente"], receita: { titulo: "Pix e cartão", periodo: "30d", evento: null, blocos: [num("aguardando", false), barras("vendido", "pagamento", 2), barras("pedidos", "pagamento", 2), { tipo: "pedidos", situacao: "aguardando", limite: 12 }] } },
@@ -124,9 +128,11 @@ export function validarBloco(b: unknown): Bloco | null {
       if (dentro(o.medida, MEDIDAS) && MEDIDAS_DE_MARKETING.has(o.medida)) return validarGrafico({ ...o, visual: "numero" });
       return dentro(o.medida, MEDIDAS) ? { tipo: "numero", medida: o.medida, comparar: o.comparar !== false } : null;
     case "barras":
+      if (dentro(o.medida, MEDIDAS) && SO_NUMERO.has(o.medida)) return null;
       if (dentro(o.medida, MEDIDAS) && MEDIDAS_DE_MARKETING.has(o.medida)) return validarGrafico({ ...o, visual: "barras" });
       return dentro(o.medida, MEDIDAS) && dentro(o.por, AGRUPAMENTOS) ? { tipo: "barras", medida: o.medida, por: o.por, limite: limite(o.limite, 8, 24) } : null;
     case "linha":
+      if (dentro(o.medida, MEDIDAS) && SO_NUMERO.has(o.medida)) return null;
       if (dentro(o.medida, MEDIDAS) && MEDIDAS_DE_MARKETING.has(o.medida)) return validarGrafico({ ...o, visual: "linha", por: o.escala === "semana" || o.escala === "mes" ? o.escala : "dia" });
       return dentro(o.medida, MEDIDAS) ? { tipo: "linha", medida: o.medida, escala: dentro(o.escala, ESCALAS) ? o.escala : "dia" } : null;
     case "sessoes": return { tipo: "sessoes", limite: limite(o.limite, 8, 24) };
@@ -143,6 +149,7 @@ export function validarBloco(b: unknown): Bloco | null {
  */
 function validarGrafico(o: Record<string, unknown>): Bloco | null {
   if (!dentro(o.visual, VISUAIS) || !dentro(o.medida, MEDIDAS)) return null;
+  if (SO_NUMERO.has(o.medida)) return o.visual === "numero" ? { tipo: "numero", medida: o.medida, comparar: false } : null;
   const visual = o.visual;
   let por: Agrupamento | null = dentro(o.por, AGRUPAMENTOS) ? o.por : null;
   let serie: Agrupamento | null = dentro(o.serie, AGRUPAMENTOS) ? o.serie : null;
@@ -202,18 +209,38 @@ const PALAVRAS_DE_PERIODO: [RegExp, Periodo][] = [[/\bhoje\b/, "hoje"], [/\b(sem
 
 export type AchadoLocal = { id: string; periodo?: Periodo; evento?: string };
 
+/** Palavras que não mudam o que se pede ("como está o Hamlet?" = "Hamlet"). Tudo o que não está aqui, nem é evento, período ou assunto conhecido, manda a pergunta para a IA. */
+const PALAVRAS_VAZIAS = new Set(("o a os as um uma de do da dos das no na nos nas em e com pra pro para sobre ao aos meu minha meus minhas " +
+  "como esta estao ta tao vai vao andam anda quero ver veja mostra mostre mostrar me abre abra abrir painel paineis resumo geral dados numeros " +
+  "agora atual atuais da do de ultimos ultimas").split(" "));
+
 /**
- * Liga uma pergunta a um painel pronto sem gastar nada: o nome de um evento abre o painel do evento; uma raiz abre o painel dela.
- * Pergunta com recorte ("vendas por canal", "qual sessão vende mais") não é atalho: vai para a IA.
+ * Liga uma pergunta a um painel pronto sem gastar nada, mas só quando entende a frase INTEIRA: cada palavra tem de ser o nome de um
+ * evento, um período, um assunto do catálogo ou uma palavra vazia. Sobrou palavra ("quanto FALTA para esgotar", "PÕE a lotação no
+ * COMEÇO"), a pergunta vai para a IA: o atalho nunca responde outra coisa no lugar da pergunta (18/12/2026, "Quanto falta para
+ * esgotar Macbeth" abria o painel geral do evento). Evento + assunto abre o painel do assunto, só daquele evento.
  */
 export function acharLocal(pergunta: string, eventos: { id: string; titulo: string }[]): AchadoLocal | null {
-  const q = normalizar(pergunta);
+  const q = normalizar(pergunta).replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
   if (!q) return null;
   if (COMPLEXA.test(q)) return null;
   const periodo = PALAVRAS_DE_PERIODO.find(([re]) => re.test(q))?.[1];
   const evento = eventos.find(e => { const t = normalizar(e.titulo); return t.length >= 3 && (q.includes(t) || t.split(" ").some(p => p.length >= 5 && q.includes(p))); });
+  const tema = CATALOGO.find(p => p.raizes.some(r => q.includes(r)));
+
+  // O que sobra depois de tirar o evento, o período, o assunto e as palavras vazias.
+  const doEvento = new Set(evento ? normalizar(evento.titulo).replace(/[^a-z0-9 ]+/g, " ").split(" ").filter(Boolean) : []);
+  const raizes = tema ? tema.raizes.flatMap(r => r.split(" ")) : [];
+  const sobra = q.split(" ").filter(p => {
+    if (PALAVRAS_VAZIAS.has(p) || doEvento.has(p) || /^\d+$/.test(p)) return false;
+    if (PALAVRAS_DE_PERIODO.some(([re]) => re.test(p)) || ["dias", "meses", "ultima", "ultimo", "esta", "este", "nesta", "neste", "desta", "deste"].includes(p)) return false;
+    if (raizes.some(r => p.startsWith(r) || (r.length >= 4 && r.startsWith(p)))) return false;
+    return true;
+  });
+  if (sobra.length > 0) return null;
+
+  if (tema) return { id: tema.id, ...(evento ? { evento: evento.id } : {}), ...(periodo ? { periodo } : {}) };
   if (evento) return { id: "evento", evento: evento.id, ...(periodo ? { periodo } : {}) };
-  for (const p of CATALOGO) if (p.raizes.some(r => q.includes(r))) return { id: p.id, ...(periodo ? { periodo } : {}) };
   if (periodo === "hoje") return { id: "hoje" };
   return null;
 }

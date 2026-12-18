@@ -108,7 +108,7 @@ function fatosDaLoja(d: DadosDosPaineis): Fato[] {
 
 const FORMATO: Record<Medida, Formato> = {
   vendido: "moeda", ticket_medio: "moeda", ingressos: "inteiro", pedidos: "inteiro", compradores: "inteiro", aguardando: "inteiro", cancelado: "inteiro",
-  ocupacao: "porcento", presentes: "inteiro", comparecimento: "porcento", novos: "inteiro", voltaram: "inteiro",
+  ocupacao: "porcento", lugares_livres: "inteiro", presentes: "inteiro", comparecimento: "porcento", novos: "inteiro", voltaram: "inteiro",
   gasto: "moeda", impressoes: "inteiro", alcance: "inteiro", cliques: "inteiro", visitas: "inteiro", emails_enviados: "inteiro", aberturas: "inteiro", cliques_email: "inteiro", custo_por_ingresso: "moeda",
 };
 /** As medidas cujas partes somam o todo: só estas viram rosca e ganham a fatia "Outros". */
@@ -152,6 +152,18 @@ function medir(fatos: Fato[], medida: Medida, d?: DadosDosPaineis): number {
     // As de marketing não são medidas das compras (vêm de medirMarketing).
     default: return 0;
   }
+}
+
+/**
+ * Quantos lugares ainda estão à venda: a soma, nas sessões por vir e não canceladas (do evento, se houver), dos lugares da sala menos
+ * os ingressos pagos. Conta também as sessões que ainda não venderam nada; sala sem lugares contados não entra na soma.
+ */
+function lugaresLivres(d: DadosDosPaineis, todos: readonly Fato[], eventoId: string | null): number {
+  const vendidos = new Map<string, number>();
+  for (const f of todos) if (f.pedido.situacao === "pago" && f.sessao) vendidos.set(f.sessao.id, (vendidos.get(f.sessao.id) ?? 0) + f.qtd);
+  return d.sessoes
+    .filter(s => !s.cancelada_em && Date.parse(s.inicio) >= d.agora && (!eventoId || s.evento_id === eventoId))
+    .reduce((soma, s) => soma + Math.max(0, (d.lugaresDaSala[s.sala_id] ?? 0) - (vendidos.get(s.id) ?? 0)), 0);
 }
 
 /** A janela do período e a anterior, do mesmo tamanho, para comparar. "Tudo" e "Próximas sessões" não têm janela. */
@@ -257,7 +269,9 @@ export function calcularPainel(d: DadosDosPaineis, receita: Receita, escolha: { 
 
   const blocos = receita.blocos.map((b): BlocoCalculado => {
     switch (b.tipo) {
-      case "numero": return { tipo: "numero", rotulo: MEDIDAS[b.medida], formato: FORMATO[b.medida], valor: medir(doPeriodo, b.medida, d), anterior: b.comparar && doAnterior ? medir(doAnterior, b.medida, d) : null, sobre: b.comparar ? sobre : null };
+      case "numero":
+        if (b.medida === "lugares_livres") return { tipo: "numero", rotulo: MEDIDAS.lugares_livres, formato: "inteiro", valor: lugaresLivres(d, todos, evento?.id ?? null), anterior: null, sobre: null };
+        return { tipo: "numero", rotulo: MEDIDAS[b.medida], formato: FORMATO[b.medida], valor: medir(doPeriodo, b.medida, d), anterior: b.comparar && doAnterior ? medir(doAnterior, b.medida, d) : null, sobre: b.comparar ? sobre : null };
       case "grafico": return blocoGrafico(doPeriodo, doAnterior, sobre, b, periodo, d, todos);
       case "barras": return blocoBarras(doPeriodo, b, d);
       case "linha": return blocoLinha(todos, doPeriodo, b, periodo, d.agora);

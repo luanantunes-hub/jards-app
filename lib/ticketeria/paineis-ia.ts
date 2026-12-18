@@ -18,26 +18,28 @@ const BlocoZ = z.object({
   tipo: z.enum(["grafico", "sessoes", "pedidos"]),
   visual: z.enum(chaves<Visual>(VISUAIS)).nullable(),
   serie: AgrupamentoZ.nullable(),
-  filtros: z.array(z.object({ campo: AgrupamentoZ, valor: z.string() })).nullable(),
-  titulo: z.string().nullable(),
+  filtros: z.array(z.object({ campo: AgrupamentoZ, valor: z.string() })),
+  titulo: z.string(),
   medida: z.enum(chaves<Medida>(MEDIDAS)).nullable(),
   por: AgrupamentoZ.nullable(),
   escala: z.enum(ESCALAS).nullable(),
   situacao: z.enum(SITUACOES).nullable(),
-  comparar: z.boolean().nullable(),
-  limite: z.number().int().nullable(),
+  comparar: z.boolean(),
+  limite: z.number().int(),
 });
+// A API aceita no máximo 16 campos que podem ser nulos num formato de resposta: só os de lista fechada (enum) ficam nulos; texto vazio,
+// lista vazia, falso e limite 0 querem dizer "nada" (18/12/2026: com 19, toda pergunta que ia para a IA falhava com erro 400).
 const RespostaZ = z.object({
   acao: z.enum(["usar", "novo", "falta", "fora"]),
-  ajuste: z.boolean().nullable(),
-  usar: z.string().nullable(),
+  ajuste: z.boolean(),
+  usar: z.string(),
   periodo: z.enum(chaves<Periodo>(PERIODOS)).nullable(),
-  evento: z.string().nullable(),
-  titulo: z.string().nullable(),
-  blocos: z.array(BlocoZ).nullable(),
-  falta_o_que: z.string().nullable(),
+  evento: z.string(),
+  titulo: z.string(),
+  blocos: z.array(BlocoZ),
+  falta_o_que: z.string(),
   falta_fonte: z.enum(["meta", "google_ads", "anuncios", "nenhuma"]).nullable(),
-  alternativas: z.array(z.string()).nullable(),
+  alternativas: z.array(z.string()),
 });
 type Resposta = z.infer<typeof RespostaZ>;
 
@@ -62,9 +64,10 @@ const SISTEMA = [
   "  numero não usa por nem serie. barras, rosca e tabela precisam de por (tabela com serie vira tabela cruzada). empilhadas e calor precisam de por e serie. linha anda no tempo: por = dia, semana, mes, hora ou dia_da_semana, e serie opcional para várias linhas.",
   "  Escolha o visual pela pergunta: quanto foi = numero; comparar grupos = barras; como mudou no tempo = linha; parte do todo = rosca (só medidas que somam: vendido, ingressos, pedidos, presentes); dois cortes juntos = empilhadas ou tabela; quando acontece (dia da semana × hora) = calor.",
   "- sessoes: as próximas sessões com a ocupação; limite.",
+  "Campo que não se aplica: null nas listas fechadas; texto vazio, lista vazia, false ou limite 0 (= o padrão) nos outros.",
   "- pedidos: a lista das compras; situacao (todas, pago, aguardando, cancelado); limite.",
   `Medidas: ${Object.entries(MEDIDAS).map(([k, v]) => `${k} (${v})`).join(", ")}.`,
-  "  ocupacao = % dos lugares das sessões que foi vendido; presentes = ingressos que passaram pela porta; comparecimento = % dos vendidos que entrou (só sessões que já começaram); novos = compradores na primeira compra; voltaram = compradores que já tinham comprado antes.",
+  "  lugares_livres = quantos lugares ainda estão à venda nas sessões por vir (responde \"quanto falta para esgotar\": monte lugares_livres e ocupacao em numero e o bloco sessoes, com o evento da pergunta); só em numero, sem filtros. ocupacao = % dos lugares das sessões que foi vendido; presentes = ingressos que passaram pela porta; comparecimento = % dos vendidos que entrou (só sessões que já começaram); novos = compradores na primeira compra; voltaram = compradores que já tinham comprado antes.",
   "  Marketing: gasto (Meta Ads, Google Ads e ações cadastradas), impressoes, alcance e cliques (dos anúncios), visitas (do site, pelo Google Analytics), emails_enviados, aberturas e cliques_email (dos e-mails de divulgação), custo_por_ingresso (gasto ÷ ingressos vendidos). Elas só se separam por dia, semana, mes, dia_da_semana, canal (a rede ou o canal da ação), evento e campanha; custo_por_ingresso não se separa por canal. Para ver gasto e vendas juntos, use dois blocos (um gráfico não mistura escalas). Monte o bloco mesmo que a conexão não exista: o painel mostra o convite para conectar.",
   `Agrupamentos: ${Object.entries(AGRUPAMENTOS).map(([k, v]) => `${k} (${v})`).join(", ")}.`,
   `Períodos: ${Object.entries(PERIODOS).map(([k, v]) => `${k} (${v})`).join(", ")}.`,
@@ -85,7 +88,8 @@ function interpretar(r: Resposta, idsDosEventos: string[]): ResultadoDaIa | stri
     if (pronto.precisaEvento && !evento) return "O painel de evento precisa do id de um evento da lista.";
     return { tipo: "usar", id: pronto.id, ...(r.periodo ? { periodo: r.periodo } : {}), ...(evento ? { evento } : {}) };
   }
-  const receita = validarReceita({ titulo: r.titulo, periodo: r.periodo, evento: r.evento, blocos: r.blocos }, idsDosEventos);
+  const blocos = r.blocos.map(b => ({ ...b, limite: b.limite > 0 ? b.limite : null, titulo: b.titulo.trim() || null, filtros: b.filtros.length ? b.filtros : null }));
+  const receita = validarReceita({ titulo: r.titulo, periodo: r.periodo, evento: r.evento || null, blocos }, idsDosEventos);
   if (!receita) return "Nenhum bloco é válido: o grafico precisa de visual e medida; barras, rosca e tabela precisam de por; empilhadas e calor precisam de por e serie.";
   return { tipo: "novo", receita, ajuste: r.ajuste === true };
 }
