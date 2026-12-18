@@ -3,12 +3,30 @@
 // setor), e a linha que mudou fica marcada, com "Desfazer". Este arquivo é só lógica: entender a frase sem custo e validar o que
 // vem da IA. Rota: app/api/ticketeria/lojas/[id]/assistente-espacos. Testes: tests/ticketeria-assistente.test.ts.
 
-import { acharEvento, limparTitulo, normalizar } from "@/lib/ticketeria/assistente";
+import { acharEvento, lerPedidoDeColunas, limparTitulo, normalizar, validarColunas, type PedidoDeColunas } from "@/lib/ticketeria/assistente";
 
 export type EspacoDoAssistente = { id: string; titulo: string; arquivado: boolean; salas: { id: string; titulo: string }[] };
 
+/** As colunas da lista de espaços, ao lado do nome (pedidas pelo chat, como na de eventos). */
+export type ColunaDoEspaco = "cidade" | "lugares" | "salas" | "setores" | "sessoes" | "fuso";
+export const COLUNAS_DO_ESPACO: readonly ColunaDoEspaco[] = ["cidade", "lugares", "salas", "setores", "sessoes", "fuso"];
+export const COLUNAS_DO_ESPACO_PADRAO: readonly ColunaDoEspaco[] = ["cidade", "salas", "lugares"];
+const PALAVRAS_DA_COLUNA_DO_ESPACO: readonly [ColunaDoEspaco, RegExp][] = [
+  ["sessoes", /\b(?:quantas sess\w*|numero de sess\w*|sess(?:ao|oes)(?: por vir)?)\b/],
+  ["setores", /\bsetor(?:es)?\b/],
+  ["salas", /\bsalas?\b/],
+  ["lugares", /\b(?:lugares|capacidade|lotacao|assentos)\b/],
+  ["fuso", /\b(?:fuso|fuso horario)\b/],
+  ["cidade", /\b(?:cidades?|onde|uf|estados?)\b/],
+];
+
+/** As colunas da lista de espaços que a frase pede ("mostra os setores", "tira a cidade"). Número ou "arquivados" é outro pedido. */
+export const lerColunasDoEspaco = (f: string, citaEspaco: boolean) =>
+  lerPedidoDeColunas(f, PALAVRAS_DA_COLUNA_DO_ESPACO, { citaItem: citaEspaco, pedeOutraCoisa: /\d|\barquivad/.test(f) });
+
 export type IntencaoDeEspaco =
   | { acao: "informar"; espaco: string }
+  | { acao: "colunas"; colunas: PedidoDeColunas<ColunaDoEspaco> }
   | { acao: "arquivados" }
   | { acao: "criar"; nome: string; cidade: string | null; uf: string | null }
   | { acao: "renomear"; espaco: string; nome: string }
@@ -77,6 +95,7 @@ export function validarIntencaoDeEspaco(bruta: unknown, espacos: readonly Espaco
   switch (r.acao) {
     case "informar": return espaco ? { acao: "informar", espaco: espaco.id } : null;
     case "arquivados": return { acao: "arquivados" };
+    case "colunas": { const colunas = validarColunas(r, COLUNAS_DO_ESPACO); return colunas ? { acao: "colunas", colunas } : null; }
     case "criar": {
       const uf = typeof r.uf === "string" && UFS.has(r.uf.toUpperCase()) ? r.uf.toUpperCase() : null;
       const cidade = typeof r.cidade === "string" ? limparTitulo(r.cidade).slice(0, 120) || null : null;

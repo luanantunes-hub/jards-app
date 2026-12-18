@@ -132,6 +132,7 @@ export async function resolverEspaco(a: Autorizado, intencao: IntencaoDeEspaco, 
   const espaco = "espaco" in intencao ? espacos.find(e => e.id === intencao.espaco)! : null;
 
   if (intencao.acao === "arquivados") return { arquivados: true };
+  if (intencao.acao === "colunas") return { colunas: intencao.colunas };
 
   if (intencao.acao === "informar" && espaco) {
     const { count } = await t.from("ticketeria_sessoes").select("id", { count: "exact", head: true }).eq("local_id", espaco.id).is("cancelada_em", null).gte("inicio", new Date().toISOString());

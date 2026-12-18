@@ -3,8 +3,8 @@
 // a mudança aparece). Este arquivo decide, sem custo, quem entende a frase: a tela pedida, os eventos (lib/ticketeria/assistente.ts)
 // ou os espaços (lib/ticketeria/assistente-espacos.ts). Sem atalho, a rota pergunta à IA. Testes: tests/ticketeria-assistente.test.ts.
 
-import { acharIntencao, normalizar, type EventoDoAssistente, type Intencao } from "@/lib/ticketeria/assistente";
-import { acharIntencaoDeEspaco, type EspacoDoAssistente, type IntencaoDeEspaco } from "@/lib/ticketeria/assistente-espacos";
+import { acharEvento, acharIntencao, normalizar, type EventoDoAssistente, type Intencao } from "@/lib/ticketeria/assistente";
+import { acharIntencaoDeEspaco, lerColunasDoEspaco, type EspacoDoAssistente, type IntencaoDeEspaco } from "@/lib/ticketeria/assistente-espacos";
 
 export const TELAS = ["eventos", "espacos"] as const;
 export type Tela = (typeof TELAS)[number];
@@ -34,10 +34,14 @@ export function acharTela(frase: string): Destino | null {
 const DE_ESPACO = /\b(espacos?|locais|local|setor(es)?|salas?|lugares|arquivad\w*)\b|^(criar?|crie|cadastrar?|cadastre|adicionar?|adicione|novo|nova)\s+(o |um |uma )?(novo |nova )?(teatro|casa)\b/;
 
 /** Quem entende a frase: a tela, os eventos ou os espaços. Null quando ninguém entende (aí vai à IA). */
-export function acharPedido(frase: string, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string): Pedido | null {
+export function acharPedido(frase: string, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string, aberta: Tela = "eventos"): Pedido | null {
   const tela = acharTela(frase);
   if (tela) return { alvo: "tela", tela };
+  // Colunas são da tela aberta ("mostra quantas sessões" nos Espaços conta as sessões de cada espaço).
+  const f = normalizar(frase).trim();
+  const colunasDoEspaco = () => { const c = lerColunasDoEspaco(f, Boolean(acharEvento(f, espacos))); return c ? ({ alvo: "espacos", intencao: { acao: "colunas", colunas: c } } as const) : null; };
+  if (aberta === "espacos") { const c = colunasDoEspaco(); if (c) return c; }
   const deEvento = () => { const i = acharIntencao(frase, eventos, hoje); return i ? ({ alvo: "eventos", intencao: i } as const) : null; };
   const deEspaco = () => { const i = acharIntencaoDeEspaco(frase, espacos); return i ? ({ alvo: "espacos", intencao: i } as const) : null; };
-  return DE_ESPACO.test(normalizar(frase)) ? deEspaco() ?? deEvento() : deEvento() ?? deEspaco();
+  return (DE_ESPACO.test(f) ? deEspaco() ?? deEvento() : deEvento() ?? deEspaco()) ?? colunasDoEspaco();
 }

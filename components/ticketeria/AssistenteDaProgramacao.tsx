@@ -6,6 +6,7 @@ import { useDitado } from "@/lib/ticketeria/ditado";
 
 import type { Destino } from "@/lib/ticketeria/assistente-programacao";
 import type { PedidoDeColunas, Recorte } from "@/lib/ticketeria/assistente";
+import type { ColunaDoEspaco } from "@/lib/ticketeria/assistente-espacos";
 
 export type Mudanca = { tipo: "criar"; evento: string; titulo: string } | { tipo: "renomear"; evento: string; antes: string; depois: string } | { tipo: "sessao"; evento: string; sessao: string; quando: string };
 export type Foco = { evento: string; porVir: number; vendidos: number; lugares: number };
@@ -15,7 +16,7 @@ export type MudancaDoEspaco =
   | { tipo: "renomear"; espaco: string; antes: string; depois: string }
   | { tipo: "setor"; espaco: string; setor: string; nome: string; lugares: number };
 export type FocoDoEspaco = { espaco: string; arquivado: boolean; sessoesPorVir: number };
-export type RespostaDosEspacos = { arquivados?: boolean; foco?: FocoDoEspaco; mudanca?: MudancaDoEspaco };
+export type RespostaDosEspacos = { arquivados?: boolean; colunas?: PedidoDeColunas<ColunaDoEspaco>; foco?: FocoDoEspaco; mudanca?: MudancaDoEspaco };
 /** A resposta do chat: a tela (`alvo`) e o que mostrar nela; ou um `aviso`, que fica no campo. */
 export type RespostaDaProgramacao = { alvo?: Destino; eventos?: RespostaDosEventos; espacos?: RespostaDosEspacos; aviso?: string; desfeito?: boolean };
 
@@ -23,7 +24,7 @@ export type RespostaDaProgramacao = { alvo?: Destino; eventos?: RespostaDosEvent
 export type AlcaDaTela<R> = { responder: (r: R) => string | null; limpar: () => void; novo: () => void };
 
 /** Fala com a rota do chat: um pedido ({ pergunta }) ou o desfazer de uma mudança ({ desfazer, alvo }). */
-export async function pedirAProgramacao(lojaId: string, corpo: { pergunta: string } | { desfazer: Mudanca; alvo: "eventos" } | { desfazer: MudancaDoEspaco; alvo: "espacos" }): Promise<RespostaDaProgramacao> {
+export async function pedirAProgramacao(lojaId: string, corpo: { pergunta: string; tela?: "eventos" | "espacos" } | { desfazer: Mudanca; alvo: "eventos" } | { desfazer: MudancaDoEspaco; alvo: "espacos" }): Promise<RespostaDaProgramacao> {
   try {
     const r = await fetch(`/api/ticketeria/lojas/${lojaId}/assistente`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
     return r.ok ? ((await r.json()) as RespostaDaProgramacao) : { aviso: "Não deu agora. Tente de novo." };

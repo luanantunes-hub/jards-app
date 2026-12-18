@@ -4,7 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
 import { validarIntencao, type EventoDoAssistente } from "@/lib/ticketeria/assistente";
 import { validarIntencaoDeEspaco, type EspacoDoAssistente } from "@/lib/ticketeria/assistente-espacos";
-import { DESTINOS, type Pedido } from "@/lib/ticketeria/assistente-programacao";
+import { DESTINOS, type Pedido, type Tela } from "@/lib/ticketeria/assistente-programacao";
 
 // Quando o atalho local do chat da Programação (lib/ticketeria/assistente-programacao.ts) não entende a frase, o Claude (Haiku,
 // rápido e barato) só a traduz num pedido: ir a uma tela, ou uma ação de evento ou de espaço. Recebe os nomes dos eventos e dos
@@ -21,8 +21,8 @@ const RespostaZ = z.object({
   situacao: z.enum(["rascunho", "publicado", "cancelado"]).nullable(),
   quando: z.enum(["hoje", "semana", "mes", "sem_sessao"]).nullable(),
   ordem: z.enum(["vendas", "data", "nome"]).nullable(),
-  mostrar: z.array(z.enum(["quando", "onde", "sessoes", "vendidos", "situacao"])).nullable(),
-  tirar: z.array(z.enum(["quando", "onde", "sessoes", "vendidos", "situacao"])).nullable(),
+  mostrar: z.array(z.enum(["quando", "onde", "sessoes", "vendidos", "situacao", "cidade", "lugares", "salas", "setores", "fuso"])).nullable(),
+  tirar: z.array(z.enum(["quando", "onde", "sessoes", "vendidos", "situacao", "cidade", "lugares", "salas", "setores", "fuso"])).nullable(),
   so: z.boolean().nullable(),
   dia: z.string().nullable(),
   hora: z.string().nullable(),
@@ -36,7 +36,7 @@ const SISTEMA = [
   "- tela: a pessoa quer ver uma tela: eventos (a lista de eventos), espacos (a lista de espaços) ou vendas (como cada dia da semana vende).",
   "- informar_evento: a pessoa quer saber de um evento. evento = o id.",
   "- filtrar: a pessoa quer um recorte da lista de eventos. Qualquer combinação de: situacao (rascunho, publicado, cancelado); quando (hoje, semana = até domingo, mes = até o fim do mês, sem_sessao = sem sessão por vir); ordem (vendas = do mais vendido, data = da sessão mais próxima, nome = de A a Z).",
-  "- colunas: a pessoa quer pôr ou tirar colunas da lista de eventos. mostrar e tirar = listas de: quando (data e hora da próxima sessão), onde (local e cidade), sessoes (quantas sessões por vir), vendidos (ingressos vendidos de quantos lugares), situacao (rascunho, publicado, cancelado); so = true se a pessoa quer só as citadas.",
+  "- colunas: a pessoa quer pôr ou tirar colunas da lista aberta (Tela aberta, no pedido). Na de eventos: mostrar e tirar = listas de: quando (data e hora da próxima sessão), onde (local e cidade), sessoes (quantas sessões por vir), vendidos (ingressos vendidos de quantos lugares), situacao (rascunho, publicado, cancelado). Na de espaços: cidade, lugares (capacidade), salas, setores, sessoes (sessões por vir), fuso. so = true se a pessoa quer só as citadas.",
   "- criar_evento: um evento novo. nome = o nome do evento, como a pessoa escreveu.",
   "- renomear_evento: trocar o nome de um evento. evento = o id; nome = o nome novo.",
   "- sessao: uma sessão nova de um evento. evento = o id; dia = AAAA-MM-DD (a partir de hoje); hora = HH:MM, ou null se a pessoa não disse.",
@@ -51,8 +51,12 @@ const SISTEMA = [
 export type ResultadoDoAssistente = { tipo: "ok"; pedido: Pedido } | { tipo: "fora" } | { tipo: "erro"; motivo: "desligada" | "ocupada" | "falha" };
 
 /** O pedido validado: a resposta da IA vira o mesmo formato do atalho local, conferido contra os eventos e espaços da loja. */
-function paraPedido(r: z.infer<typeof RespostaZ>, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string): Pedido | null {
+function paraPedido(r: z.infer<typeof RespostaZ>, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string, aberta: Tela): Pedido | null {
   if (r.acao === "tela") return r.tela ? { alvo: "tela", tela: r.tela } : null;
+  if (r.acao === "colunas" && aberta === "espacos") {
+    const intencao = validarIntencaoDeEspaco(r, espacos);
+    if (intencao) return { alvo: "espacos", intencao };
+  }
   const doEvento = { informar_evento: "informar", filtrar: "filtrar", colunas: "colunas", criar_evento: "criar", renomear_evento: "renomear", sessao: "sessao" } as const;
   if (r.acao in doEvento) {
     const intencao = validarIntencao({ ...r, acao: doEvento[r.acao as keyof typeof doEvento], titulo: r.nome }, eventos, hoje);
@@ -66,13 +70,14 @@ function paraPedido(r: z.infer<typeof RespostaZ>, eventos: readonly EventoDoAssi
   return null;
 }
 
-export async function entenderComClaude(frase: string, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string): Promise<ResultadoDoAssistente> {
+export async function entenderComClaude(frase: string, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string, aberta: Tela = "eventos"): Promise<ResultadoDoAssistente> {
   if (!process.env.ANTHROPIC_API_KEY) return { tipo: "erro", motivo: "desligada" };
   const semana = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(new Date(`${hoje}T12:00:00Z`));
   const contexto = [
     `Hoje: ${hoje} (${semana}).`,
     `Eventos: ${eventos.length ? eventos.map(e => `${e.id} = ${e.titulo}`).join("; ") : "nenhum"}.`,
     `Espaços: ${espacos.length ? espacos.map(e => `${e.id} = ${e.titulo}${e.salas.length > 1 ? ` (salas: ${e.salas.map(s => `${s.id} = ${s.titulo}`).join(", ")})` : ""}`).join("; ") : "nenhum"}.`,
+    `Tela aberta: ${aberta === "espacos" ? "espaços" : "eventos"}.`,
     `Pedido: ${frase}`,
   ].join("\n");
   try {
@@ -86,7 +91,7 @@ export async function entenderComClaude(frase: string, eventos: readonly EventoD
     console.info(`[ticketeria] chat da programação por IA: ${resposta.usage.input_tokens} + ${resposta.usage.output_tokens} tokens`);
     const r = resposta.stop_reason === "refusal" ? null : resposta.parsed_output;
     if (!r || r.acao === "fora") return { tipo: "fora" };
-    const pedido = paraPedido(r, eventos, espacos, hoje);
+    const pedido = paraPedido(r, eventos, espacos, hoje, aberta);
     return pedido ? { tipo: "ok", pedido } : { tipo: "fora" };
   } catch (erro) {
     if (erro instanceof Anthropic.RateLimitError) return { tipo: "erro", motivo: "ocupada" };

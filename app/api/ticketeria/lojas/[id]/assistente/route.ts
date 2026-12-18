@@ -1,7 +1,7 @@
 // /api/ticketeria/lojas/{id}/assistente: o chat da Programação (lib/ticketeria/assistente-programacao.ts). Toda resposta é uma tela
 // (pedido do dono, 18/12/2026): a frase leva a uma tela ou cria/muda um evento ou um espaço, e a tela mostra a mudança marcada,
 // com "Desfazer". Nada de frase nem de botão de confirmar.
-// POST { pergunta }: devolve { alvo: "eventos" | "espacos" | "vendas", eventos?: {...}, espacos?: {...} } ou { aviso }.
+// POST { pergunta, tela? }: devolve { alvo: "eventos" | "espacos" | "vendas", eventos?: {...}, espacos?: {...} } ou { aviso }.
 //   O que cada lado faz no banco está em lib/ticketeria/assistente-servidor.ts.
 // POST { desfazer: mudanca, alvo }: volta a mudança (só a de menos de uma hora).
 // Quem pede precisa EDITAR a Ticketeria. As gravações usam o cliente da própria pessoa (as mesmas regras do banco da tela).
@@ -23,7 +23,7 @@ const MAX_PERGUNTA = 300;
 export async function POST(req: NextRequest, rota: { params: Promise<{ id: string }> }) {
   const a = await autorizarLoja(rota, { chave: "assistente", max: 60 });
   if (a.erro) return a.erro;
-  let corpo: { pergunta?: unknown; desfazer?: unknown; alvo?: unknown };
+  let corpo: { pergunta?: unknown; tela?: unknown; desfazer?: unknown; alvo?: unknown };
   try { corpo = (await req.json()) as typeof corpo; } catch { return resposta({ error: "corpo_invalido" }, 400); }
   try {
     const t = a.ticketeria;
@@ -47,10 +47,12 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
     const pergunta = typeof corpo.pergunta === "string" ? corpo.pergunta.trim().slice(0, MAX_PERGUNTA) : "";
     if (!pergunta) return resposta({ error: "sem_pergunta" }, 400);
     const hoje = partesNoFuso(new Date().toISOString(), FUSO).dia;
-    let pedido: Pedido | null = acharPedido(pergunta, eventos, espacos, hoje);
+    // A tela aberta decide de quem são as colunas pedidas ("mostra quantas sessões").
+    const aberta = corpo.tela === "espacos" ? "espacos" : "eventos";
+    let pedido: Pedido | null = acharPedido(pergunta, eventos, espacos, hoje, aberta);
     if (!pedido) {
       if (isRateLimited(`assistente-ia:${a.user.id}`, 20)) return resposta({ aviso: "Muitos pedidos seguidos. Espere um minuto." });
-      const r = await entenderComClaude(pergunta, eventos, espacos, hoje);
+      const r = await entenderComClaude(pergunta, eventos, espacos, hoje, aberta);
       if (r.tipo === "erro") return resposta({ aviso: r.motivo === "desligada" ? "Não entendi. Ex.: sessão de Hamlet domingo 20h" : "Não deu agora. Tente de novo." });
       if (r.tipo === "fora") return resposta({ aviso: "Peça algo sobre eventos ou espaços." });
       pedido = r.pedido;

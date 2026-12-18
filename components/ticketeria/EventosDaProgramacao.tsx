@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useImperativeHandle, useMemo, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
+import { useEffect, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from "react";
 import { ArrowDownUp, CalendarDays, Plus, Ticket, X } from "lucide-react";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
@@ -11,6 +11,7 @@ import { COLUNAS, COLUNAS_PADRAO, ORDENS, QUANDOS, aplicarColunas, recorteVazio,
 import { ROTULO_DA_SITUACAO_DO_EVENTO, partesNoFuso, proximaSessao } from "@/lib/ticketeria/eventos";
 import { pedirAProgramacao, type AlcaDaTela, type Foco, type Mudanca, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { ListEmptyState } from "@/components/list/ListPagePrimitives";
+import { useColunasGuardadas } from "@/components/ticketeria/colunas-guardadas";
 
 type Evento = { id: string; titulo: string; situacao: SituacaoDoEvento };
 type Sessao = { id: string; evento_id: string; local_id: string; sala_id: string | null; inicio: string; fim: string | null; cancelada_em: string | null };
@@ -32,20 +33,6 @@ const DA_COLUNA: Record<Coluna, { titulo: string; largura: number; direita?: boo
   situacao: { titulo: "Situação", largura: 6 },
 };
 const CHAVE_DAS_COLUNAS = "jards:programacao-colunas";
-const AVISO_DAS_COLUNAS = "jards:programacao-colunas-mudou";
-/** A escolha guardada, lida como texto (estável entre leituras); no servidor e sem escolha, null (= o padrão). */
-const colunasGuardadas = {
-  ler: () => { try { return window.localStorage.getItem(CHAVE_DAS_COLUNAS); } catch { return null; } },
-  ouvir: (avisar: () => void) => { window.addEventListener(AVISO_DAS_COLUNAS, avisar); window.addEventListener("storage", avisar); return () => { window.removeEventListener(AVISO_DAS_COLUNAS, avisar); window.removeEventListener("storage", avisar); }; },
-  gravar: (colunas: readonly Coluna[]) => { try { window.localStorage.setItem(CHAVE_DAS_COLUNAS, JSON.stringify(colunas)); } catch { /* vale só nesta tela */ } window.dispatchEvent(new Event(AVISO_DAS_COLUNAS)); },
-};
-function lerColunas(texto: string | null): Coluna[] {
-  try {
-    const v = JSON.parse(texto ?? "null") as unknown;
-    if (Array.isArray(v)) return v.filter((c): c is Coluna => COLUNAS.includes(c as Coluna));
-  } catch { /* escolha inválida: vale o padrão */ }
-  return [...COLUNAS_PADRAO];
-}
 /** A próxima opção da lista, dando a volta: tocar numa peça troca o valor dela. */
 const seguinte = <T,>(lista: readonly T[], atual: T) => lista[(lista.indexOf(atual) + 1) % lista.length];
 
@@ -68,7 +55,7 @@ function diaCurto(iso: string, fuso: string): string {
 }
 
 /** Uma peça do recorte: tocar troca o valor; o "x" tira. */
-function Peca({ rotulo, icone, aoTrocar, aoTirar }: { rotulo: string; icone?: ReactNode; aoTrocar: () => void; aoTirar: () => void }) {
+export function Peca({ rotulo, icone, aoTrocar, aoTirar }: { rotulo: string; icone?: ReactNode; aoTrocar: () => void; aoTirar: () => void }) {
   return (
     <span className="painel-entra inline-flex h-7 items-center rounded-full border border-black/12 bg-white text-[0.8125rem] text-[#282525]">
       <button type="button" onClick={aoTrocar} title="Trocar" className="flex h-full items-center gap-1.5 rounded-l-full pl-3 pr-1 transition-colors hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">
@@ -107,8 +94,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
   const [filtro, setFiltro] = useState<Recorte>(SEM_RECORTE);
   const [vendas, setVendas] = useState<Map<string, Vendas> | null>(null);
   // As colunas que a pessoa pediu ao chat, guardadas neste aparelho (no servidor, o padrão).
-  const colunasTexto = useSyncExternalStore(colunasGuardadas.ouvir, colunasGuardadas.ler, () => null);
-  const colunas = useMemo(() => lerColunas(colunasTexto), [colunasTexto]);
+  const { colunas, mudar: mudarColunas } = useColunasGuardadas(CHAVE_DAS_COLUNAS, COLUNAS, COLUNAS_PADRAO);
   // "Por vir" é contado a partir de quando a tela abriu (a lista é lida de novo a cada mudança).
   const [agora] = useState(() => Date.now());
   const [foco, setFoco] = useState<Foco | null>(null);
@@ -120,7 +106,8 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
     responder(r) {
       // Pôr ou tirar coluna não mexe no recorte: a lista continua a mesma, com outras colunas.
       if (r.colunas) {
-        colunasGuardadas.gravar(aplicarColunas(lerColunas(colunasGuardadas.ler()), r.colunas));
+        const pedido = r.colunas;
+        mudarColunas(atuais => aplicarColunas(atuais, pedido));
         return null;
       }
       setFiltro(r.filtro ?? SEM_RECORTE);
@@ -139,7 +126,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
     },
     limpar() { setFiltro(SEM_RECORTE); setFoco(null); },
     novo: aoCriar,
-  }), [eventos, aoCriar]);
+  }), [eventos, aoCriar, mudarColunas]);
 
   const desfazer = async () => {
     if (!marca || !lojaId) return;

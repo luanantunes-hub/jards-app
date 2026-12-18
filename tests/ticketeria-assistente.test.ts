@@ -137,3 +137,23 @@ test("colunas da lista pelo chat: pôr, tirar e deixar só", () => {
   assert.deepEqual(validarIntencao({ acao: "colunas", mostrar: ["sessoes", "x"], tirar: null, so: null }, EVENTOS, HOJE), { acao: "colunas", colunas: { mostrar: ["sessoes"], tirar: [], so: false } });
   assert.equal(validarIntencao({ acao: "colunas", mostrar: [], tirar: [] }, EVENTOS, HOJE), null);
 });
+
+import { lerColunasDoEspaco } from "../lib/ticketeria/assistente-espacos";
+
+test("colunas dos espaços: a tela aberta decide", () => {
+  const n = normalizar;
+  assert.deepEqual(lerColunasDoEspaco(n("mostra os setores"), false), { mostrar: ["setores"], tirar: [], so: false });
+  assert.deepEqual(lerColunasDoEspaco(n("tira a cidade e põe a capacidade"), false), { mostrar: ["lugares"], tirar: ["cidade"], so: false });
+  assert.deepEqual(lerColunasDoEspaco(n("deixa só as salas"), false), { mostrar: ["salas"], tirar: [], so: true });
+  assert.equal(lerColunasDoEspaco(n("adiciona setor Pista com 200 lugares"), false), null, "setor novo, não coluna");
+  assert.equal(lerColunasDoEspaco(n("mostra os arquivados"), false), null);
+  const EVENTOS = [{ id: "e1", titulo: "Hamlet", situacao: "publicado" as const }];
+  const hoje = "2026-12-18";
+  const nosEspacos = acharPedido("mostra quantas sessões", EVENTOS, ESPACOS, hoje, "espacos");
+  assert.deepEqual(nosEspacos, { alvo: "espacos", intencao: { acao: "colunas", colunas: { mostrar: ["sessoes"], tirar: [], so: false } } });
+  assert.equal(acharPedido("mostra quantas sessões", EVENTOS, ESPACOS, hoje, "eventos")?.alvo, "eventos");
+  assert.equal(acharPedido("mostra os setores", EVENTOS, ESPACOS, hoje, "eventos")?.alvo, "espacos", "coluna só de espaço leva aos espaços");
+  assert.deepEqual(acharPedido("mostra os arquivados", EVENTOS, ESPACOS, hoje, "espacos"), { alvo: "espacos", intencao: { acao: "arquivados" } });
+  const setor = acharPedido("setor Plateia com 300 lugares no Teatro Guaíra", EVENTOS, ESPACOS, hoje, "espacos");
+  assert.equal(setor && "intencao" in setor ? setor.intencao.acao : null, "setor", "setor novo, não coluna");
+});

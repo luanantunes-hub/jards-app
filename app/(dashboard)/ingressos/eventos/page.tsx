@@ -96,7 +96,7 @@ function Programacao() {
               ))}
             </nav>
             {podeEditar && lojaId && (
-              <AssistentePequeno pedir={pergunta => pedirAProgramacao(lojaId, { pergunta })} dica={DICA[tela]} etiqueta={etiquetas[tela] ?? null}
+              <AssistentePequeno pedir={pergunta => pedirAProgramacao(lojaId, { pergunta, tela })} dica={DICA[tela]} etiqueta={etiquetas[tela] ?? null}
                 aoLimpar={limpar} aoResponder={responder} className="sm:max-w-2xl" acao={criar} />
             )}
           </div>
