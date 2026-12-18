@@ -44,14 +44,16 @@ function Programacao() {
   const organizationId = useOrganizationId();
   const podeEditar = podeEditarATicketeria(useOrganizationRole());
   const router = useRouter();
-  const tela = lerTela(useSearchParams().get("v"));
+  const parametros = useSearchParams();
+  const tela = lerTela(parametros.get("v"));
+  const pedeNovo = parametros.has("novo");
   const [lojaId, setLojaId] = useState<string | null>(null);
   const [etiquetas, setEtiquetas] = useState<Partial<Record<Tela, string | null>>>({});
   const eventos = useRef<AlcaDaTela<RespostaDosEventos>>(null);
   const espacos = useRef<AlcaDaTela<RespostaDosEspacos>>(null);
   const nomeDaOrganizacao = useOrganizationName();
   // O evento novo, em rascunho na lista, feito pelo chat ("tudo vira chat"): null sem rascunho.
-  const [rascunho, setRascunho] = useState<EventoExtraido | null>(null);
+  const [rascunho, setRascunho] = useState<EventoExtraido | null>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("novo") ? NADA_EXTRAIDO : null));
   const [criando, setCriando] = useState(false);
   const [erroDoRascunho, setErroDoRascunho] = useState<string | null>(null);
   const [locais, setLocais] = useState<LocalDoRascunho[]>([]);
@@ -81,6 +83,13 @@ function Programacao() {
     if (tela !== "eventos") irPara("eventos");
     requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus());
   }, [tela, irPara]);
+  // "Criar outro evento", sugerido na página do evento, chega aqui com ?novo=1.
+  // O rascunho já nasce aberto (o estado inicial do rascunho lê ?novo); aqui só limpa o endereço e põe o foco no chat.
+  useEffect(() => {
+    if (!pedeNovo) return;
+    router.replace("/ingressos/eventos", { scroll: false });
+    requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus());
+  }, [pedeNovo, router]);
 
   // A IA (quando ligada) completa só o que a leitura local não achou na frase.
   const completarComIA = (frase: string) => {
@@ -105,7 +114,7 @@ function Programacao() {
     setErroDoRascunho(null);
     const r = await criarDoRascunho(rascunho, locais, organizationId, nomeDaOrganizacao);
     if ("erro" in r) { setCriando(false); setErroDoRascunho(r.erro); return; }
-    router.push(`/ingressos/eventos/${r.evento}`);
+    router.push(`/ingressos/eventos/${r.evento}?criado=1`);
   };
   const descartar = () => { setRascunho(null); setErroDoRascunho(null); };
 

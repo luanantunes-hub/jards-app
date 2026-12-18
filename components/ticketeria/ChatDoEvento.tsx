@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { ROTULO_DA_CLASSIFICACAO, lerEvento, lerSessao, mensagemDoErroDoEvento, partesNoFuso, quandoDaSessao } from "@/lib/ticketeria/eventos";
@@ -13,6 +14,7 @@ import { DE_INGRESSO, entenderNoCatalogo } from "@/lib/ticketeria/chat-dos-ingre
 import { apagarIngresso, executarNoCatalogo } from "@/components/ticketeria/acoes-do-catalogo";
 import type { DadosDoCatalogo } from "@/components/ticketeria/CatalogoDoEvento";
 import { AssistentePequeno } from "@/components/ticketeria/AssistenteDaProgramacao";
+import { proximosPassosDoEvento, type ProximoPasso } from "@/lib/ticketeria/proximos-passos-do-evento";
 
 /**
  * O chat da página do evento, preso ao pé da tela ("tudo vira chat", dono, 18/12/2026): no lugar das janelas de editar o evento, de
@@ -30,13 +32,16 @@ type Marca = { texto: string; desfazer?: () => Promise<string | null> };
 type Resultado = Marca | { aviso: string } | { confirmar: Confirmacao };
 
 const FUSO = "America/Sao_Paulo";
+const CHIP = "inline-flex h-7 items-center rounded-full border border-black/12 bg-white px-3 text-[0.75rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const lista = (itens: string[]) => (itens.length <= 1 ? itens.join("") : `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1]}`);
 
-export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, catalogo, foco, aoLimparFoco, dica, confirmar, setConfirmar, onMudou, aoMudarCatalogo, onApagado }: {
+export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, catalogo, foco, aoLimparFoco, dica, confirmar, setConfirmar, onMudou, aoMudarCatalogo, onApagado, criadoAgora = false, aoPedirDica }: {
   organizationId: string; evento: EventoDoChat; sessoes: readonly SessaoDaPagina[]; locais: readonly LocalDaPagina[]; salas: readonly SalaDoEspaco[];
   /** Os ingressos e lotes do evento (a aba Ingressos), para o chat mexer neles. */ catalogo: DadosDoCatalogo | null; aoMudarCatalogo: () => void;
   foco: FocoDoChat | null; aoLimparFoco: () => void;
   dica: readonly string[]; confirmar: Confirmacao | null; setConfirmar: (c: Confirmacao | null) => void; onMudou: () => void; onApagado: () => void;
+  /** Chegou agora da criação (Programação → Criar): mostra os próximos passos antes de qualquer ação. */ criadoAgora?: boolean;
+  /** Põe um exemplo no campo e o foco nele (o próximo passo que depende de algo que só a pessoa sabe). */ aoPedirDica?: (dica: string) => void;
 }) {
   const [marca, setMarca] = useState<Marca | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -220,6 +225,19 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
     return {};
   }
 
+  const passos = catalogo ? proximosPassosDoEvento({
+    situacao: evento.situacao, sessoesAtivas: sessoes.filter(s => !s.cancelada_em).length, ingressos: catalogo.ingressos.length,
+    setores: catalogo.setores.filter(s => !s.arquivado).map(s => s.nome),
+  }) : null;
+  async function seguir(o: ProximoPasso) {
+    if (o.dica) { aoPedirDica?.(o.dica); return; }
+    if (!o.frase) return;
+    setOcupado(true);
+    const r = await pedir(o.frase);
+    setOcupado(false);
+    if (r.aviso) setMarca({ texto: r.aviso });
+  }
+
   async function desfazer() {
     if (!marca?.desfazer) return;
     setOcupado(true);
@@ -245,6 +263,18 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
             <span className="min-w-0 truncate text-[#5B4596]">{marca.texto}</span>
             {marca.desfazer && <button type="button" onClick={() => void desfazer()} disabled={ocupado} className="h-6 flex-none rounded-full px-2 text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50">Desfazer</button>}
           </p>
+        )}
+        {/* Os próximos passos (padrão "Follow-up"): depois de criar o evento ou de uma mudança pelo chat, o que falta agora, com o
+            motivo à frente e uma saída para outro assunto. Convite leve, separado do que mudou. */}
+        {!confirmar && passos && (marca || criadoAgora) && (
+          <div className="painel-entra mb-2 flex flex-wrap items-center gap-1.5">
+            <span className="mr-1 text-[0.75rem] text-black/45">{passos.motivo}</span>
+            {passos.opcoes.map(o => o.href ? (
+              <Link key={o.rotulo} href={o.href} className={CHIP}>{o.rotulo}</Link>
+            ) : (
+              <button key={o.rotulo} type="button" disabled={ocupado} onClick={() => void seguir(o)} className={CHIP}>{o.rotulo}</button>
+            ))}
+          </div>
         )}
         <AssistentePequeno pedir={pedir} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimparFoco} aoResponder={() => undefined} className="sm:max-w-2xl" />
       </div>

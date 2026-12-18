@@ -46,6 +46,9 @@ export default function EventoPage() {
   const [abaPedida, setAbaPedida] = useState<AbaDoEvento>(() => (typeof window === "undefined" ? "sessoes" : abaDoEndereco(window.location.hash, true)));
   const [sessoes, setSessoes] = useState<Sessao[]>([]);
   const [versaoDoCatalogo, setVersaoDoCatalogo] = useState(0);
+  // Chegou da Programação logo depois de criar (?criado=1): o chat mostra os próximos passos. O parâmetro sai do endereço na hora.
+  const [criadoAgora] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("criado"));
+  useEffect(() => { if (criadoAgora) window.history.replaceState(null, "", window.location.pathname + window.location.hash); }, [criadoAgora]);
   const [locais, setLocais] = useState<LocalDaSessao[]>([]);
   const [salas, setSalas] = useState<SalaDoEspaco[]>([]);
   const [foco, setFoco] = useState<FocoDoChat | null>(null);
@@ -198,7 +201,7 @@ export default function EventoPage() {
         )}
       </DetailPageContent>
       {editavel && (
-        <ChatDoEvento organizationId={organizationId} evento={evento} sessoes={sessoes} locais={locais} salas={salas} catalogo={catalogo.dados} foco={foco} aoLimparFoco={() => { setFoco(null); setDica(DICA_DO_EVENTO); }}
+        <ChatDoEvento criadoAgora={criadoAgora} aoPedirDica={d => pedirAoChat([d])} organizationId={organizationId} evento={evento} sessoes={sessoes} locais={locais} salas={salas} catalogo={catalogo.dados} foco={foco} aoLimparFoco={() => { setFoco(null); setDica(DICA_DO_EVENTO); }}
           dica={dica} confirmar={confirmar} setConfirmar={setConfirmar} onMudou={() => { recarregar(); setVersaoDoCatalogo(v => v + 1); }} aoMudarCatalogo={() => { setVersaoDoCatalogo(v => v + 1); if (aba === "sessoes") escolherAba("ingressos"); }} onApagado={() => router.push("/ingressos/eventos")} />
       )}
     </div>
