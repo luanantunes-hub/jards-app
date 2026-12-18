@@ -106,3 +106,13 @@ test("perguntas de anúncio viram acompanhamento; gasto do comprador não", () =
   assert.equal(faltaLocal("quem gastou mais"), null);
   assert.equal(faltaLocal("vendas por canal no mês"), null);
 });
+
+test("arrastar e tirar blocos mexem só na ordem da receita; o último bloco não sai", async () => {
+  const { reordenarBlocos } = await import("../lib/ticketeria/paineis");
+  const receita = validarReceita({ titulo: "Meu", periodo: "7d", blocos: [{ tipo: "numero", medida: "vendido" }, { tipo: "grafico", visual: "rosca", medida: "ingressos", por: "canal" }, { tipo: "sessoes", limite: 4 }] })!;
+  assert.deepEqual(reordenarBlocos(receita, [2, 0, 1])?.blocos.map(b => b.tipo), ["sessoes", "numero", "grafico"]);
+  assert.deepEqual(reordenarBlocos(receita, [0, 2])?.blocos.map(b => b.tipo), ["numero", "sessoes"], "tirar o do meio");
+  assert.deepEqual(reordenarBlocos(receita, [1, 1, 7, -1])?.blocos.map(b => b.tipo), ["grafico"], "índice repetido ou fora não entra");
+  assert.equal(reordenarBlocos(receita, []), null, "sem bloco não há painel");
+  assert.equal(reordenarBlocos(receita, [2, 0, 1])?.titulo, "Meu");
+});

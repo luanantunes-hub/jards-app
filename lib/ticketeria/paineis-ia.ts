@@ -29,6 +29,7 @@ const BlocoZ = z.object({
 });
 const RespostaZ = z.object({
   acao: z.enum(["usar", "novo", "falta", "fora"]),
+  ajuste: z.boolean().nullable(),
   usar: z.string().nullable(),
   periodo: z.enum(chaves<Periodo>(PERIODOS)).nullable(),
   evento: z.string().nullable(),
@@ -42,7 +43,7 @@ type Resposta = z.infer<typeof RespostaZ>;
 
 export type ResultadoDaIa =
   | { tipo: "usar"; id: string; periodo?: Periodo; evento?: string }
-  | { tipo: "novo"; receita: Receita }
+  | { tipo: "novo"; receita: Receita; ajuste: boolean }
   | { tipo: "fora" }
   | { tipo: "falta"; oQue: string; fonte: FonteQueFalta; alternativas: string[] }
   | { tipo: "erro"; motivo: "desligada" | "ocupada" | "nao_entendi" | "falha" };
@@ -53,6 +54,7 @@ const SISTEMA = [
   "- acao \"usar\": a pergunta é atendida por um painel pronto; ponha o id em usar (e periodo/evento se a pergunta disser).",
   "- acao \"novo\": monte titulo (curto, até 40 letras, sem ponto final), periodo, evento (o id, ou null) e de 1 a 6 blocos.",
   "- acao \"falta\": a pergunta precisa de um dado que não está nas medidas nem nos agrupamentos abaixo (ex.: idade, gênero ou cidade de quem compra, curtidas e seguidores das redes, concorrentes). Não invente um painel parecido: diga em falta_o_que o que falta (curto, minúsculo, ex.: \"a idade de quem compra\"), em falta_fonte de onde viria (meta ou google_ads para anúncios dessas redes, anuncios para anúncios sem rede dita, nenhuma para o resto) e em alternativas até 3 perguntas curtas, sem ponto final, que os dados de hoje respondem e que chegam perto do que a pessoa queria.",
+  "- Com um painel aberto, a pergunta pode ser um ajuste dele (tirar, pôr ou trocar um bloco, mudar o desenho, a ordem, o período, o evento ou o título; ex.: \"tira o gráfico de cupom\", \"põe a lotação no começo\", \"troca a rosca por barras\"). Aí acao = novo, ajuste = true e a receita inteira volta com o resto igual (mesmo título, salvo se a pessoa pedir outro). Pergunta sobre outro assunto não é ajuste: ajuste = false.",
   "- acao \"fora\": a pergunta não é sobre vendas, compras, sessões, porta, público ou divulgação.",
   "Blocos (campos que não se aplicam ficam null). O bloco principal é o grafico, montado como Lego:",
   "- grafico: visual, medida, por (o agrupamento do eixo, das fatias ou das linhas da tabela), serie (uma segunda separação: uma cor por valor), filtros (lista de {campo, valor}: só o que tiver aquele valor; valor é o nome como a pessoa vê, ex.: canal Instagram, pagamento Pix, tipo_ingresso Meia, evento com o título), titulo (opcional, curto), limite (quantas barras/fatias/linhas), comparar (só no numero: compara com o período anterior).",
@@ -85,7 +87,7 @@ function interpretar(r: Resposta, idsDosEventos: string[]): ResultadoDaIa | stri
   }
   const receita = validarReceita({ titulo: r.titulo, periodo: r.periodo, evento: r.evento, blocos: r.blocos }, idsDosEventos);
   if (!receita) return "Nenhum bloco é válido: o grafico precisa de visual e medida; barras, rosca e tabela precisam de por; empilhadas e calor precisam de por e serie.";
-  return { tipo: "novo", receita };
+  return { tipo: "novo", receita, ajuste: r.ajuste === true };
 }
 
 export async function perguntarAoClaude(pergunta: string, eventos: { id: string; titulo: string }[], aberto: Receita | null): Promise<ResultadoDaIa> {

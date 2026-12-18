@@ -3,10 +3,13 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, CornerDownLeft, Mic, Pause, Play, Square, X } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, CornerDownLeft, GripVertical, Mic, Pause, Play, Square, X } from "lucide-react";
+import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
+import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
+import { CSS } from "@dnd-kit/utilities";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { formatar, formatarCurto, formatarGrande } from "@/lib/ticketeria/paineis-formato";
-import { normalizar, painelPronto, PERIODOS, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
+import { normalizar, painelPronto, PERIODOS, reordenarBlocos, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 import type { BlocoCalculado, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { GraficoDoPainel, graficoLargo } from "@/components/ticketeria/GraficoDoPainel";
 import { AcompanhamentoDoPainel, type Acompanhamento } from "@/components/ticketeria/AcompanhamentoDoPainel";
@@ -17,7 +20,7 @@ import { useDitado } from "@/lib/ticketeria/ditado";
 import { createClient } from "@/lib/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fraseDoDia } from "@/lib/ticketeria/frase-do-dia";
-import { arquivarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, irAoPainel, lembrado as lembradoDe, lembrar, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
+import { arquivarVisualizacao, atualizarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, irAoPainel, lembrado as lembradoDe, lembrar, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
 
 // O Início da Ticketeria: um campo arredondado no alto ("o que você quer ver?") e, embaixo, o painel aberto e o catálogo.
 // A pergunta nunca vira texto: abre uma visualização pronta ou uma nova, que entra na lista do menu lateral
@@ -29,7 +32,9 @@ import { arquivarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, irAo
 type Catalogo = { id: string; titulo: string }[];
 type Situacao = "aprovada" | "pendente" | "bloqueada" | "sem_conta";
 type Inicio = { catalogo: Catalogo; eventos: { id: string; titulo: string }[]; conta_situacao: Situacao; tem_vendas: boolean; pagas_hoje: number; capa?: { imagem: string; titulo: string } | null; nome?: string | null };
-type Aberto = { painel: PainelCalculado; receita: Receita; id?: string; novo?: boolean };
+type Aberto = { painel: PainelCalculado; receita: Receita; id?: string; novo?: boolean; ajuste?: boolean };
+/** O aviso do pé da tela; com `desfazer`, ganha o botão que volta a última mudança no painel. */
+type Estado = { texto: string; erro?: boolean; desfazer?: () => void };
 type Pedido = { id?: string; receita?: Receita; pergunta?: string; aberto?: Receita; periodo?: Periodo; evento?: string | null };
 
 const TINTA = "text-[#282525]";
@@ -85,6 +90,7 @@ const saudacao = () => { const h = new Date().getHours(); return h < 5 ? "Boa no
 /** Para useSyncExternalStore com valores que só existem no navegador e não avisam quando mudam. */
 const semAviso = () => () => {};
 const MENSAGENS: Record<string, string> = {
+  nao_guardou: "A mudança aparece aqui, mas não foi guardada. Tente de novo.",
   desligada: "A IA está desligada.", ocupada: "Espere um pouco e peça de novo.", nao_entendi: "Não entendi. Tente de outro jeito.",
   falha: "Não deu certo. Tente de novo.", fora: "Não achei um painel para isso.",
 };
@@ -92,7 +98,7 @@ const MENSAGENS: Record<string, string> = {
 export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }) {
   const [inicio, setInicio] = useState<Inicio | null>(null);
   const [aberto, setAberto] = useState<Aberto | null>(null);
-  const [estado, setEstado] = useState<{ texto: string; erro?: boolean }>({ texto: "" });
+  const [estado, setEstado] = useState<Estado>({ texto: "" });
   const [ocupado, setOcupado] = useState(false);
   const [perguntando, setPerguntando] = useState(false);
   // O acompanhamento em cima/embaixo do campo quando o pedido esbarra num dado que falta (conectar, pedir à equipe, sugestões).
@@ -116,11 +122,11 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     setOcupado(true);
     try {
       const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
-      const j = (await r.json()) as Partial<Aberto> & { erro?: string; fora?: boolean; error?: string; falta?: Acompanhamento };
+      const j = (await r.json()) as Partial<Aberto> & { erro?: string; fora?: boolean; error?: string; falta?: Acompanhamento; ajuste?: boolean };
       if (j.falta) return { falta: j.falta };
       if (j.painel && j.receita) {
         // "Novo" só quando a pergunta acabou de criar a visualização; reaberta pelo menu, não.
-        const novo: Aberto = { painel: j.painel, receita: j.receita, id: j.id, novo: corpo.pergunta !== undefined && j.novo };
+        const novo: Aberto = { painel: j.painel, receita: j.receita, id: j.id, novo: corpo.pergunta !== undefined && j.novo && !j.ajuste, ajuste: j.ajuste === true };
         setAberto(novo);
         if (focar) requestAnimationFrame(() => { titulo.current?.focus({ preventScroll: true }); irAoPainel(); });
         return novo;
@@ -175,10 +181,16 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     if (resultado && "falta" in resultado) { setEstado({ texto: "" }); setAcompanhamento({ pergunta: q, a: resultado.falta }); return true; }
     if (!resultado || "erro" in resultado) { setEstado({ texto: MENSAGENS[resultado?.erro ?? "falha"] ?? MENSAGENS.falha, erro: true }); return false; }
     setEstado({ texto: "" });
+    // Ajuste do painel aberto ("tira o gráfico de cupom"): muda a visualização que já está aberta, se for das criadas, e não se lembra
+    // da pergunta (ela só faz sentido com aquele painel). Ajuste de um pronto vira uma criada, como qualquer pergunta.
+    if (resultado.ajuste && aberta.current?.startsWith("seu:")) {
+      if (!(await atualizarVisualizacao(aberta.current, resultado.receita))) setEstado({ texto: MENSAGENS.nao_guardou, erro: true });
+      return true;
+    }
     // Toda pergunta vira uma visualização nova, que o banco guarda e que entra no alto da lista do menu, com o nome da pergunta
     // quando ela caiu num painel pronto ("Vendas da semana" é o pronto de vendas em 7 dias). A mesma receita não se repete;
     // se estava arquivada, volta. Exceção: a pergunta que dá exatamente um pronto, sem mudar período nem evento, só abre o pronto.
-    if (!lembrado) lembrar(orgId, chave, resultado.id ? { id: resultado.id, periodo: resultado.painel.periodo, evento: resultado.painel.evento?.id ?? null } : { receita: resultado.receita });
+    if (!lembrado && !resultado.ajuste) lembrar(orgId, chave, resultado.id ? { id: resultado.id, periodo: resultado.painel.periodo, evento: resultado.painel.evento?.id ?? null } : { receita: resultado.receita });
     const pronto = resultado.id ? painelPronto(resultado.id) : null;
     const igualAoPronto = pronto && resultado.painel.periodo === pronto.receita.periodo && !resultado.painel.evento;
     let id: string | null;
@@ -195,6 +207,28 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     if (id) marcar(id);
     return true;
   }, [aberto, marcar, ocupado, orgId, pedir, visualizacoes]);
+
+  /** Guarda a receita mudada: na visualização criada que está aberta, ou numa nova (quando o que estava aberto era um pronto). */
+  const guardarEdicao = useCallback(async (receita: Receita) => {
+    const atual = aberta.current;
+    const ok = atual?.startsWith("seu:") ? await atualizarVisualizacao(atual, receita) : await guardarVisualizacao(receita).then(id => { if (id) marcar(id); return !!id; });
+    if (!ok) setEstado({ texto: MENSAGENS.nao_guardou, erro: true });
+  }, [marcar]);
+
+  /** Arrastar ou tirar um bloco: a tela muda na hora (sem recalcular) e a visualização guarda a nova ordem. Tirar pode ser desfeito. */
+  const editar = useCallback((ordem: number[], aviso?: string) => {
+    if (!aberto) return;
+    const mudada = reordenarBlocos(aberto.receita, ordem);
+    if (!mudada) return;
+    // A receita leva o período e o evento que estão na tela (o pronto aberto com outro período guarda o que a pessoa vê).
+    const receita: Receita = { ...mudada, periodo: aberto.painel.periodo, evento: aberto.painel.evento?.id ?? null };
+    const antes: Aberto = { ...aberto, id: undefined, novo: false, receita: { ...aberto.receita, periodo: aberto.painel.periodo, evento: aberto.painel.evento?.id ?? null } };
+    const vistos = new Set<number>();
+    const blocos = ordem.filter(i => i >= 0 && i < aberto.painel.blocos.length && !vistos.has(i) && vistos.add(i)).map(i => aberto.painel.blocos[i]);
+    setAberto({ ...antes, receita, painel: { ...aberto.painel, blocos } });
+    void guardarEdicao(receita);
+    if (aviso) setEstado({ texto: aviso, desfazer: () => { setAberto(antes); setEstado({ texto: "" }); void guardarEdicao(antes.receita); } });
+  }, [aberto, guardarEdicao]);
 
   const filtrar = (periodo: Periodo, evento: string | null) => {
     if (!aberto) return;
@@ -213,7 +247,7 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
       {inicio && inicio.conta_situacao !== "aprovada" && (
         <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
-      {aberto ? <Painel aberto={aberto} eventos={inicio?.eventos ?? []} filtrar={filtrar} ocupado={ocupado} titulo={titulo} /> : !estado.erro && <PainelCarregando />}
+      {aberto ? <Painel aberto={aberto} eventos={inicio?.eventos ?? []} filtrar={filtrar} editar={editar} ocupado={ocupado} titulo={titulo} /> : !estado.erro && <PainelCarregando />}
     </div>
   );
 }
@@ -303,7 +337,7 @@ function BotaoMicrofone({ ouvindo, comecar, parar }: { ouvindo: boolean; comecar
 }
 
 /** O alto da página: a saudação e o campo arredondado, com exemplos que se revezam. Ao rolar, o campo flutuante aparece embaixo. */
-function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar, acompanhamento }: { capa?: { imagem: string } | null; nome: string | null; exemplos: string[]; ocupado: boolean; estado: { texto: string; erro?: boolean }; perguntar: (q: string) => Promise<boolean>; avisar: (texto: string) => void; acompanhamento?: React.ReactNode }) {
+function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar, acompanhamento }: { capa?: { imagem: string } | null; nome: string | null; exemplos: string[]; ocupado: boolean; estado: Estado; perguntar: (q: string) => Promise<boolean>; avisar: (texto: string) => void; acompanhamento?: React.ReactNode }) {
   const [texto, setTexto] = useState("");
   const [texto2, setTexto2] = useState("");
   // Um microfone para cada campo: o do alto e o flutuante.
@@ -370,14 +404,14 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar, acompa
         </form>
         {acompanhamento && !doca
           ? <div className="mt-3">{acompanhamento}</div>
-          : <p role="status" aria-live="polite" className={`mx-auto mb-0 mt-4 min-h-[1.375rem] max-w-[52rem] text-[0.9375rem] ${estado.erro ? "text-[#FFD2D2]" : "text-white/85"}`}>{doca ? "" : estado.texto}</p>}
+          : <p role="status" aria-live="polite" className={`mx-auto mb-0 mt-4 min-h-[1.375rem] max-w-[52rem] text-[0.9375rem] ${estado.erro ? "text-[#FFD2D2]" : "text-white/85"}`}>{doca ? "" : estado.texto}{!doca && estado.desfazer && <button type="button" onClick={estado.desfazer} className="ml-2 font-medium text-white underline-offset-4 hover:underline">Desfazer</button>}</p>}
         </div>
         </div>
       </section>
 
       <div inert={!doca} className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 max-sm:bottom-[max(4.75rem,env(safe-area-inset-bottom))] z-30 w-[min(42.5rem,calc(100%-1.5rem))] -translate-x-1/2 transition duration-200 ${CURVA} motion-reduce:transition-none ${doca ? "opacity-100" : "pointer-events-none translate-y-6 opacity-0"}`}>
         {doca && acompanhamento && <div className="mb-2">{acompanhamento}</div>}
-        {doca && estado.texto && <p role="status" aria-live="polite" className="painel-entra mx-auto mb-2 w-fit max-w-full rounded-full border border-black/10 bg-white px-4 py-2 text-[0.875rem] text-[#282525] shadow-[0_8px_24px_-8px_rgba(13,13,13,.25)]">{estado.texto}</p>}
+        {doca && estado.texto && <p role="status" aria-live="polite" className="painel-entra mx-auto mb-2 w-fit max-w-full rounded-full border border-black/10 bg-white px-4 py-2 text-[0.875rem] text-[#282525] shadow-[0_8px_24px_-8px_rgba(13,13,13,.25)]">{estado.texto}{estado.desfazer && <button type="button" onClick={estado.desfazer} className="ml-3 font-medium text-[#7259B5] underline-offset-4 hover:underline">Desfazer</button>}</p>}
         <form onSubmit={e => void enviar(e, texto2, () => setTexto2(""))} className="flex items-center gap-2 rounded-full bg-white py-2 pl-6 pr-2 shadow-[0_2px_6px_rgba(13,13,13,.08),0_16px_44px_-10px_rgba(20,10,45,.35)] ring-1 ring-black/10 focus-within:ring-[#282525]/40">
           <label htmlFor="pergunta-flutuante" className="sr-only">O que você quer ver?</label>
           <input id="pergunta-flutuante" value={texto2} onChange={e => setTexto2(e.target.value)} placeholder={ditado2.ouvindo ? "Ouvindo…" : "O que você quer ver?"} autoComplete="off" maxLength={300} className={`min-h-11 flex-1 border-0 bg-transparent p-0 text-[1.125rem] outline-none placeholder:text-black/40 max-sm:text-[1rem] ${TINTA}`} />
@@ -393,13 +427,32 @@ function PainelCarregando() {
   return <div className="mx-auto grid max-w-[72.5rem] place-items-center px-[clamp(1rem,4vw,2.5rem)] py-[clamp(3rem,8vw,5rem)]"><PolvoCarregando tamanho={84} rotulo="Carregando o painel" /></div>;
 }
 
-function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto; eventos: { id: string; titulo: string }[]; filtrar: (p: Periodo, e: string | null) => void; ocupado: boolean; titulo: React.RefObject<HTMLHeadingElement | null> }) {
+function Painel({ aberto, eventos, filtrar, editar, ocupado, titulo }: { aberto: Aberto; eventos: { id: string; titulo: string }[]; filtrar: (p: Periodo, e: string | null) => void; editar: (ordem: number[], aviso?: string) => void; ocupado: boolean; titulo: React.RefObject<HTMLHeadingElement | null> }) {
   const { painel } = aberto;
   // O número montado (bloco do Lego com visual "número") entra na mesma faixa dos números.
   const ehNumero = (b: BlocoCalculado) => b.tipo === "numero" || (b.tipo === "grafico" && b.visual === "numero" && !b.conectar?.length);
-  const numeros = painel.blocos.filter(ehNumero).map((b): Extract<BlocoCalculado, { tipo: "numero" }> =>
-    b.tipo === "grafico" ? { tipo: "numero", rotulo: [b.rotulo, ...b.filtros].join(" · "), formato: b.formato, valor: b.total, anterior: b.anterior, sobre: b.sobre } : b as Extract<BlocoCalculado, { tipo: "numero" }>);
-  const outros = painel.blocos.filter(b => !ehNumero(b));
+  const comoNumero = (b: BlocoCalculado): Extract<BlocoCalculado, { tipo: "numero" }> =>
+    b.tipo === "grafico" ? { tipo: "numero", rotulo: [b.rotulo, ...b.filtros].join(" · "), formato: b.formato, valor: b.total, anterior: b.anterior, sobre: b.sobre } : b as Extract<BlocoCalculado, { tipo: "numero" }>;
+  // Cada bloco leva o índice dele na receita: arrastar e tirar mexem na receita por esse índice.
+  const itens = painel.blocos.map((b, i) => ({ b, i, id: `bloco-${i}` }));
+  const numeros = itens.filter(x => ehNumero(x.b));
+  const outros = itens.filter(x => !ehNumero(x.b));
+  const podeTirar = itens.length > 1;
+  // O id fixo das duas áreas de arrastar: sem ele, o servidor e o navegador numeram diferente e a página acusa diferença ao abrir.
+  const idDosNumeros = useId();
+  const idDaGrade = useId();
+  const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  // Os números trocam de lugar entre si, na faixa; os outros blocos, entre si, na grade. A receita guarda os números primeiro.
+  const soltar = (dosNumeros: boolean) => ({ active, over }: DragEndEvent) => {
+    const grupo = dosNumeros ? numeros : outros;
+    const de = grupo.findIndex(x => x.id === active.id);
+    const para = grupo.findIndex(x => x.id === over?.id);
+    if (de < 0 || para < 0 || de === para) return;
+    const movido = arrayMove(grupo, de, para);
+    editar([...(dosNumeros ? movido : numeros), ...(dosNumeros ? outros : movido)].map(x => x.i));
+  };
+  const tirar = (i: number, rotulo: string) => editar(itens.filter(x => x.i !== i).map(x => x.i), `${rotulo || "Bloco"} saiu do painel`);
+  const rotuloDe = (b: BlocoCalculado) => (b.tipo === "sessoes" ? "Próximas sessões" : b.rotulo);
   const chave = `${painel.titulo}|${painel.periodo}|${painel.evento?.id ?? ""}`;
   return (
     <section id="painel-aberto" aria-label="Painel" aria-busy={ocupado} className="mx-auto max-w-[72.5rem] scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2rem,5vw,3.5rem)]">
@@ -424,11 +477,27 @@ function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto;
       </div>
       <div key={chave} className={`painel-entra grid grid-cols-1 gap-4 transition-opacity duration-200 md:grid-cols-2 ${ocupado ? "opacity-55" : ""}`}>
         {numeros.length > 0 && (
-          <div className={`col-span-full grid grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] gap-x-6 gap-y-5 px-6 py-6 ${SUPERFICIE}`}>
-            {numeros.map((b, n) => <Numero key={n} b={b} />)}
-          </div>
+          <DndContext id={idDosNumeros} sensors={sensores} collisionDetection={closestCenter} onDragEnd={soltar(true)}>
+            <SortableContext items={numeros.map(x => x.id)} strategy={rectSortingStrategy}>
+              <div className={`col-span-full grid grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] gap-x-6 gap-y-5 px-6 py-6 ${SUPERFICIE}`}>
+                {numeros.map(x => (
+                  <Arrastavel key={x.id} id={x.id} rotulo={rotuloDe(x.b)} tirar={podeTirar ? () => tirar(x.i, rotuloDe(x.b)) : undefined} className="min-w-0 rounded-xl" canto="-right-3 -top-3">
+                    <Numero b={comoNumero(x.b)} />
+                  </Arrastavel>
+                ))}
+              </div>
+            </SortableContext>
+          </DndContext>
         )}
-        {outros.map((b, n) => <Bloco key={n} b={b} />)}
+        <DndContext id={idDaGrade} sensors={sensores} collisionDetection={closestCenter} onDragEnd={soltar(false)}>
+          <SortableContext items={outros.map(x => x.id)} strategy={rectSortingStrategy}>
+            {outros.map(x => (
+              <Arrastavel key={x.id} id={x.id} rotulo={rotuloDe(x.b)} tirar={podeTirar ? () => tirar(x.i, rotuloDe(x.b)) : undefined} className={`min-w-0 rounded-3xl ${blocoLargo(x.b) ? "col-span-full" : ""}`} canto="right-4 top-4">
+                <Bloco b={x.b} />
+              </Arrastavel>
+            ))}
+          </SortableContext>
+        </DndContext>
       </div>
     </section>
   );
@@ -451,12 +520,32 @@ function Numero({ b }: { b: Extract<BlocoCalculado, { tipo: "numero" }> }) {
   );
 }
 
+/**
+ * Um bloco que se arrasta (pela alça) e se tira (pelo ×). As duas aparecem ao passar o mouse ou ao chegar pelo teclado; no toque, ficam à mostra.
+ * O teclado também arrasta: espaço pega, as setas levam, espaço solta.
+ */
+function Arrastavel({ id, rotulo, tirar, className, canto, children }: { id: string; rotulo: string; tirar?: () => void; className: string; canto: string; children: React.ReactNode }) {
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({ id });
+  const botao = "grid size-8 place-items-center rounded-full text-black/40 transition hover:bg-black/5 hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5]";
+  return (
+    <div ref={setNodeRef} style={{ transform: CSS.Translate.toString(transform), transition }}
+      className={`group relative ${className} ${isDragging ? "z-20 shadow-[0_18px_40px_-16px_rgba(20,10,45,.35)]" : ""}`}>
+      {children}
+      <div className={`absolute ${canto} z-10 flex items-center rounded-full bg-white/90 opacity-0 shadow-[0_1px_3px_rgba(13,13,13,.1)] backdrop-blur transition-opacity duration-150 group-hover:opacity-100 group-has-[:focus-visible]:opacity-100 [@media(hover:none)]:opacity-100 ${isDragging ? "opacity-100" : ""}`}>
+        <button type="button" ref={setActivatorNodeRef} {...attributes} {...listeners} aria-label={`Arrastar ${rotulo}`} className={`${botao} cursor-grab touch-none active:cursor-grabbing`}><GripVertical size={15} aria-hidden="true" /></button>
+        {tirar && <button type="button" onClick={tirar} aria-label={`Tirar ${rotulo} do painel`} className={botao}><X size={15} aria-hidden="true" /></button>}
+      </div>
+    </div>
+  );
+}
+
+const blocoLargo = (b: BlocoCalculado) => b.tipo === "pedidos" || b.tipo === "linha" || b.tipo === "sessoes" || (b.tipo === "grafico" && graficoLargo(b));
+
 function Bloco({ b }: { b: BlocoCalculado }) {
-  const larga = b.tipo === "pedidos" || b.tipo === "linha" || b.tipo === "sessoes" || (b.tipo === "grafico" && graficoLargo(b)) ? "col-span-full" : "";
   const rotulo = b.tipo === "sessoes" ? "Próximas sessões" : b.tipo === "numero" ? "" : b.rotulo;
   return (
-    <section aria-label={rotulo} className={`min-w-0 p-6 ${SUPERFICIE} ${larga}`}>
-      <div className="mb-5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+    <section aria-label={rotulo} className={`h-full min-w-0 p-6 ${SUPERFICIE}`}>
+      <div className="mb-5 flex flex-wrap items-baseline gap-x-2.5 gap-y-1 pr-20">
         <h3 className={`m-0 text-[0.9375rem] font-medium tracking-[-.01em] ${TINTA}`}>{rotulo}</h3>
         {b.tipo === "grafico" && b.filtros.map(f => <span key={f} className="rounded-full bg-white px-2.5 py-0.5 text-[0.75rem] text-black/55">{f}</span>)}
       </div>

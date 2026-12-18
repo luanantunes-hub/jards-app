@@ -81,7 +81,7 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
     const ids = dados.eventos.map(e => e.id);
     const periodo = typeof corpo.periodo === "string" && corpo.periodo in PERIODOS ? (corpo.periodo as Periodo) : undefined;
     const evento = corpo.evento === null ? null : typeof corpo.evento === "string" && ids.includes(corpo.evento) ? corpo.evento : undefined;
-    const devolver = (receita: Receita, origem: { id?: string; novo?: boolean }, escolha: { periodo?: Periodo; evento?: string | null } = { periodo, evento }) =>
+    const devolver = (receita: Receita, origem: { id?: string; novo?: boolean; ajuste?: boolean }, escolha: { periodo?: Periodo; evento?: string | null } = { periodo, evento }) =>
       resposta({ receita, ...origem, painel: calcularPainel(dados, receita, escolha) });
 
     if (typeof corpo.id === "string") {
@@ -117,7 +117,7 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
       const pronto = painelPronto(r.id)!;
       return devolver(pronto.receita, { id: pronto.id }, { periodo: r.periodo, evento: r.evento ?? null });
     }
-    return devolver(r.receita, { novo: true }, {});
+    return devolver(r.receita, { novo: true, ajuste: r.ajuste && aberto !== null }, {});
   } catch (erro) {
     console.error("[ticketeria] painel:", erro instanceof Error ? erro.message : erro);
     return resposta({ error: "falha_ao_ler" }, 500);

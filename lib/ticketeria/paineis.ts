@@ -183,6 +183,16 @@ export function validarReceita(r: unknown, idsDosEventos: string[] = []): Receit
   return { titulo, periodo: dentro(o.periodo, PERIODOS) ? o.periodo : "30d", evento, blocos };
 }
 
+/**
+ * O painel com os blocos na ordem dada (índices da receita): arrastar troca a ordem, tirar deixa um índice de fora.
+ * Índice repetido ou fora da receita não entra; sem nenhum bloco sobrando, não há painel (null).
+ */
+export function reordenarBlocos(receita: Receita, ordem: number[]): Receita | null {
+  const vistos = new Set<number>();
+  const blocos = ordem.filter(i => Number.isInteger(i) && i >= 0 && i < receita.blocos.length && !vistos.has(i) && vistos.add(i)).map(i => receita.blocos[i]);
+  return blocos.length ? { ...receita, blocos } : null;
+}
+
 /** Sem acento e em minúsculas: "Lotação" e "lotacao" são a mesma coisa. */
 export const normalizar = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 

@@ -65,6 +65,19 @@ export async function guardarVisualizacao(receita: Receita): Promise<string | nu
   } catch { return null; }
 }
 
+/** Troca a receita de uma criada (blocos arrastados, tirados ou ajustados pelo chat): na hora na tela; volta atrás se o banco recusar. */
+export async function atualizarVisualizacao(vid: string, receita: Receita): Promise<boolean> {
+  if (!estado.lojaId || !vid.startsWith("seu:")) return false;
+  const id = vid.slice(4);
+  const antes = estado.criadas;
+  definir({ criadas: estado.criadas.map(c => (c.id === id ? { ...c, receita, titulo: receita.titulo } : c)) });
+  try {
+    const r = await fetch(url(), { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify({ id, receita }) });
+    if (!r.ok) { definir({ criadas: antes }); return false; }
+    return true;
+  } catch { definir({ criadas: antes }); return false; }
+}
+
 /** Arquiva ou desarquiva (na hora na tela; volta atrás se o banco recusar). */
 export async function arquivarVisualizacao(vid: string, arquivada: boolean) {
   if (!estado.lojaId) return;

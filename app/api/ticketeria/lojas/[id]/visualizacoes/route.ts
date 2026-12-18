@@ -3,6 +3,7 @@
 // GET: as criadas perguntando (mais novas primeiro) e as prontas que a pessoa arquivou.
 // POST { receita }: guarda uma visualização criada; se a mesma receita já existe, devolve a que existe (e a tira do arquivo).
 // PATCH { id | pronta, arquivada }: arquiva ou desarquiva. Arquivar não apaga nada.
+// PATCH { id, receita }: troca a receita de uma criada (blocos arrastados, tirados ou ajustados pelo chat).
 // Quem pede precisa EDITAR a Ticketeria da organização, como nos painéis.
 
 import { type NextRequest } from "next/server";
@@ -59,10 +60,21 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
 export async function PATCH(req: NextRequest, rota: { params: Promise<{ id: string }> }) {
   const a = await autorizarLoja(rota, { chave: "visualizacoes", max: 120 });
   if (a.erro) return a.erro;
-  let corpo: { id?: unknown; pronta?: unknown; arquivada?: unknown };
+  let corpo: { id?: unknown; pronta?: unknown; arquivada?: unknown; receita?: unknown };
   try { corpo = (await req.json()) as typeof corpo; } catch { return resposta({ error: "corpo_invalido" }, 400); }
-  if (typeof corpo.arquivada !== "boolean") return resposta({ error: "arquivada_invalida" }, 400);
   const agora = new Date().toISOString();
+  if (corpo.receita !== undefined) {
+    if (typeof corpo.id !== "string" || !UUID.test(corpo.id)) return resposta({ error: "visualizacao_invalida" }, 400);
+    const { data: eventos } = await a.admin.from("ticketeria_eventos").select("id").eq("loja_id", a.loja.id);
+    const receita = validarReceita(corpo.receita, (eventos ?? []).map(e => e.id));
+    if (!receita) return resposta({ error: "receita_invalida" }, 400);
+    const { data, error } = await a.admin.from("ticketeria_visualizacoes").update({ receita: receita as unknown as Json, titulo: receita.titulo, updated_at: agora })
+      .eq("id", corpo.id).eq("loja_id", a.loja.id).eq("user_id", a.user.id).not("receita", "is", null).select("id, titulo, receita, arquivada, pronta");
+    if (error) { console.error("[ticketeria] visualizações:", error.message); return resposta({ error: "falha_ao_gravar" }, 500); }
+    const linha = (data ?? [])[0] as Linha | undefined;
+    return linha ? resposta({ visualizacao: criada(linha) }) : resposta({ error: "nao_encontrada" }, 404);
+  }
+  if (typeof corpo.arquivada !== "boolean") return resposta({ error: "arquivada_invalida" }, 400);
 
   if (typeof corpo.id === "string" && UUID.test(corpo.id)) {
     const { data, error } = await a.admin.from("ticketeria_visualizacoes").update({ arquivada: corpo.arquivada, updated_at: agora })
