@@ -3,13 +3,13 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import { CornerDownLeft, Loader2, Mic, Square, X } from "lucide-react";
 import { useDitado } from "@/lib/ticketeria/ditado";
-import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 
 import type { Destino } from "@/lib/ticketeria/assistente-programacao";
+import type { Recorte } from "@/lib/ticketeria/assistente";
 
 export type Mudanca = { tipo: "criar"; evento: string; titulo: string } | { tipo: "renomear"; evento: string; antes: string; depois: string } | { tipo: "sessao"; evento: string; sessao: string; quando: string };
 export type Foco = { evento: string; porVir: number; vendidos: number; lugares: number };
-export type RespostaDosEventos = { filtro?: SituacaoDoEvento; foco?: Foco; mudanca?: Mudanca };
+export type RespostaDosEventos = { filtro?: Recorte; foco?: Foco; mudanca?: Mudanca };
 export type MudancaDoEspaco =
   | { tipo: "criar"; espaco: string; nome: string }
   | { tipo: "renomear"; espaco: string; antes: string; depois: string }

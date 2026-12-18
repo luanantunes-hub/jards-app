@@ -8,10 +8,40 @@ import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 
 export type EventoDoAssistente = { id: string; titulo: string; situacao: SituacaoDoEvento };
 
+/** Quando a sessão por vir acontece (ou se não há nenhuma). */
+export type Quando = "hoje" | "semana" | "mes" | "sem_sessao";
+/** A ordem da lista. */
+export type Ordem = "vendas" | "data" | "nome";
+/**
+ * O recorte da lista de eventos que o chat moldou (Luan, 18/12/2026: "a lista é uma view filtrada por IA"). Cada parte vira uma peça
+ * em cima da lista, que a pessoa tira ou troca.
+ */
+export type Recorte = { situacao: SituacaoDoEvento | null; quando: Quando | null; ordem: Ordem | null };
+export const QUANDOS: readonly Quando[] = ["hoje", "semana", "mes", "sem_sessao"];
+export const ORDENS: readonly Ordem[] = ["vendas", "data", "nome"];
+export const recorteVazio = (r: Recorte) => !r.situacao && !r.quando && !r.ordem;
+
+/** O recorte que a frase pede ("rascunhos", "com sessão esta semana", "do mais vendido"), lido de uma frase já normalizada. */
+export function lerRecorte(f: string): Recorte {
+  const situacao = f.match(/\b(rascunho|publicado|cancelado)s?\b/);
+  const quando: Quando | null =
+    /\bsem sess(?:ao|oes)\b|\bsem data\b/.test(f) ? "sem_sessao"
+    : /\bhoje\b/.test(f) ? "hoje"
+    : /\bsemana\b/.test(f) ? "semana"
+    : /\bmes\b/.test(f) ? "mes"
+    : null;
+  const ordem: Ordem | null =
+    /\bmais vend\w*|\bvende(?:m)? mais\b|\bvendas?\b|\bvendid\w*/.test(f) ? "vendas"
+    : /\b(?:alfabetic\w*|por nome|de a a z|a-z)\b/.test(f) ? "nome"
+    : /\b(?:mais proxim\w*|por data|pela data|proxim\w*)\b/.test(f) ? "data"
+    : null;
+  return { situacao: situacao ? SITUACOES[situacao[1]] : null, quando, ordem };
+}
+
 /** O que a pessoa pediu. `hora` null na sessão: vale a hora da última sessão do evento. */
 export type Intencao =
   | { acao: "informar"; evento: string }
-  | { acao: "filtrar"; situacao: SituacaoDoEvento }
+  | { acao: "filtrar"; recorte: Recorte }
   | { acao: "criar"; titulo: string }
   | { acao: "renomear"; evento: string; titulo: string }
   | { acao: "sessao"; evento: string; dia: string; hora: string | null };
@@ -111,7 +141,8 @@ export function acharIntencao(frase: string, eventos: readonly EventoDoAssistent
     const resto = evento ? f.replace(nome, " ").replace(nome.replace(/^(?:o|a|os|as|um|uma)\s+/, ""), " ") : f;
     const dia = lerDia(resto, hoje);
     if (evento && dia) return { acao: "sessao", evento: evento.id, dia, hora: lerHora(resto) };
-    return null;
+    // Sem evento citado, "sessão" fala da lista ("o que tem sessão esta semana"): segue para o recorte.
+    if (evento) return null;
   }
 
   const criar = f.match(/^(?:quero )?(?:criar?|crie|cadastrar?|cadastre|novo evento|nova pe[cç]a|adicionar?|adicione)\b(?:\s+(?:o|um|uma))?(?:\s+novo)?(?:\s+(?:evento|espetaculo|show|peca))?(?:\s+(?:chamad[oa]|com o nome|de nome))?[\s:]*/);
@@ -121,8 +152,8 @@ export function acharIntencao(frase: string, eventos: readonly EventoDoAssistent
   }
 
   const evento = acharEvento(f, eventos);
-  const situacao = f.match(/\b(rascunho|publicado|cancelado)s?\b/);
-  if (situacao && !evento) return { acao: "filtrar", situacao: SITUACOES[situacao[1]] };
+  const recorte = lerRecorte(f);
+  if (!evento && !recorteVazio(recorte)) return { acao: "filtrar", recorte };
   return evento ? { acao: "informar", evento: evento.id } : null;
 }
 
@@ -139,7 +170,14 @@ export function validarIntencao(bruta: unknown, eventos: readonly EventoDoAssist
   const titulo = typeof r.titulo === "string" ? limparTitulo(r.titulo) : "";
   switch (r.acao) {
     case "informar": return evento ? { acao: "informar", evento } : null;
-    case "filtrar": return typeof r.situacao === "string" && r.situacao in SITUACOES ? { acao: "filtrar", situacao: SITUACOES[r.situacao] } : null;
+    case "filtrar": {
+      const recorte: Recorte = {
+        situacao: typeof r.situacao === "string" && r.situacao in SITUACOES ? SITUACOES[r.situacao] : null,
+        quando: QUANDOS.find(q => q === r.quando) ?? null,
+        ordem: ORDENS.find(o => o === r.ordem) ?? null,
+      };
+      return recorteVazio(recorte) ? null : { acao: "filtrar", recorte };
+    }
     case "criar": return titulo ? { acao: "criar", titulo } : null;
     case "renomear": return evento && titulo ? { acao: "renomear", evento, titulo } : null;
     case "sessao": {

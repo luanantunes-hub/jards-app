@@ -42,13 +42,25 @@ test("criar, renomear, filtrar e informar", () => {
   assert.deepEqual(acharIntencao("criar evento chamado Bodas de Sangue", EVENTOS, HOJE), { acao: "criar", titulo: "Bodas de Sangue" });
   assert.deepEqual(acharIntencao("Novo evento: “Bodas de Sangue”", EVENTOS, HOJE), { acao: "criar", titulo: "Bodas de Sangue" });
   assert.deepEqual(acharIntencao("renomear Hamlet para Hamlet, o príncipe", EVENTOS, HOJE), { acao: "renomear", evento: "e1", titulo: "Hamlet, o príncipe" });
-  assert.deepEqual(acharIntencao("rascunhos", EVENTOS, HOJE), { acao: "filtrar", situacao: "rascunho" });
+  assert.deepEqual(acharIntencao("rascunhos", EVENTOS, HOJE), { acao: "filtrar", recorte: { situacao: "rascunho", quando: null, ordem: null } });
   assert.deepEqual(acharIntencao("como está hamlet?", EVENTOS, HOJE), { acao: "informar", evento: "e1" });
   assert.deepEqual(acharIntencao("compadecida", EVENTOS, HOJE), { acao: "informar", evento: "e2" });
   assert.equal(acharIntencao("qual a previsão do tempo", EVENTOS, HOJE), null);
   // Título curto não aparece dentro de outras palavras.
   assert.deepEqual(acharIntencao("como está hamlet", EVENTOS, HOJE), { acao: "informar", evento: "e1" });
   assert.deepEqual(acharIntencao("s", EVENTOS, HOJE), { acao: "informar", evento: "e4" });
+});
+
+test("recorte da lista: situação, quando e ordem", () => {
+  assert.deepEqual(acharIntencao("o que tem sessão esta semana, do mais vendido", EVENTOS, HOJE), { acao: "filtrar", recorte: { situacao: null, quando: "semana", ordem: "vendas" } });
+  assert.deepEqual(acharIntencao("publicados sem sessão", EVENTOS, HOJE), { acao: "filtrar", recorte: { situacao: "publicado", quando: "sem_sessao", ordem: null } });
+  assert.deepEqual(acharIntencao("eventos de hoje", EVENTOS, HOJE), { acao: "filtrar", recorte: { situacao: null, quando: "hoje", ordem: null } });
+  assert.deepEqual(acharIntencao("rascunhos de A a Z", EVENTOS, HOJE), { acao: "filtrar", recorte: { situacao: "rascunho", quando: null, ordem: "nome" } });
+  assert.deepEqual(acharIntencao("os mais próximos este mês", EVENTOS, HOJE), { acao: "filtrar", recorte: { situacao: null, quando: "mes", ordem: "data" } });
+  // Com evento citado, "sessão" continua sendo criar sessão.
+  assert.deepEqual(acharIntencao("sessão de Hamlet hoje às 20h", EVENTOS, HOJE), { acao: "sessao", evento: "e1", dia: HOJE, hora: "20:00" });
+  assert.deepEqual(validarIntencao({ acao: "filtrar", quando: "semana", ordem: "vendas", situacao: null }, EVENTOS, HOJE), { acao: "filtrar", recorte: { situacao: null, quando: "semana", ordem: "vendas" } });
+  assert.equal(validarIntencao({ acao: "filtrar", situacao: null, quando: "ontem" }, EVENTOS, HOJE), null);
 });
 
 test("validar o que vem de fora", () => {

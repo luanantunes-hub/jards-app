@@ -29,7 +29,7 @@ export async function resolverEvento(a: Autorizado, intencao: Intencao, eventos:
   const t = a.ticketeria;
   const evento = "evento" in intencao ? eventos.find(e => e.id === intencao.evento)! : null;
 
-  if (intencao.acao === "filtrar") return { filtro: intencao.situacao };
+  if (intencao.acao === "filtrar") return { filtro: intencao.recorte };
 
   if (intencao.acao === "informar" && evento) {
     const { data } = await t.from("ticketeria_sessoes").select("id, local_id, sala_id, inicio, fim, cancelada_em").eq("evento_id", evento.id).order("inicio");

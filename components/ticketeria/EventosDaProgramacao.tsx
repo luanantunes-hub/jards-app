@@ -2,20 +2,51 @@
 
 import Link from "next/link";
 import { useEffect, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from "react";
-import { CalendarDays, Ticket } from "lucide-react";
+import { ArrowDownUp, CalendarDays, Plus, Ticket, X } from "lucide-react";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
+import { ORDENS, QUANDOS, recorteVazio, type Ordem, type Quando, type Recorte } from "@/lib/ticketeria/assistente";
 import { ROTULO_DA_SITUACAO_DO_EVENTO, proximaSessao, quandoDaSessao } from "@/lib/ticketeria/eventos";
 import { pedirAProgramacao, type AlcaDaTela, type Foco, type Mudanca, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { ListEmptyState, ListTableSurface } from "@/components/list/ListPagePrimitives";
 
 type Evento = { id: string; titulo: string; situacao: SituacaoDoEvento };
-type Sessao = { id: string; evento_id: string; local_id: string; inicio: string; fim: string | null; cancelada_em: string | null };
+type Sessao = { id: string; evento_id: string; local_id: string; sala_id: string | null; inicio: string; fim: string | null; cancelada_em: string | null };
+type Vendas = { vendidos: number; lugares: number };
 type Local = { id: string; nome: string; fuso: string };
 
 const ROTULO_DO_FILTRO: Record<SituacaoDoEvento, string> = { rascunho: "Rascunhos", publicado: "Publicados", cancelado: "Cancelados" };
+const SITUACOES: readonly SituacaoDoEvento[] = ["rascunho", "publicado", "cancelado"];
+const ROTULO_DO_QUANDO: Record<Quando, string> = { hoje: "Com sessão hoje", semana: "Com sessão esta semana", mes: "Com sessão este mês", sem_sessao: "Sem sessão por vir" };
+const ROTULO_DA_ORDEM: Record<Ordem, string> = { vendas: "Do mais vendido", data: "Da sessão mais próxima", nome: "De A a Z" };
+const SEM_RECORTE: Recorte = { situacao: null, quando: null, ordem: null };
+/** A próxima opção da lista, dando a volta: tocar numa peça troca o valor dela. */
+const seguinte = <T,>(lista: readonly T[], atual: T) => lista[(lista.indexOf(atual) + 1) % lista.length];
+
+/** Até quando vale o "quando" (no relógio de quem olha): fim de hoje, do domingo ou do mês. */
+function limiteDoQuando(quando: Exclude<Quando, "sem_sessao">): number {
+  const d = new Date();
+  if (quando === "semana") d.setDate(d.getDate() + ((7 - d.getDay()) % 7));
+  if (quando === "mes") d.setMonth(d.getMonth() + 1, 0);
+  d.setHours(23, 59, 59, 999);
+  return d.getTime();
+}
+
+/** Uma peça do recorte: tocar troca o valor; o "x" tira. */
+function Peca({ rotulo, icone, aoTrocar, aoTirar }: { rotulo: string; icone?: ReactNode; aoTrocar: () => void; aoTirar: () => void }) {
+  return (
+    <span className="painel-entra inline-flex h-7 items-center rounded-full border border-black/12 bg-white text-[0.8125rem] text-[#282525]">
+      <button type="button" onClick={aoTrocar} title="Trocar" className="flex h-full items-center gap-1.5 rounded-l-full pl-3 pr-1 transition-colors hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">
+        {icone}{rotulo}
+      </button>
+      <button type="button" onClick={aoTirar} aria-label={`Tirar ${rotulo}`} className="grid h-full w-7 place-items-center rounded-r-full text-black/40 transition-colors hover:bg-black/[.04] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">
+        <X size={12} aria-hidden="true" />
+      </button>
+    </span>
+  );
+}
 const COR_DA_SITUACAO: Record<SituacaoDoEvento, string> = { rascunho: "#6B6767", publicado: "#2E8932", cancelado: "#B23B3B" };
 
 /** Leva a linha que o chat mudou para a vista (a lista pode ser longa e a tela pode ter acabado de trocar). */
@@ -29,9 +60,10 @@ function textoDaMarca(m: Mudanca): string {
 }
 
 /**
- * A tela Eventos da Programação: título, situação, a próxima sessão e quantas sessões há. O chat (na página) responde aqui: filtra
- * pela situação, foca um evento (com os números dele) ou muda um dado e marca a linha que mudou, com "Desfazer". Depois de mudar, a
- * lista é lida de novo (versao).
+ * A tela Eventos da Programação: título, situação, a próxima sessão e quantas sessões há. O chat (na página) responde aqui: molda a
+ * lista (o recorte: situação, quando e ordem, mostrado em peças em cima dela que a pessoa tira ou troca), foca um evento (com os
+ * números dele) ou muda um dado e marca a linha que mudou, com "Desfazer". O que responde ao pedido vem para frente: pedindo vendas,
+ * cada linha mostra quanto vendeu; pedindo datas, a data da próxima sessão fica em destaque. Depois de mudar, a lista é lida de novo.
  */
 export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref<AlcaDaTela<RespostaDosEventos>>; lojaId: string | null; novo: ReactNode; aoCriar: () => void }) {
   const organizationId = useOrganizationId();
@@ -39,7 +71,10 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
   const [sessoes, setSessoes] = useState<Sessao[]>([]);
   const [locais, setLocais] = useState<Local[]>([]);
   const [erro, setErro] = useState<string | null>(null);
-  const [filtro, setFiltro] = useState<SituacaoDoEvento | null>(null);
+  const [filtro, setFiltro] = useState<Recorte>(SEM_RECORTE);
+  const [vendas, setVendas] = useState<Map<string, Vendas> | null>(null);
+  // "Por vir" é contado a partir de quando a tela abriu (a lista é lida de novo a cada mudança).
+  const [agora] = useState(() => Date.now());
   const [foco, setFoco] = useState<Foco | null>(null);
   const [marca, setMarca] = useState<Mudanca | null>(null);
   const [desfazendo, setDesfazendo] = useState(false);
@@ -47,7 +82,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
 
   useImperativeHandle(ref, () => ({
     responder(r) {
-      setFiltro(r.filtro ?? null);
+      setFiltro(r.filtro ?? SEM_RECORTE);
       setFoco(r.foco ?? null);
       setMarca(r.mudanca ?? null);
       const m = r.mudanca;
@@ -58,9 +93,10 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
         setVersao(v => v + 1);
         rolarAteAMarca();
       }
-      return r.filtro ? ROTULO_DO_FILTRO[r.filtro] : r.foco ? eventos?.find(e => e.id === r.foco!.evento)?.titulo ?? null : null;
+      // O recorte aparece nas peças em cima da lista; no campo do chat fica só o evento em foco.
+      return r.foco ? eventos?.find(e => e.id === r.foco!.evento)?.titulo ?? null : null;
     },
-    limpar() { setFiltro(null); setFoco(null); },
+    limpar() { setFiltro(SEM_RECORTE); setFoco(null); },
     novo: aoCriar,
   }), [eventos, aoCriar]);
 
@@ -84,7 +120,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       const ticketeria = clienteDaTicketeria(createClient());
       const [ev, se, lo] = await Promise.all([
         ticketeria.from("ticketeria_eventos").select("id, titulo, situacao").eq("organization_id", organizationId).order("created_at", { ascending: false }),
-        ticketeria.from("ticketeria_sessoes").select("id, evento_id, local_id, inicio, fim, cancelada_em").eq("organization_id", organizationId).order("inicio"),
+        ticketeria.from("ticketeria_sessoes").select("id, evento_id, local_id, sala_id, inicio, fim, cancelada_em").eq("organization_id", organizationId).order("inicio"),
         ticketeria.from("ticketeria_locais").select("id, nome, fuso").eq("organization_id", organizationId),
       ]);
       if (!ativo) return;
@@ -96,16 +132,89 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
     return () => { ativo = false; };
   }, [organizationId, versao]);
 
-  const linhas = useMemo(() => (eventos ?? []).filter(evento => (!filtro || evento.situacao === filtro) && (!foco || evento.id === foco.evento)).map(evento => {
-    const delas = sessoes.filter(sessao => sessao.evento_id === evento.id);
-    const proxima = proximaSessao(delas);
-    const local = proxima ? locais.find(item => item.id === proxima.local_id) : undefined;
-    return { evento, total: delas.filter(sessao => !sessao.cancelada_em).length, proxima: proxima && local ? `${quandoDaSessao(proxima.inicio, local.fuso)} · ${local.nome}` : null };
-  }), [eventos, sessoes, locais, filtro, foco]);
+  // Quanto cada evento vendeu nas sessões por vir (e quantos lugares elas têm): só é lido quando o pedido fala de vendas.
+  const pedeVendas = filtro.ordem === "vendas";
+  useEffect(() => {
+    if (!pedeVendas || !organizationId) return;
+    let ativo = true;
+    void (async () => {
+      const ticketeria = clienteDaTicketeria(createClient());
+      const agora = Date.now();
+      const porVir = sessoes.filter(s => !s.cancelada_em && Date.parse(s.fim ?? s.inicio) >= agora);
+      const eventoDaSessao = new Map(porVir.map(s => [s.id, s.evento_id]));
+      const porEvento = new Map<string, Vendas>();
+      const somar = (evento: string, v: Partial<Vendas>) => { const atual = porEvento.get(evento) ?? { vendidos: 0, lugares: 0 }; porEvento.set(evento, { vendidos: atual.vendidos + (v.vendidos ?? 0), lugares: atual.lugares + (v.lugares ?? 0) }); };
+      const ids = porVir.map(s => s.id);
+      const eventoDoPedido = new Map<string, string>();
+      for (let i = 0; i < ids.length; i += 100) {
+        const { data } = await ticketeria.from("ticketeria_pedidos").select("id, sessao_id").in("sessao_id", ids.slice(i, i + 100)).eq("situacao", "pago");
+        for (const p of (data ?? []) as { id: string; sessao_id: string }[]) { const ev = eventoDaSessao.get(p.sessao_id); if (ev) eventoDoPedido.set(p.id, ev); }
+      }
+      const pedidos = [...eventoDoPedido.keys()];
+      for (let i = 0; i < pedidos.length; i += 100) {
+        const { data } = await ticketeria.from("ticketeria_pedido_itens").select("pedido_id, quantidade").in("pedido_id", pedidos.slice(i, i + 100));
+        for (const it of (data ?? []) as { pedido_id: string; quantidade: number }[]) somar(eventoDoPedido.get(it.pedido_id)!, { vendidos: it.quantidade });
+      }
+      const salas = [...new Set(porVir.map(s => s.sala_id).filter((x): x is string => Boolean(x)))];
+      if (salas.length) {
+        const { data } = await ticketeria.from("ticketeria_setores").select("sala_id, lugares").in("sala_id", salas).eq("arquivado", false);
+        const porSala = new Map<string, number>();
+        for (const st of (data ?? []) as { sala_id: string; lugares: number }[]) porSala.set(st.sala_id, (porSala.get(st.sala_id) ?? 0) + st.lugares);
+        for (const s of porVir) if (s.sala_id) somar(s.evento_id, { lugares: porSala.get(s.sala_id) ?? 0 });
+      }
+      if (ativo) setVendas(porEvento);
+    })();
+    return () => { ativo = false; };
+  }, [pedeVendas, organizationId, sessoes]);
+
+  const linhas = useMemo(() => {
+    const lista = (eventos ?? []).filter(evento => (!filtro.situacao || evento.situacao === filtro.situacao) && (!foco || evento.id === foco.evento)).map(evento => {
+      const delas = sessoes.filter(sessao => sessao.evento_id === evento.id);
+      const proxima = proximaSessao(delas);
+      const local = proxima ? locais.find(item => item.id === proxima.local_id) : undefined;
+      const porVir = delas.filter(s => !s.cancelada_em && Date.parse(s.fim ?? s.inicio) >= agora);
+      return {
+        evento, porVir, inicioDaProxima: proxima ? Date.parse(proxima.inicio) : null, venda: vendas?.get(evento.id) ?? { vendidos: 0, lugares: 0 },
+        total: delas.filter(sessao => !sessao.cancelada_em).length, proxima: proxima && local ? `${quandoDaSessao(proxima.inicio, local.fuso)} · ${local.nome}` : null,
+      };
+    }).filter(({ porVir }) => {
+      if (!filtro.quando) return true;
+      if (filtro.quando === "sem_sessao") return porVir.length === 0;
+      const limite = limiteDoQuando(filtro.quando);
+      return porVir.some(s => Date.parse(s.inicio) <= limite);
+    });
+    if (filtro.ordem === "nome") lista.sort((a, b) => a.evento.titulo.localeCompare(b.evento.titulo, "pt-BR"));
+    if (filtro.ordem === "data") lista.sort((a, b) => (a.inicioDaProxima ?? Infinity) - (b.inicioDaProxima ?? Infinity));
+    if (filtro.ordem === "vendas") lista.sort((a, b) => b.venda.vendidos - a.venda.vendidos);
+    return lista;
+  }, [eventos, sessoes, locais, filtro, foco, vendas, agora]);
+
+  const temRecorte = !recorteVazio(filtro);
+  const trocar = (parte: Partial<Recorte>) => setFiltro(atual => ({ ...atual, ...parte }));
+  const destacaData = filtro.quando !== null && filtro.quando !== "sem_sessao" || filtro.ordem === "data";
+  // Mais um pedaço: leva ao chat (o recorte nasce de uma frase).
+  const pedirMais = () => document.getElementById("assistente-programacao")?.focus();
 
   return (
     <>
       {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
+      {/* As peças do pedido: a lista é uma resposta do chat, e cada parte do pedido fica à vista para tirar ou trocar. */}
+      {eventos !== null && eventos.length > 0 && (
+        <div className="mb-3 flex flex-wrap items-center gap-1.5" aria-label="Recorte da lista">
+          <span className="mr-0.5 text-[0.8125rem] text-[#282525]">{temRecorte ? "Eventos" : "Todos os eventos"}</span>
+          {filtro.situacao && <Peca rotulo={ROTULO_DO_FILTRO[filtro.situacao]} aoTrocar={() => trocar({ situacao: seguinte(SITUACOES, filtro.situacao!) })} aoTirar={() => trocar({ situacao: null })} />}
+          {filtro.quando && <Peca rotulo={ROTULO_DO_QUANDO[filtro.quando]} icone={<CalendarDays size={13} aria-hidden="true" className="text-black/45" />} aoTrocar={() => trocar({ quando: seguinte(QUANDOS, filtro.quando!) })} aoTirar={() => trocar({ quando: null })} />}
+          {filtro.ordem && <Peca rotulo={ROTULO_DA_ORDEM[filtro.ordem]} icone={<ArrowDownUp size={13} aria-hidden="true" className="text-black/45" />} aoTrocar={() => trocar({ ordem: seguinte(ORDENS, filtro.ordem!) })} aoTirar={() => trocar({ ordem: null })} />}
+          <button type="button" onClick={pedirMais} aria-label="Pedir outro recorte no chat" title="Pedir outro recorte no chat"
+            className="grid size-7 place-items-center rounded-full border border-dashed border-black/20 text-black/45 transition-colors hover:border-black/35 hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">
+            <Plus size={13} aria-hidden="true" />
+          </button>
+          <span className="ml-auto flex items-center gap-3 text-[0.75rem] text-black/45">
+            <span className="tabular-nums">{linhas.length} {linhas.length === 1 ? "evento" : "eventos"}</span>
+            {temRecorte && <button type="button" onClick={() => setFiltro(SEM_RECORTE)} className="rounded-full px-1 text-black/55 underline-offset-2 hover:text-[#282525] hover:underline focus-visible:outline-2 focus-visible:outline-[#7259B5]">Lista completa</button>}
+          </span>
+        </div>
+      )}
       <ListTableSurface>
         {eventos === null ? (
           <div className="h-32 bg-black/[.02] motion-safe:animate-pulse" />
@@ -114,8 +223,8 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
         ) : linhas.length === 0 ? (
           <ListEmptyState icon={Ticket} title="Nenhum evento aqui" />
         ) : (
-          <ul className="divide-y divide-black/[.06]">
-            {linhas.map(({ evento, total, proxima }) => {
+          <ul key={`${filtro.situacao}-${filtro.quando}-${filtro.ordem}`} className="painel-entra divide-y divide-black/[.06]">
+            {linhas.map(({ evento, total, proxima, venda }) => {
               const marcada = marca?.evento === evento.id;
               const focado = foco?.evento === evento.id ? foco : null;
               return (
@@ -123,8 +232,8 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                   <Link href={`/ingressos/eventos/${evento.id}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition hover:bg-black/[.02] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
                     <span className="min-w-0 flex-1 basis-60">
                       <span className="block truncate text-[0.8125rem] font-normal text-[#282525]">{evento.titulo}</span>
-                      <span className="flex items-center gap-1.5 truncate text-[0.6875rem] text-black/45">
-                        <CalendarDays size={12} aria-hidden="true" className="shrink-0 text-black/40" />
+                      <span className={`flex items-center gap-1.5 truncate ${destacaData ? "text-[0.75rem] text-[#282525]" : "text-[0.6875rem] text-black/45"}`}>
+                        <CalendarDays size={12} aria-hidden="true" className={`shrink-0 ${destacaData ? "text-[#282525]" : "text-black/40"}`} />
                         {proxima ?? (total === 0 ? "Sem sessões" : "Nenhuma sessão por vir")}
                       </span>
                       {focado && (
@@ -134,7 +243,15 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                       )}
                       {marcada && marca && <span className="painel-entra mt-0.5 block truncate text-[0.6875rem] text-[#5B4596]">{textoDaMarca(marca)}</span>}
                     </span>
-                    <span className="text-[0.6875rem] tabular-nums text-black/45">{total} {total === 1 ? "sessão" : "sessões"}</span>
+                    {pedeVendas ? (
+                      // Pedindo vendas, a coluna que responde vem para frente: vendidos (de quantos lugares), com a barra.
+                      <span className="w-32 flex-none text-right tabular-nums">
+                        <span className="block text-[0.8125rem] text-[#282525]">{vendas === null ? "…" : venda.lugares > 0 ? `${venda.vendidos.toLocaleString("pt-BR")} de ${venda.lugares.toLocaleString("pt-BR")}` : `${venda.vendidos.toLocaleString("pt-BR")} vendidos`}</span>
+                        {venda.lugares > 0 && <span className="mt-1 block h-1 overflow-hidden rounded-full bg-black/[.07]"><span className="block h-full rounded-full bg-[#282525]" style={{ width: `${Math.min(100, Math.round((venda.vendidos / venda.lugares) * 100))}%` }} /></span>}
+                      </span>
+                    ) : (
+                      <span className="text-[0.6875rem] tabular-nums text-black/45">{total} {total === 1 ? "sessão" : "sessões"}</span>
+                    )}
                     <span className="rounded-xl border bg-white px-2 py-1 text-[0.625rem] font-normal" style={{ borderColor: COR_DA_SITUACAO[evento.situacao] + "47", color: COR_DA_SITUACAO[evento.situacao] }}>{ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao]}</span>
                   </Link>
                   {marcada && (
