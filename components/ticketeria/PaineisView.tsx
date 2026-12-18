@@ -3,12 +3,13 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, CornerDownLeft, Loader2, Mic, Pause, Play, Square, X } from "lucide-react";
+import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, CornerDownLeft, Mic, Pause, Play, Square, X } from "lucide-react";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { formatarValorCurto } from "@/lib/valor";
 import { normalizar, painelPronto, PERIODOS, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 import type { BlocoCalculado, Formato, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView";
+import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { createClient } from "@/lib/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -264,7 +265,7 @@ function BotaoEnviar({ modo, grande, desativado }: { modo: ModoDoBotao; grande?:
       <span aria-hidden="true" className="relative grid place-items-center">
         <ArrowUp size={tam} className={`${trocaDeIcone(modo === "vazio")} text-black/35`} />
         <CornerDownLeft size={tam} className={`${trocaDeIcone(modo === "enviar")} text-white`} />
-        <Loader2 size={tam} className={`${trocaDeIcone(modo === "ocupado")} text-white ${modo === "ocupado" ? "animate-spin motion-reduce:animate-none" : ""}`} />
+        <span className={`${trocaDeIcone(modo === "ocupado")} grid place-items-center`}><PolvoCarregando tamanho={Math.round(tam * 1.5)} claro enfeite /></span>
       </span>
     </button>
   );
@@ -367,13 +368,7 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar }: { ca
 }
 
 function PainelCarregando() {
-  return (
-    <div aria-hidden="true" className="mx-auto max-w-[72.5rem] animate-pulse px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2rem,5vw,3.5rem)] motion-reduce:animate-none">
-      <div className="mb-6 h-10 w-56 rounded-full bg-black/[.06]" />
-      <div className={`h-36 ${SUPERFICIE}`} />
-      <div className="mt-4 grid gap-4 md:grid-cols-2"><div className={`h-64 ${SUPERFICIE}`} /><div className={`h-64 ${SUPERFICIE}`} /></div>
-    </div>
-  );
+  return <div className="mx-auto grid max-w-[72.5rem] place-items-center px-[clamp(1rem,4vw,2.5rem)] py-[clamp(3rem,8vw,5rem)]"><PolvoCarregando tamanho={84} rotulo="Carregando o painel" /></div>;
 }
 
 function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto; eventos: { id: string; titulo: string }[]; filtrar: (p: Periodo, e: string | null) => void; ocupado: boolean; titulo: React.RefObject<HTMLHeadingElement | null> }) {

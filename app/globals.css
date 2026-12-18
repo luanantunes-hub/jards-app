@@ -835,3 +835,16 @@ body.cantos-ticketeria .rounded { border-radius: 0.75rem; }
 @media (prefers-reduced-motion: reduce) {
   .painel-entra, .barra-cresce { animation: none; }
 }
+
+/* Os tentáculos do polvo que carrega (components/ticketeria/PolvoCarregando.tsx): cada um balança em torno da própria base; o atraso faz a onda. */
+.tentaculo-do-polvo {
+  transform-box: view-box;
+  animation: tentaculo-balanca 1.4s cubic-bezier(.45, 0, .55, 1) infinite alternate;
+}
+@keyframes tentaculo-balanca {
+  from { transform: rotate(-11deg); }
+  to   { transform: rotate(11deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tentaculo-do-polvo { animation: none; }
+}
