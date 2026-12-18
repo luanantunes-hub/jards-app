@@ -5,37 +5,39 @@ import { CornerDownLeft, Loader2, Mic, Square, X } from "lucide-react";
 import { useDitado } from "@/lib/ticketeria/ditado";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 
+import type { Tela } from "@/lib/ticketeria/assistente-programacao";
+
 export type Mudanca = { tipo: "criar"; evento: string; titulo: string } | { tipo: "renomear"; evento: string; antes: string; depois: string } | { tipo: "sessao"; evento: string; sessao: string; quando: string };
 export type Foco = { evento: string; porVir: number; vendidos: number; lugares: number };
-export type RespostaDoAssistente = { filtro?: SituacaoDoEvento; foco?: Foco; mudanca?: Mudanca; aviso?: string; desfeito?: boolean };
+export type RespostaDosEventos = { filtro?: SituacaoDoEvento; foco?: Foco; mudanca?: Mudanca };
+export type MudancaDoEspaco =
+  | { tipo: "criar"; espaco: string; nome: string }
+  | { tipo: "renomear"; espaco: string; antes: string; depois: string }
+  | { tipo: "setor"; espaco: string; setor: string; nome: string; lugares: number };
+export type FocoDoEspaco = { espaco: string; arquivado: boolean; sessoesPorVir: number };
+export type RespostaDosEspacos = { arquivados?: boolean; foco?: FocoDoEspaco; mudanca?: MudancaDoEspaco };
+/** A resposta do chat: a tela (`alvo`) e o que mostrar nela; ou um `aviso`, que fica no campo. */
+export type RespostaDaProgramacao = { alvo?: Tela; eventos?: RespostaDosEventos; espacos?: RespostaDosEspacos; aviso?: string; desfeito?: boolean };
 
-/** Fala com a rota do assistente: um pedido ({ pergunta }) ou o desfazer de uma mudança ({ desfazer }). */
-export async function pedirAoAssistente(lojaId: string, corpo: { pergunta: string } | { desfazer: Mudanca }): Promise<RespostaDoAssistente> {
+/** O que cada tela da Programação oferece ao chat: mostrar a resposta (devolve a etiqueta do campo), limpar o foco e criar. */
+export type AlcaDaTela<R> = { responder: (r: R) => string | null; limpar: () => void; novo: () => void };
+
+/** Fala com a rota do chat: um pedido ({ pergunta }) ou o desfazer de uma mudança ({ desfazer, alvo }). */
+export async function pedirAProgramacao(lojaId: string, corpo: { pergunta: string } | { desfazer: Mudanca; alvo: "eventos" } | { desfazer: MudancaDoEspaco; alvo: "espacos" }): Promise<RespostaDaProgramacao> {
   try {
     const r = await fetch(`/api/ticketeria/lojas/${lojaId}/assistente`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
-    return r.ok ? ((await r.json()) as RespostaDoAssistente) : { aviso: "Não deu agora. Tente de novo." };
-  } catch {
-    return { aviso: "Sem conexão. Tente de novo." };
-  }
-}
-
-/** A rota do assistente nos Espaços: o mesmo corpo, com as mudanças dos espaços. */
-export async function pedirAoAssistenteDosEspacos<R>(lojaId: string, corpo: { pergunta: string } | { desfazer: unknown }): Promise<R | { aviso: string }> {
-  try {
-    const r = await fetch(`/api/ticketeria/lojas/${lojaId}/assistente-espacos`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
-    return r.ok ? ((await r.json()) as R) : { aviso: "Não deu agora. Tente de novo." };
+    return r.ok ? ((await r.json()) as RespostaDaProgramacao) : { aviso: "Não deu agora. Tente de novo." };
   } catch {
     return { aviso: "Sem conexão. Tente de novo." };
   }
 }
 
 /**
- * O assistente pequeno da Ticketeria (pedido do dono, 18/12/2026), na Programação e nos Espaços: só um campo curto no cabeçalho,
- * ao lado do botão de criar. A resposta é a própria lista: o pedido filtra, foca um item ou muda um dado, e a linha que mudou fica
- * marcada (na página). O filtro ou o item em foco aparece como etiqueta dentro do campo; o que não deu aparece no lugar do texto
- * de exemplo. `pedir` fala com a rota da tela.
+ * O chat pequeno da Ticketeria (pedido do dono, 18/12/2026): a Programação gira em torno dele. A resposta é a própria tela: o
+ * pedido leva a uma tela, filtra, foca um item ou muda um dado, e a linha que mudou fica marcada (na página). O filtro ou o item em
+ * foco aparece como etiqueta dentro do campo; o que não deu aparece no lugar do texto de exemplo. `pedir` fala com a rota.
  */
-export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder }: { pedir: (pergunta: string) => Promise<R>; dica: string; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void }) {
+export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder, className = "sm:w-[19rem]" }: { pedir: (pergunta: string) => Promise<R>; dica: string; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void; className?: string }) {
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -56,7 +58,7 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
   }
 
   return (
-    <form onSubmit={e => void enviar(e)} className="flex h-8 w-full items-center gap-1 rounded-full border border-black/12 bg-white pl-3.5 pr-1 transition-colors focus-within:border-[#282525]/40 sm:w-[19rem]">
+    <form onSubmit={e => void enviar(e)} className={`flex h-8 w-full items-center gap-1 rounded-full border border-black/12 bg-white pl-3.5 pr-1 transition-colors focus-within:border-[#282525]/40 ${className}`}>
       {etiqueta && (
         <span className="painel-entra inline-flex max-w-[45%] flex-none items-center gap-1 rounded-full bg-black/[.06] py-0.5 pl-2 pr-1 text-[0.6875rem] text-[#282525]">
           <span className="truncate">{etiqueta}</span>

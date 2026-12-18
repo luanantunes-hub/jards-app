@@ -77,3 +77,24 @@ test("espaços: criar, renomear, setor, arquivados e informar", () => {
   assert.equal(validarIntencaoDeEspaco({ acao: "setor", espaco: "l1", nome: "Frisa", lugares: 0 }, ESPACOS), null);
   assert.deepEqual(validarIntencaoDeEspaco({ acao: "criar", nome: "Ópera de Arame", cidade: "Curitiba", uf: "pr" }, ESPACOS), { acao: "criar", nome: "Ópera de Arame", cidade: "Curitiba", uf: "PR" });
 });
+
+import { acharPedido, acharTela } from "../lib/ticketeria/assistente-programacao";
+
+test("programação: a frase vai à tela, ao evento ou ao espaço", () => {
+  assert.equal(acharTela("espaços"), "espacos");
+  assert.equal(acharTela("ver os eventos"), "eventos");
+  assert.equal(acharTela("Vendas por dia"), "vendas");
+  assert.equal(acharTela("teatro guaíra"), null);
+  const EVENTOS = [{ id: "e1", titulo: "Hamlet", situacao: "publicado" as const }];
+  const hoje = "2026-12-18";
+  assert.deepEqual(acharPedido("mostra os espaços", EVENTOS, ESPACOS, hoje), { alvo: "tela", tela: "espacos" });
+  assert.equal(acharPedido("teatro guaíra", EVENTOS, ESPACOS, hoje)?.alvo, "espacos");
+  assert.equal(acharPedido("hamlet", EVENTOS, ESPACOS, hoje)?.alvo, "eventos");
+  assert.equal(acharPedido("sessão de Hamlet no Teatro Guaíra domingo 20h", EVENTOS, ESPACOS, hoje)?.alvo, "eventos");
+  assert.equal(acharPedido("criar espaço Casa Hoffmann", EVENTOS, ESPACOS, hoje)?.alvo, "espacos");
+  assert.equal(acharPedido("criar teatro Novo Horizonte", EVENTOS, ESPACOS, hoje)?.alvo, "espacos");
+  assert.equal(acharPedido("criar evento Teatro Mágico", EVENTOS, ESPACOS, hoje)?.alvo, "eventos");
+  assert.equal(acharPedido("setor Plateia com 300 lugares no Teatro Guaíra", EVENTOS, ESPACOS, hoje)?.alvo, "espacos");
+  assert.equal(acharPedido("rascunhos", EVENTOS, ESPACOS, hoje)?.alvo, "eventos");
+  assert.equal(acharPedido("arquivados", EVENTOS, ESPACOS, hoje)?.alvo, "espacos");
+});
