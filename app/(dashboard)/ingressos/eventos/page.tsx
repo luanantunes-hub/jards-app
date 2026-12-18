@@ -2,29 +2,27 @@
 
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { BarChart3, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 import { ROTULO_DA_TELA, TELAS, lerTela, type Tela } from "@/lib/ticketeria/assistente-programacao";
-import { ComoCadaDiaVende, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
 import { AssistentePequeno, pedirAProgramacao, type AlcaDaTela, type RespostaDaProgramacao, type RespostaDosEspacos, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { EventosDaProgramacao } from "@/components/ticketeria/EventosDaProgramacao";
 import { EspacosDaProgramacao } from "@/components/ticketeria/EspacosDaProgramacao";
-import { ListContent, ListEmptyState, ListTableSurface, PrimaryListAction } from "@/components/list/ListPagePrimitives";
+import { PrimaryListAction } from "@/components/list/ListPagePrimitives";
 
 const DICA: Record<Tela, string> = {
   eventos: "Ex.: sessão de Hamlet domingo 20h",
   espacos: "Ex.: setor Plateia com 300 lugares no Teatro X",
-  vendas: "Ex.: espaços, rascunhos, criar evento Hamlet",
 };
 
 /**
- * A Programação gira em torno do chat (pedido do dono, 18/12/2026). Toda resposta é uma tela: Eventos, Espaços ou Vendas por dia. A
- * frase leva a uma tela ("espaços") ou cria e muda algo ("sessão de Hamlet domingo 20h"), e aí mostra a tela onde a mudança
- * aparece. Os atalhos abaixo do campo são as mesmas telas, para quem prefere tocar. A tela fica no endereço (?v=espacos);
- * /ingressos/locais leva para cá.
+ * A Programação gira em torno do chat (pedido do dono, 18/12/2026), fixo embaixo da tela. Toda resposta é uma tela: Eventos ou
+ * Espaços. A frase leva a uma tela ("espaços") ou cria e muda algo ("sessão de Hamlet domingo 20h"), e aí mostra a tela onde a
+ * mudança aparece. Logo acima do chat, as mesmas telas para quem prefere tocar. "Vendas por dia" leva ao Início (a visualização
+ * "Quando compram"). A tela fica no endereço (?v=espacos); /ingressos/locais leva para cá.
  */
 export default function ProgramacaoPage() {
   return <Suspense fallback={null}><Programacao /></Suspense>;
@@ -39,8 +37,6 @@ function Programacao() {
   const [etiquetas, setEtiquetas] = useState<Partial<Record<Tela, string | null>>>({});
   const eventos = useRef<AlcaDaTela<RespostaDosEventos>>(null);
   const espacos = useRef<AlcaDaTela<RespostaDosEspacos>>(null);
-  // Como cada dia vende na casa: só quem edita a Ticketeria lê.
-  const previsao = usePrevisaoDaSessao(podeEditar ? lojaId : null, null);
 
   useEffect(() => {
     if (!organizationId) return;
@@ -56,7 +52,8 @@ function Programacao() {
     if (!r.alvo) return;
     if (r.eventos) { const e = eventos.current?.responder(r.eventos) ?? null; setEtiquetas(atual => ({ ...atual, eventos: e })); }
     if (r.espacos) { const e = espacos.current?.responder(r.espacos) ?? null; setEtiquetas(atual => ({ ...atual, espacos: e })); }
-    if (r.alvo !== tela) irPara(r.alvo);
+    if (r.alvo === "vendas") router.push("/ingressos?v=quando");
+    else if (r.alvo !== tela) irPara(r.alvo);
   };
   const limpar = () => {
     if (tela === "eventos") eventos.current?.limpar();
@@ -67,36 +64,36 @@ function Programacao() {
   const novo = !podeEditar ? undefined : tela === "espacos"
     ? <PrimaryListAction onClick={() => espacos.current?.novo()}><Plus size={13} aria-hidden="true" /> Novo local</PrimaryListAction>
     : <PrimaryListAction onClick={criarEvento}><Plus size={13} aria-hidden="true" /> Novo evento</PrimaryListAction>;
-  const telas = TELAS.filter(t => t !== "vendas" || podeEditar);
 
   return (
     <>
-      <header className="shrink-0 px-4 pt-6 md:px-8 md:pt-8">
+      <header className="flex shrink-0 justify-end px-4 pt-6 md:px-8 md:pt-8">
         <h1 className="sr-only">Programação</h1>
-        <div className="flex items-center gap-3">
-          {podeEditar && lojaId && (
-            <AssistentePequeno pedir={pergunta => pedirAProgramacao(lojaId, { pergunta })} dica={DICA[tela]} etiqueta={etiquetas[tela] ?? null}
-              aoLimpar={limpar} aoResponder={responder} className="min-w-0 flex-1 sm:max-w-xl" />
-          )}
-          <div className="ml-auto flex-none">{novo}</div>
-        </div>
-        <nav aria-label="Telas da Programação" className="mt-3 flex items-center gap-1 overflow-x-auto">
-          {telas.map(t => (
-            <button key={t} type="button" onClick={() => irPara(t)} aria-pressed={t === tela}
-              className={`shrink-0 rounded-xl px-3 py-1.5 text-[0.8125rem] font-normal transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${t === tela ? "bg-black/[.06] text-[#282525]" : "text-black/45 hover:bg-black/[.04] hover:text-black/70"}`}>
-              {ROTULO_DA_TELA[t]}
-            </button>
-          ))}
-        </nav>
+        {novo}
       </header>
-      <ListContent>
-        {/* As duas listas ficam montadas: o chat responde na tela certa mesmo antes de ela aparecer. */}
-        <div hidden={tela !== "eventos"}><EventosDaProgramacao ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} /></div>
-        <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} /></div>
-        {tela === "vendas" && (previsao && previsao.dias.length > 0
-          ? <ComoCadaDiaVende dias={previsao.dias} frase={previsao.frase} />
-          : <ListTableSurface><ListEmptyState icon={BarChart3} title="Ainda sem vendas para mostrar" /></ListTableSurface>)}
-      </ListContent>
+      {/* O chat fica preso ao pé da área da lista (centrado nela, não na janela): com lista curta, desce até o fim da tela; com lista
+          longa, acompanha a rolagem. Quem rola é a área principal do painel, por isso aqui não há rolagem própria. */}
+      <div className="px-4 pt-5 md:px-8 md:pt-6">
+        <div className="flex min-h-[calc(100dvh-8.5rem)] flex-col">
+          {/* As duas listas ficam montadas: o chat responde na tela certa mesmo antes de ela aparecer. */}
+          <div hidden={tela !== "eventos"}><EventosDaProgramacao ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} /></div>
+          <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} /></div>
+          <div className="sticky bottom-0 z-20 mx-auto mt-auto w-full max-w-[42.5rem] pb-4 pt-8 max-sm:pb-[4.25rem]">
+            <nav aria-label="Telas da Programação" className="mx-auto mb-2 flex w-fit items-center gap-0.5 rounded-full bg-white p-1 shadow-[0_6px_20px_-8px_rgba(13,13,13,.25)] ring-1 ring-black/10">
+              {TELAS.map(t => (
+                <button key={t} type="button" onClick={() => irPara(t)} aria-pressed={t === tela}
+                  className={`rounded-full px-3.5 py-1.5 text-[0.8125rem] font-normal transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${t === tela ? "bg-black/[.07] text-[#282525]" : "text-black/50 hover:bg-black/[.04] hover:text-[#282525]"}`}>
+                  {ROTULO_DA_TELA[t]}
+                </button>
+              ))}
+            </nav>
+            {podeEditar && lojaId && (
+              <AssistentePequeno doca pedir={pergunta => pedirAProgramacao(lojaId, { pergunta })} dica={DICA[tela]} etiqueta={etiquetas[tela] ?? null}
+                aoLimpar={limpar} aoResponder={responder} className="" />
+            )}
+          </div>
+        </div>
+      </div>
     </>
   );
 }

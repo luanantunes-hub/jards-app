@@ -83,7 +83,7 @@ import { acharPedido, acharTela } from "../lib/ticketeria/assistente-programacao
 test("programação: a frase vai à tela, ao evento ou ao espaço", () => {
   assert.equal(acharTela("espaços"), "espacos");
   assert.equal(acharTela("ver os eventos"), "eventos");
-  assert.equal(acharTela("Vendas por dia"), "vendas");
+  assert.equal(acharTela("Vendas por dia"), "vendas", "leva ao Início");
   assert.equal(acharTela("teatro guaíra"), null);
   const EVENTOS = [{ id: "e1", titulo: "Hamlet", situacao: "publicado" as const }];
   const hoje = "2026-12-18";

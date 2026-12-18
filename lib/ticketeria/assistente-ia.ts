@@ -4,7 +4,7 @@ import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
 import { validarIntencao, type EventoDoAssistente } from "@/lib/ticketeria/assistente";
 import { validarIntencaoDeEspaco, type EspacoDoAssistente } from "@/lib/ticketeria/assistente-espacos";
-import { TELAS, type Pedido } from "@/lib/ticketeria/assistente-programacao";
+import { DESTINOS, type Pedido } from "@/lib/ticketeria/assistente-programacao";
 
 // Quando o atalho local do chat da Programação (lib/ticketeria/assistente-programacao.ts) não entende a frase, o Claude (Haiku,
 // rápido e barato) só a traduz num pedido: ir a uma tela, ou uma ação de evento ou de espaço. Recebe os nomes dos eventos e dos
@@ -13,7 +13,7 @@ import { TELAS, type Pedido } from "@/lib/ticketeria/assistente-programacao";
 
 const RespostaZ = z.object({
   acao: z.enum(["tela", "informar_evento", "filtrar", "criar_evento", "renomear_evento", "sessao", "informar_espaco", "arquivados", "criar_espaco", "renomear_espaco", "setor", "fora"]),
-  tela: z.enum(TELAS).nullable(),
+  tela: z.enum(DESTINOS).nullable(),
   evento: z.string().nullable(),
   espaco: z.string().nullable(),
   sala: z.string().nullable(),

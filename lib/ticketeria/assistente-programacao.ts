@@ -1,26 +1,29 @@
 // O chat da Programação (pedido do dono, 18/12/2026): a página gira em torno dele e toda resposta é uma tela. A frase faz uma de duas
-// coisas: IR a uma tela (Eventos, Espaços, Vendas por dia, ou um evento/espaço em foco) ou CRIAR/MUDAR algo (e aí mostra a tela onde
+// coisas: IR a uma tela (Eventos, Espaços, ou um evento/espaço em foco; as vendas por dia levam ao Início) ou CRIAR/MUDAR algo (e aí mostra a tela onde
 // a mudança aparece). Este arquivo decide, sem custo, quem entende a frase: a tela pedida, os eventos (lib/ticketeria/assistente.ts)
 // ou os espaços (lib/ticketeria/assistente-espacos.ts). Sem atalho, a rota pergunta à IA. Testes: tests/ticketeria-assistente.test.ts.
 
 import { acharIntencao, normalizar, type EventoDoAssistente, type Intencao } from "@/lib/ticketeria/assistente";
 import { acharIntencaoDeEspaco, type EspacoDoAssistente, type IntencaoDeEspaco } from "@/lib/ticketeria/assistente-espacos";
 
-export const TELAS = ["eventos", "espacos", "vendas"] as const;
+export const TELAS = ["eventos", "espacos"] as const;
 export type Tela = (typeof TELAS)[number];
-export const ROTULO_DA_TELA: Record<Tela, string> = { eventos: "Eventos", espacos: "Espaços", vendas: "Vendas por dia" };
+export const ROTULO_DA_TELA: Record<Tela, string> = { eventos: "Eventos", espacos: "Espaços" };
 export const lerTela = (bruto: string | null | undefined): Tela => (TELAS as readonly string[]).includes(bruto ?? "") ? (bruto as Tela) : "eventos";
+/** Aonde o chat pode levar: as telas da Programação ou as vendas por dia, que moram no Início (a visualização "Quando compram"). */
+export const DESTINOS = [...TELAS, "vendas"] as const;
+export type Destino = (typeof DESTINOS)[number];
 
-export type Pedido = { alvo: "tela"; tela: Tela } | { alvo: "eventos"; intencao: Intencao } | { alvo: "espacos"; intencao: IntencaoDeEspaco };
+export type Pedido = { alvo: "tela"; tela: Destino } | { alvo: "eventos"; intencao: Intencao } | { alvo: "espacos"; intencao: IntencaoDeEspaco };
 
-const NOMES_DAS_TELAS: [RegExp, Tela][] = [
+const NOMES_DAS_TELAS: [RegExp, Destino][] = [
   [/^(eventos?|programacao|espetaculos?|shows?|pecas?|agenda)$/, "eventos"],
   [/^(espacos?|locais|salas|teatros|casas)$/, "espacos"],
   [/^(vendas( por dia)?|como (cada dia )?vende.*|grafico( de vendas)?|previsao( de vendas)?|dias? que mais vende.*)$/, "vendas"],
 ];
 
 /** A tela que a frase pede, quando a frase é só o nome dela ("espaços", "ver os eventos", "vendas por dia"). */
-export function acharTela(frase: string): Tela | null {
+export function acharTela(frase: string): Destino | null {
   const f = normalizar(frase).replace(/[?!.]+$/, "").trim()
     .replace(/^(me )?(ver|veja|mostra|mostrar|mostre|abre|abrir|abra|ir para|ir pra|vai para|vai pra|quero ver|lista|listar)\s+/, "")
     .replace(/^(todos os|todas as|os|as|o|a|meus|minhas)\s+/, "");
