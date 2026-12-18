@@ -114,7 +114,7 @@
 .tku-tab { width:100%; border-collapse:collapse; font-size:13.5px; }
 .tku-tab th { text-align:left; padding:9px 14px; border-bottom:1px solid var(--tku-linha); }
 .tku-tab td { padding:10px 14px; border-top:1px solid var(--tku-linha); font-weight:400; }
-.tku-tab th:last-child, .tku-tab td:last-child { text-align:right; }
+.tku-tab th:not(:first-child), .tku-tab td:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums; }
 .tku-tab tr:first-child td { border-top:0; }
 .tku-tot { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px 16px; border-top:1px solid var(--tku-linha); background:var(--tku-ambl); font-size:13px; font-weight:400; }
 .tku-tot .tku-btn { min-height:38px; border-radius:10px; background:var(--tku-ink); color:#fff; }
