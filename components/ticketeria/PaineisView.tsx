@@ -31,10 +31,9 @@ const ROTULO = "text-[0.625rem] font-medium uppercase tracking-[.08em] text-blac
 const SUPERFICIE = "rounded-3xl bg-[#F7F7F5]";
 const ROXO = "#7259B5";
 const CURVA = "ease-[cubic-bezier(.22,1,.36,1)]";
-// Provisório (Luan, 18/12/2026): o polvo no Martinelli atrás do campo, escurecido para o texto branco e o campo se destacarem.
-const FUNDO = "linear-gradient(180deg,rgba(20,10,45,.28) 0%,rgba(20,10,45,.52) 100%),url(/assets/ticketeria-polvo-inicio.webp)";
-// A 1ª camada do alto do Início, atrás da saudação: o cinza claro das outras áreas do Início, sem foto (Luan, 18/12/2026).
-const CAMADA_DA_SAUDACAO = "bg-[#F7F7F5]";
+// Provisório (Luan, 18/12/2026): o polvo no Martinelli atrás do campo.
+// O alto do Início numa camada só (Luan, 18/12/2026): a foto inteira, com uma sombra suave no topo para a saudação branca.
+const FUNDO_DO_ALTO = "linear-gradient(180deg,rgba(20,10,45,.62) 0%,rgba(20,10,45,.18) 38%,rgba(20,10,45,.22) 62%,rgba(20,10,45,.5) 100%),url(/assets/ticketeria-polvo-inicio.webp)";
 // O volume discreto do roxo noite (o mesmo de .acao-principal, que dentro da Ticketeria vira branco).
 const ROXO_NOITE = "bg-[linear-gradient(180deg,#28164B_0%,#1C0E33_55%,#160A2A_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.14),inset_0_-1px_0_rgba(0,0,0,.3),0_1px_2px_rgba(13,13,13,.28),0_4px_12px_-4px_rgba(13,13,13,.45)]";
 
@@ -271,7 +270,7 @@ function Topo({ exemplos, ocupado, estado, perguntar, avisar }: { exemplos: stri
   const [pausado, setPausado] = useState(false);
   const [doca, setDoca] = useState(false);
   // A barra de baixo só aparece quando o bloco inteiro da foto com o chat sai da tela (Luan, 18/12/2026).
-  const camadaDoChat = useRef<HTMLDivElement>(null);
+  const camadaDoChat = useRef<HTMLElement>(null);
   // A saudação depende da hora de quem vê: no servidor sai "Olá".
   const ola = useSyncExternalStore(semAviso, saudacao, () => "Olá");
   useEffect(() => {
@@ -296,10 +295,10 @@ function Topo({ exemplos, ocupado, estado, perguntar, avisar }: { exemplos: stri
 
   return (
     <>
-      {/* Duas camadas (Luan, 18/12/2026): a 1ª, lisa, leva a saudação; a 2ª, a foto, desce para baixo dela e é o fundo do chat. */}
-      <section className={`mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[clamp(36rem,82vh,54rem)] flex-col overflow-hidden rounded-[clamp(1.5rem,3vw,2.5rem)] ${CAMADA_DA_SAUDACAO} text-center`}>
-        <h1 className="m-0 px-[clamp(1rem,4vw,2.5rem)] pb-[clamp(2.125rem,5.5vw,4rem)] pt-[clamp(2.375rem,6.3vw,4.5rem)] text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-[#282525]">{ola}</h1>
-        <div ref={camadaDoChat} className="flex flex-1 flex-col justify-center rounded-t-[clamp(1.5rem,3vw,2.5rem)] bg-[#3B2E5A] bg-cover bg-[center_28%] px-[clamp(.75rem,4vw,2.5rem)] pb-[clamp(2.5rem,6vw,4.5rem)] pt-[clamp(4.5rem,11vw,8rem)]" style={{ backgroundImage: FUNDO }}>
+      {/* Uma camada só (Luan, 18/12/2026): a saudação no alto da foto e o chat mais abaixo, sobre a mesma imagem. */}
+      <section ref={camadaDoChat} className="mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[clamp(34rem,78vh,52rem)] flex-col rounded-[clamp(1.5rem,3vw,2.5rem)] bg-[#3B2E5A] bg-cover bg-[center_32%] px-[clamp(1rem,4vw,2.5rem)] text-center" style={{ backgroundImage: FUNDO_DO_ALTO }}>
+        <h1 className="m-0 pt-[clamp(2.75rem,7vw,5rem)] text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-white [text-shadow:0_2px_28px_rgba(20,10,45,.35)]">{ola}</h1>
+        <div className="flex flex-1 flex-col justify-end pb-[clamp(2.5rem,7vw,5rem)] pt-[clamp(3rem,8vw,6rem)]">
         <form onSubmit={e => void enviar(e, texto, () => setTexto(""))}
           className="mx-auto w-full max-w-[52rem] rounded-[2.25rem] bg-white py-6 pl-8 pr-4 text-left shadow-[0_2px_6px_rgba(20,10,45,.12),0_24px_60px_-12px_rgba(20,10,45,.45)] ring-1 ring-black/5 transition-shadow duration-200 focus-within:ring-2 focus-within:ring-white/70 max-sm:pl-5">
           <div className="relative">
