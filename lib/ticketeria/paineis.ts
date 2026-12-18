@@ -1,0 +1,120 @@
+// Os painéis do Início da Ticketeria: o vocabulário (medidas, agrupamentos, períodos e blocos), o catálogo de painéis prontos,
+// a validação de uma receita e o atalho local que liga uma pergunta a um painel sem chamar a IA.
+// A IA (lib/ticketeria/paineis-ia.ts) só recebe este vocabulário e o catálogo, nunca os dados; os números são calculados no
+// servidor (lib/ticketeria/paineis-calculo.ts). Código puro, sem banco: testado em tests/ticketeria-paineis.test.ts.
+
+export const MEDIDAS = {
+  vendido: "Vendido",
+  ingressos: "Ingressos",
+  pedidos: "Compras",
+  ticket_medio: "Ticket médio",
+  compradores: "Compradores",
+  aguardando: "Aguardando pagamento",
+  cancelado: "Canceladas",
+} as const;
+export type Medida = keyof typeof MEDIDAS;
+
+export const AGRUPAMENTOS = {
+  evento: "Evento",
+  sessao: "Sessão",
+  dia_da_semana: "Dia da semana",
+  hora: "Hora da compra",
+  pagamento: "Pix ou cartão",
+  tipo_ingresso: "Tipo de ingresso",
+  canal: "De onde veio",
+  comprador: "Comprador",
+  antecedencia: "Antecedência",
+  cupom: "Cupom",
+} as const;
+export type Agrupamento = keyof typeof AGRUPAMENTOS;
+
+export const PERIODOS = { hoje: "Hoje", "7d": "7 dias", "30d": "30 dias", "90d": "90 dias", tudo: "Tudo", futuro: "Próximas sessões" } as const;
+export type Periodo = keyof typeof PERIODOS;
+
+export const ESCALAS = ["hora", "dia", "semana", "mes"] as const;
+export type Escala = (typeof ESCALAS)[number];
+export const SITUACOES = ["todas", "pago", "aguardando", "cancelado"] as const;
+export type SituacaoDaLista = (typeof SITUACOES)[number];
+
+export type Bloco =
+  | { tipo: "numero"; medida: Medida; comparar: boolean }
+  | { tipo: "barras"; medida: Medida; por: Agrupamento; limite: number }
+  | { tipo: "linha"; medida: Medida; escala: Escala }
+  | { tipo: "sessoes"; limite: number }
+  | { tipo: "pedidos"; situacao: SituacaoDaLista; limite: number };
+
+export type Receita = { titulo: string; periodo: Periodo; evento: string | null; blocos: Bloco[] };
+export type PainelPronto = { id: string; raizes: string[]; precisaEvento?: boolean; receita: Receita };
+
+export const MAX_BLOCOS = 8;
+const num = (medida: Medida, comparar = true): Bloco => ({ tipo: "numero", medida, comparar });
+const barras = (medida: Medida, por: Agrupamento, limite = 8): Bloco => ({ tipo: "barras", medida, por, limite });
+
+/** Os painéis prontos. As raízes ligam uma pergunta curta ao painel sem IA ("pix" abre Pix e cartão). */
+export const CATALOGO: PainelPronto[] = [
+  { id: "hoje", raizes: ["hoje", "agora", "dia de hoje"], receita: { titulo: "Hoje", periodo: "hoje", evento: null, blocos: [num("vendido"), num("ingressos"), num("pedidos"), num("aguardando", false), { tipo: "linha", medida: "vendido", escala: "hora" }, { tipo: "pedidos", situacao: "todas", limite: 8 }] } },
+  { id: "vendas", raizes: ["venda", "vendi", "vendeu", "faturamento", "receita", "quanto entrou", "resumo"], receita: { titulo: "Vendas", periodo: "30d", evento: null, blocos: [num("vendido"), num("ingressos"), num("ticket_medio"), num("compradores"), { tipo: "linha", medida: "vendido", escala: "dia" }, barras("vendido", "evento")] } },
+  { id: "sessoes", raizes: ["sessao", "sessoes", "lotacao", "ocupacao", "lugares", "esgot", "proxima", "agenda"], receita: { titulo: "Próximas sessões", periodo: "futuro", evento: null, blocos: [num("ingressos", false), num("vendido", false), { tipo: "sessoes", limite: 12 }] } },
+  { id: "evento", raizes: [], precisaEvento: true, receita: { titulo: "Evento", periodo: "tudo", evento: null, blocos: [num("vendido", false), num("ingressos", false), num("compradores", false), num("ticket_medio", false), { tipo: "sessoes", limite: 8 }, { tipo: "linha", medida: "ingressos", escala: "dia" }, barras("ingressos", "tipo_ingresso")] } },
+  { id: "publico", raizes: ["publico", "comprador", "quem compra", "cliente", "fiel", "fieis", "volta"], receita: { titulo: "Público", periodo: "90d", evento: null, blocos: [num("compradores"), num("ticket_medio"), barras("vendido", "comprador", 10), barras("pedidos", "canal")] } },
+  { id: "quando", raizes: ["quando", "horario", "dia da semana", "antecedencia", "antes"], receita: { titulo: "Quando compram", periodo: "90d", evento: null, blocos: [barras("pedidos", "dia_da_semana", 7), barras("pedidos", "hora", 24), barras("ingressos", "antecedencia", 6)] } },
+  { id: "pagamentos", raizes: ["pix", "cartao", "pagamento", "parado", "aguardando", "pendente"], receita: { titulo: "Pix e cartão", periodo: "30d", evento: null, blocos: [num("aguardando", false), barras("vendido", "pagamento", 2), barras("pedidos", "pagamento", 2), { tipo: "pedidos", situacao: "aguardando", limite: 12 }] } },
+  { id: "meia", raizes: ["meia", "inteira", "tipo de ingresso", "gratuito", "cortesia", "social"], receita: { titulo: "Meia e inteira", periodo: "90d", evento: null, blocos: [barras("ingressos", "tipo_ingresso"), barras("vendido", "tipo_ingresso"), barras("ingressos", "evento")] } },
+  { id: "cancelamentos", raizes: ["cancel", "desist", "estorno", "reembolso", "devol"], receita: { titulo: "Cancelamentos", periodo: "90d", evento: null, blocos: [num("cancelado"), barras("cancelado", "evento"), { tipo: "pedidos", situacao: "cancelado", limite: 12 }] } },
+];
+
+export const painelPronto = (id: string) => CATALOGO.find(p => p.id === id) ?? null;
+
+const dentro = <T extends string>(valor: unknown, lista: readonly T[] | Record<T, unknown>): valor is T =>
+  typeof valor === "string" && (Array.isArray(lista) ? (lista as readonly string[]).includes(valor) : Object.prototype.hasOwnProperty.call(lista, valor));
+const limite = (x: unknown, padrao: number, max: number) => (typeof x === "number" && Number.isFinite(x) ? Math.min(max, Math.max(1, Math.round(x))) : padrao);
+
+/** Confere um bloco vindo de fora (da IA ou do navegador). O que não estiver no vocabulário fica de fora. */
+export function validarBloco(b: unknown): Bloco | null {
+  if (!b || typeof b !== "object") return null;
+  const o = b as Record<string, unknown>;
+  switch (o.tipo) {
+    case "numero": return dentro(o.medida, MEDIDAS) ? { tipo: "numero", medida: o.medida, comparar: o.comparar !== false } : null;
+    case "barras": return dentro(o.medida, MEDIDAS) && dentro(o.por, AGRUPAMENTOS) ? { tipo: "barras", medida: o.medida, por: o.por, limite: limite(o.limite, 8, 24) } : null;
+    case "linha": return dentro(o.medida, MEDIDAS) ? { tipo: "linha", medida: o.medida, escala: dentro(o.escala, ESCALAS) ? o.escala : "dia" } : null;
+    case "sessoes": return { tipo: "sessoes", limite: limite(o.limite, 8, 24) };
+    case "pedidos": return { tipo: "pedidos", situacao: dentro(o.situacao, SITUACOES) ? o.situacao : "todas", limite: limite(o.limite, 8, 30) };
+    default: return null;
+  }
+}
+
+/** Confere uma receita inteira. Sem nenhum bloco válido, não há painel. O evento só vale se for um dos da loja. */
+export function validarReceita(r: unknown, idsDosEventos: string[] = []): Receita | null {
+  if (!r || typeof r !== "object") return null;
+  const o = r as Record<string, unknown>;
+  const blocos = (Array.isArray(o.blocos) ? o.blocos : []).map(validarBloco).filter((b): b is Bloco => b !== null).slice(0, MAX_BLOCOS);
+  if (blocos.length === 0) return null;
+  const titulo = typeof o.titulo === "string" && o.titulo.trim() ? o.titulo.trim().slice(0, 60) : "Painel";
+  const evento = typeof o.evento === "string" && idsDosEventos.includes(o.evento) ? o.evento : null;
+  return { titulo, periodo: dentro(o.periodo, PERIODOS) ? o.periodo : "30d", evento, blocos };
+}
+
+/** Sem acento e em minúsculas: "Lotação" e "lotacao" são a mesma coisa. */
+export const normalizar = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+
+/** Palavras que pedem um recorte: a pergunta vai para a IA, que monta um painel novo. */
+const COMPLEXA = /\b(por|compar|versus|vs|quantos|quantas|qual|quais|mais de|menos de|maior|menor|melhor|pior|entre|cada)\b/;
+const PALAVRAS_DE_PERIODO: [RegExp, Periodo][] = [[/\bhoje\b/, "hoje"], [/\b(semana|7 dias)\b/, "7d"], [/\b(mes|30 dias)\b/, "30d"], [/\b(trimestre|90 dias|3 meses)\b/, "90d"], [/\b(sempre|tudo|todo o tempo)\b/, "tudo"]];
+
+export type AchadoLocal = { id: string; periodo?: Periodo; evento?: string };
+
+/**
+ * Liga uma pergunta a um painel pronto sem gastar nada: o nome de um evento abre o painel do evento; uma raiz abre o painel dela.
+ * Pergunta com recorte ("vendas por canal", "qual sessão vende mais") não é atalho: vai para a IA.
+ */
+export function acharLocal(pergunta: string, eventos: { id: string; titulo: string }[]): AchadoLocal | null {
+  const q = normalizar(pergunta);
+  if (!q) return null;
+  if (COMPLEXA.test(q)) return null;
+  const periodo = PALAVRAS_DE_PERIODO.find(([re]) => re.test(q))?.[1];
+  const evento = eventos.find(e => { const t = normalizar(e.titulo); return t.length >= 3 && (q.includes(t) || t.split(" ").some(p => p.length >= 5 && q.includes(p))); });
+  if (evento) return { id: "evento", evento: evento.id, ...(periodo ? { periodo } : {}) };
+  for (const p of CATALOGO) if (p.raizes.some(r => q.includes(r))) return { id: p.id, ...(periodo ? { periodo } : {}) };
+  if (periodo === "hoje") return { id: "hoje" };
+  return null;
+}
