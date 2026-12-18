@@ -324,11 +324,12 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar }: { ca
 
   return (
     <>
-      {/* Uma camada só (Luan, 18/12/2026): a saudação no alto da foto e o chat mais abaixo, sobre a mesma imagem. */}
-      <section ref={camadaDoChat} className="mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[clamp(34rem,78vh,52rem)] flex-col rounded-[clamp(1.5rem,3vw,2.5rem)] bg-[#3B2E5A] bg-cover bg-[center_32%] px-[clamp(1rem,4vw,2.5rem)] text-center" style={{ backgroundImage: fundoDoAlto(capa) }}>
-        <h1 className="m-0 pt-[clamp(2.75rem,7vw,5rem)] text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-white [text-shadow:0_2px_28px_rgba(20,10,45,.35)]">{nome ? `${ola}, ${nome}` : ola}</h1>
+      {/* A primeira dobra (Luan, 18/12/2026): o box ocupa a tela visível inteira (menos a margem; no celular, menos a barra do menu) e a saudação
+          e o chat ficam no centro vertical dela. O resto do Início só aparece ao rolar. */}
+      <section ref={camadaDoChat} className="mx-[clamp(.375rem,1.2vw,.875rem)] my-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[calc(100dvh_-_3.5rem_-_2_*_clamp(.375rem,1.2vw,.875rem))] flex-col justify-center rounded-[clamp(1.5rem,3vw,2.5rem)] py-[clamp(2rem,5vh,3.5rem)] md:min-h-[calc(100dvh_-_2_*_clamp(.375rem,1.2vw,.875rem))] bg-[#3B2E5A] bg-cover bg-[center_32%] px-[clamp(1rem,4vw,2.5rem)] text-center" style={{ backgroundImage: fundoDoAlto(capa) }}>
+        <h1 className="m-0 text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-white [text-shadow:0_2px_28px_rgba(20,10,45,.35)]">{nome ? `${ola}, ${nome}` : ola}</h1>
         <p className={`mx-auto mb-0 mt-[clamp(.75rem,1.6vw,1.125rem)] min-h-[1.5em] max-w-[40rem] text-balance text-[clamp(1rem,1.7vw,1.25rem)] text-white/85 [text-shadow:0_1px_16px_rgba(20,10,45,.45)] transition-opacity duration-300 ${subtitulo ? "opacity-100" : "opacity-0"}`}>{subtitulo}</p>
-        <div className="flex flex-1 flex-col justify-end pb-[clamp(2.5rem,7vw,5rem)] pt-[clamp(3rem,8vw,6rem)]">
+        <div className="pt-[clamp(2.5rem,7vh,4.5rem)]">
         <form onSubmit={e => void enviar(e, texto, () => setTexto(""))}
           className="mx-auto w-full max-w-[52rem] rounded-[2.25rem] bg-white py-6 pl-8 pr-4 text-left shadow-[0_2px_6px_rgba(20,10,45,.12),0_24px_60px_-12px_rgba(20,10,45,.45)] ring-1 ring-black/5 transition-shadow duration-200 focus-within:ring-2 focus-within:ring-white/70 max-sm:pl-5">
           <div className="relative">
