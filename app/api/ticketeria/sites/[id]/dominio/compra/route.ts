@@ -11,6 +11,7 @@
 // 503 nao_configurado, 502 falha_no_pagamento.
 
 import type { NextRequest } from "next/server";
+import type Stripe from "stripe";
 import { novoStripe } from "@/lib/stripe";
 import { autorizarSite, corpoDe, ehUuid } from "@/lib/ticketeria/autorizar-site";
 import { ehComVendavel, PRECO_DO_COM_CENTAVOS, precoComum } from "@/lib/ticketeria/dominio-compra";
@@ -104,7 +105,7 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
       locale: "pt-BR",
       client_reference_id: compra.id,
       metadata,
-    } as const;
+    } satisfies Stripe.Checkout.SessionCreateParams;
     const sessao = await f.stripe.checkout.sessions.create({ ...parametros, branding_settings: MARCA_DO_CHECKOUT })
       .catch((erroDaMarca: unknown) => {
         if ((erroDaMarca as { type?: string } | null)?.type !== "StripeInvalidRequestError") throw erroDaMarca;

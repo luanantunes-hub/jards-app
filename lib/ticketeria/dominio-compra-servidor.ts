@@ -40,7 +40,8 @@ const idDe = (valor: string | { id: string } | null | undefined): string | null 
 
 /** O cartão para cobrar o domínio: o da assinatura da Ticketeria da organização; senão o padrão do cliente da pessoa no Stripe. */
 export async function cartaoParaCobrar(stripe: Stripe, admin: Admin, organizationId: string, clienteDaPessoa: string | null): Promise<{ cliente: string | null; cartao: string | null }> {
-  const { data: contrato } = await admin.from("organization_modulos").select("stripe_subscription_id").eq("organization_id", organizationId).eq("modulo", MODULO_TICKETERIA).maybeSingle();
+  // organization_modulos não está no tipo escrito à mão do banco (lib/supabase/types.ts): lida sem tipo, como em /api/ticketeria/assinatura.
+  const { data: contrato } = await (admin as unknown as SupabaseClient).from("organization_modulos").select("stripe_subscription_id").eq("organization_id", organizationId).eq("modulo", MODULO_TICKETERIA).maybeSingle();
   const assinatura = (contrato?.stripe_subscription_id as string | null | undefined) ?? null;
   if (assinatura) {
     const sub = await stripe.subscriptions.retrieve(assinatura).catch(() => null);
