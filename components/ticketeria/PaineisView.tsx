@@ -296,9 +296,9 @@ function Topo({ exemplos, ocupado, estado, perguntar, avisar }: { exemplos: stri
   return (
     <>
       {/* Duas camadas (Luan, 18/12/2026): a 1ª, lisa, leva a saudação; a 2ª, a foto, desce para baixo dela e é o fundo do chat. */}
-      <section className={`mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[clamp(36rem,82vh,54rem)] flex-col rounded-[clamp(1.5rem,3vw,2.5rem)] ${CAMADA_DA_SAUDACAO} p-[clamp(.375rem,1vw,.75rem)] text-center`}>
+      <section className={`mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[clamp(36rem,82vh,54rem)] flex-col overflow-hidden rounded-[clamp(1.5rem,3vw,2.5rem)] ${CAMADA_DA_SAUDACAO} text-center`}>
         <h1 className="m-0 px-[clamp(1rem,4vw,2.5rem)] pb-[clamp(2.75rem,7vw,5rem)] pt-[clamp(3rem,8vw,5.75rem)] text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-[#282525]">{ola}</h1>
-        <div className="flex flex-1 flex-col justify-center rounded-[clamp(1.125rem,2.4vw,2rem)] bg-[#3B2E5A] bg-cover bg-[center_28%] px-[clamp(.75rem,4vw,2.5rem)] pb-[clamp(2rem,5vw,3.5rem)] pt-[clamp(3.5rem,9vw,6.5rem)]" style={{ backgroundImage: FUNDO }}>
+        <div className="flex flex-1 flex-col justify-center rounded-t-[clamp(1.5rem,3vw,2.5rem)] bg-[#3B2E5A] bg-cover bg-[center_28%] px-[clamp(.75rem,4vw,2.5rem)] pb-[clamp(2rem,5vw,3.5rem)] pt-[clamp(3.5rem,9vw,6.5rem)]" style={{ backgroundImage: FUNDO }}>
         <form ref={form} onSubmit={e => void enviar(e, texto, () => setTexto(""))}
           className="mx-auto w-full max-w-[52rem] rounded-[2.25rem] bg-white py-6 pl-8 pr-4 text-left shadow-[0_2px_6px_rgba(20,10,45,.12),0_24px_60px_-12px_rgba(20,10,45,.45)] ring-1 ring-black/5 transition-shadow duration-200 focus-within:ring-2 focus-within:ring-white/70 max-sm:pl-5">
           <div className="relative">
