@@ -12,6 +12,9 @@ import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView"
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { useDitado } from "@/lib/ticketeria/ditado";
+import { createClient } from "@/lib/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { fraseDoDia } from "@/lib/ticketeria/frase-do-dia";
 import { arquivarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, irAoPainel, lembrado as lembradoDe, lembrar, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
 
 // O Início da Ticketeria: um campo arredondado no alto ("o que você quer ver?") e, embaixo, o painel aberto e o catálogo.
@@ -49,8 +52,21 @@ const formatarCurto = (v: number, f: Formato) => (f === "moeda" ? formatarValorC
 // com o valor exato no `title`. O tamanho da letra acompanha a largura da célula (container query), para nada estourar.
 const formatarGrande = (v: number, f: Formato) => (f === "moeda" ? (Math.abs(v) >= 10_000_000 ? formatarValorCurto(v / 100) : formatar(v, f)) : formatarCurto(v, f));
 const variacao = (d: number) => (Math.abs(d) > 999 ? `${d > 0 ? "+" : "−"}999%` : `${d > 0 ? "+" : ""}${d}%`);
-// O subtítulo da saudação (Luan, 18/12/2026): uma frase só, sempre a mesma (antes era uma carta das Estratégias Oblíquas por visita).
-const SUBTITULO = "Você está sempre no começo de algo e sempre muito perto do sucesso";
+// O subtítulo da saudação (Luan, 18/12/2026): uma carta das Estratégias Oblíquas por dia, a mesma o dia todo, da tabela da tela de
+// entrada (estrategias_obliquas, leitura pública), sem as cartas negativas (lib/ticketeria/frase-do-dia.ts).
+function useFraseDoDia(): string {
+  const [frase, setFrase] = useState("");
+  useEffect(() => {
+    let vivo = true;
+    // A tabela não está no tipo do banco escrito à mão (lib/supabase/types.ts): lida sem tipo, como na tela de entrada.
+    void (createClient() as unknown as SupabaseClient).from("estrategias_obliquas").select("id, texto").order("id").then(({ data }) => {
+      if (!vivo) return;
+      setFrase(fraseDoDia(((data ?? []) as { texto: unknown }[]).map(c => String(c.texto ?? ""))));
+    });
+    return () => { vivo = false; };
+  }, []);
+  return frase;
+}
 const saudacao = () => { const h = new Date().getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 /** Para useSyncExternalStore com valores que só existem no navegador e não avisam quando mudam. */
 const semAviso = () => () => {};
@@ -280,7 +296,7 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar }: { ca
   const camadaDoChat = useRef<HTMLElement>(null);
   // A saudação depende da hora de quem vê: no servidor sai "Olá".
   const ola = useSyncExternalStore(semAviso, saudacao, () => "Olá");
-  const subtitulo = SUBTITULO;
+  const subtitulo = useFraseDoDia();
   useEffect(() => {
     if (pausado || texto) return;
     const t = setInterval(() => setI(n => (n + 1) % exemplos.length), 3800);
