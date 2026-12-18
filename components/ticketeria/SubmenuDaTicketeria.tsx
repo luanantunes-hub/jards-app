@@ -7,7 +7,6 @@ import { ArrowLeft, Plus } from "lucide-react";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
-import { useMarcarLugarDasAcoes } from "@/components/ticketeria/AcoesDaBarra";
 import { abasDaRota, barraTemOQueMostrar, depoisDeAdicionar, voltaDaRota, type Adicao, type EscolhasDaLoja } from "@/lib/ticketeria/menu";
 
 const TUDO: EscolhasDaLoja = { canais: null, usaEspacos: null };
@@ -22,7 +21,6 @@ export function SubmenuDaTicketeria() {
   const router = useRouter();
   const organizationId = useOrganizationId();
   const [loja, setLoja] = useState<{ id: string; escolhas: EscolhasDaLoja } | null | undefined>(undefined);
-  const marcarLugar = useMarcarLugarDasAcoes();
 
   useEffect(() => {
     if (!organizationId) return;
@@ -46,6 +44,9 @@ export function SubmenuDaTicketeria() {
       </nav>
     ) : null;
   }
+  // Enquanto a loja carrega, o espaço da barra fica reservado (as abas não pulam quando a escolha chega).
+  if (loja === undefined) return <div className="h-[3.25rem]" aria-hidden="true" />;
+  if (!barraTemOQueMostrar(barra)) return null;
 
   async function adicionar(adicao: Adicao) {
     if (!loja) return;
@@ -56,10 +57,8 @@ export function SubmenuDaTicketeria() {
     router.push(adicao.href);
   }
 
-  // As abas à esquerda e, na mesma linha, à direita, o lugar das ações da página (AcoesNaBarra). Enquanto a loja carrega, a
-  // altura das abas fica reservada (nada pula quando a escolha chega).
-  const abas = loja === undefined ? <div className="h-8" aria-hidden="true" /> : barraTemOQueMostrar(barra) ? (
-    <nav aria-label="Seções" className="flex min-w-0 items-center gap-1 overflow-x-auto">
+  return (
+    <nav aria-label="Seções" className="flex items-center gap-1 overflow-x-auto px-5 pt-4 md:px-10">
       {barra.secoes.map((secao, i) => (
         <Fragment key={(secao.abas[0] ?? secao.mais[0]).href}>
           {i > 0 && <span className="mx-1.5 h-4 w-px shrink-0 bg-black/[.12]" aria-hidden="true" />}
@@ -81,11 +80,5 @@ export function SubmenuDaTicketeria() {
         </Fragment>
       ))}
     </nav>
-  ) : null;
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-5 pt-4 md:px-10">
-      {abas}
-      <div ref={marcarLugar} className="flex w-full items-center empty:hidden sm:w-auto" />
-    </div>
   );
 }
