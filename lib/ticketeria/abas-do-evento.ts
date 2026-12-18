@@ -1,11 +1,12 @@
-// As subabas da página do evento (Ticketeria > Programação > um evento): Sessões, Ingressos e Precificação. Só lógica, sem banco e sem imports de servidor: roda na tela e nos testes
+// As subabas da página do evento (Ticketeria > Programação > um evento): Sessões, Ingressos, Página de compra e Precificação. Só lógica, sem banco e sem imports de servidor: roda na tela e nos testes
 // (tests/ticketeria-abas-do-evento.test.ts). A aba aberta vive no endereço (#ingressos), como nas abas da temporada, para recarregar ou mandar o link e cair no mesmo lugar.
 
-export type AbaDoEvento = "sessoes" | "ingressos" | "precificacao";
+export type AbaDoEvento = "sessoes" | "ingressos" | "compra" | "precificacao";
 
 const TODAS: readonly { id: AbaDoEvento; rotulo: string }[] = [
   { id: "sessoes", rotulo: "Sessões" },
   { id: "ingressos", rotulo: "Ingressos" },
+  { id: "compra", rotulo: "Página de compra" },
   { id: "precificacao", rotulo: "Precificação" },
 ];
 

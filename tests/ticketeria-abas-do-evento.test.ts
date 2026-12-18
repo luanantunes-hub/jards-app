@@ -4,9 +4,9 @@ import { abaDoEndereco, abasDoEvento } from "@/lib/ticketeria/abas-do-evento";
 
 // As subabas da página do evento: Sessões, Ingressos e Precificação.
 
-test("quem edita vê as três abas, na ordem; quem só lê não vê a Precificação", () => {
-  assert.deepEqual(abasDoEvento(true).map(a => a.rotulo), ["Sessões", "Ingressos", "Precificação"]);
-  assert.deepEqual(abasDoEvento(false).map(a => a.rotulo), ["Sessões", "Ingressos"]);
+test("quem edita vê as quatro abas, na ordem; quem só lê não vê a Precificação", () => {
+  assert.deepEqual(abasDoEvento(true).map(a => a.rotulo), ["Sessões", "Ingressos", "Página de compra", "Precificação"]);
+  assert.deepEqual(abasDoEvento(false).map(a => a.rotulo), ["Sessões", "Ingressos", "Página de compra"]);
 });
 
 test("a aba vem do endereço, com ou sem o #", () => {

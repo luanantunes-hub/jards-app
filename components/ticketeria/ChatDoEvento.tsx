@@ -11,6 +11,8 @@ import { normalizar } from "@/lib/ticketeria/assistente";
 import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
 import { entenderNoEvento, type AcaoDoEvento } from "@/lib/ticketeria/chat-do-evento";
 import { DE_INGRESSO, entenderNoCatalogo } from "@/lib/ticketeria/chat-dos-ingressos";
+import { DA_PAGINA_DE_COMPRA } from "@/lib/ticketeria/pagina-de-compra";
+import { ajustarPagina, desfazerPagina } from "@/components/ticketeria/PaginaDeCompraDoEvento";
 import { apagarIngresso, executarNoCatalogo } from "@/components/ticketeria/acoes-do-catalogo";
 import type { DadosDoCatalogo } from "@/components/ticketeria/CatalogoDoEvento";
 import { AssistentePequeno } from "@/components/ticketeria/AssistenteDaProgramacao";
@@ -35,13 +37,15 @@ const FUSO = "America/Sao_Paulo";
 const CHIP = "inline-flex h-7 items-center rounded-full border border-black/12 bg-white px-3 text-[0.75rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const lista = (itens: string[]) => (itens.length <= 1 ? itens.join("") : `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1]}`);
 
-export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, catalogo, foco, aoLimparFoco, dica, confirmar, setConfirmar, onMudou, aoMudarCatalogo, onApagado, criadoAgora = false, aoPedirDica }: {
+export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, catalogo, foco, aoLimparFoco, dica, confirmar, setConfirmar, onMudou, aoMudarCatalogo, onApagado, criadoAgora = false, aoPedirDica, lojaId, naPaginaDeCompra = false, aoMudarPagina }: {
   organizationId: string; evento: EventoDoChat; sessoes: readonly SessaoDaPagina[]; locais: readonly LocalDaPagina[]; salas: readonly SalaDoEspaco[];
   /** Os ingressos e lotes do evento (a aba Ingressos), para o chat mexer neles. */ catalogo: DadosDoCatalogo | null; aoMudarCatalogo: () => void;
   foco: FocoDoChat | null; aoLimparFoco: () => void;
   dica: readonly string[]; confirmar: Confirmacao | null; setConfirmar: (c: Confirmacao | null) => void; onMudou: () => void; onApagado: () => void;
   /** Chegou agora da criação (Programação → Criar): mostra os próximos passos antes de qualquer ação. */ criadoAgora?: boolean;
   /** Põe um exemplo no campo e o foco nele (o próximo passo que depende de algo que só a pessoa sabe). */ aoPedirDica?: (dica: string) => void;
+  /** A página de compra em blocos: com a aba dela aberta (ou a frase falando dela), o pedido vai para a IA da página. */
+  lojaId?: string; naPaginaDeCompra?: boolean; aoMudarPagina?: () => void;
 }) {
   const [marca, setMarca] = useState<Marca | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -189,6 +193,19 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
       if (/^(?:sim|pode|confirm\w*|isso|ok)\b/.test(f)) { await confirmarAgora(confirmar); return {}; }
       if (/^(?:nao|deixa|esquece|desist\w*)\b/.test(f)) { setConfirmar(null); return {}; }
     }
+    // A página de compra: a frase que fala dela vai direto para a IA da página, que ajusta os blocos e grava ("Desfazer" volta a de
+    // antes). Na aba dela, o resto passa antes pelo evento e pelos ingressos ("sessão sábado 20h" é sessão); só o que eles não
+    // entendem vai para a página.
+    const paraAPagina = async (): Promise<{ aviso?: string }> => {
+      if (!lojaId) return { aviso: "Não entendi. Ex.: sessão sábado 20h" };
+      const r = await ajustarPagina(lojaId, evento.id, frase);
+      if ("aviso" in r) return { aviso: r.aviso };
+      setConfirmar(null);
+      setMarca({ texto: r.resposta, desfazer: async () => { const erro = await desfazerPagina(lojaId, evento.id, r.antes); aoMudarPagina?.(); return erro; } });
+      aoMudarPagina?.();
+      return {};
+    };
+    if (lojaId && DA_PAGINA_DE_COMPRA.test(normalizar(frase))) return paraAPagina();
     // A aba Ingressos: com um ingresso ou lote em foco, ou quando a frase fala de ingresso, lote, meia, cortesia…
     if (catalogo && ((foco && foco.tipo !== "sessao") || DE_INGRESSO.test(normalizar(frase)))) {
       const usados = new Set(sessoes.map(s => s.local_id));
@@ -214,7 +231,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
       locais: locais.map(l => ({ id: l.id, titulo: l.nome, fuso: l.fuso, arquivado: l.arquivado })),
       foco: foco?.tipo === "sessao" ? foco.id : null, hoje: hojeEmBrasilia(),
     });
-    if (!acao) return { aviso: "Não entendi. Ex.: sessão sábado 20h" };
+    if (!acao) return naPaginaDeCompra ? paraAPagina() : { aviso: "Não entendi. Ex.: sessão sábado 20h" };
     if ("aviso" in acao) return acao;
     const r = await executar(acao);
     if ("aviso" in r) return r;

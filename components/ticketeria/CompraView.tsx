@@ -6,6 +6,8 @@ import { TEXTO_DAS_NOVIDADES } from "@/lib/ticketeria/novidades";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { textoSobreCor } from "@/lib/ticketeria/site";
 import { disponivelNasFaixas, totalNasFaixas, type IngressoDaVitrine } from "@/lib/ticketeria/vitrine";
+import { partesDaPagina, type BlocoDaCompra } from "@/lib/ticketeria/pagina-de-compra";
+import { BlocosDaCompra } from "@/components/ticketeria/BlocosDaCompra";
 
 // A compra de ingressos desenhada (passo C da T5): quatro telas de quem compra, sem login, no celular primeiro. Só desenho: os dados e as ações chegam por
 // props (a página busca no servidor e liga os botões). Segue o site da pessoa (fundo branco, cabeçalho na cor dela, ação principal em tinta #282525).
@@ -79,7 +81,7 @@ function Contador({ valor, max, nome, onMudar }: { valor: number; max: number; n
   );
 }
 
-export function TelaEscolherIngressos({ site, evento, ingressos, quantidades, onMudar, onContinuar, cupom = null, cupomErro = null, codigoDoCupom = "", onCodigoDoCupom, onAbrirCupom, onAplicarCupom, onRemoverCupom, aplicandoCupom = false, cupomAberto = false, onEntrarNaEspera, aviso = null, lugaresEscolhidos = {}, onEscolherLugares, onLimparLugares }: {
+export function TelaEscolherIngressos({ site, evento, ingressos, quantidades, onMudar, onContinuar, cupom = null, cupomErro = null, codigoDoCupom = "", onCodigoDoCupom, onAbrirCupom, onAplicarCupom, onRemoverCupom, aplicandoCupom = false, cupomAberto = false, onEntrarNaEspera, aviso = null, lugaresEscolhidos = {}, onEscolherLugares, onLimparLugares, pagina = null }: {
   site: { titulo: string; cor?: string }; evento: EventoParaComprar; ingressos: IngressoParaComprar[]; quantidades: Record<string, number>;
   onMudar?: (id: string, novo: number) => void; onContinuar?: () => void;
   /** O cupom já aplicado (o desconto do pedido, em centavos), a frase de erro do código digitado, e as ações. `cupomAberto`: mostra o campo (a pessoa tocou em "Tem um cupom?"). */
@@ -91,7 +93,10 @@ export function TelaEscolherIngressos({ site, evento, ingressos, quantidades, on
   aviso?: string | null;
   /** Ingresso de setor numerado: os lugares escolhidos ("C7") por ingresso, e as ações de escolher no mapa e de limpar. */
   lugaresEscolhidos?: Record<string, string[]>; onEscolherLugares?: (ingressoId: string) => void; onLimparLugares?: (ingressoId: string) => void;
+  /** Os blocos da página de compra que o produtor montou (lib/ticketeria/pagina-de-compra.ts): os de antes da lista e os de depois. */
+  pagina?: readonly BlocoDaCompra[] | null;
 }) {
+  const partes = partesDaPagina(pagina ?? []);
   const total = ingressos.reduce((soma, i) => soma + (totalNasFaixas(i.faixas, quantidades[i.id] ?? 0) ?? 0), 0);
   const qtd = ingressos.reduce((soma, i) => soma + (quantidades[i.id] ?? 0), 0);
   const desconto = cupom ? Math.min(cupom.desconto_centavos, total) : 0;
@@ -109,6 +114,7 @@ export function TelaEscolherIngressos({ site, evento, ingressos, quantidades, on
       }>
       <Cabecalho evento={evento} />
       {aviso && <p role="alert" className="mb-4 rounded-xl border px-3.5 py-2.5 text-[0.8125rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{aviso}</p>}
+      <BlocosDaCompra blocos={partes.antes} className="mb-6" />
       <h2 className="mb-2 text-[0.6875rem] font-normal uppercase tracking-[.08em] text-black/50">Ingressos</h2>
       <ul className="divide-y divide-black/10 overflow-hidden rounded-xl border border-black/10">
         {ingressos.map(i => {
@@ -177,6 +183,7 @@ export function TelaEscolherIngressos({ site, evento, ingressos, quantidades, on
           <button type="button" onClick={onAbrirCupom} className="rounded-xl text-[0.875rem] text-black/60 underline underline-offset-2 hover:text-black/80">Tem um cupom?</button>
         )}
       </section>
+      <BlocosDaCompra blocos={partes.depois} className="mt-8" />
     </Moldura>
   );
 }
