@@ -213,9 +213,10 @@ export function calcularPainel(d: DadosDosPaineis, receita: Receita, escolha: { 
 }
 
 /** O número de destaque de cada painel do catálogo: o primeiro bloco de número da receita. */
-export function destaqueDoPainel(d: DadosDosPaineis, receita: Receita): { valor: number; formato: Formato } | null {
+export function destaqueDoPainel(d: DadosDosPaineis, receita: Receita): { valor: number; formato: Formato; rotulo: string } | null {
   const primeiro = receita.blocos.find(b => b.tipo === "numero");
   if (!primeiro) return null;
   const calc = calcularPainel(d, { ...receita, blocos: [primeiro] }).blocos[0];
-  return calc.tipo === "numero" ? { valor: calc.valor, formato: calc.formato } : null;
+  const periodo = receita.periodo === "tudo" || receita.periodo === "futuro" ? "" : `, ${PERIODOS[receita.periodo].toLowerCase()}`;
+  return calc.tipo === "numero" ? { valor: calc.valor, formato: calc.formato, rotulo: `${calc.rotulo}${periodo}` } : null;
 }

@@ -107,6 +107,6 @@ test("evento escolhido filtra tudo; próximas sessões mostram a ocupação", ()
 });
 
 test("destaque do catálogo é o primeiro número do painel", () => {
-  assert.deepEqual(destaqueDoPainel(dados(), painelPronto("cancelamentos")!.receita), { valor: 1, formato: "inteiro" });
+  assert.deepEqual(destaqueDoPainel(dados(), painelPronto("cancelamentos")!.receita), { valor: 1, formato: "inteiro", rotulo: "Canceladas, 90 dias" });
   assert.equal(destaqueDoPainel(dados(), painelPronto("quando")!.receita), null);
 });

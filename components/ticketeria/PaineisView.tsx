@@ -1,33 +1,41 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { ArrowUp, Pause, Play, X } from "lucide-react";
+import Link from "next/link";
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, Loader2, Pause, Play, X } from "lucide-react";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
+import { formatarValorCompleto, formatarValorCurto } from "@/lib/valor";
 import { normalizar, PERIODOS, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 import type { BlocoCalculado, Formato, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
-import { AvisoDaConta } from "@/components/ticketeria/InicioView";
+import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView";
 
 // O Início da Ticketeria: um campo arredondado no alto ("o que você quer ver?") e, embaixo, o painel aberto e o catálogo.
-// A pergunta nunca vira texto: abre um painel pronto ou um painel novo, que fica em "Seus painéis". Ao rolar a página,
+// A pergunta nunca vira texto: abre um painel pronto ou um painel novo, que fica em "Painéis". Ao rolar a página,
 // o mesmo campo aparece flutuando embaixo. Sem textos explicativos: só rótulos, números e exemplos no próprio campo.
 // Os números vêm de /api/ticketeria/lojas/{id}/paineis; os painéis salvos e as perguntas já feitas ficam neste navegador.
+// Segue o DESIGN.md e docs/design-visual.md: texto grafite, cor só no gráfico, dado antes do rótulo, separação por fundo e espaço.
 
-type Catalogo = { id: string; titulo: string; destaque: { valor: number; formato: Formato } | null }[];
-type Inicio = { catalogo: Catalogo; eventos: { id: string; titulo: string }[]; conta_situacao: "aprovada" | "pendente" | "bloqueada" | "sem_conta"; tem_vendas: boolean; pagas_hoje: number };
+type Destaque = { valor: number; formato: Formato; rotulo: string };
+type Catalogo = { id: string; titulo: string; destaque: Destaque | null }[];
+type Situacao = "aprovada" | "pendente" | "bloqueada" | "sem_conta";
+type Inicio = { catalogo: Catalogo; eventos: { id: string; titulo: string }[]; conta_situacao: Situacao; tem_vendas: boolean; pagas_hoje: number };
 type Aberto = { painel: PainelCalculado; receita: Receita; id?: string; novo?: boolean };
 type Lembrado = { id?: string; receita?: Receita; periodo?: Periodo; evento?: string | null };
 type Guardado = { seus: { chave: string; receita: Receita }[]; lembra: Record<string, Lembrado> };
 type Pedido = { id?: string; receita?: Receita; pergunta?: string; aberto?: Receita; periodo?: Periodo; evento?: string | null };
 
-const BTN = "#1C0E33";
-const AC = "#6450D2";
-const BARRA = "#8C7CE0";
-const LINHA = "border-black/10";
-const MUDO = "text-black/55";
+const TINTA = "text-[#282525]";
+const ROTULO = "text-[0.625rem] font-medium uppercase tracking-[.08em] text-black/45";
+const SUPERFICIE = "rounded-3xl bg-[#F7F7F5]";
+const ROXO = "#7259B5";
+const CURVA = "ease-[cubic-bezier(.22,1,.36,1)]";
 // Provisório (Luan, 18/12/2026): o polvo no Martinelli atrás do campo, escurecido para o texto branco e o campo se destacarem.
-const FUNDO = "linear-gradient(180deg,rgba(20,10,45,.30) 0%,rgba(20,10,45,.50) 100%),url(/assets/ticketeria-polvo-inicio.webp)";
+const FUNDO = "linear-gradient(180deg,rgba(20,10,45,.28) 0%,rgba(20,10,45,.52) 100%),url(/assets/ticketeria-polvo-inicio.webp)";
+// O volume discreto do roxo noite (o mesmo de .acao-principal, que dentro da Ticketeria vira branco).
+const ROXO_NOITE = "bg-[linear-gradient(180deg,#28164B_0%,#1C0E33_55%,#160A2A_100%)] shadow-[inset_0_1px_0_rgba(255,255,255,.14),inset_0_-1px_0_rgba(0,0,0,.3),0_1px_2px_rgba(13,13,13,.28),0_4px_12px_-4px_rgba(13,13,13,.45)]";
 
 const formatar = (v: number, f: Formato) => (f === "moeda" ? formatarMoeda(v).replace(/,00$/, "") : v.toLocaleString("pt-BR"));
+const formatarCurto = (v: number, f: Formato) => (f === "moeda" ? formatarValorCurto(v / 100) : v.toLocaleString("pt-BR"));
 const saudacao = () => { const h = new Date().getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 const MENSAGENS: Record<string, string> = {
   desligada: "A IA está desligada.", ocupada: "Espere um pouco e peça de novo.", nao_entendi: "Não entendi. Tente de outro jeito.",
@@ -53,9 +61,11 @@ export function PaineisView({ lojaId }: { lojaId: string }) {
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const [estado, setEstado] = useState<{ texto: string; erro?: boolean }>({ texto: "" });
   const [ocupado, setOcupado] = useState(false);
+  const [perguntando, setPerguntando] = useState(false);
   const [guardado, mudarGuardado] = useGuardado(lojaId);
   const titulo = useRef<HTMLHeadingElement>(null);
   const url = `/api/ticketeria/lojas/${lojaId}/paineis`;
+
   // O aviso some sozinho depois de alguns segundos ("Montando…" fica até a resposta chegar).
   useEffect(() => {
     if (!estado.texto || estado.texto === "Montando…") return;
@@ -95,9 +105,10 @@ export function PaineisView({ lojaId }: { lojaId: string }) {
     const q = texto.trim();
     if (!q || ocupado) return false;
     setEstado({ texto: "Montando…" });
+    setPerguntando(true);
     const chave = normalizar(q);
     const lembrado = guardado.lembra[chave];
-    const resultado = lembrado ? await pedir({ id: lembrado.id, receita: lembrado.receita, periodo: lembrado.periodo, evento: lembrado.evento ?? null }) : await pedir({ pergunta: q, aberto: aberto?.receita });
+    const resultado = await (lembrado ? pedir({ id: lembrado.id, receita: lembrado.receita, periodo: lembrado.periodo, evento: lembrado.evento ?? null }) : pedir({ pergunta: q, aberto: aberto?.receita })).finally(() => setPerguntando(false));
     if (!resultado || "erro" in resultado) { setEstado({ texto: MENSAGENS[resultado?.erro ?? "falha"] ?? MENSAGENS.falha, erro: true }); return false; }
     setEstado({ texto: "" });
     if (!lembrado) {
@@ -123,18 +134,20 @@ export function PaineisView({ lojaId }: { lojaId: string }) {
 
   return (
     <div className="pb-28">
-      <Topo exemplos={exemplos} ocupado={ocupado} estado={estado} perguntar={perguntar} />
-      {inicio && inicio.conta_situacao !== "aprovada" && <div className="mx-auto mt-6 max-w-[1160px] px-[clamp(16px,4vw,40px)]"><AvisoDaConta situacao={inicio.conta_situacao} /></div>}
-      {aberto && <Painel aberto={aberto} eventos={inicio?.eventos ?? []} filtrar={filtrar} ocupado={ocupado} titulo={titulo} />}
+      <Topo exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} />
+      {inicio && inicio.conta_situacao !== "aprovada" && (
+        <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
+      )}
+      {aberto ? <Painel aberto={aberto} eventos={inicio?.eventos ?? []} filtrar={filtrar} ocupado={ocupado} titulo={titulo} /> : !estado.erro && <PainelCarregando />}
       {inicio && (
-        <section aria-labelledby="titulo-catalogo" className="mx-[clamp(6px,1.2vw,14px)] mt-[clamp(40px,6vw,72px)] rounded-[clamp(24px,3vw,40px)] bg-[#F3F3F1] py-[clamp(32px,5vw,56px)]">
-          <div className="mx-auto max-w-[1160px] px-[clamp(16px,4vw,40px)]">
-            <h2 id="titulo-catalogo" className="m-0 mb-5 text-[clamp(28px,3.6vw,40px)] font-medium leading-[1.05] tracking-[-.035em]">Painéis</h2>
-            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(250px,1fr))] gap-3.5 p-0">
+        <section aria-labelledby="titulo-catalogo" className="mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(3rem,6vw,4.5rem)] rounded-[clamp(1.5rem,3vw,2.5rem)] bg-[#F3F3F1] py-[clamp(2rem,5vw,3.5rem)]">
+          <div className="mx-auto max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]">
+            <h2 id="titulo-catalogo" className={`m-0 mb-6 text-[clamp(1.75rem,3.6vw,2.5rem)] font-medium leading-[1.05] tracking-[-.035em] ${TINTA}`}>Painéis</h2>
+            <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3 p-0">
               {guardado.seus.map(s => (
-                <li key={s.chave} className="relative">
+                <li key={s.chave} className="group/cartao relative">
                   <Cartao titulo={s.receita.titulo} seu atual={!aberto?.id && aberto?.receita.titulo === s.receita.titulo} abrir={() => void pedir({ receita: s.receita })} />
-                  <button type="button" aria-label={`Tirar ${s.receita.titulo}`} onClick={() => mudarGuardado(g => ({ ...g, seus: g.seus.filter(x => x.chave !== s.chave) }))} className="absolute right-2.5 top-2.5 grid size-8 place-items-center rounded-full text-black/45 transition hover:bg-[#F3F3F1] hover:text-[#B23B3B]"><X size={16} aria-hidden="true" /></button>
+                  <button type="button" aria-label={`Tirar ${s.receita.titulo}`} onClick={() => mudarGuardado(g => ({ ...g, seus: g.seus.filter(x => x.chave !== s.chave) }))} className="absolute right-3 top-3 grid size-8 place-items-center rounded-full text-black/40 opacity-0 transition duration-200 hover:bg-black/5 hover:text-[#282525] focus-visible:opacity-100 group-hover/cartao:opacity-100 max-sm:opacity-100"><X size={15} aria-hidden="true" /></button>
                 </li>
               ))}
               {inicio.catalogo.map(c => (
@@ -148,12 +161,74 @@ export function PaineisView({ lojaId }: { lojaId: string }) {
   );
 }
 
-function Cartao({ titulo, destaque, seu, atual, abrir }: { titulo: string; destaque?: { valor: number; formato: Formato } | null; seu?: boolean; atual: boolean; abrir: () => void }) {
+function Cartao({ titulo, destaque, seu, atual, abrir }: { titulo: string; destaque?: Destaque | null; seu?: boolean; atual: boolean; abrir: () => void }) {
   return (
-    <button type="button" onClick={abrir} aria-current={atual || undefined} className={`flex min-h-[120px] w-full flex-col gap-1.5 rounded-3xl border bg-white px-5 pb-4 pt-5 text-left transition hover:shadow-[0_10px_30px_rgba(20,10,45,.1)] ${atual ? "border-[#0B0A1F]" : "border-transparent"}`}>
-      {seu && <span className="self-start rounded-full bg-[#EFEBFC] px-2.5 py-0.5 text-[12px]" style={{ color: AC }}>Seu</span>}
-      <b className="pr-6 text-[17px] font-medium leading-snug tracking-[-.01em]">{titulo}</b>
-      {destaque && <span className="mt-auto pt-2 text-[26px] font-medium tabular-nums tracking-[-.03em]">{formatar(destaque.valor, destaque.formato)}</span>}
+    <button type="button" onClick={abrir} aria-current={atual || undefined}
+      className={`flex min-h-[8.5rem] w-full flex-col rounded-3xl bg-white p-5 text-left shadow-[0_1px_2px_rgba(13,13,13,.04)] transition duration-200 ${CURVA} hover:-translate-y-0.5 hover:shadow-[0_2px_4px_rgba(13,13,13,.05),0_12px_28px_-8px_rgba(13,13,13,.14)] motion-reduce:hover:translate-y-0 ${atual ? "ring-1 ring-[#282525]" : ""}`}>
+      <span className="flex items-center gap-2 pr-7">
+        <b className={`text-[1rem] font-medium leading-snug tracking-[-.01em] ${TINTA}`}>{titulo}</b>
+        {seu && <span className="rounded-full border border-black/10 px-2 py-px text-[0.6875rem] text-black/55">Seu</span>}
+      </span>
+      {destaque && (
+        <span className="mt-auto pt-5">
+          <span title={destaque.formato === "moeda" ? formatarValorCompleto(destaque.valor / 100) : undefined} className={`block text-[1.625rem] font-semibold leading-none tracking-[-.03em] tabular-nums ${destaque.valor ? TINTA : "text-black/30"}`}>{formatarCurto(destaque.valor, destaque.formato)}</span>
+          <span className="mt-1.5 block text-[0.75rem] text-black/45">{destaque.rotulo}</span>
+        </span>
+      )}
+    </button>
+  );
+}
+
+/** O aviso da conta de recebimento: uma linha com o título e a ação; abre para mostrar o porquê e fecha até a próxima visita. */
+function AvisoDaConta({ lojaId, situacao }: { lojaId: string; situacao: Exclude<Situacao, "aprovada"> }) {
+  const a = AVISOS_DA_CONTA[situacao];
+  const chave = `ticketeria-aviso-fechado:${lojaId}:${situacao}`;
+  const id = useId();
+  const [visivel, setVisivel] = useState(false);
+  const [aberto, setAberto] = useState(false);
+  const [saindo, setSaindo] = useState(false);
+  useEffect(() => { try { setVisivel(sessionStorage.getItem(chave) !== "1"); } catch { setVisivel(true); } }, [chave]);
+  if (!visivel) return null;
+  const fechar = () => {
+    setSaindo(true);
+    try { sessionStorage.setItem(chave, "1"); } catch { /* sem armazenamento: volta na próxima carga */ }
+    setTimeout(() => setVisivel(false), 240);
+  };
+  return (
+    <div className={`grid transition-[grid-template-rows,opacity,transform] duration-200 ${CURVA} motion-reduce:transition-none ${saindo ? "-translate-y-1 grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}>
+      <div className="overflow-hidden">
+        <section role="status" aria-label="Conta de recebimento" className="rounded-2xl border bg-white" style={{ borderColor: `${a.cor}59` }}>
+          <div className="flex items-center gap-1 py-1.5 pl-4 pr-1.5">
+            <AlertTriangle size={16} aria-hidden="true" className="flex-none" style={{ color: a.cor }} />
+            <button type="button" aria-expanded={aberto} aria-controls={id} onClick={() => setAberto(v => !v)} className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-2 text-left text-[0.875rem]" style={{ color: a.cor }}>
+              <span className="truncate">{a.titulo}</span>
+              <ChevronDown size={15} aria-hidden="true" className={`flex-none transition-transform duration-200 ${CURVA} ${aberto ? "rotate-180" : ""}`} />
+            </button>
+            <Link href="/ingressos/recebimentos" prefetch={false} className="flex-none rounded-full px-3 py-2 text-[0.8125rem] text-[#282525] underline-offset-2 transition hover:bg-black/5">{a.link}</Link>
+            <button type="button" aria-label="Fechar aviso" onClick={fechar} className="grid size-9 flex-none place-items-center rounded-full text-black/40 transition hover:bg-black/5 hover:text-[#282525]"><X size={15} aria-hidden="true" /></button>
+          </div>
+          <div id={id} className={`grid transition-[grid-template-rows,opacity] duration-200 ${CURVA} motion-reduce:transition-none ${aberto ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
+            <div className="overflow-hidden">
+              <p className="m-0 max-w-[42rem] pb-3.5 pl-[2.75rem] pr-4 text-[0.8125rem] leading-relaxed text-black/60">{a.texto}</p>
+            </div>
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
+
+/** O botão de enviar: apagado e menor quando o campo está vazio; ganha o roxo noite e cresce quando há texto. */
+function BotaoEnviar({ cheio, ocupado, grande, desativado }: { cheio: boolean; ocupado: boolean; grande?: boolean; desativado?: boolean }) {
+  const ativo = cheio || ocupado;
+  return (
+    <button type="submit" disabled={desativado || ocupado} aria-label="Ver painel"
+      className={`relative grid flex-none place-items-center rounded-full transition-transform duration-200 ${CURVA} active:scale-95 motion-reduce:transition-none ${grande ? "size-14" : "size-12"} ${ativo ? "scale-100" : "scale-[.86]"}`}>
+      <span aria-hidden="true" className={`absolute inset-0 rounded-full bg-[#F0F0EE] transition-opacity duration-200 ${ativo ? "opacity-0" : "opacity-100"}`} />
+      <span aria-hidden="true" className={`absolute inset-0 rounded-full ${ROXO_NOITE} transition-[opacity,transform] duration-200 ${CURVA} motion-reduce:transition-none ${ativo ? "scale-100 opacity-100" : "scale-50 opacity-0"}`} />
+      {ocupado
+        ? <Loader2 size={grande ? 22 : 20} aria-hidden="true" className="relative animate-spin text-white motion-reduce:animate-none" />
+        : <ArrowUp size={grande ? 22 : 20} aria-hidden="true" className={`relative transition-[transform,color] duration-200 ${CURVA} ${cheio ? "translate-y-0 text-white" : "translate-y-0.5 text-black/35"}`} />}
     </button>
   );
 }
@@ -190,33 +265,48 @@ function Topo({ exemplos, ocupado, estado, perguntar }: { exemplos: string[]; oc
 
   return (
     <>
-      <section className="mx-[clamp(6px,1.2vw,14px)] mt-[clamp(6px,1.2vw,14px)] rounded-[clamp(24px,3vw,40px)] bg-[#3B2E5A] bg-cover bg-[center_28%] px-[clamp(16px,4vw,40px)] pb-[clamp(36px,5vw,64px)] pt-[clamp(40px,7vw,88px)] text-center" style={{ backgroundImage: FUNDO }}>
-        <h1 className="m-0 mb-[clamp(26px,4vw,40px)] text-[clamp(40px,6.4vw,72px)] font-medium leading-none tracking-[-.04em] text-white [text-shadow:0_2px_24px_rgba(20,10,45,.45)]">{ola}</h1>
-        <form ref={form} onSubmit={e => void enviar(e, texto, () => setTexto(""))} className="mx-auto max-w-[780px] rounded-[32px] border border-black/10 bg-white py-5 pl-7 pr-4 text-left shadow-[0_10px_36px_rgba(20,10,45,.08)] focus-within:border-[#6450D2] max-sm:pl-5">
+      <section className="mx-[clamp(.375rem,1.2vw,.875rem)] mt-[clamp(.375rem,1.2vw,.875rem)] flex min-h-[clamp(28rem,64vh,42rem)] flex-col justify-center rounded-[clamp(1.5rem,3vw,2.5rem)] bg-[#3B2E5A] bg-cover bg-[center_28%] px-[clamp(1rem,4vw,2.5rem)] py-[clamp(3rem,7vw,5.5rem)] text-center" style={{ backgroundImage: FUNDO }}>
+        <h1 className="m-0 mb-[clamp(1.75rem,4vw,2.75rem)] text-balance text-[clamp(2.5rem,6.4vw,4.75rem)] font-medium leading-none tracking-[-.04em] text-white [text-shadow:0_2px_24px_rgba(20,10,45,.45)]">{ola}</h1>
+        <form ref={form} onSubmit={e => void enviar(e, texto, () => setTexto(""))}
+          className="mx-auto w-full max-w-[52rem] rounded-[2.25rem] bg-white py-6 pl-8 pr-4 text-left shadow-[0_2px_6px_rgba(20,10,45,.12),0_24px_60px_-12px_rgba(20,10,45,.45)] ring-1 ring-black/5 transition-shadow duration-200 focus-within:ring-2 focus-within:ring-white/70 max-sm:pl-5">
           <div className="relative">
             <label htmlFor="pergunta" className="sr-only">O que você quer ver?</label>
-            <input id="pergunta" value={texto} onChange={e => setTexto(e.target.value)} autoComplete="off" maxLength={300} className="min-h-10 w-full border-0 bg-transparent p-0 text-[19px] text-[#0B0A1F] outline-none" />
-            {!texto && <span aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-nowrap text-[19px] text-black/50"><span className="truncate">Experimente “{exemplo}”</span></span>}
+            <input id="pergunta" value={texto} onChange={e => setTexto(e.target.value)} autoComplete="off" maxLength={300} className={`min-h-12 w-full border-0 bg-transparent p-0 text-[1.3125rem] outline-none max-sm:text-[1.125rem] ${TINTA}`} />
+            {!texto && (
+              <span aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-nowrap text-[1.3125rem] text-black/40 max-sm:text-[1.125rem]">
+                <span key={exemplo} className="painel-entra truncate">Experimente “{exemplo}”</span>
+              </span>
+            )}
           </div>
-          <div className="mt-2.5 flex items-center justify-end gap-1.5">
-            <button type="button" onClick={() => setPausado(p => !p)} aria-label={pausado ? "Voltar a trocar os exemplos" : "Parar de trocar os exemplos"} className="grid size-10 place-items-center rounded-full text-black/50 transition hover:bg-[#F3F3F1] hover:text-black">
-              {pausado ? <Play size={16} aria-hidden="true" /> : <Pause size={16} aria-hidden="true" />}
+          <div className="mt-4 flex items-center justify-end gap-1.5">
+            <button type="button" onClick={() => setPausado(p => !p)} aria-label={pausado ? "Voltar a trocar os exemplos" : "Parar de trocar os exemplos"} className="grid size-10 place-items-center rounded-full text-black/40 transition hover:bg-black/5 hover:text-[#282525]">
+              {pausado ? <Play size={15} aria-hidden="true" /> : <Pause size={15} aria-hidden="true" />}
             </button>
-            <button type="submit" disabled={ocupado} aria-label="Ver painel" className="grid size-14 place-items-center rounded-full text-white transition hover:opacity-90 disabled:opacity-50" style={{ background: BTN }}><ArrowUp size={22} aria-hidden="true" /></button>
+            <BotaoEnviar grande cheio={Boolean(texto.trim())} ocupado={ocupado && !doca} />
           </div>
         </form>
-        <p role="status" aria-live="polite" className={`mx-auto mb-0 mt-3.5 min-h-[22px] max-w-[780px] text-[15px] ${estado.erro ? "text-[#FFD2D2]" : "text-white/85"}`}>{doca ? "" : estado.texto}</p>
+        <p role="status" aria-live="polite" className={`mx-auto mb-0 mt-4 min-h-[1.375rem] max-w-[52rem] text-[0.9375rem] ${estado.erro ? "text-[#FFD2D2]" : "text-white/85"}`}>{doca ? "" : estado.texto}</p>
       </section>
 
-      <div inert={!doca} className={`fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(680px,calc(100%-24px))] transition duration-200 motion-reduce:transition-none ${doca ? "-translate-x-1/2 opacity-100" : "pointer-events-none -translate-x-1/2 translate-y-6 opacity-0"}`}>
-        {doca && estado.texto && <p role="status" aria-live="polite" className="mx-auto mb-2 w-fit max-w-full rounded-full bg-[#0B0A1F] px-4 py-2 text-[14px] text-white">{estado.texto}</p>}
-        <form onSubmit={e => void enviar(e, texto2, () => setTexto2(""))} className="flex items-center gap-2 rounded-full border border-black/20 bg-white py-2 pl-6 pr-2 shadow-[0_12px_40px_rgba(20,10,45,.14)] focus-within:border-[#6450D2]">
+      <div inert={!doca} className={`fixed bottom-[max(1rem,env(safe-area-inset-bottom))] left-1/2 max-sm:bottom-[max(4.75rem,env(safe-area-inset-bottom))] z-30 w-[min(42.5rem,calc(100%-1.5rem))] -translate-x-1/2 transition duration-200 ${CURVA} motion-reduce:transition-none ${doca ? "opacity-100" : "pointer-events-none translate-y-6 opacity-0"}`}>
+        {doca && estado.texto && <p role="status" aria-live="polite" className="painel-entra mx-auto mb-2 w-fit max-w-full rounded-full border border-black/10 bg-white px-4 py-2 text-[0.875rem] text-[#282525] shadow-[0_8px_24px_-8px_rgba(13,13,13,.25)]">{estado.texto}</p>}
+        <form onSubmit={e => void enviar(e, texto2, () => setTexto2(""))} className="flex items-center gap-2 rounded-full bg-white py-2 pl-6 pr-2 shadow-[0_2px_6px_rgba(13,13,13,.08),0_16px_44px_-10px_rgba(20,10,45,.35)] ring-1 ring-black/10 focus-within:ring-[#282525]/40">
           <label htmlFor="pergunta-flutuante" className="sr-only">O que você quer ver?</label>
-          <input id="pergunta-flutuante" value={texto2} onChange={e => setTexto2(e.target.value)} placeholder="O que você quer ver?" autoComplete="off" maxLength={300} className="min-h-11 flex-1 border-0 bg-transparent p-0 text-[18px] text-[#0B0A1F] outline-none placeholder:text-black/50 max-sm:text-[16px]" />
-          <button type="submit" disabled={!texto2.trim() || ocupado} aria-label="Ver painel" className="grid size-12 place-items-center rounded-full text-white transition disabled:bg-[#F3F3F1] disabled:text-black/40" style={{ background: texto2.trim() && !ocupado ? BTN : undefined }}><ArrowUp size={20} aria-hidden="true" /></button>
+          <input id="pergunta-flutuante" value={texto2} onChange={e => setTexto2(e.target.value)} placeholder="O que você quer ver?" autoComplete="off" maxLength={300} className={`min-h-11 flex-1 border-0 bg-transparent p-0 text-[1.125rem] outline-none placeholder:text-black/40 max-sm:text-[1rem] ${TINTA}`} />
+          <BotaoEnviar cheio={Boolean(texto2.trim())} ocupado={ocupado && doca} desativado={!texto2.trim()} />
         </form>
       </div>
     </>
+  );
+}
+
+function PainelCarregando() {
+  return (
+    <div aria-hidden="true" className="mx-auto max-w-[72.5rem] animate-pulse px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2rem,5vw,3.5rem)] motion-reduce:animate-none">
+      <div className="mb-6 h-10 w-56 rounded-full bg-black/[.06]" />
+      <div className={`h-36 ${SUPERFICIE}`} />
+      <div className="mt-4 grid gap-4 md:grid-cols-2"><div className={`h-64 ${SUPERFICIE}`} /><div className={`h-64 ${SUPERFICIE}`} /></div>
+    </div>
   );
 }
 
@@ -224,30 +314,32 @@ function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto;
   const { painel } = aberto;
   const numeros = painel.blocos.filter(b => b.tipo === "numero");
   const outros = painel.blocos.filter(b => b.tipo !== "numero");
+  const chave = `${painel.titulo}|${painel.periodo}|${painel.evento?.id ?? ""}`;
   return (
-    <section aria-label="Painel" aria-busy={ocupado} className="mx-auto max-w-[1160px] scroll-mt-6 px-[clamp(16px,4vw,40px)] pt-[clamp(32px,5vw,56px)]">
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 ref={titulo} tabIndex={-1} className="m-0 text-[clamp(30px,4vw,46px)] font-medium leading-[1.02] tracking-[-.035em] text-[#0B0A1F] outline-none">{painel.titulo}</h2>
-          {aberto.novo && <p className="m-0 mt-2 text-[13px] font-medium" style={{ color: AC }}>Novo</p>}
+    <section aria-label="Painel" aria-busy={ocupado} className="mx-auto max-w-[72.5rem] scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2rem,5vw,3.5rem)]">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <h2 ref={titulo} tabIndex={-1} className={`m-0 text-balance text-[clamp(1.875rem,4vw,2.875rem)] font-medium leading-[1.02] tracking-[-.035em] outline-none ${TINTA}`}>{painel.titulo}</h2>
+          {aberto.novo && <span className="rounded-full border border-black/10 px-2.5 py-0.5 text-[0.75rem] text-black/55">Novo</span>}
         </div>
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <div role="group" aria-label="Período" className="flex flex-wrap gap-0.5 rounded-full bg-[#F3F3F1] p-1">
             {(Object.keys(PERIODOS) as Periodo[]).map(p => (
-              <button key={p} type="button" aria-pressed={painel.periodo === p} onClick={() => filtrar(p, painel.evento?.id ?? null)} className={`min-h-9 rounded-full px-3.5 text-[14px] transition ${painel.periodo === p ? "bg-white font-medium text-[#0B0A1F] shadow-[0_1px_4px_rgba(10,5,30,.12)]" : MUDO}`}>{PERIODOS[p]}</button>
+              <button key={p} type="button" aria-pressed={painel.periodo === p} onClick={() => filtrar(p, painel.evento?.id ?? null)}
+                className={`min-h-9 rounded-full px-3.5 text-[0.8125rem] transition duration-200 ${painel.periodo === p ? `bg-white shadow-[0_1px_3px_rgba(13,13,13,.12)] ${TINTA}` : "text-black/50 hover:text-[#282525]"}`}>{PERIODOS[p]}</button>
             ))}
           </div>
           {eventos.length > 1 && (
-            <select aria-label="Evento" value={painel.evento?.id ?? ""} onChange={e => filtrar(painel.periodo, e.target.value || null)} className="min-h-11 max-w-[270px] rounded-full border-0 bg-[#F3F3F1] px-4 text-[14px]">
+            <select aria-label="Evento" value={painel.evento?.id ?? ""} onChange={e => filtrar(painel.periodo, e.target.value || null)} className={`min-h-11 max-w-[16.875rem] rounded-full border-0 bg-[#F3F3F1] px-4 text-[0.8125rem] ${TINTA}`}>
               <option value="">Todos os eventos</option>
               {eventos.map(e => <option key={e.id} value={e.id}>{e.titulo}</option>)}
             </select>
           )}
         </div>
       </div>
-      <div className={`grid grid-cols-1 gap-x-9 gap-y-7 md:grid-cols-2 ${ocupado ? "opacity-60 transition-opacity" : ""}`}>
+      <div key={chave} className={`painel-entra grid grid-cols-1 gap-4 transition-opacity duration-200 md:grid-cols-2 ${ocupado ? "opacity-55" : ""}`}>
         {numeros.length > 0 && (
-          <div className={`col-span-full grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] border-t ${LINHA}`}>
+          <div className={`col-span-full grid grid-cols-[repeat(auto-fit,minmax(12.5rem,1fr))] gap-x-6 gap-y-5 px-6 py-6 ${SUPERFICIE}`}>
             {numeros.map((b, n) => b.tipo === "numero" && <Numero key={n} b={b} />)}
           </div>
         )}
@@ -259,11 +351,17 @@ function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto;
 
 function Numero({ b }: { b: Extract<BlocoCalculado, { tipo: "numero" }> }) {
   const delta = b.anterior !== null && b.anterior > 0 ? Math.round(((b.valor - b.anterior) / b.anterior) * 100) : null;
+  const Seta = delta !== null && delta < 0 ? ArrowDownRight : ArrowUpRight;
   return (
-    <div className="min-w-0 pb-5 pr-6 pt-4.5">
-      <div className={`text-[14px] ${MUDO}`}>{b.rotulo}</div>
-      <div className="my-1 text-[clamp(30px,3vw,44px)] font-medium leading-[1.05] whitespace-nowrap tracking-[-.035em] text-[#0B0A1F] tabular-nums">{formatar(b.valor, b.formato)}</div>
-      {delta !== null && b.sobre && <div className={`text-[13px] ${delta > 0 ? "text-[#1F7A33]" : delta < 0 ? "text-[#B23B3B]" : MUDO}`}>{delta > 0 ? "+" : ""}{delta}% sobre {b.sobre}</div>}
+    <div className="min-w-0">
+      <div className={`whitespace-nowrap text-[clamp(1.875rem,3vw,2.625rem)] font-semibold leading-none tracking-[-.035em] tabular-nums ${b.valor ? TINTA : "text-black/30"}`}>{formatar(b.valor, b.formato)}</div>
+      <div className={`mt-2.5 ${ROTULO}`}>{b.rotulo}</div>
+      {delta !== null && b.sobre && (
+        <div className="mt-1.5 flex items-center gap-1 text-[0.75rem] text-black/50">
+          <Seta size={12} aria-hidden="true" className="text-black/40" />
+          <span><span className="tabular-nums">{delta > 0 ? "+" : ""}{delta}%</span> sobre {b.sobre}</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -272,8 +370,8 @@ function Bloco({ b }: { b: BlocoCalculado }) {
   const larga = b.tipo === "pedidos" || b.tipo === "linha" || b.tipo === "sessoes" ? "col-span-full" : "";
   const rotulo = b.tipo === "sessoes" ? "Próximas sessões" : b.tipo === "numero" ? "" : b.rotulo;
   return (
-    <section aria-label={rotulo} className={`border-t pt-4 ${LINHA} ${larga}`}>
-      <h3 className="m-0 mb-3.5 text-[17px] font-medium tracking-[-.01em] text-[#0B0A1F]">{rotulo}</h3>
+    <section aria-label={rotulo} className={`min-w-0 p-6 ${SUPERFICIE} ${larga}`}>
+      <h3 className={`m-0 mb-5 text-[0.9375rem] font-medium tracking-[-.01em] ${TINTA}`}>{rotulo}</h3>
       {b.tipo === "barras" && <Barras b={b} />}
       {b.tipo === "linha" && <Linha b={b} />}
       {b.tipo === "sessoes" && <Sessoes b={b} />}
@@ -282,17 +380,21 @@ function Bloco({ b }: { b: BlocoCalculado }) {
   );
 }
 
-const Vazio = () => <p className={`m-0 text-[14px] ${MUDO}`}>Nada neste período.</p>;
+const Vazio = ({ texto = "Nada neste período." }: { texto?: string }) => <p className="m-0 py-6 text-center text-[0.8125rem] text-black/45">{texto}</p>;
 
 function Barras({ b }: { b: Extract<BlocoCalculado, { tipo: "barras" }> }) {
   if (b.itens.length === 0) return <Vazio />;
   const maior = Math.max(...b.itens.map(i => i.valor), 1);
+  const total = b.itens.reduce((s, i) => s + i.valor, 0);
   return (
-    <ul className="m-0 grid list-none gap-2 p-0">
-      {b.itens.map(i => (
-        <li key={i.rotulo} className="grid grid-cols-[minmax(0,14em)_minmax(0,1fr)] items-center gap-3 text-[14px] max-sm:grid-cols-[minmax(0,8em)_minmax(0,1fr)]">
-          <span className="truncate">{i.rotulo}</span>
-          <span className="flex items-center gap-2 tabular-nums"><i aria-hidden="true" className="block h-[18px] flex-none rounded-r-[9px]" style={{ width: `${Math.max(2, (i.valor / maior) * 75)}%`, background: BARRA }} />{formatar(i.valor, b.formato)}</span>
+    <ul className="m-0 grid list-none gap-3 p-0">
+      {b.itens.map((i, n) => (
+        <li key={i.rotulo} className="grid grid-cols-[minmax(0,10rem)_minmax(0,1fr)_auto] items-center gap-3 text-[0.8125rem] max-sm:grid-cols-[minmax(0,7rem)_minmax(0,1fr)_auto]">
+          <span title={i.rotulo} className={`truncate ${TINTA}`}>{i.rotulo}</span>
+          <span className="h-2.5 overflow-hidden rounded-full bg-black/[.06]">
+            <span className="barra-cresce block h-full rounded-full" style={{ width: `${Math.max(1.5, (i.valor / maior) * 100)}%`, background: ROXO, animationDelay: `${n * 40}ms` }} />
+          </span>
+          <span className={`min-w-[4.5rem] text-right tabular-nums ${TINTA}`} title={total ? `${Math.round((i.valor / total) * 100)}% do total` : undefined}>{formatarCurto(i.valor, b.formato)}</span>
         </li>
       ))}
     </ul>
@@ -300,43 +402,72 @@ function Barras({ b }: { b: Extract<BlocoCalculado, { tipo: "barras" }> }) {
 }
 
 function Linha({ b }: { b: Extract<BlocoCalculado, { tipo: "linha" }> }) {
-  if (b.rotulos.length === 0) return <Vazio />;
+  if (b.rotulos.length === 0 || (Math.max(0, ...b.valores) === 0 && Math.max(0, ...(b.anteriores ?? [])) === 0)) return <Vazio />;
   const n = b.rotulos.length;
-  const teto = Math.max(1, ...b.valores, ...(b.anteriores ?? []));
-  const caminho = (vals: number[]) => vals.map((v, i) => `${i ? "L" : "M"}${n > 1 ? ((i / (n - 1)) * 100).toFixed(2) : 50},${(100 - (v / teto) * 100).toFixed(2)}`).join(" ");
-  const ultimo = b.valores.length ? b.valores[b.valores.length - 1] : 0;
+  const teto = tetoDoEixo(Math.max(0, ...b.valores, ...(b.anteriores ?? [])));
+  const x = (i: number) => (n > 1 ? (i / (n - 1)) * 100 : 50);
+  const y = (v: number) => 100 - (v / teto) * 100;
+  const caminho = (vals: number[]) => vals.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(2)},${y(v).toFixed(2)}`).join(" ");
+  const linha = caminho(b.valores);
+  const ultimo = b.valores.length - 1;
+  const area = `${linha} L${x(ultimo).toFixed(2)},100 L0,100 Z`;
   return (
     <figure className="m-0">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${b.rotulo}: ${formatar(ultimo, b.formato)} no último ponto`} className="block h-[200px] w-full overflow-visible">
-        {[0, 50, 100].map(y => <line key={y} x1="0" x2="100" y1={y} y2={y} stroke="rgba(11,10,31,.08)" vectorEffect="non-scaling-stroke" />)}
-        {b.anteriores && <path d={caminho(b.anteriores)} fill="none" stroke="rgba(11,10,31,.45)" strokeWidth="2" strokeDasharray="5 5" vectorEffect="non-scaling-stroke" />}
-        <path d={caminho(b.valores)} fill="none" stroke={AC} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-      </svg>
-      <figcaption className={`mt-1.5 flex justify-between gap-3 text-[12px] ${MUDO}`}>
+      <div className="relative h-52">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label={`${b.rotulo}: ${formatar(b.valores[ultimo] ?? 0, b.formato)} no último ponto`} className="absolute inset-y-0 left-0 h-full w-[calc(100%-4.5rem)] overflow-visible">
+          {[0, 50, 100].map(g => <line key={g} x1="0" x2="100" y1={g} y2={g} stroke="rgba(13,13,13,.08)" vectorEffect="non-scaling-stroke" />)}
+          <path d={area} fill={ROXO} fillOpacity="0.1" />
+          {b.anteriores && <path d={caminho(b.anteriores)} fill="none" stroke="rgba(13,13,13,.35)" strokeWidth="1.5" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />}
+          <path d={linha} fill="none" stroke={ROXO} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <span aria-hidden="true" className="absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-[0_0_0_1px_rgba(13,13,13,.1)]" style={{ left: `calc((100% - 4.5rem) * ${x(ultimo) / 100})`, top: `${y(b.valores[ultimo] ?? 0)}%`, background: ROXO }} />
+        {[1, 0.5, 0].map(m => <span key={m} aria-hidden="true" className="absolute right-0 w-16 -translate-y-1/2 text-right text-[0.6875rem] tabular-nums text-black/40" style={{ top: `${100 - m * 100}%` }}>{formatarCurto(Math.round(teto * m), b.formato)}</span>)}
+      </div>
+      <figcaption className="mr-[4.5rem] mt-3 flex items-center justify-between gap-3 text-[0.6875rem] text-black/45">
         <span>{b.rotulos[0]}</span>
-        {b.anteriores && <span className="flex gap-4"><span><i className="mr-1.5 inline-block w-4 border-t-[2.5px] align-middle" style={{ borderColor: AC }} />Hoje</span><span><i className="mr-1.5 inline-block w-4 border-t-2 border-dashed border-black/45 align-middle" />Ontem</span></span>}
+        {b.anteriores && (
+          <span className="flex gap-4">
+            <span className="flex items-center gap-1.5"><i className="inline-block w-4 border-t-2" style={{ borderColor: ROXO }} />Hoje</span>
+            <span className="flex items-center gap-1.5"><i className="inline-block w-4 border-t-[1.5px] border-dashed border-black/35" />Ontem</span>
+          </span>
+        )}
         <span>{b.rotulos[n - 1]}</span>
       </figcaption>
     </figure>
   );
 }
 
-const quando = (iso: string) => new Date(iso).toLocaleString("pt-BR", { weekday: "short", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+const FUSO = "America/Sao_Paulo";
+const diaDaSessao = (iso: string) => {
+  const d = new Date(iso);
+  const dia = (t: Date) => t.toLocaleDateString("pt-BR", { timeZone: FUSO });
+  const hoje = new Date();
+  const amanha = new Date(hoje.getTime() + 86_400_000);
+  const nome = dia(d) === dia(hoje) ? "Hoje" : dia(d) === dia(amanha) ? "Amanhã" : d.toLocaleDateString("pt-BR", { weekday: "short", timeZone: FUSO }).replace(".", "");
+  return { nome, data: d.toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: FUSO }).replace(".", ""), hora: d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit", timeZone: FUSO }) };
+};
 
 function Sessoes({ b }: { b: Extract<BlocoCalculado, { tipo: "sessoes" }> }) {
-  if (b.itens.length === 0) return <p className={`m-0 text-[14px] ${MUDO}`}>Nenhuma sessão marcada.</p>;
+  if (b.itens.length === 0) return <Vazio texto="Nenhuma sessão marcada." />;
   return (
-    <ul className="m-0 list-none p-0">
+    <ul className="m-0 grid list-none gap-2 p-0">
       {b.itens.map(s => {
         const ocupacao = s.lugares ? Math.min(1, s.vendidos / s.lugares) : 0;
+        const d = diaDaSessao(s.inicio);
         return (
-          <li key={s.id} className={`grid grid-cols-[110px_minmax(0,1fr)] gap-4 border-t py-3 first:border-t-0 first:pt-0 max-sm:grid-cols-1 max-sm:gap-0.5 ${LINHA}`}>
-            <span className="text-[14px] capitalize">{quando(s.inicio)}</span>
-            <div>
-              <b className="font-medium">{s.evento}</b>
-              {s.lugares > 0 && <div className="relative my-2 h-2.5 rounded-full bg-[#F3F3F1]"><i className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${ocupacao * 100}%`, background: ocupacao >= 0.95 ? "#1F7A33" : AC }} /></div>}
-              <div className={`text-[13px] ${MUDO}`}>{s.vendidos.toLocaleString("pt-BR")}{s.lugares ? ` de ${s.lugares.toLocaleString("pt-BR")} · ${Math.round(ocupacao * 100)}%` : " ingressos"}</div>
-            </div>
+          <li key={s.id} className="grid grid-cols-[5.5rem_minmax(0,1fr)_auto] items-center gap-4 rounded-2xl bg-white px-4 py-3 max-sm:grid-cols-[4.5rem_minmax(0,1fr)]">
+            <span className="leading-tight">
+              <span className={`block text-[0.8125rem] font-medium capitalize ${TINTA}`}>{d.nome}</span>
+              <span className="block text-[0.75rem] text-black/45">{d.data} · {d.hora}</span>
+            </span>
+            <span className="min-w-0">
+              <span className={`block truncate text-[0.875rem] ${TINTA}`}>{s.evento}</span>
+              {s.lugares > 0 && <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-black/[.06]"><span className="barra-cresce block h-full rounded-full" style={{ width: `${Math.max(ocupacao ? 1.5 : 0, ocupacao * 100)}%`, background: ROXO }} /></span>}
+            </span>
+            <span className="text-right leading-tight max-sm:col-start-2 max-sm:text-left">
+              <span className={`block text-[0.9375rem] font-semibold tabular-nums ${s.vendidos ? TINTA : "text-black/30"}`}>{s.lugares ? `${Math.round(ocupacao * 100)}%` : s.vendidos.toLocaleString("pt-BR")}</span>
+              <span className="block text-[0.6875rem] text-black/45">{s.lugares ? `${s.vendidos.toLocaleString("pt-BR")} de ${s.lugares.toLocaleString("pt-BR")}` : "ingressos"}</span>
+            </span>
           </li>
         );
       })}
@@ -344,24 +475,30 @@ function Sessoes({ b }: { b: Extract<BlocoCalculado, { tipo: "sessoes" }> }) {
   );
 }
 
-const SITUACAO: Record<string, string> = { pago: "Paga", aguardando_pagamento: "Aguardando", cancelado: "Cancelada" };
+const SITUACAO: Record<string, { texto: string; Icone: typeof Check }> = {
+  pago: { texto: "Paga", Icone: Check }, aguardando_pagamento: { texto: "Aguardando", Icone: Clock }, cancelado: { texto: "Cancelada", Icone: X },
+};
 
 function Compras({ b }: { b: Extract<BlocoCalculado, { tipo: "pedidos" }> }) {
   if (b.itens.length === 0) return <Vazio />;
-  const cel = `border-b py-2 pr-2 ${LINHA} max-sm:block max-sm:border-0 max-sm:py-0.5 max-sm:before:mr-2 max-sm:before:inline-block max-sm:before:w-[6.5em] max-sm:before:text-black/55 max-sm:before:content-[attr(data-l)]`;
+  const th = `pb-2.5 pr-3 font-medium ${ROTULO}`;
+  const td = "border-t border-black/[.06] py-3 pr-3 max-sm:block max-sm:border-0 max-sm:py-0.5";
   return (
-    <table className="w-full border-collapse text-[14px]">
-      <thead className="max-sm:hidden"><tr className={`text-left text-[13px] ${MUDO}`}><th className={`border-b py-1.5 pr-2 font-medium ${LINHA}`}>Código</th><th className={`border-b py-1.5 pr-2 font-medium ${LINHA}`}>Comprador</th><th className={`border-b py-1.5 pr-2 font-medium ${LINHA}`}>Evento</th><th className={`border-b py-1.5 pr-2 font-medium ${LINHA}`}>Situação</th><th className={`border-b py-1.5 pr-2 text-right font-medium ${LINHA}`}>Valor</th></tr></thead>
+    <table className="w-full border-collapse text-[0.8125rem]">
+      <thead className="max-sm:hidden"><tr className="text-left"><th className={th}>Código</th><th className={th}>Comprador</th><th className={th}>Evento</th><th className={th}>Situação</th><th className={`${th} text-right`}>Valor</th></tr></thead>
       <tbody>
-        {b.itens.map(p => (
-          <tr key={p.codigo} className={`max-sm:block max-sm:border-b max-sm:py-2 ${LINHA}`}>
-            <td data-l="Código" className={`${cel} font-mono text-[13px]`}>{p.codigo}</td>
-            <td data-l="Comprador" className={cel}>{p.nome}</td>
-            <td data-l="Evento" className={cel}>{p.evento}</td>
-            <td data-l="Situação" className={cel}>{SITUACAO[p.situacao] ?? p.situacao}</td>
-            <td data-l="Valor" className={`${cel} text-right tabular-nums max-sm:text-left`}>{formatarMoeda(p.valor)}</td>
-          </tr>
-        ))}
+        {b.itens.map(p => {
+          const s = SITUACAO[p.situacao] ?? { texto: p.situacao, Icone: Clock };
+          return (
+            <tr key={p.codigo} className={`${TINTA} max-sm:block max-sm:border-t max-sm:border-black/[.06] max-sm:py-2.5`}>
+              <td className={`${td} font-mono text-[0.75rem] text-black/55`}>{p.codigo}</td>
+              <td className={`${td} max-w-[14rem] truncate`}>{p.nome}</td>
+              <td className={`${td} max-w-[14rem] truncate text-black/60`}>{p.evento}</td>
+              <td className={td}><span className="inline-flex items-center gap-1.5 text-black/60"><s.Icone size={12} aria-hidden="true" className="text-black/40" />{s.texto}</span></td>
+              <td className={`${td} text-right tabular-nums max-sm:text-left`}>{formatarMoeda(p.valor)}</td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
