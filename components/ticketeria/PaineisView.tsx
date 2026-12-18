@@ -10,6 +10,8 @@ import { normalizar, painelPronto, PERIODOS, type Periodo, type Receita } from "
 import type { BlocoCalculado, Formato, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
+import { createClient } from "@/lib/supabase/client";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { useDitado } from "@/lib/ticketeria/ditado";
 import { arquivarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, irAoPainel, lembrado as lembradoDe, lembrar, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
 
@@ -48,28 +50,23 @@ const formatarCurto = (v: number, f: Formato) => (f === "moeda" ? formatarValorC
 // com o valor exato no `title`. O tamanho da letra acompanha a largura da célula (container query), para nada estourar.
 const formatarGrande = (v: number, f: Formato) => (f === "moeda" ? (Math.abs(v) >= 10_000_000 ? formatarValorCurto(v / 100) : formatar(v, f)) : formatarCurto(v, f));
 const variacao = (d: number) => (Math.abs(d) > 999 ? `${d > 0 ? "+" : "−"}999%` : `${d > 0 ? "+" : ""}${d}%`);
-// O subtítulo da saudação (Luan, 18/12/2026): uma frase por dia, no espírito de "você está sempre no começo de algo".
-// Frases escritas para a Jards (não são citações). A do dia depende da data de quem vê: no servidor sai vazio.
-const FRASES_DO_DIA = [
-  "Você está sempre no começo de algo e sempre muito perto do sucesso.",
-  "Toda plateia começa com uma pessoa.",
-  "Uma casa cheia se faz uma cadeira por vez.",
-  "Repare no que já está funcionando.",
-  "Mude uma coisa só e veja o que acontece.",
-  "Quem voltou uma vez quer voltar de novo.",
-  "O erro de hoje pode ser a ideia da próxima temporada.",
-  "Faça hoje a coisa pequena que você vem adiando.",
-  "O que você faria se a estreia fosse amanhã?",
-  "O simples, bem feito, ainda surpreende.",
-  "Pergunte ao seu público, não ao seu medo.",
-  "Às vezes o melhor próximo passo é descansar.",
-  "Toda temporada tem a sua primeira noite.",
-] as const;
-const fraseDoDia = () => {
-  const hoje = new Date();
-  const dia = Math.floor((Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()) - Date.UTC(hoje.getFullYear(), 0, 0)) / 86_400_000);
-  return FRASES_DO_DIA[(dia + hoje.getFullYear()) % FRASES_DO_DIA.length];
-};
+// O subtítulo da saudação (Luan, 18/12/2026): uma carta das Estratégias Oblíquas por dia, da mesma tabela
+// da tela de entrada (estrategias_obliquas, leitura pública). A carta do dia depende da data de quem vê.
+const diaDoAno = (hoje: Date) => Math.floor((Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()) - Date.UTC(hoje.getFullYear(), 0, 0)) / 86_400_000);
+function useCartaDoDia(): string {
+  const [carta, setCarta] = useState("");
+  useEffect(() => {
+    let vivo = true;
+    // A tabela não está no tipo do banco escrito à mão (lib/supabase/types.ts): lida sem tipo, como na tela de entrada.
+    void (createClient() as unknown as SupabaseClient).from("estrategias_obliquas").select("texto").order("id").then(({ data }) => {
+      const cartas = ((data ?? []) as { texto: unknown }[]).map(c => String(c.texto ?? "").trim()).filter(Boolean);
+      const hoje = new Date();
+      if (vivo && cartas.length) setCarta(cartas[(diaDoAno(hoje) + hoje.getFullYear()) % cartas.length]);
+    });
+    return () => { vivo = false; };
+  }, []);
+  return carta;
+}
 const saudacao = () => { const h = new Date().getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 /** Para useSyncExternalStore com valores que só existem no navegador e não avisam quando mudam. */
 const semAviso = () => () => {};
@@ -299,7 +296,7 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar }: { ca
   const camadaDoChat = useRef<HTMLElement>(null);
   // A saudação depende da hora de quem vê: no servidor sai "Olá".
   const ola = useSyncExternalStore(semAviso, saudacao, () => "Olá");
-  const subtitulo = useSyncExternalStore(semAviso, fraseDoDia, () => "");
+  const subtitulo = useCartaDoDia();
   useEffect(() => {
     if (pausado || texto) return;
     const t = setInterval(() => setI(n => (n + 1) % exemplos.length), 3800);
