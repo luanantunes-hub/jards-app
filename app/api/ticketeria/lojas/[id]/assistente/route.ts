@@ -3,6 +3,7 @@
 // com "Desfazer". Nada de frase nem de botão de confirmar.
 // POST { pergunta, tela? }: devolve { alvo: "eventos" | "espacos" | "vendas", eventos?: {...}, espacos?: {...} } ou { aviso }.
 //   O que cada lado faz no banco está em lib/ticketeria/assistente-servidor.ts.
+// POST { extrair: texto }: o evento novo descrito numa frase, lido pela IA ({ extraido } ou { extraido: null } sem IA).
 // POST { desfazer: mudanca, alvo }: volta a mudança (só a de menos de uma hora).
 // Quem pede precisa EDITAR a Ticketeria. As gravações usam o cliente da própria pessoa (as mesmas regras do banco da tela).
 
@@ -12,7 +13,7 @@ import { isRateLimited } from "@/lib/mcp/rateLimit";
 import type { EventoDoAssistente } from "@/lib/ticketeria/assistente";
 import type { EspacoDoAssistente } from "@/lib/ticketeria/assistente-espacos";
 import { acharPedido, type Pedido } from "@/lib/ticketeria/assistente-programacao";
-import { entenderComClaude } from "@/lib/ticketeria/assistente-ia";
+import { entenderComClaude, extrairEventoComClaude } from "@/lib/ticketeria/assistente-ia";
 import { desfazerEspaco, desfazerEvento, resolverEspaco, resolverEvento } from "@/lib/ticketeria/assistente-servidor";
 import { partesNoFuso } from "@/lib/ticketeria/eventos";
 
@@ -23,7 +24,7 @@ const MAX_PERGUNTA = 300;
 export async function POST(req: NextRequest, rota: { params: Promise<{ id: string }> }) {
   const a = await autorizarLoja(rota, { chave: "assistente", max: 60 });
   if (a.erro) return a.erro;
-  let corpo: { pergunta?: unknown; tela?: unknown; desfazer?: unknown; alvo?: unknown };
+  let corpo: { pergunta?: unknown; tela?: unknown; desfazer?: unknown; alvo?: unknown; extrair?: unknown };
   try { corpo = (await req.json()) as typeof corpo; } catch { return resposta({ error: "corpo_invalido" }, 400); }
   try {
     const t = a.ticketeria;
@@ -42,6 +43,14 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
       if (corpo.alvo === "espacos") return resposta(await desfazerEspaco(a, corpo.desfazer, espacos));
       if (corpo.alvo === "eventos") return resposta(await desfazerEvento(a, corpo.desfazer, eventos));
       return resposta({ aviso: "Não deu para desfazer." });
+    }
+
+    // O painel de evento novo pede à IA o que o atalho local não achou na descrição.
+    if (corpo.extrair !== undefined) {
+      const texto = typeof corpo.extrair === "string" ? corpo.extrair.trim().slice(0, 600) : "";
+      if (!texto) return resposta({ error: "sem_texto" }, 400);
+      if (isRateLimited(`assistente-ia:${a.user.id}`, 20)) return resposta({ extraido: null });
+      return resposta({ extraido: await extrairEventoComClaude(texto, espacos, partesNoFuso(new Date().toISOString(), FUSO).dia) });
     }
 
     const pergunta = typeof corpo.pergunta === "string" ? corpo.pergunta.trim().slice(0, MAX_PERGUNTA) : "";

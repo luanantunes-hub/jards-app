@@ -100,3 +100,66 @@ export async function entenderComClaude(frase: string, eventos: readonly EventoD
     return { tipo: "erro", motivo: "falha" };
   }
 }
+
+// ─── Evento novo descrito numa frase ────────────────────────────────────────
+// O painel de evento novo lê a frase primeiro com o atalho local (extrair-evento.ts); a IA só completa o que ele não achou. Recebe só
+// a frase, os nomes dos espaços e a data de hoje.
+
+const EventoZ = z.object({
+  titulo: z.string().nullable(),
+  espaco: z.string().nullable(),
+  espaco_novo: z.string().nullable(),
+  cidade: z.string().nullable(),
+  uf: z.string().nullable(),
+  datas: z.array(z.string()),
+  hora: z.string().nullable(),
+  lugares: z.number().int().nullable(),
+  preco_reais: z.number().nullable(),
+  meia: z.boolean().nullable(),
+});
+
+const SISTEMA_DO_EVENTO = [
+  "Você lê a descrição de um evento (teatro, show, festa) que um produtor escreveu e devolve os campos. Responda só o JSON pedido; o que a frase não diz fica null (datas: lista vazia). Não invente.",
+  "- titulo: o nome do evento, como a pessoa escreveu.",
+  "- espaco: o id de um espaço da lista, se a frase cita um deles; espaco_novo: o nome do lugar, se não é nenhum da lista.",
+  "- cidade e uf (sigla do estado) do lugar, se a frase disse.",
+  "- datas: os dias, AAAA-MM-DD, a partir de hoje; hora: HH:MM.",
+  "- lugares: quantos lugares ou ingressos; preco_reais: o preço da inteira (0 se gratuito); meia: true se há meia-entrada, false se a frase diz que não.",
+].join("\n");
+
+export type EventoDaIA = { titulo: string | null; espaco: string | null; espacoNovo: string | null; cidade: string | null; uf: string | null; datas: string[]; hora: string | null; lugares: number | null; preco: number | null; meia: boolean | null };
+
+/** O evento descrito, pela IA; null quando ela está desligada ou não deu. Os campos são conferidos aqui. */
+export async function extrairEventoComClaude(texto: string, espacos: readonly EspacoDoAssistente[], hoje: string): Promise<EventoDaIA | null> {
+  if (!process.env.ANTHROPIC_API_KEY) return null;
+  const contexto = [`Hoje: ${hoje}.`, `Espaços: ${espacos.filter(e => !e.arquivado).map(e => `${e.id} = ${e.titulo}`).join("; ") || "nenhum"}.`, `Descrição: ${texto}`].join("\n");
+  try {
+    const resposta = await new Anthropic().messages.parse({
+      model: "claude-haiku-5-5",
+      max_tokens: 500,
+      system: SISTEMA_DO_EVENTO,
+      messages: [{ role: "user", content: contexto }],
+      output_config: { effort: "low", format: zodOutputFormat(EventoZ) },
+    });
+    console.info(`[ticketeria] evento novo por IA: ${resposta.usage.input_tokens} + ${resposta.usage.output_tokens} tokens`);
+    const r = resposta.stop_reason === "refusal" ? null : resposta.parsed_output;
+    if (!r) return null;
+    const texto200 = (v: string | null) => (v ? v.trim().slice(0, 200) || null : null);
+    const limite = new Date(`${hoje}T12:00:00Z`); limite.setUTCFullYear(limite.getUTCFullYear() + 2);
+    return {
+      titulo: texto200(r.titulo),
+      espaco: r.espaco && espacos.some(e => e.id === r.espaco && !e.arquivado) ? r.espaco : null,
+      espacoNovo: texto200(r.espaco_novo),
+      cidade: r.cidade ? r.cidade.trim().slice(0, 120) || null : null,
+      uf: r.uf && /^[A-Z]{2}$/.test(r.uf.toUpperCase()) ? r.uf.toUpperCase() : null,
+      datas: [...new Set(r.datas.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= hoje && d <= limite.toISOString().slice(0, 10)))].sort().slice(0, 60),
+      hora: r.hora && /^([01]\d|2[0-3]):[0-5]\d$/.test(r.hora) ? r.hora : null,
+      lugares: r.lugares && r.lugares >= 1 && r.lugares <= 200_000 ? r.lugares : null,
+      preco: r.preco_reais !== null && r.preco_reais >= 0 && r.preco_reais <= 100_000 ? Math.round(r.preco_reais * 100) : null,
+      meia: r.meia,
+    };
+  } catch (erro) {
+    console.error("[ticketeria] evento novo por IA:", erro instanceof Error ? erro.message : erro);
+    return null;
+  }
+}

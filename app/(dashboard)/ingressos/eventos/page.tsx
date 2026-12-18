@@ -3,7 +3,7 @@
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
-import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationContext";
+import { useOrganizationId, useOrganizationName, useOrganizationRole } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
@@ -12,12 +12,20 @@ import { AssistentePequeno, pedirAProgramacao, type AlcaDaTela, type RespostaDaP
 import { EventosDaProgramacao } from "@/components/ticketeria/EventosDaProgramacao";
 import { EspacosDaProgramacao } from "@/components/ticketeria/EspacosDaProgramacao";
 import { PrimaryListAction } from "@/components/list/ListPagePrimitives";
+import { RascunhoDoEvento, criarDoRascunho, type LocalDoRascunho } from "@/components/ticketeria/RascunhoDoEvento";
+import { normalizar } from "@/lib/ticketeria/assistente";
+import { NADA_EXTRAIDO, comandoDoRascunho, emendarEvento, type EventoExtraido } from "@/lib/ticketeria/extrair-evento";
+import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
 
 // O campo vazio mostra, um de cada vez, o que o chat faz: criar, editar, informar e moldar a lista (filtro e colunas).
 const DICA: Record<Tela, readonly string[]> = {
-  eventos: ["Crie o evento Festa Junina", "Sessão de Hamlet domingo 20h", "Como está o Hamlet?", "Renomeie Hamlet para Hamlet 2027", "Só os rascunhos, do mais vendido", "Mostre quantas sessões", "Tire a coluna onde"],
+  eventos: ["Crie Hamlet no Teatro Guaíra, 20/12 às 20h, R$ 50", "Crie o evento Festa Junina", "Sessão de Hamlet domingo 20h", "Como está o Hamlet?", "Renomeie Hamlet para Hamlet 2027", "Só os rascunhos, do mais vendido", "Mostre quantas sessões", "Tire a coluna onde"],
   espacos: ["Crie o espaço Teatro Guaíra", "Setor Plateia com 300 lugares no Teatro X", "Mostre os arquivados"],
 };
+
+// Com o rascunho na lista, o campo ensina a descrever e a corrigir.
+const DESCREVA = ["Descreva: Hamlet no Teatro Guaíra, 20/12 às 20h, R$ 50"];
+const DICA_DO_RASCUNHO = ["Às 21h", "E dia 22/12", "No Teatro Guaíra", "300 lugares", "Sem meia", "O nome é Hamlet 2027", "Pode criar"];
 
 /**
  * A Programação gira em torno do chat (pedido do dono, 18/12/2026), numa barra discreta presa ao pé da tela. Toda resposta é uma tela: Eventos ou
@@ -38,16 +46,85 @@ function Programacao() {
   const [etiquetas, setEtiquetas] = useState<Partial<Record<Tela, string | null>>>({});
   const eventos = useRef<AlcaDaTela<RespostaDosEventos>>(null);
   const espacos = useRef<AlcaDaTela<RespostaDosEspacos>>(null);
+  const nomeDaOrganizacao = useOrganizationName();
+  // O evento novo, em rascunho na lista, feito pelo chat ("tudo vira chat"): null sem rascunho.
+  const [rascunho, setRascunho] = useState<EventoExtraido | null>(null);
+  const [criando, setCriando] = useState(false);
+  const [erroDoRascunho, setErroDoRascunho] = useState<string | null>(null);
+  const [locais, setLocais] = useState<LocalDoRascunho[]>([]);
+  // A IA desligada (sem chave) responde vazio: aí não pergunta de novo.
+  const semIA = useRef(false);
 
   useEffect(() => {
     if (!organizationId) return;
     let ativo = true;
-    void clienteDaTicketeria(createClient()).from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle().then(({ data }) => { if (ativo) setLojaId(data?.id ?? null); });
+    const ticketeria = clienteDaTicketeria(createClient());
+    void ticketeria.from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle().then(({ data }) => { if (ativo) setLojaId(data?.id ?? null); });
+    void ticketeria.from("ticketeria_locais").select("id, nome, cidade, uf, fuso, arquivado").eq("organization_id", organizationId).eq("arquivado", false).then(({ data }) => {
+      if (ativo) setLocais((data ?? []).map(l => ({ id: l.id, titulo: l.nome, cidade: l.cidade, uf: l.uf, fuso: l.fuso, arquivado: l.arquivado })));
+    });
     return () => { ativo = false; };
   }, [organizationId]);
 
   const irPara = useCallback((t: Tela) => router.replace(t === "eventos" ? "/ingressos/eventos" : `/ingressos/eventos?v=${t}`, { scroll: false }), [router]);
-  const criarEvento = useCallback(() => router.push("/ingressos/eventos/novo"), [router]);
+  // "Novo evento" não abre janela: põe um rascunho vazio no alto da lista e o foco no chat, onde a pessoa descreve o evento.
+  const criarEvento = useCallback(() => {
+    setRascunho(r => r ?? NADA_EXTRAIDO);
+    setErroDoRascunho(null);
+    if (tela !== "eventos") irPara("eventos");
+    requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus());
+  }, [tela, irPara]);
+
+  // A IA (quando ligada) completa só o que a leitura local não achou na frase.
+  const completarComIA = (frase: string) => {
+    if (!lojaId || semIA.current || frase.trim().length < 20) return;
+    void fetch(`/api/ticketeria/lojas/${lojaId}/assistente`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ extrair: frase }) })
+      .then(r => (r.ok ? r.json() : null))
+      .then((r: { extraido?: EventoExtraido | null } | null) => {
+        if (r && r.extraido === null) { semIA.current = true; return; }
+        const x = r?.extraido;
+        if (x) setRascunho(atual => atual && {
+          ...atual, titulo: atual.titulo ?? x.titulo, espaco: atual.espaco ?? (atual.espacoNovo ? null : x.espaco), espacoNovo: atual.espacoNovo ?? (atual.espaco ? null : x.espacoNovo),
+          cidade: atual.cidade ?? x.cidade, uf: atual.uf ?? x.uf, datas: atual.datas.length ? atual.datas : x.datas, hora: atual.hora ?? x.hora,
+          lugares: atual.lugares ?? x.lugares, preco: atual.preco ?? x.preco, meia: atual.meia ?? x.meia,
+        });
+      })
+      .catch(() => undefined);
+  };
+
+  const confirmar = async () => {
+    if (!rascunho || !organizationId || criando) return;
+    setCriando(true);
+    setErroDoRascunho(null);
+    const r = await criarDoRascunho(rascunho, locais, organizationId, nomeDaOrganizacao);
+    if ("erro" in r) { setCriando(false); setErroDoRascunho(r.erro); return; }
+    router.push(`/ingressos/eventos/${r.evento}`);
+  };
+  const descartar = () => { setRascunho(null); setErroDoRascunho(null); };
+
+  // Com rascunho, o chat é dele: "pode criar" grava, "descarta" desiste e o resto o corrige ("às 21h", "e dia 22"). Sem rascunho,
+  // quem descreve o evento ("Crie Hamlet no Teatro Guaíra dia 20 às 20h, R$ 50") ganha o rascunho para conferir; só o nome
+  // ("Crie o evento Festa Junina") segue criando direto, como antes.
+  const pedir = (pergunta: string): Promise<RespostaDaProgramacao> => {
+    const hoje = hojeEmBrasilia();
+    if (rascunho) {
+      const comando = comandoDoRascunho(pergunta);
+      if (comando === "criar") { void confirmar(); return Promise.resolve({}); }
+      if (comando === "descartar") { descartar(); return Promise.resolve({}); }
+      const { rascunho: novo, mudou } = emendarEvento(rascunho, pergunta, locais, hoje);
+      if (mudou) {
+        setRascunho(novo);
+        setErroDoRascunho(null);
+        if (tela !== "eventos") irPara("eventos");
+        if (!rascunho.titulo) completarComIA(pergunta);
+        return Promise.resolve({});
+      }
+    } else if (tela === "eventos" && /^(?:quero\s+)?(?:cri[ae]r?|cadastr[ae]r?|nov[oa])\b/.test(normalizar(pergunta).trim())) {
+      const { rascunho: novo } = emendarEvento(NADA_EXTRAIDO, pergunta, locais, hoje);
+      if (novo.datas.length || novo.espaco || novo.espacoNovo || novo.preco !== null || novo.lugares) { setRascunho(novo); completarComIA(pergunta); return Promise.resolve({}); }
+    }
+    return pedirAProgramacao(lojaId!, { pergunta, tela });
+  };
 
   const responder = (r: RespostaDaProgramacao) => {
     if (!r.alvo) return;
@@ -82,6 +159,10 @@ function Programacao() {
       <div className="flex flex-1 flex-col px-4 pt-6 md:px-8 md:pt-8">
         <div className="flex flex-1 flex-col gap-6">
           {/* As duas listas ficam montadas: o chat responde na tela certa mesmo antes de ela aparecer. */}
+          {/* O evento novo, em rascunho no alto da lista: o chat o preenche e corrige. */}
+          {rascunho && tela === "eventos" && (
+            <RascunhoDoEvento rascunho={rascunho} locais={locais} criando={criando} erro={erroDoRascunho} onCriar={() => void confirmar()} onDescartar={descartar} />
+          )}
           <div hidden={tela !== "eventos"}><EventosDaProgramacao ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} /></div>
           <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} /></div>
           {/* A barra do chat: presa ao pé, com espaço próprio (a lista rola acima dela, nunca por baixo de algo flutuando). Sem linha
@@ -96,7 +177,7 @@ function Programacao() {
               ))}
             </nav>
             {podeEditar && lojaId && (
-              <AssistentePequeno pedir={pergunta => pedirAProgramacao(lojaId, { pergunta, tela })} dica={DICA[tela]} etiqueta={etiquetas[tela] ?? null}
+              <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA) : DICA[tela]} etiqueta={etiquetas[tela] ?? null}
                 aoLimpar={limpar} aoResponder={responder} className="sm:max-w-2xl" acao={criar} />
             )}
           </div>
