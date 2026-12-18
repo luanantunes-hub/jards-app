@@ -197,14 +197,14 @@ function AvisoDaConta({ lojaId, situacao }: { lojaId: string; situacao: Exclude<
   return (
     <div className={`grid transition-[grid-template-rows,opacity,transform] duration-200 ${CURVA} motion-reduce:transition-none ${saindo ? "-translate-y-1 grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}>
       <div className="overflow-hidden">
-        <section role="status" aria-label="Conta de recebimento" className="rounded-2xl border bg-white" style={{ borderColor: `${a.cor}59` }}>
+        <section role="status" aria-label="Conta de recebimento" className="rounded-2xl bg-[#F7F7F5]">
           <div className="flex items-center gap-1 py-1.5 pl-4 pr-1.5">
             <AlertTriangle size={16} aria-hidden="true" className="flex-none" style={{ color: a.cor }} />
-            <button type="button" aria-expanded={aberto} aria-controls={id} onClick={() => setAberto(v => !v)} className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-2 text-left text-[0.875rem]" style={{ color: a.cor }}>
+            <button type="button" aria-expanded={aberto} aria-controls={id} onClick={() => setAberto(v => !v)} className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 rounded-xl px-2 text-left text-[0.875rem] text-[#282525]">
               <span className="truncate">{a.titulo}</span>
-              <ChevronDown size={15} aria-hidden="true" className={`flex-none transition-transform duration-200 ${CURVA} ${aberto ? "rotate-180" : ""}`} />
+              <ChevronDown size={15} aria-hidden="true" className={`flex-none text-black/40 transition-transform duration-200 ${CURVA} ${aberto ? "rotate-180" : ""}`} />
             </button>
-            <Link href="/ingressos/recebimentos" prefetch={false} className="flex-none rounded-full px-3 py-2 text-[0.8125rem] text-[#282525] underline-offset-2 transition hover:bg-black/5">{a.link}</Link>
+            <Link href="/ingressos/recebimentos" prefetch={false} className="flex-none rounded-full bg-white px-3.5 py-2 text-[0.8125rem] text-[#282525] shadow-[0_1px_2px_rgba(13,13,13,.08)] ring-1 ring-black/10 transition hover:bg-[#FAFAF9]">{a.link}</Link>
             <button type="button" aria-label="Fechar aviso" onClick={fechar} className="grid size-9 flex-none place-items-center rounded-full text-black/40 transition hover:bg-black/5 hover:text-[#282525]"><X size={15} aria-hidden="true" /></button>
           </div>
           <div id={id} className={`grid transition-[grid-template-rows,opacity] duration-200 ${CURVA} motion-reduce:transition-none ${aberto ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}>
