@@ -7,43 +7,18 @@
 // Quem chama precisa editar a Ticketeria da organização do site (as regras do banco valem na leitura do site). A escrita na tabela de
 // domínios é só aqui, com a chave de serviço: o navegador não escreve nela. O domínio só vira ativo com as três provas juntas: a
 // Vercel o verificou, o DNS aponta para ela, e o TXT de posse com o código está no DNS (sem a posse, ninguém publica um site
-// no domínio de outra pessoa só por cadastrá-lo primeiro).
+// no domínio de outra pessoa só por cadastrá-lo primeiro). O .com comprado pelo Jards (compra_id) já tem a posse provada e não se
+// tira por aqui: para deixar de usar, a pessoa para a renovação (rota ./compra).
 
 import { randomBytes } from "node:crypto";
-import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
-import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
+import type { NextRequest } from "next/server";
+import { autorizarSite, corpoDe, ehUuid } from "@/lib/ticketeria/autorizar-site";
+import { conferirDominioDoSite } from "@/lib/ticketeria/dominio-compra-servidor";
+import { resposta } from "@/lib/ticketeria/pagamento/autorizar-loja";
 import { lerDominio, registrosDeDns } from "@/lib/ticketeria/site";
-import {
-  cadastrarDominioNaVercel, configDaVercel, pendenciasDoDominio, provaDeposseNoDns, removerDominioDaVercel, situacaoNaVercel,
-} from "@/lib/ticketeria/vercel-dominios";
-import { isRateLimited } from "@/lib/mcp/rateLimit";
+import { cadastrarDominioNaVercel, configDaVercel, removerDominioDaVercel, situacaoNaVercel } from "@/lib/ticketeria/vercel-dominios";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const resposta = (corpo: object, status = 200) => NextResponse.json(corpo, { status, headers: { "cache-control": "no-store" } });
-
-/** Quem pede, com o site que enxerga e o direito de editar. Devolve a resposta de erro quando não pode. */
-async function autorizar(req: NextRequest, rota: { params: Promise<{ id: string }> }) {
-  const { id } = await rota.params;
-  if (!UUID.test(id)) return { erro: resposta({ error: "site_invalido" }, 400) };
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) return { erro: resposta({ error: "nao_autenticado" }, 401) };
-  if (isRateLimited(`site-dominio:${user.id}`, 20)) return { erro: resposta({ error: "muitas_tentativas" }, 429) };
-  const ticketeria = clienteDaTicketeria(supabase);
-  const { data: site } = await ticketeria.from("ticketeria_sites").select("id, organization_id").eq("id", id).maybeSingle();
-  if (!site) return { erro: resposta({ error: "site_nao_encontrado" }, 404) };
-  const { data: pode } = await ticketeria.rpc("auth_ticketeria_pode", { p_org: site.organization_id, p_acao: "editar" });
-  if (pode !== true) return { erro: resposta({ error: "sem_permissao" }, 403) };
-  return { site, user, admin: clienteDaTicketeria(createAdminClient()) };
-}
-
-async function corpoDe(req: NextRequest): Promise<Record<string, unknown>> {
-  const corpo: unknown = await req.json().catch(() => null);
-  return corpo && typeof corpo === "object" && !Array.isArray(corpo) ? (corpo as Record<string, unknown>) : {};
-}
-
+const autorizar = (_req: NextRequest, rota: { params: Promise<{ id: string }> }) => autorizarSite(rota, { chave: "site-dominio", max: 20 });
 export async function POST(req: NextRequest, rota: { params: Promise<{ id: string }> }) {
   const auth = await autorizar(req, rota);
   if ("erro" in auth) return auth.erro;
@@ -56,6 +31,8 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
   const { data: existente } = await admin.from("ticketeria_site_dominios").select("id, site_id, situacao, token_verificacao").eq("dominio", leitura.dominio).maybeSingle();
   if (existente && existente.site_id === site.id) return resposta({ id: existente.id, dominio: leitura.dominio, situacao: existente.situacao, token: existente.token_verificacao, registros: registrosDeDns(leitura.dominio, existente.token_verificacao) });
   if (existente?.situacao === "ativo") return resposta({ error: "Este domínio já está em uso por outro site." }, 409);
+  const { data: compraViva } = await admin.from("ticketeria_dominio_compras").select("site_id").eq("dominio", leitura.dominio).in("situacao", ["cobrando", "registrando", "ativo"]).maybeSingle();
+  if (compraViva && compraViva.site_id !== site.id) return resposta({ error: "Este domínio já está em uso por outro site." }, 409);
   // Um cadastro que nunca ficou ativo não dá direito ao domínio: quem prova a posse primeiro, fica com ele.
   if (existente) await admin.from("ticketeria_site_dominios").delete().eq("id", existente.id);
 
@@ -75,21 +52,14 @@ export async function PUT(req: NextRequest, rota: { params: Promise<{ id: string
   if ("erro" in auth) return auth.erro;
   const { site, admin } = auth;
   const id = String((await corpoDe(req)).id ?? "");
-  if (!UUID.test(id)) return resposta({ error: "dominio_invalido" }, 400);
+  if (!ehUuid(id)) return resposta({ error: "dominio_invalido" }, 400);
   const config = configDaVercel();
   if (!config) return resposta({ error: "nao_configurado", mensagem: "A conexão de domínios ainda não foi configurada no servidor do Jards. Fale com o suporte." }, 503);
-  const { data: registro } = await admin.from("ticketeria_site_dominios").select("id, dominio, token_verificacao").eq("id", id).eq("site_id", site.id).maybeSingle();
+  const { data: registro } = await admin.from("ticketeria_site_dominios").select("id, dominio, token_verificacao, compra_id").eq("id", id).eq("site_id", site.id).maybeSingle();
   if (!registro) return resposta({ error: "dominio_nao_encontrado" }, 404);
 
-  const [estado, prova] = await Promise.all([situacaoNaVercel(config, registro.dominio), provaDeposseNoDns(registro.dominio, registro.token_verificacao)]);
-  const pendencias = pendenciasDoDominio(estado, prova);
-  if (estado.cadastrado && !estado.verificado) pendencias.push("A Vercel ainda não verificou o domínio.");
-  const ativo = pendencias.length === 0;
-  const agora = new Date().toISOString();
-  await admin.from("ticketeria_site_dominios").update({
-    situacao: ativo ? "ativo" : "verificando", erro: ativo ? null : pendencias.join(" ").slice(0, 500), conferido_em: agora, ...(ativo ? { verificado_em: agora } : {}),
-  }).eq("id", registro.id);
-  return resposta({ id: registro.id, dominio: registro.dominio, situacao: ativo ? "ativo" : "verificando", pendencias, registros: registrosDeDns(registro.dominio, registro.token_verificacao, estado.apontar) });
+  const conferido = await conferirDominioDoSite(auth.servico, config, registro);
+  return resposta({ id: registro.id, dominio: registro.dominio, situacao: conferido.situacao, pendencias: conferido.pendencias, registros: registrosDeDns(registro.dominio, registro.token_verificacao, conferido.apontar) });
 }
 
 export async function DELETE(req: NextRequest, rota: { params: Promise<{ id: string }> }) {
@@ -97,9 +67,10 @@ export async function DELETE(req: NextRequest, rota: { params: Promise<{ id: str
   if ("erro" in auth) return auth.erro;
   const { site, admin } = auth;
   const id = String((await corpoDe(req)).id ?? "");
-  if (!UUID.test(id)) return resposta({ error: "dominio_invalido" }, 400);
-  const { data: registro } = await admin.from("ticketeria_site_dominios").select("id, dominio").eq("id", id).eq("site_id", site.id).maybeSingle();
+  if (!ehUuid(id)) return resposta({ error: "dominio_invalido" }, 400);
+  const { data: registro } = await admin.from("ticketeria_site_dominios").select("id, dominio, compra_id").eq("id", id).eq("site_id", site.id).maybeSingle();
   if (!registro) return resposta({ error: "dominio_nao_encontrado" }, 404);
+  if (registro.compra_id) return resposta({ error: "dominio_comprado", mensagem: "Este domínio foi comprado pelo Jards. Para deixar de usar, pare a renovação." }, 409);
   const config = configDaVercel();
   if (config && !(await removerDominioDaVercel(config, registro.dominio))) return resposta({ error: "Não foi possível tirar o domínio do servidor agora. Tente de novo." }, 502);
   await admin.from("ticketeria_site_dominios").delete().eq("id", registro.id);
