@@ -203,7 +203,7 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
 
   const exemplos = [
     ...(inicio?.eventos[0] ? [`Como está ${inicio.eventos[0].titulo}?`] : []),
-    "Vendas por canal no mês", "Pix e cartão mês a mês", "A que horas compram em cada dia da semana", "Compradores novos e os que voltaram", "Comparecimento por sessão", "Pix parados", "Quem mais compra", "Meia e inteira",
+    "Vendas por canal no mês", "Pix e cartão mês a mês", "A que horas compram em cada dia da semana", "Compradores novos e os que voltaram", "Gasto com divulgação por semana", "Comparecimento por sessão", "Aberturas dos e-mails de divulgação", "Pix parados", "Quem mais compra", "Meia e inteira",
   ];
 
   return (
@@ -396,7 +396,7 @@ function PainelCarregando() {
 function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto; eventos: { id: string; titulo: string }[]; filtrar: (p: Periodo, e: string | null) => void; ocupado: boolean; titulo: React.RefObject<HTMLHeadingElement | null> }) {
   const { painel } = aberto;
   // O número montado (bloco do Lego com visual "número") entra na mesma faixa dos números.
-  const ehNumero = (b: BlocoCalculado) => b.tipo === "numero" || (b.tipo === "grafico" && b.visual === "numero");
+  const ehNumero = (b: BlocoCalculado) => b.tipo === "numero" || (b.tipo === "grafico" && b.visual === "numero" && !b.conectar?.length);
   const numeros = painel.blocos.filter(ehNumero).map((b): Extract<BlocoCalculado, { tipo: "numero" }> =>
     b.tipo === "grafico" ? { tipo: "numero", rotulo: [b.rotulo, ...b.filtros].join(" · "), formato: b.formato, valor: b.total, anterior: b.anterior, sobre: b.sobre } : b as Extract<BlocoCalculado, { tipo: "numero" }>);
   const outros = painel.blocos.filter(b => !ehNumero(b));

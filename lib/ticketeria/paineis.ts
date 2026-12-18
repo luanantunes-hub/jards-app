@@ -17,6 +17,16 @@ export const MEDIDAS = {
   comparecimento: "Comparecimento",
   novos: "Compradores novos",
   voltaram: "Compradores que voltaram",
+  // Marketing (18/12/2026): anúncios do Meta e do Google Ads, ações cadastradas à mão, visitas do site (Google Analytics) e e-mails de divulgação.
+  gasto: "Gasto com divulgação",
+  impressoes: "Impressões",
+  alcance: "Alcance",
+  cliques: "Cliques nos anúncios",
+  visitas: "Visitas ao site",
+  emails_enviados: "E-mails enviados",
+  aberturas: "E-mails abertos",
+  cliques_email: "Cliques nos e-mails",
+  custo_por_ingresso: "Gasto por ingresso vendido",
 } as const;
 export type Medida = keyof typeof MEDIDAS;
 
@@ -35,6 +45,7 @@ export const AGRUPAMENTOS = {
   semana: "Semana",
   mes: "Mês",
   fidelidade: "Novo ou de volta",
+  campanha: "Campanha, ação ou e-mail",
 } as const;
 export type Agrupamento = keyof typeof AGRUPAMENTOS;
 
@@ -45,6 +56,11 @@ export const ESCALAS = ["hora", "dia", "semana", "mes"] as const;
 export type Escala = (typeof ESCALAS)[number];
 export const SITUACOES = ["todas", "pago", "aguardando", "cancelado"] as const;
 export type SituacaoDaLista = (typeof SITUACOES)[number];
+
+/** As medidas de marketing: vêm das conexões, das ações e dos e-mails, não das compras. */
+export const MEDIDAS_DE_MARKETING = new Set<Medida>(["gasto", "impressoes", "alcance", "cliques", "visitas", "emails_enviados", "aberturas", "cliques_email", "custo_por_ingresso"]);
+/** Por onde o marketing se separa. Os outros agrupamentos são das compras (pagamento, cupom, comprador…). */
+export const AGRUPAMENTOS_DE_MARKETING = new Set<Agrupamento>(["dia", "semana", "mes", "dia_da_semana", "canal", "evento", "campanha"]);
 
 /** Os agrupamentos que são o tempo da compra: a linha só anda sobre eles (ou sobre a hora e o dia da semana, que têm ordem). */
 export const TEMPORAIS = ["dia", "semana", "mes"] as const satisfies readonly Agrupamento[];
@@ -104,9 +120,15 @@ export function validarBloco(b: unknown): Bloco | null {
   if (!b || typeof b !== "object") return null;
   const o = b as Record<string, unknown>;
   switch (o.tipo) {
-    case "numero": return dentro(o.medida, MEDIDAS) ? { tipo: "numero", medida: o.medida, comparar: o.comparar !== false } : null;
-    case "barras": return dentro(o.medida, MEDIDAS) && dentro(o.por, AGRUPAMENTOS) ? { tipo: "barras", medida: o.medida, por: o.por, limite: limite(o.limite, 8, 24) } : null;
-    case "linha": return dentro(o.medida, MEDIDAS) ? { tipo: "linha", medida: o.medida, escala: dentro(o.escala, ESCALAS) ? o.escala : "dia" } : null;
+    case "numero":
+      if (dentro(o.medida, MEDIDAS) && MEDIDAS_DE_MARKETING.has(o.medida)) return validarGrafico({ ...o, visual: "numero" });
+      return dentro(o.medida, MEDIDAS) ? { tipo: "numero", medida: o.medida, comparar: o.comparar !== false } : null;
+    case "barras":
+      if (dentro(o.medida, MEDIDAS) && MEDIDAS_DE_MARKETING.has(o.medida)) return validarGrafico({ ...o, visual: "barras" });
+      return dentro(o.medida, MEDIDAS) && dentro(o.por, AGRUPAMENTOS) ? { tipo: "barras", medida: o.medida, por: o.por, limite: limite(o.limite, 8, 24) } : null;
+    case "linha":
+      if (dentro(o.medida, MEDIDAS) && MEDIDAS_DE_MARKETING.has(o.medida)) return validarGrafico({ ...o, visual: "linha", por: o.escala === "semana" || o.escala === "mes" ? o.escala : "dia" });
+      return dentro(o.medida, MEDIDAS) ? { tipo: "linha", medida: o.medida, escala: dentro(o.escala, ESCALAS) ? o.escala : "dia" } : null;
     case "sessoes": return { tipo: "sessoes", limite: limite(o.limite, 8, 24) };
     case "pedidos": return { tipo: "pedidos", situacao: dentro(o.situacao, SITUACOES) ? o.situacao : "todas", limite: limite(o.limite, 8, 30) };
     case "grafico": return validarGrafico(o);
@@ -124,6 +146,10 @@ function validarGrafico(o: Record<string, unknown>): Bloco | null {
   const visual = o.visual;
   let por: Agrupamento | null = dentro(o.por, AGRUPAMENTOS) ? o.por : null;
   let serie: Agrupamento | null = dentro(o.serie, AGRUPAMENTOS) ? o.serie : null;
+  // O marketing só se separa pelo tempo, canal, evento e campanha; o gasto por ingresso não se divide por canal (o canal da compra não é o da rede do anúncio).
+  const cabe = (a: Agrupamento | null) => !MEDIDAS_DE_MARKETING.has(o.medida as Medida) || (a !== null && AGRUPAMENTOS_DE_MARKETING.has(a) && !(o.medida === "custo_por_ingresso" && a === "canal"));
+  if (!cabe(por)) por = null;
+  if (!cabe(serie)) serie = null;
   if (serie === por) serie = null;
   if (visual === "numero") { por = null; serie = null; }
   if (visual === "linha") {
@@ -138,7 +164,7 @@ function validarGrafico(o: Record<string, unknown>): Bloco | null {
     .map((f): Filtro | null => {
       const x = (f && typeof f === "object" ? f : {}) as Record<string, unknown>;
       const valor = typeof x.valor === "string" ? x.valor.trim().slice(0, 60) : "";
-      return dentro(x.campo, AGRUPAMENTOS) && valor ? { campo: x.campo, valor } : null;
+      return dentro(x.campo, AGRUPAMENTOS) && valor && cabe(x.campo) ? { campo: x.campo, valor } : null;
     })
     .filter((f): f is Filtro => f !== null)
     .slice(0, MAX_FILTROS);
@@ -186,8 +212,8 @@ export function acharLocal(pergunta: string, eventos: { id: string; titulo: stri
 export type FonteQueFalta = "meta" | "google_ads" | "anuncios" | "nenhuma";
 
 /**
- * Perguntas sobre anúncios (gasto, campanha, clique, alcance) dependem das conexões de mídia, que os painéis ainda não leem:
- * reconhecidas aqui, sem gastar a IA, e respondidas com o acompanhamento (conectar ou pedir à equipe).
+ * Perguntas sobre anúncios (gasto, campanha, clique, alcance) dependem das conexões de mídia: reconhecidas aqui, sem gastar a IA.
+ * Sem a conexão daquela rede, a resposta é o convite para conectar; com ela, a pergunta segue para a IA montar o painel.
  */
 export function faltaLocal(pergunta: string): { fonte: FonteQueFalta; oQue: string } | null {
   const q = normalizar(pergunta);

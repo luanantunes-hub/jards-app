@@ -2,11 +2,13 @@
 // (lib/ticketeria/paineis.ts) e devolve os números de cada bloco. Código puro, sem banco e sem IA.
 // Hora de Brasília (UTC-3, sem horário de verão), como em lib/ticketeria/inicio.ts.
 
-import { AGRUPAMENTOS, MEDIDAS, PERIODOS, normalizar, type Agrupamento, type Bloco, type Filtro, type Medida, type Periodo, type Receita, type SituacaoDaLista, type Visual } from "@/lib/ticketeria/paineis";
+import { AGRUPAMENTOS, MEDIDAS, MEDIDAS_DE_MARKETING, PERIODOS, normalizar, type Agrupamento, type Bloco, type Filtro, type Medida, type Periodo, type Receita, type SituacaoDaLista, type Visual } from "@/lib/ticketeria/paineis";
 
 export type PedidoDoPainel = {
   id: string; codigo: string; comprador_nome: string; comprador_email: string; sessao_id: string; situacao: string;
   total_centavos: number; pago_em: string | null; created_at: string; meio: string | null; origem_canal: string | null; cupom_codigo: string | null;
+  /** O nome da ação do link de divulgação (a campanha), quando veio por um. */
+  origem_acao?: string | null;
 };
 export type ItemDoPainel = { pedido_id: string; quantidade: number; preco_centavos: number; categoria: string; /** O id do item, para casar com a entrada na porta. */ id?: string };
 export type SessaoDoPainel = { id: string; evento_id: string; sala_id: string; inicio: string; cancelada_em: string | null };
@@ -15,7 +17,20 @@ export type DadosDosPaineis = {
   tituloDoEvento: Record<string, string>; lugaresDaSala: Record<string, number>; agora: number;
   /** Quantos ingressos de cada item já passaram pela porta (id do item → quantos). Sem a leitura, ninguém entrou. */
   entradas?: Record<string, number>;
+  /** O marketing da loja: um fato por dia e por origem (anúncio, ação, visitas, e-mail) e o que está ligado. Sem ele, os blocos de marketing pedem a conexão. */
+  marketing?: MarketingDosPaineis;
 };
+/**
+ * Um dia de divulgação: o gasto, as impressões, o alcance e os cliques de um anúncio (Meta ou Google Ads) ou de uma ação cadastrada;
+ * as visitas do site (Google Analytics); ou um e-mail de divulgação (enviados, abertos, cliques). O canal já vem com o nome que a pessoa vê.
+ */
+export type FatoDeMarketing = {
+  dia: string; canal: string; evento: string | null; campanha: string | null;
+  gasto: number; impressoes: number; alcance: number; cliques: number; visitas: number; enviados: number; aberturas: number; cliquesEmail: number;
+};
+export type FontesDeMarketing = { meta: boolean; google_ads: boolean; ga4: boolean; acoes: boolean };
+/** `fatos` tem o gasto por rede (Meta, Google Ads) e por ação; `porCampanha`, o gasto de cada campanha dos anúncios e das ações (para separar por campanha). */
+export type MarketingDosPaineis = { fatos: FatoDeMarketing[]; porCampanha: FatoDeMarketing[]; fontes: FontesDeMarketing };
 
 export type Formato = "moeda" | "inteiro" | "porcento";
 export type BlocoCalculado =
@@ -32,6 +47,8 @@ export type BlocoCalculado =
 export type GraficoCalculado = {
   tipo: "grafico"; visual: Visual; rotulo: string; formato: Formato; categorias: string[]; series: { rotulo: string; valores: number[] }[];
   total: number; anterior: number | null; sobre: string | null; filtros: string[]; somavel: boolean; eixo: string | null; legenda: string | null;
+  /** O dado depende de uma conexão que a loja não tem: o bloco mostra o convite para conectar em vez do gráfico. */
+  conectar?: ("meta" | "google_ads" | "ga4")[];
 };
 export type PainelCalculado = { titulo: string; periodo: Periodo; evento: { id: string; titulo: string } | null; blocos: BlocoCalculado[] };
 
@@ -92,9 +109,10 @@ function fatosDaLoja(d: DadosDosPaineis): Fato[] {
 const FORMATO: Record<Medida, Formato> = {
   vendido: "moeda", ticket_medio: "moeda", ingressos: "inteiro", pedidos: "inteiro", compradores: "inteiro", aguardando: "inteiro", cancelado: "inteiro",
   ocupacao: "porcento", presentes: "inteiro", comparecimento: "porcento", novos: "inteiro", voltaram: "inteiro",
+  gasto: "moeda", impressoes: "inteiro", alcance: "inteiro", cliques: "inteiro", visitas: "inteiro", emails_enviados: "inteiro", aberturas: "inteiro", cliques_email: "inteiro", custo_por_ingresso: "moeda",
 };
 /** As medidas cujas partes somam o todo: só estas viram rosca e ganham a fatia "Outros". */
-const SOMAVEIS = new Set<Medida>(["vendido", "ingressos", "pedidos", "aguardando", "cancelado", "presentes"]);
+const SOMAVEIS = new Set<Medida>(["vendido", "ingressos", "pedidos", "aguardando", "cancelado", "presentes", "gasto", "impressoes", "cliques", "visitas", "emails_enviados", "aberturas", "cliques_email"]);
 const porcento = (parte: number, todo: number) => (todo > 0 ? Math.round((parte / todo) * 100) : 0);
 const emailDe = (f: Fato) => f.pedido.comprador_email.trim().toLowerCase();
 
@@ -131,6 +149,8 @@ function medir(fatos: Fato[], medida: Medida, d?: DadosDosPaineis): number {
     case "pedidos": return pedidos;
     case "compradores": return new Set(pagos.map(f => f.pedido.comprador_email.trim().toLowerCase())).size;
     case "ticket_medio": return pedidos ? Math.round(vendido / pedidos) : 0;
+    // As de marketing não são medidas das compras (vêm de medirMarketing).
+    default: return 0;
   }
 }
 
@@ -157,6 +177,7 @@ function chave(f: Fato, por: Agrupamento, d: DadosDosPaineis): string {
     case "semana": return `Semana de ${diaEMes(inicioDaSemana(f.quando))}`;
     case "mes": { const m = local(f.quando); return `${MESES[m.getUTCMonth()]}/${dd(m.getUTCFullYear() % 100)}`; }
     case "fidelidade": return f.primeira ? "Primeira compra" : "Voltou";
+    case "campanha": return f.pedido.origem_acao?.trim() || "Sem campanha";
     case "antecedencia": {
       if (!f.sessao) return ANTECEDENCIA[0][1];
       const dias = diaLocal(Date.parse(f.sessao.inicio)) - diaLocal(f.quando);
@@ -237,7 +258,7 @@ export function calcularPainel(d: DadosDosPaineis, receita: Receita, escolha: { 
   const blocos = receita.blocos.map((b): BlocoCalculado => {
     switch (b.tipo) {
       case "numero": return { tipo: "numero", rotulo: MEDIDAS[b.medida], formato: FORMATO[b.medida], valor: medir(doPeriodo, b.medida, d), anterior: b.comparar && doAnterior ? medir(doAnterior, b.medida, d) : null, sobre: b.comparar ? sobre : null };
-      case "grafico": return blocoGrafico(doPeriodo, doAnterior, sobre, b, periodo, d);
+      case "grafico": return blocoGrafico(doPeriodo, doAnterior, sobre, b, periodo, d, todos);
       case "barras": return blocoBarras(doPeriodo, b, d);
       case "linha": return blocoLinha(todos, doPeriodo, b, periodo, d.agora);
       case "sessoes": {
@@ -283,20 +304,29 @@ const SEMANA_DE_SEGUNDA = [...DIAS_DA_SEMANA.slice(1), DIAS_DA_SEMANA[0]];
 const MAX_SERIES = 5;
 
 type Grupo = { id: string; rotulo: string; ordem: number };
+/** O que o bloco montado precisa saber de qualquer linha (compra ou dia de divulgação): quando foi, em que grupo cai e quanto mede. */
+type Fonte<T> = { quando: (x: T) => number; grupo: (x: T, por: Agrupamento) => Grupo; medir: (l: T[]) => number; filtro: (x: T, f: Filtro) => boolean };
 
-/** O grupo de um fato num agrupamento: o id junta (dois "Ana" de e-mails diferentes não se somam), o rótulo aparece, a ordem ordena. */
-function grupoDe(f: Fato, por: Agrupamento, d: DadosDosPaineis): Grupo {
-  const rotulo = chave(f, por, d);
+/** O grupo de um instante nos agrupamentos de tempo (e na hora e no dia da semana); null nos outros. */
+function grupoNoTempo(t: number, por: Agrupamento): Grupo | null {
   switch (por) {
-    case "dia": return { id: String(diaLocal(f.quando)), rotulo, ordem: diaLocal(f.quando) };
-    case "semana": { const ini = inicioDaSemana(f.quando); return { id: String(ini), rotulo, ordem: ini }; }
-    case "mes": { const m = local(f.quando); const n = m.getUTCFullYear() * 12 + m.getUTCMonth(); return { id: String(n), rotulo, ordem: n }; }
-    case "hora": { const h = local(f.quando).getUTCHours(); return { id: rotulo, rotulo, ordem: h }; }
-    case "dia_da_semana": return { id: rotulo, rotulo, ordem: SEMANA_DE_SEGUNDA.indexOf(rotulo) };
-    case "antecedencia": return { id: rotulo, rotulo, ordem: ANTECEDENCIA.findIndex(([, r]) => r === rotulo) };
-    case "comprador": return { id: emailDe(f), rotulo, ordem: 0 };
-    default: return { id: rotulo, rotulo, ordem: 0 };
+    case "dia": return { id: String(diaLocal(t)), rotulo: diaEMes(t), ordem: diaLocal(t) };
+    case "semana": { const ini = inicioDaSemana(t); return { id: String(ini), rotulo: `Semana de ${diaEMes(ini)}`, ordem: ini }; }
+    case "mes": { const m = local(t); const n = m.getUTCFullYear() * 12 + m.getUTCMonth(); return { id: String(n), rotulo: `${MESES[m.getUTCMonth()]}/${dd(m.getUTCFullYear() % 100)}`, ordem: n }; }
+    case "hora": { const h = local(t).getUTCHours(); return { id: `${h}h`, rotulo: `${h}h`, ordem: h }; }
+    case "dia_da_semana": { const r = DIAS_DA_SEMANA[local(t).getUTCDay()]; return { id: r, rotulo: r, ordem: SEMANA_DE_SEGUNDA.indexOf(r) }; }
+    default: return null;
   }
+}
+
+/** O grupo de uma compra num agrupamento: o id junta (dois "Ana" de e-mails diferentes não se somam), o rótulo aparece, a ordem ordena. */
+function grupoDe(f: Fato, por: Agrupamento, d: DadosDosPaineis): Grupo {
+  const tempo = grupoNoTempo(f.quando, por);
+  if (tempo) return tempo;
+  const rotulo = chave(f, por, d);
+  if (por === "antecedencia") return { id: rotulo, rotulo, ordem: ANTECEDENCIA.findIndex(([, r]) => r === rotulo) };
+  if (por === "comprador") return { id: emailDe(f), rotulo, ordem: 0 };
+  return { id: rotulo, rotulo, ordem: 0 };
 }
 
 /** Todos os grupos de um agrupamento com ordem, mesmo os vazios: as 24 horas, os 7 dias, e cada dia/semana/mês entre o começo e o fim. */
@@ -305,8 +335,8 @@ function gruposCompletos(por: Agrupamento, de: number, ate: number): Grupo[] {
   if (por === "dia_da_semana") return SEMANA_DE_SEGUNDA.map((r, i) => ({ id: r, rotulo: r, ordem: i }));
   if (por === "antecedencia") return ANTECEDENCIA.map(([, r], i) => ({ id: r, rotulo: r, ordem: i }));
   const lista: Grupo[] = [];
-  if (por === "dia") for (let dia = diaLocal(de); dia <= diaLocal(ate); dia++) lista.push({ id: String(dia), rotulo: diaEMes(dia * DIA - FUSO), ordem: dia });
-  if (por === "semana") for (let ini = inicioDaSemana(de); ini <= ate; ini += 7 * DIA) lista.push({ id: String(ini), rotulo: `Semana de ${diaEMes(ini)}`, ordem: ini });
+  if (por === "dia") for (let dia = diaLocal(de); dia <= diaLocal(ate); dia++) lista.push(grupoNoTempo(dia * DIA - FUSO + 12 * HORA, "dia")!);
+  if (por === "semana") for (let ini = inicioDaSemana(de); ini <= ate; ini += 7 * DIA) lista.push(grupoNoTempo(ini + 12 * HORA, "semana")!);
   if (por === "mes") {
     const a = local(de), b = local(ate);
     for (let n = a.getUTCFullYear() * 12 + a.getUTCMonth(); n <= b.getUTCFullYear() * 12 + b.getUTCMonth(); n++) lista.push({ id: String(n), rotulo: `${MESES[n % 12]}/${dd(Math.floor(n / 12) % 100)}`, ordem: n });
@@ -322,45 +352,45 @@ function escalaQueCabe(por: Agrupamento, de: number, ate: number): Agrupamento {
   return por;
 }
 
-/** O filtro casa pelo rótulo, sem acento e sem caixa; evento, sessão e comprador também casam por um pedaço do nome. */
-function passaNoFiltro(f: Fato, filtro: Filtro, d: DadosDosPaineis): boolean {
-  const valor = normalizar(chave(f, filtro.campo, d));
+/** O filtro casa pelo rótulo, sem acento e sem caixa; evento, sessão, comprador e campanha também casam por um pedaço do nome. */
+function casa(rotulo: string, filtro: Filtro): boolean {
+  const valor = normalizar(rotulo);
   const pedido = normalizar(filtro.valor);
-  return valor === pedido || ((filtro.campo === "evento" || filtro.campo === "sessao" || filtro.campo === "comprador") && pedido.length >= 3 && valor.includes(pedido));
+  return valor === pedido || ((filtro.campo === "evento" || filtro.campo === "sessao" || filtro.campo === "comprador" || filtro.campo === "campanha") && pedido.length >= 3 && valor.includes(pedido));
 }
 
-/** Separa os fatos por um agrupamento, já ordenados: os de ordem própria na ordem deles (com os vazios), os outros do maior para o menor. */
-function separar(fatos: Fato[], por: Agrupamento, medida: Medida, d: DadosDosPaineis, janela: [number, number] | null): { grupos: Grupo[]; porGrupo: Map<string, Fato[]> } {
-  const porGrupo = new Map<string, Fato[]>();
+/** Separa as linhas por um agrupamento, já ordenadas: as de ordem própria na ordem delas (com os vazios), as outras da maior para a menor. */
+function separar<T>(itens: T[], por: Agrupamento, f: Fonte<T>, janela: [number, number] | null, agora: number): { grupos: Grupo[]; porGrupo: Map<string, T[]> } {
+  const porGrupo = new Map<string, T[]>();
   const vistos = new Map<string, Grupo>();
-  for (const f of fatos) {
-    const g = grupoDe(f, por, d);
+  for (const x of itens) {
+    const g = f.grupo(x, por);
     const lista = porGrupo.get(g.id);
-    if (lista) lista.push(f); else { porGrupo.set(g.id, [f]); vistos.set(g.id, g); }
+    if (lista) lista.push(x); else { porGrupo.set(g.id, [x]); vistos.set(g.id, g); }
   }
   if (COM_ORDEM.has(por)) {
-    const tempos = fatos.map(f => f.quando);
-    const de = janela ? janela[0] : tempos.length ? Math.min(...tempos) : d.agora;
-    const ate = janela ? Math.min(janela[1], d.agora) : tempos.length ? Math.max(...tempos) : d.agora;
+    const tempos = itens.map(f.quando);
+    const de = janela ? janela[0] : tempos.length ? Math.min(...tempos) : agora;
+    const ate = janela ? Math.min(janela[1], agora) : tempos.length ? Math.max(...tempos) : agora;
     const completos = NO_TEMPO.has(por) && !tempos.length ? [] : gruposCompletos(por, de, ate);
     for (const g of vistos.values()) if (!completos.some(c => c.id === g.id)) completos.push(g);
     return { grupos: completos.sort((a, b) => a.ordem - b.ordem), porGrupo };
   }
-  const valor = new Map([...porGrupo].map(([id, l]) => [id, medir(l, medida, d)]));
+  const valor = new Map([...porGrupo].map(([id, l]) => [id, f.medir(l)]));
   return { grupos: [...vistos.values()].filter(g => (valor.get(g.id) ?? 0) > 0).sort((a, b) => (valor.get(b.id) ?? 0) - (valor.get(a.id) ?? 0)), porGrupo };
 }
 
-function blocoGrafico(doPeriodo: Fato[], doAnterior: Fato[] | null, sobre: string | null, b: Extract<Bloco, { tipo: "grafico" }>, periodo: Periodo, d: DadosDosPaineis): GraficoCalculado {
-  const filtrar = (fatos: Fato[]) => fatos.filter(f => b.filtros.every(filtro => passaNoFiltro(f, filtro, d)));
-  const fatos = filtrar(doPeriodo);
-  const somavel = SOMAVEIS.has(b.medida);
+/** Monta o bloco sobre qualquer tipo de linha: o número, ou as categorias e as séries (as cinco maiores e "Outros"). */
+function montar<T>(atuais: T[], anteriores: T[] | null, sobre: string | null, b: Extract<Bloco, { tipo: "grafico" }>, periodo: Periodo, d: DadosDosPaineis, f: Fonte<T>, somavel: boolean): GraficoCalculado {
+  const filtrar = (l: T[]) => l.filter(x => b.filtros.every(filtro => f.filtro(x, filtro)));
+  const itens = filtrar(atuais);
   // Rosca de uma medida que não soma (ticket médio, lotação) mente: vira barras.
   const visual: Visual = b.visual === "rosca" && !somavel ? "barras" : b.visual;
   const formato = FORMATO[b.medida];
-  const total = medir(fatos, b.medida, d);
-  const filtros = b.filtros.map(f => f.valor);
+  const total = f.medir(itens);
+  const filtros = b.filtros.map(x => x.valor);
   const { atual } = janelas(periodo, d.agora);
-  const tempos = fatos.map(f => f.quando);
+  const tempos = itens.map(f.quando);
   const de = atual ? atual[0] : tempos.length ? Math.min(...tempos) : d.agora;
   const ate = atual ? Math.min(atual[1], d.agora) : tempos.length ? Math.max(...tempos) : d.agora;
   const ajustar = (a: Agrupamento | null) => (a && NO_TEMPO.has(a) ? escalaQueCabe(a, de, ate) : a);
@@ -371,33 +401,95 @@ function blocoGrafico(doPeriodo: Fato[], doAnterior: Fato[] | null, sobre: strin
   const base = { tipo: "grafico" as const, visual, rotulo, formato, total, filtros, somavel, eixo: por ? AGRUPAMENTOS[por] : null, legenda: serie ? AGRUPAMENTOS[serie] : null };
 
   if (visual === "numero" || !por) {
-    const anterior = doAnterior ? medir(filtrar(doAnterior), b.medida, d) : null;
+    const anterior = anteriores ? f.medir(filtrar(anteriores)) : null;
     return { ...base, visual: "numero", categorias: [], series: [{ rotulo: nome, valores: [total] }], anterior, sobre: anterior === null ? null : sobre };
   }
 
   const janela: [number, number] | null = atual ? [atual[0], atual[1]] : null;
-  const { grupos, porGrupo } = separar(fatos, por, b.medida, d, janela);
+  const { grupos, porGrupo } = separar(itens, por, f, janela, d.agora);
   // Sem ordem própria, só cabem as maiores; na rosca e nas empilhadas (que somam), o resto vira "Outros".
   let categorias = grupos;
-  let resto: Fato[] = [];
+  let resto: T[] = [];
   if (!COM_ORDEM.has(por) && grupos.length > b.limite) {
     categorias = grupos.slice(0, b.limite);
     if (somavel && (visual === "rosca" || visual === "empilhadas")) resto = grupos.slice(b.limite).flatMap(g => porGrupo.get(g.id) ?? []);
   }
-  const fatosDe = (g: Grupo) => porGrupo.get(g.id) ?? [];
   const rotulos = [...categorias.map(g => g.rotulo), ...(resto.length ? ["Outros"] : [])];
-  const colunas: Fato[][] = [...categorias.map(fatosDe), ...(resto.length ? [resto] : [])];
+  const colunas: T[][] = [...categorias.map(g => porGrupo.get(g.id) ?? []), ...(resto.length ? [resto] : [])];
 
-  if (!serie) return { ...base, categorias: rotulos, series: [{ rotulo: nome, valores: colunas.map(l => medir(l, b.medida, d)) }], anterior: null, sobre: null };
+  if (!serie) return { ...base, categorias: rotulos, series: [{ rotulo: nome, valores: colunas.map(f.medir) }], anterior: null, sobre: null };
 
   // A segunda separação: as séries (ou as colunas do mapa de calor). O mapa de calor mostra todas; os outros desenhos, as cinco maiores e "Outros".
-  const segunda = separar(fatos, serie, b.medida, d, janela);
+  const segunda = separar(itens, serie, f, janela, d.agora);
   let nomes = segunda.grupos;
   let outros = false;
   if (visual !== "calor" && !COM_ORDEM.has(serie) && nomes.length > MAX_SERIES) { nomes = nomes.slice(0, MAX_SERIES); outros = somavel; }
   if (visual === "calor") nomes = nomes.slice(0, 24);
   const ids = new Set(nomes.map(g => g.id));
-  const series = nomes.map(g => ({ rotulo: g.rotulo, valores: colunas.map(l => medir(l.filter(f => grupoDe(f, serie, d).id === g.id), b.medida, d)) }));
-  if (outros) series.push({ rotulo: "Outros", valores: colunas.map(l => medir(l.filter(f => !ids.has(grupoDe(f, serie, d).id)), b.medida, d)) });
+  const series = nomes.map(g => ({ rotulo: g.rotulo, valores: colunas.map(l => f.medir(l.filter(x => f.grupo(x, serie).id === g.id))) }));
+  if (outros) series.push({ rotulo: "Outros", valores: colunas.map(l => f.medir(l.filter(x => !ids.has(f.grupo(x, serie).id)))) });
   return { ...base, categorias: rotulos, series, anterior: null, sobre: null };
+}
+
+function blocoGrafico(doPeriodo: Fato[], doAnterior: Fato[] | null, sobre: string | null, b: Extract<Bloco, { tipo: "grafico" }>, periodo: Periodo, d: DadosDosPaineis, todos: Fato[]): GraficoCalculado {
+  if (MEDIDAS_DE_MARKETING.has(b.medida)) return blocoDeMarketing(b, periodo, d, todos, sobre);
+  const fonte: Fonte<Fato> = {
+    quando: x => x.quando,
+    grupo: (x, por) => grupoDe(x, por, d),
+    medir: l => medir(l, b.medida, d),
+    filtro: (x, filtro) => casa(chave(x, filtro.campo, d), filtro),
+  };
+  return montar(doPeriodo, doAnterior, sobre, b, periodo, d, fonte, SOMAVEIS.has(b.medida));
+}
+
+// ---- Marketing ----
+
+const meioDia = (dia: string) => Date.parse(`${dia}T15:00:00.000Z`);
+const CAMPO: Record<string, keyof FatoDeMarketing> = { gasto: "gasto", impressoes: "impressoes", alcance: "alcance", cliques: "cliques", visitas: "visitas", emails_enviados: "enviados", aberturas: "aberturas", cliques_email: "cliquesEmail" };
+/** De onde vem cada medida de marketing (o que a loja precisa ter ligado). As de e-mail vêm dos envios do próprio Jards. */
+const PRECISA: Partial<Record<Medida, (keyof FontesDeMarketing)[]>> = {
+  gasto: ["meta", "google_ads", "acoes"], custo_por_ingresso: ["meta", "google_ads", "acoes"], impressoes: ["meta", "google_ads"], alcance: ["meta", "google_ads"], cliques: ["meta", "google_ads"], visitas: ["ga4"],
+};
+
+function grupoDoMarketing(x: FatoDeMarketing, por: Agrupamento, d: DadosDosPaineis): Grupo {
+  const tempo = grupoNoTempo(meioDia(x.dia), por);
+  if (tempo) return tempo;
+  const rotulo = por === "canal" ? x.canal : por === "evento" ? (x.evento ? d.tituloDoEvento[x.evento] ?? "Evento" : "Sem evento") : por === "campanha" ? x.campanha ?? "Sem campanha" : "Todos";
+  return { id: rotulo, rotulo, ordem: 0 };
+}
+
+function blocoDeMarketing(b: Extract<Bloco, { tipo: "grafico" }>, periodo: Periodo, d: DadosDosPaineis, compras: Fato[], sobre: string | null): GraficoCalculado {
+  const m = d.marketing ?? { fatos: [], porCampanha: [], fontes: { meta: false, google_ads: false, ga4: false, acoes: false } };
+  const usaCampanha = b.por === "campanha" || b.serie === "campanha" || b.filtros.some(f => f.campo === "campanha");
+  const lista = usaCampanha && (b.medida === "gasto" || b.medida === "custo_por_ingresso") ? m.porCampanha : m.fatos;
+  const { atual, anterior } = janelas(periodo, d.agora);
+  const dentroDe = (j: [number, number] | null) => (x: FatoDeMarketing) => { const t = meioDia(x.dia); return j ? t >= inicioDoDia(j[0]) && t < j[1] + DIA : true; };
+  const naoFuturo = periodo === "futuro" ? (x: FatoDeMarketing) => meioDia(x.dia) <= d.agora + DIA : () => true;
+  const atuais = lista.filter(dentroDe(atual)).filter(naoFuturo);
+  const anteriores = anterior ? lista.filter(dentroDe(anterior)) : null;
+  // O gasto por ingresso divide o gasto de cada grupo pelos ingressos pagos que caem no mesmo grupo (no canal, pela rede do anúncio).
+  const comprasDaJanela = compras.filter(f => f.pedido.situacao === "pago" && (atual ? f.quando >= atual[0] && f.quando < atual[1] : true));
+  // A compra cai no grupo pelo tempo, pelo evento ou pela campanha (o nome da ação no link de divulgação). Por canal não se divide: o canal da compra não é o da rede do anúncio.
+  const grupoDaCompra = (f: Fato, por: Agrupamento) => grupoNoTempo(f.quando, por)?.id ?? (por === "evento" ? (f.evento ? d.tituloDoEvento[f.evento] ?? "Evento" : "Sem evento") : por === "campanha" ? f.pedido.origem_acao?.trim() || "Sem campanha" : "Todos");
+  const medirLista = (l: FatoDeMarketing[]): number => {
+    if (b.medida !== "custo_por_ingresso") { const campo = CAMPO[b.medida]; return l.reduce((s, x) => s + Number(x[campo] ?? 0), 0); }
+    const gasto = l.reduce((s, x) => s + x.gasto, 0);
+    if (!gasto) return 0;
+    // Os grupos desta lista: as compras que caem neles contam.
+    const chaves = new Map<Agrupamento, Set<string>>();
+    for (const a of [b.por, b.serie, ...b.filtros.map(f => f.campo)].filter((a): a is Agrupamento => !!a)) chaves.set(a, new Set(l.map(x => grupoDoMarketing(x, a, d).id)));
+    const ingressos = comprasDaJanela.filter(f => [...chaves].every(([a, ids]) => ids.has(grupoDaCompra(f, a)))).reduce((s, f) => s + f.qtd, 0);
+    return ingressos ? Math.round(gasto / ingressos) : 0;
+  };
+  const fonte: Fonte<FatoDeMarketing> = {
+    quando: x => meioDia(x.dia),
+    grupo: (x, por) => grupoDoMarketing(x, por, d),
+    medir: medirLista,
+    filtro: (x, filtro) => casa(grupoDoMarketing(x, filtro.campo, d).rotulo, filtro),
+  };
+  const g = montar(atuais, anteriores, sobre, b, periodo, d, fonte, SOMAVEIS.has(b.medida));
+  // Sem nenhuma fonte ligada para esta medida, o bloco convida a conectar (as ações cadastradas à mão não se conectam: só Meta, Google Ads e Analytics).
+  const precisa = PRECISA[b.medida];
+  if (precisa && !precisa.some(p => m.fontes[p])) return { ...g, conectar: precisa.filter((p): p is "meta" | "google_ads" | "ga4" => p !== "acoes") };
+  return g;
 }

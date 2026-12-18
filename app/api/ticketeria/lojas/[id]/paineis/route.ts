@@ -96,8 +96,12 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
     if (!pergunta) return resposta({ error: "sem_pergunta" }, 400);
 
     const admin = createAdminClient();
+    // Pergunta de anúncio sem a conexão daquela rede: o acompanhamento vem direto, sem gastar a IA. Com a conexão, a IA monta o painel.
     const anuncio = faltaLocal(pergunta);
-    if (anuncio) return resposta({ falta: await acompanhar(admin, a.loja.id, anuncio.fonte, anuncio.oQue, []) });
+    if (anuncio) {
+      const falta = await acompanhar(admin, a.loja.id, anuncio.fonte, anuncio.oQue, []);
+      if (falta.conectar.length) return resposta({ falta });
+    }
     const local = acharLocal(pergunta, dados.eventos);
     if (local) {
       const pronto = painelPronto(local.id)!;
@@ -121,7 +125,7 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
 }
 
 /** O acompanhamento de um pedido que os painéis não atendem: o porquê, o que conectar, se cabe pedir à equipe e o que já dá para ver. */
-export type Acompanhamento = { motivo: string; oQue: string; conectar: ("meta" | "google_ads")[]; pedir: boolean; alternativas: string[] };
+export type Acompanhamento = { motivo: string; oQue: string; conectar: ("meta" | "google_ads" | "ga4")[]; pedir: boolean; alternativas: string[] };
 const NOME_DA_REDE = { meta: "o Meta", google_ads: "o Google Ads" } as const;
 const PERTO_DE_ANUNCIO = ["Vendas por canal no mês", "De onde vieram as compras de cada evento", "Cupons mais usados"];
 const PERTO_DO_PUBLICO = ["Compradores novos e os que voltaram", "Quem mais compra", "Vendas por canal no mês"];
@@ -129,10 +133,11 @@ const PERTO_DO_PUBLICO = ["Compradores novos e os que voltaram", "Quem mais comp
 async function acompanhar(admin: ReturnType<typeof createAdminClient>, lojaId: string, fonte: FonteQueFalta, oQue: string, sugeridas: string[]): Promise<Acompanhamento> {
   const alternativas = (lista: string[]) => [...new Set([...sugeridas, ...lista])].slice(0, 5);
   if (fonte === "nenhuma") return { motivo: `O Jards ainda não tem ${oQue}.`, oQue, conectar: [], pedir: true, alternativas: alternativas(PERTO_DO_PUBLICO) };
-  const ligadas = await conexoesDeMidia(admin, lojaId).catch(() => ({ meta: false, google_ads: false }));
+  const ligadas = await conexoesDeMidia(admin, lojaId).catch(() => ({ meta: false, google_ads: false, ga4: false }));
   const redes = fonte === "anuncios" ? (["meta", "google_ads"] as const) : ([fonte] as const);
-  const faltam = redes.filter(r => !ligadas[r]);
-  if (faltam.length === 0) return { motivo: "Os números das campanhas ainda não entram nos painéis.", oQue, conectar: [], pedir: true, alternativas: alternativas(PERTO_DE_ANUNCIO) };
+  // "Anúncios" sem rede dita: basta uma das duas ligada.
+  const faltam = fonte === "anuncios" && redes.some(r => ligadas[r]) ? [] : redes.filter(r => !ligadas[r]);
+  if (faltam.length === 0) return { motivo: `Os painéis ainda não mostram ${oQue}.`, oQue, conectar: [], pedir: true, alternativas: alternativas(PERTO_DE_ANUNCIO) };
   const nomes = faltam.map(r => NOME_DA_REDE[r]).join(" e ");
   const motivo = faltam.length > 1 ? `Os números dos anúncios vêm do Meta e do Google Ads, que ainda não estão conectados.` : `Os números dos anúncios vêm de ${nomes}, que ainda não está conectado.`;
   return { motivo: motivo.replace("vêm de o ", "vêm do "), oQue, conectar: [...faltam], pedir: false, alternativas: alternativas(PERTO_DE_ANUNCIO) };

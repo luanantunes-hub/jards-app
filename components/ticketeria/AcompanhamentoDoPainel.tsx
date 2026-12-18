@@ -10,9 +10,9 @@ import { Check, RefreshCw, X } from "lucide-react";
 // "Pedir à equipe" abre o chamado na hora, sem formulário: vai para o suporte (suporte_mensagens, /admin/suporte e o e-mail da equipe)
 // com a frase da pessoa e o que faltou.
 
-export type Acompanhamento = { motivo: string; oQue: string; conectar: ("meta" | "google_ads")[]; pedir: boolean; alternativas: string[] };
+export type Acompanhamento = { motivo: string; oQue: string; conectar: ("meta" | "google_ads" | "ga4")[]; pedir: boolean; alternativas: string[] };
 
-const NOME = { meta: "Meta", google_ads: "Google Ads" } as const;
+const NOME = { meta: "Meta", google_ads: "Google Ads", ga4: "Google Analytics" } as const;
 const CHIP = "inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-[0.8125rem] transition duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
 const PRINCIPAL = `${CHIP} bg-[#1C0E33] text-white hover:bg-[#28164B]`;
 const SUGESTAO = `${CHIP} border border-black/10 bg-white text-[#282525] hover:border-[#7259B5]/45 hover:bg-[#7259B5]/[.05]`;

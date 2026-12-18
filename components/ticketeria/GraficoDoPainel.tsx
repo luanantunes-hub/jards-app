@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState, type PointerEvent } from "react";
 import type { GraficoCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { formatar, formatarCurto } from "@/lib/ticketeria/paineis-formato";
@@ -23,6 +24,7 @@ const semDados = (g: GraficoCalculado) => g.categorias.length === 0 || g.series.
 
 /** O bloco montado, já desenhado. Barras com segunda separação viram empilhadas; empilhadas de uma medida que não soma viram tabela. */
 export function GraficoDoPainel({ g }: { g: GraficoCalculado }) {
+  if (g.conectar?.length) return <Conectar redes={g.conectar} />;
   if (semDados(g)) return <Vazio />;
   const visual = g.visual === "barras" && g.series.length > 1 ? (g.somavel ? "empilhadas" : "tabela") : g.visual === "empilhadas" && !g.somavel ? "tabela" : g.visual;
   switch (visual) {
@@ -33,6 +35,20 @@ export function GraficoDoPainel({ g }: { g: GraficoCalculado }) {
     case "calor": return <Calor g={g} />;
     default: return <Tabela g={g} />;
   }
+}
+
+const NOME_DA_FONTE = { meta: "Meta Ads", google_ads: "Google Ads", ga4: "Google Analytics" } as const;
+
+/** O dado depende de uma conexão que a loja não tem: em vez de um gráfico zerado, o porquê e o caminho para conectar. */
+function Conectar({ redes }: { redes: NonNullable<GraficoCalculado["conectar"]> }) {
+  const nomes = redes.map(r => NOME_DA_FONTE[r]);
+  const de = nomes.length > 1 ? `do ${nomes.slice(0, -1).join(", do ")} ou do ${nomes[nomes.length - 1]}` : `do ${nomes[0]}`;
+  return (
+    <div className="flex flex-col items-start gap-3 py-2">
+      <p className="m-0 max-w-[34ch] text-[0.875rem] leading-snug text-black/60">Esse número vem {de}, que ainda não {nomes.length > 1 ? "estão conectados" : "está conectado"}.</p>
+      <Link href="/ingressos/divulgacao?aba=conexoes" className="rounded-full bg-[#1C0E33] px-3.5 py-1.5 text-[0.8125rem] font-medium text-white transition-opacity hover:opacity-90">Conectar</Link>
+    </div>
+  );
 }
 
 /** Quanto o bloco ocupa: os que andam na largura (linha, empilhadas, tabela, mapa de calor) vão de ponta a ponta. */
