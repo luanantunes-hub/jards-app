@@ -57,6 +57,8 @@ import {
   Megaphone,
   Receipt,
   Wallet,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
@@ -236,6 +238,11 @@ function getDisplayName(user: User | null): string {
 // Em rem: acompanham a fonte base, como o recuo md:pl-14 (3.5rem) do conteúdo.
 const COLLAPSED_W = "3.5rem";
 const EXPANDED_W  = "14rem";
+// Na Ticketeria a pessoa arrasta a borda do menu para alargar ou estreitar (Luan, 18/12/2026); a largura fica guardada neste navegador.
+const MENU_LARGURA_PADRAO = 224;
+const MENU_LARGURA_MIN = 192;
+const MENU_LARGURA_MAX = 360;
+const limitarLarguraDoMenu = (px: number) => Math.round(Math.min(MENU_LARGURA_MAX, Math.max(MENU_LARGURA_MIN, px)));
 
 // ─── Plano da organização ──────────────────────────────────────────────────
 // O rótulo e o "Fazer upgrade" seguem a assinatura da organização aberta (useCreditos),
@@ -284,6 +291,53 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const [user, setUser]                     = useState<User | null>(null);
   const [expanded, setExpanded]             = useState(false);
+  // Ticketeria: largura do menu (arrastando a borda) e menu recolhido só com os ícones. Lidos do navegador depois de montar.
+  const [larguraDoMenu, setLarguraDoMenu]   = useState(MENU_LARGURA_PADRAO);
+  const [menuRecolhido, setMenuRecolhido]   = useState(false);
+  const [arrastandoMenu, setArrastandoMenu] = useState(false);
+  useEffect(() => {
+    try {
+      const largura = Number(localStorage.getItem("jards:ticketeria-menu-largura"));
+      // Ler o navegador só depois de montar evita que o servidor e o navegador desenhem menus diferentes.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (largura) setLarguraDoMenu(limitarLarguraDoMenu(largura));
+      setMenuRecolhido(localStorage.getItem("jards:ticketeria-menu-recolhido") === "1");
+    } catch { /* localStorage indisponível — fica o padrão */ }
+  }, []);
+  const guardarLarguraDoMenu = (px: number) => { try { localStorage.setItem("jards:ticketeria-menu-largura", String(px)); } catch { /* só nesta sessão */ } };
+  function alternarMenuRecolhido() {
+    setMenuRecolhido(atual => {
+      try { localStorage.setItem("jards:ticketeria-menu-recolhido", atual ? "0" : "1"); } catch { /* só nesta sessão */ }
+      return !atual;
+    });
+  }
+  function arrastarMenu(e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    const alca = e.currentTarget;
+    alca.setPointerCapture(e.pointerId);
+    setArrastandoMenu(true);
+    let ultima = larguraDoMenu;
+    const mover = (ev: PointerEvent) => { ultima = limitarLarguraDoMenu(ev.clientX); setLarguraDoMenu(ultima); };
+    const soltar = () => {
+      alca.removeEventListener("pointermove", mover);
+      alca.removeEventListener("pointerup", soltar);
+      alca.removeEventListener("pointercancel", soltar);
+      setArrastandoMenu(false);
+      guardarLarguraDoMenu(ultima);
+    };
+    alca.addEventListener("pointermove", mover);
+    alca.addEventListener("pointerup", soltar);
+    alca.addEventListener("pointercancel", soltar);
+  }
+  function larguraPeloTeclado(e: React.KeyboardEvent<HTMLDivElement>) {
+    const passo = e.shiftKey ? 32 : 8;
+    const nova = e.key === "ArrowLeft" ? larguraDoMenu - passo : e.key === "ArrowRight" ? larguraDoMenu + passo : e.key === "Home" ? MENU_LARGURA_MIN : e.key === "End" ? MENU_LARGURA_MAX : null;
+    if (nova === null) return;
+    e.preventDefault();
+    const limitada = limitarLarguraDoMenu(nova);
+    setLarguraDoMenu(limitada);
+    guardarLarguraDoMenu(limitada);
+  }
   // As seções do menu que a pessoa abriu ou fechou à mão. A seção da página aberta abre sozinha, a menos que a pessoa a feche.
   const [secoesAbertas, setSecoesAbertas] = useState<ReadonlySet<string>>(new Set());
   const [secoesFechadas, setSecoesFechadas] = useState<ReadonlySet<string>>(new Set());
@@ -505,7 +559,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // No celular o menu lateral vira gaveta: sempre com rótulos quando aberto.
   // Na Ticketeria o menu fica sempre aberto (com rótulos) e o conteúdo se afasta dele; nos outros módulos abre ao passar o mouse.
   const menuFixoAberto = moduloDoMenu === "ticketeria";
-  const isExpanded  = expanded || mobileOpen || seletorAberto || menuFixoAberto;
+  // Na Ticketeria o menu só fica nos ícones quando a pessoa o recolhe (e não abre ao passar o mouse); a gaveta do celular abre sempre com os nomes.
+  const isExpanded  = menuFixoAberto ? !menuRecolhido || mobileOpen : expanded || mobileOpen || seletorAberto;
+  const larguraFixa = `${larguraDoMenu}px`;
   // Cantos de 12px em tudo na Ticketeria (menu, barra do topo, botões e os menus que abrem sobre a página, que saem do layout): a classe vai no body e a regra está em globals.css.
   useEffect(() => {
     document.body.classList.toggle("cantos-ticketeria", menuFixoAberto);
@@ -650,8 +706,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         aria-label="Menu principal"
         className={`fixed top-0 left-0 bottom-0 flex flex-col overflow-hidden z-30 motion-reduce:transition-none ${mobileOpen ? "" : "max-md:-translate-x-full"} ${telaCheia ? "hidden" : ""}`}
         style={{
-          width: isExpanded ? EXPANDED_W : COLLAPSED_W,
-          transition: "width 220ms cubic-bezier(0.4,0,0.2,1), transform 220ms cubic-bezier(0.4,0,0.2,1)",
+          width: isExpanded ? (menuFixoAberto ? larguraFixa : EXPANDED_W) : COLLAPSED_W,
+          transition: arrastandoMenu ? "none" : "width 220ms cubic-bezier(0.4,0,0.2,1), transform 220ms cubic-bezier(0.4,0,0.2,1)",
           background: "#FFFFFF",
           borderRight: "1px solid rgba(13,13,13,.08)",
           // Na Ticketeria o menu é fixo e não cobre o conteúdo: sem sombra, o fundo do menu e o do workspace ficam iguais (só o fio da borda separa).
@@ -664,9 +720,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         onClick={event => { if ((event.target as HTMLElement).closest("a")) setMobileOpen(false); }}
       >
         {/* Na Ticketeria não há logo: a faixa do topo, com a linha alinhada à da barra do topo, leva o nome da organização (alinhado aos ícones do menu) e a lista começa abaixo dela. */}
+        {/* Sem linha embaixo (Luan, 18/12/2026). À direita do nome, o botão de recolher o menu aos ícones; recolhido, só ele fica, no lugar do nome. */}
         {menuFixoAberto && (
-          <div className="flex flex-shrink-0 items-center border-b px-[1.125rem]" style={{ height: "3.5rem", borderColor: "rgba(13,13,13,.07)" }}>
-            {org.nome && <p className="min-w-0 truncate text-[0.875rem] font-medium text-[#282525]" title={org.nome}>{org.nome}</p>}
+          <div className={`flex flex-shrink-0 items-center ${isExpanded ? "gap-2 pl-[1.125rem] pr-2" : "justify-center"}`} style={{ height: "3.5rem" }}>
+            {isExpanded && org.nome && <p className="min-w-0 flex-1 truncate text-[0.875rem] font-medium text-[#282525]" title={org.nome}>{org.nome}</p>}
+            <button type="button" onClick={alternarMenuRecolhido} aria-expanded={isExpanded} aria-controls="menu-principal"
+              aria-label={menuRecolhido ? "Abrir o menu" : "Recolher o menu"} title={menuRecolhido ? "Abrir o menu" : "Recolher o menu"}
+              className="grid size-8 flex-none place-items-center rounded-lg text-black/40 transition-colors hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#7259B5] max-md:hidden">
+              {menuRecolhido ? <PanelLeftOpen size={16} aria-hidden="true" /> : <PanelLeftClose size={16} aria-hidden="true" />}
+            </button>
           </div>
         )}
         {/* Logo */}
@@ -843,7 +905,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* Na Ticketeria o pé do menu tem as notificações e as configurações da conta (saíram da barra do topo em 18/12/2026). */}
         {menuFixoAberto && (
-          <div className="flex flex-shrink-0 items-center gap-1 border-t px-3 py-2.5" style={{ borderColor: "rgba(13,13,13,.07)" }}>
+          <div className={`flex flex-shrink-0 items-center gap-1 py-2.5 ${isExpanded ? "px-3" : "flex-col"}`}>
             {user && <NotificationBell userId={user.id} modulo="ticketeria" noMenu />}
             <Link
               href="/configuracoes"
@@ -946,9 +1008,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {isExpanded && <span>Sair</span>}
           </button>
         </div>}
+        {/* A borda do menu da Ticketeria se arrasta para os lados (também pelo teclado: setas, Home e End). Dois cliques voltam à largura de sempre. */}
+        {menuFixoAberto && isExpanded && !mobileOpen && (
+          <div role="separator" aria-orientation="vertical" aria-label="Largura do menu" tabIndex={0}
+            aria-valuemin={MENU_LARGURA_MIN} aria-valuemax={MENU_LARGURA_MAX} aria-valuenow={larguraDoMenu}
+            onPointerDown={arrastarMenu} onKeyDown={larguraPeloTeclado}
+            onDoubleClick={() => { setLarguraDoMenu(MENU_LARGURA_PADRAO); guardarLarguraDoMenu(MENU_LARGURA_PADRAO); }}
+            className={`absolute inset-y-0 right-0 z-10 w-1.5 cursor-col-resize touch-none transition-colors hover:bg-black/[.08] focus-visible:bg-[#7259B5]/40 focus-visible:outline-none max-md:hidden ${arrastandoMenu ? "bg-black/[.08]" : ""}`} />
+        )}
       </aside>
       {/* Main */}
-      <div className={`flex flex-col h-full overflow-hidden transition-[padding] duration-200 motion-reduce:transition-none ${telaCheia ? "" : menuFixoAberto ? "md:pl-56" : "md:pl-14"}`}>
+      <div className={`flex flex-col h-full overflow-hidden motion-reduce:transition-none ${arrastandoMenu ? "select-none" : "transition-[padding] duration-200"} ${telaCheia ? "" : menuFixoAberto ? "md:pl-[var(--menu-ticketeria)]" : "md:pl-14"}`}
+        style={menuFixoAberto ? { "--menu-ticketeria": isExpanded ? larguraFixa : COLLAPSED_W } as React.CSSProperties : undefined}>
 
         {/* Top bar */}
         <header
