@@ -38,7 +38,10 @@ function carregar(orgId: string): Promise<void> {
       const j = r.ok ? ((await r.json()) as { criadas?: Criada[]; prontas_arquivadas?: string[] }) : null;
       if (estado.orgId !== orgId) return;
       definir({ carregado: true, criadas: j?.criadas ?? [], prontasArquivadas: j?.prontas_arquivadas ?? [] });
-    } catch { /* sem rede: a lista fica só com as prontas */ } finally { if (estado.orgId === orgId) carregando = null; }
+    } catch { /* sem rede: a lista fica só com as prontas */ } finally {
+      // Deu certo ou não, a lista está decidida (sem rede, só as prontas): o Início não fica esperando para sempre.
+      if (estado.orgId === orgId) { carregando = null; if (!estado.carregado) definir({ carregado: true }); }
+    }
   })();
   carregando = atual;
   return atual;
@@ -94,6 +97,13 @@ export async function arquivarVisualizacao(vid: string, arquivada: boolean) {
 export const estaArquivada = (v: Estado, vid: string) =>
   vid.startsWith("seu:") ? Boolean(v.criadas.find(c => idDoSeu(c.id) === vid)?.arquivada) : v.prontasArquivadas.includes(vid);
 
+/** Uma visualização da lista: a pronta só com o id; a criada leva a receita. */
+export type Visualizacao = { id: string; titulo: string; receita?: Receita };
+/** As visualizações que não estão arquivadas, na ordem do menu e do Início: as criadas (mais novas em cima) e depois as prontas. */
+export function visualizacoesAtivas(v: Estado): Visualizacao[] {
+  return [...v.criadas.map(c => ({ id: idDoSeu(c.id), titulo: c.titulo, receita: c.receita })), ...PRONTAS].filter(i => !estaArquivada(v, i.id));
+}
+
 const chaveDaLembranca = (orgId: string) => `ticketeria-perguntas:${orgId}`;
 export function lembrado(orgId: string, pergunta: string): Lembrado | undefined {
   try { return (JSON.parse(localStorage.getItem(chaveDaLembranca(orgId)) ?? "{}") as Record<string, Lembrado>)[pergunta]; } catch { return undefined; }
@@ -108,12 +118,16 @@ export function lembrar(orgId: string, pergunta: string, m: Lembrado) {
   } catch { /* sem armazenamento: pergunta de novo */ }
 }
 
-/** Rola a página até o painel aberto do Início (sem animação para quem pediu menos movimento). */
-export function irAoPainel() {
-  const alvo = document.getElementById("painel-aberto");
-  if (!alvo) return;
-  const calmo = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+/** O id, na página, do painel de uma visualização no Início. */
+export const idDoPainel = (vid: string) => `painel-${vid}`;
+
+/** Rola a página até o painel de uma visualização no Início (sem animação para quem pediu menos movimento). Devolve se achou. */
+export function irAoPainel(vid: string, suave = true): boolean {
+  const alvo = document.getElementById(idDoPainel(vid));
+  if (!alvo) return false;
+  const calmo = !suave || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
   alvo.scrollIntoView({ behavior: calmo ? "auto" : "smooth", block: "start" });
+  return true;
 }
 
 // A lista de visualizações aberta ou recolhida sob "Início" no menu (lembrada neste navegador; começa aberta).

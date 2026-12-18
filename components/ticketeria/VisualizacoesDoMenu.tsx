@@ -4,14 +4,14 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useId } from "react";
 import { Archive, ChevronDown } from "lucide-react";
-import { arquivarVisualizacao, estaArquivada, idDoSeu, irAoPainel, PRONTAS, useListaAberta, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
+import { arquivarVisualizacao, irAoPainel, useListaAberta, useVisualizacoes, visualizacoesAtivas } from "@/lib/ticketeria/visualizacoes";
 
 /**
  * As visualizações do Início no menu lateral da Ticketeria, alinhadas como subitens de "Início" (pedido do dono, 18/12/2026),
  * como o histórico de um assistente: as que a pessoa criou
  * perguntando (mais novas em cima) e as prontas. Cada uma abre o Início nela (`/ingressos?v=…`) e pode ser arquivada: a arquivada
  * some da lista (pedido do dono, 18/12/2026), sem grupo de arquivadas; fica no banco, e fazer de novo a mesma pergunta a traz de volta. A seta na linha de "Início" abre e recolhe a lista; o clique numa
- * visualização rola a página até o painel.
+ * visualização rola a página até o painel dela (o Início mostra todas, um painel embaixo do outro).
  */
 export function VisualizacoesDoMenu({ orgId }: { orgId: string | null }) {
   const v = useVisualizacoes(orgId);
@@ -20,11 +20,10 @@ export function VisualizacoesDoMenu({ orgId }: { orgId: string | null }) {
   const atual = caminho === "/ingressos" ? params.get("v") : null;
   const [listaAberta, alternarLista] = useListaAberta();
   const idDaLista = useId();
-  // Já no Início, o clique rola até o painel na hora (o painel novo chega logo depois); vindo de outra página, o Início rola ao abrir.
-  const aoAbrir = () => { if (caminho === "/ingressos") irAoPainel(); };
+  // Já no Início, o clique rola até o painel na hora (todos estão na página, um embaixo do outro); vindo de outra página, o Início rola ao abrir.
+  const aoAbrir = (id: string) => { if (caminho === "/ingressos") irAoPainel(id); };
 
-  const todas = [...v.criadas.map(c => ({ id: idDoSeu(c.id), titulo: c.titulo })), ...PRONTAS];
-  const ativas = todas.filter(i => !estaArquivada(v, i.id));
+  const ativas = visualizacoesAtivas(v);
   const arquivar = (id: string) => void arquivarVisualizacao(id, true);
 
   return (
@@ -39,7 +38,7 @@ export function VisualizacoesDoMenu({ orgId }: { orgId: string | null }) {
     <section aria-label="Visualizações do Início" className="mb-1.5 ml-[1.125rem] mt-0.5 min-h-0 overflow-hidden border-l border-black/[.08] pl-1.5">
       <ul className="m-0 list-none space-y-px p-0">
         {ativas.map(i => (
-          <Item key={i.id} id={i.id} titulo={i.titulo} ativo={atual === i.id} aoAbrir={aoAbrir} acao={{ rotulo: `Arquivar ${i.titulo}`, Icone: Archive, fazer: () => arquivar(i.id) }} />
+          <Item key={i.id} id={i.id} titulo={i.titulo} ativo={atual === i.id} aoAbrir={() => aoAbrir(i.id)} acao={{ rotulo: `Arquivar ${i.titulo}`, Icone: Archive, fazer: () => arquivar(i.id) }} />
         ))}
       </ul>
     </section>

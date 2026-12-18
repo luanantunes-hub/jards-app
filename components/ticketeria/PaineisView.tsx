@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
-import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, CornerDownLeft, GripVertical, Mic, Pause, Play, Square, X } from "lucide-react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { AlertTriangle, Archive, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, CornerDownLeft, GripVertical, Mic, Pause, Play, Square, X } from "lucide-react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates, useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -22,9 +22,9 @@ import { useRascunhoDoEvento } from "@/components/ticketeria/useRascunhoDoEvento
 import { createClient } from "@/lib/supabase/client";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { fraseDoDia } from "@/lib/ticketeria/frase-do-dia";
-import { arquivarVisualizacao, atualizarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, irAoPainel, lembrado as lembradoDe, lembrar, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
+import { arquivarVisualizacao, atualizarVisualizacao, estaArquivada, guardarVisualizacao, idDoPainel, irAoPainel, lembrado as lembradoDe, lembrar, useVisualizacoes, visualizacoesAtivas } from "@/lib/ticketeria/visualizacoes";
 
-// O Início da Ticketeria: um campo arredondado no alto ("o que você quer ver?") e, embaixo, o painel aberto e o catálogo.
+// O Início da Ticketeria: um campo arredondado no alto ("o que você quer ver?") e, embaixo, todas as visualizações da lista, uma embaixo da outra.
 // A pergunta nunca vira texto: abre uma visualização pronta ou uma nova, que entra na lista do menu lateral
 // (components/ticketeria/VisualizacoesDoMenu.tsx, que abre o Início em /ingressos?v=…). Ao rolar a página,
 // o mesmo campo aparece flutuando embaixo. Sem textos explicativos: só rótulos, números e exemplos no próprio campo.
@@ -97,23 +97,34 @@ const MENSAGENS: Record<string, string> = {
   falha: "Não deu certo. Tente de novo.", fora: "Não achei um painel para isso.",
 };
 
+/** Um painel na lista do Início: calculado (com o que a tela mostra), ou que não carregou. `chave` diz de qual receita ele é. */
+type Calculado = (Aberto & { chave: string; falhou?: false }) | { chave: string; falhou: true };
+const chaveDe = (i: { id: string; receita?: Receita }) => (i.receita ? `${i.id}|${JSON.stringify(i.receita)}` : i.id);
+const carregado = (c: Calculado | undefined): c is Aberto & { chave: string } => Boolean(c && !c.falhou);
+
 export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }) {
   const [inicio, setInicio] = useState<Inicio | null>(null);
-  const [aberto, setAberto] = useState<Aberto | null>(null);
+  // Todas as visualizações da lista, uma embaixo da outra (pedido do dono, 18/12/2026): o Início não abre um painel só.
+  const [calculados, setCalculados] = useState<Record<string, Calculado>>({});
+  const [ocupados, setOcupados] = useState<Record<string, boolean>>({});
   const [estado, setEstado] = useState<Estado>({ texto: "" });
-  const [ocupado, setOcupado] = useState(false);
   const [perguntando, setPerguntando] = useState(false);
   // O acompanhamento em cima/embaixo do campo quando o pedido esbarra num dado que falta (conectar, pedir à equipe, sugestões).
   const [acompanhamento, setAcompanhamento] = useState<{ pergunta: string; a: Acompanhamento } | null>(null);
   const visualizacoes = useVisualizacoes(orgId);
+  const ativas = useMemo(() => visualizacoesAtivas(visualizacoes), [visualizacoes]);
   // O mesmo chat que lê (painéis) também cria: a frase que pede um evento abre o rascunho dele, para conferir e criar.
   const nomeDaOrganizacao = useOrganizationName();
   const eventoNovo = useRascunhoDoEvento({ organizationId: orgId, nomeDaOrganizacao, lojaId });
-  const titulo = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
   const v = useSearchParams().get("v");
-  // A visualização aberta, para o endereço (?v=…) que esta tela mesma escreve não abrir o painel de novo.
+  // A visualização da vez (a do endereço, ?v=…): a que o menu acende e a que o chat ajusta. A tela mesma escreve o endereço
+  // (ao rolar ou ao criar), e aí não rola de novo.
   const aberta = useRef<string | null>(null);
+  // Os pedidos em lote que ainda não voltaram (por chave), e os painéis que a pergunta já calculou (pela receita), para não pedir duas vezes.
+  const pedindo = useRef(new Set<string>());
+  const jaCalculados = useRef(new Map<string, Aberto>());
+  const rolarPara = useRef<string | null>(null);
   const url = `/api/ticketeria/lojas/${lojaId}/paineis`;
 
   // O aviso some sozinho depois de alguns segundos ("Montando…" fica até a resposta chegar).
@@ -123,24 +134,17 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     return () => clearTimeout(t);
   }, [estado]);
 
-  const pedir = useCallback(async (corpo: Pedido, focar = true): Promise<Aberto | { erro: string } | { falta: Acompanhamento } | null> => {
-    setOcupado(true);
+  const pedir = useCallback(async (corpo: Pedido): Promise<Aberto | { erro: string } | { falta: Acompanhamento }> => {
     try {
       const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
       const j = (await r.json()) as Partial<Aberto> & { erro?: string; fora?: boolean; error?: string; falta?: Acompanhamento; ajuste?: boolean };
       if (j.falta) return { falta: j.falta };
-      if (j.painel && j.receita) {
-        // "Novo" só quando a pergunta acabou de criar a visualização; reaberta pelo menu, não.
-        const novo: Aberto = { painel: j.painel, receita: j.receita, id: j.id, novo: corpo.pergunta !== undefined && j.novo && !j.ajuste, ajuste: j.ajuste === true };
-        setAberto(novo);
-        if (focar) requestAnimationFrame(() => { titulo.current?.focus({ preventScroll: true }); irAoPainel(); });
-        return novo;
-      }
+      if (j.painel && j.receita) return { painel: j.painel, receita: j.receita, id: j.id, novo: corpo.pergunta !== undefined && j.novo && !j.ajuste, ajuste: j.ajuste === true };
       return { erro: j.fora ? "fora" : j.erro ?? "falha" };
-    } catch { return { erro: "falha" }; } finally { setOcupado(false); }
+    } catch { return { erro: "falha" }; }
   }, [url]);
 
-  /** Marca no endereço a visualização aberta (o menu lateral acende a dela) sem abrir de novo. */
+  /** Marca no endereço a visualização da vez (o menu lateral acende a dela) sem rolar até ela. */
   const marcar = useCallback((id: string | null) => {
     aberta.current = id;
     router.replace(id ? `/ingressos?v=${encodeURIComponent(id)}` : "/ingressos", { scroll: false });
@@ -158,88 +162,157 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     return () => { ativo = false; };
   }, [url]);
 
-  // Abre a visualização do endereço (clique no menu lateral); sem nenhuma, a de hoje quando o dia já vende, senão a de vendas.
-  // Só reage quando o endereço muda (ou quando a lista guardada chega e a visualização pedida ainda não tinha sido achada).
-  const tratado = useRef<string | null | undefined>(undefined);
+  // Calcula, num pedido só, as visualizações da lista que ainda não têm painel (ou cuja receita mudou). Cada uma recebe um resultado,
+  // mesmo quando falha: assim a mesma visualização nunca é pedida de novo sozinha, em volta (era o que estourava de requisições).
   useEffect(() => {
-    if (!inicio || v === tratado.current) return;
-    tratado.current = v;
-    if (v && v === aberta.current) return;
-    // O pedido sai fora do efeito (queueMicrotask): ele mexe no estado da tela, e o efeito só decide o que abrir.
-    if (!v) { const id = inicio.pagas_hoje >= 5 ? "hoje" : "vendas"; marcar(id); queueMicrotask(() => void pedir({ id }, false)); return; }
-    if (!v.startsWith("seu:")) { aberta.current = v; queueMicrotask(() => void pedir({ id: v })); return; }
-    const seu = visualizacoes.criadas.find(c => idDoSeu(c.id) === v);
-    if (!seu) { if (!visualizacoes.carregado) tratado.current = undefined; return; }
-    aberta.current = v;
-    queueMicrotask(() => void pedir({ receita: seu.receita }));
-  }, [inicio, v, visualizacoes.criadas, visualizacoes.carregado, marcar, pedir]);
+    if (!inicio || !visualizacoes.carregado) return;
+    const faltam = ativas.filter(i => calculados[i.id]?.chave !== chaveDe(i) && !pedindo.current.has(chaveDe(i)));
+    if (!faltam.length) return;
+    const prontos: Record<string, Calculado> = {};
+    const buscar = faltam.filter(i => {
+      const ja = i.receita ? jaCalculados.current.get(JSON.stringify(i.receita)) : undefined;
+      if (ja) prontos[i.id] = { ...ja, chave: chaveDe(i) };
+      return !ja;
+    });
+    if (Object.keys(prontos).length) queueMicrotask(() => setCalculados(c => ({ ...c, ...prontos })));
+    if (!buscar.length) return;
+    buscar.forEach(i => pedindo.current.add(chaveDe(i)));
+    void (async () => {
+      const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lista: buscar.map(i => (i.receita ? { receita: i.receita } : { id: i.id })) }) }).catch(() => null);
+      const j = r?.ok ? ((await r.json().catch(() => null)) as { paineis?: (Aberto | null)[] } | null) : null;
+      buscar.forEach(i => pedindo.current.delete(chaveDe(i)));
+      setCalculados(atual => {
+        const novo = { ...atual };
+        buscar.forEach((i, k) => {
+          const p = j?.paineis?.[k];
+          novo[i.id] = p ? { painel: p.painel, receita: p.receita, id: p.id, novo: (atual[i.id] as { novo?: boolean } | undefined)?.novo, chave: chaveDe(i) } : { chave: chaveDe(i), falhou: true };
+        });
+        return novo;
+      });
+    })();
+  }, [inicio, visualizacoes.carregado, ativas, calculados, url]);
+
+  // Clique no menu (ou endereço com ?v=…): rola até o painel quando os de cima já estão calculados (senão eles crescem e empurram).
+  useEffect(() => {
+    if (v && v !== aberta.current) { aberta.current = v; rolarPara.current = v; }
+  }, [v]);
+  useEffect(() => {
+    const alvo = rolarPara.current;
+    if (!alvo) return;
+    const ate = ativas.findIndex(i => i.id === alvo);
+    if (ate < 0) { if (visualizacoes.carregado) rolarPara.current = null; return; }
+    if (ativas.slice(0, ate + 1).some(i => !calculados[i.id])) return;
+    rolarPara.current = null;
+    requestAnimationFrame(() => irAoPainel(alvo));
+  }, [ativas, calculados, visualizacoes.carregado, v]);
+
+  // Ao rolar, a visualização que passa pelo alto da tela vira a da vez: o menu acende a dela e o chat ajusta ela.
+  // Escreve o endereço sem navegar (history.replaceState, que o Next acompanha).
+  // Só depois que as seções estão na página (o Início e a lista carregados); muda quando a lista muda.
+  const ids = inicio && visualizacoes.carregado ? ativas.map(i => i.id).join("|") : "";
+  useEffect(() => {
+    if (!ids || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(entradas => {
+      const vista = entradas.find(e => e.isIntersecting)?.target.getAttribute("data-visualizacao");
+      if (!vista || vista === aberta.current || rolarPara.current) return;
+      aberta.current = vista;
+      window.history.replaceState(null, "", `/ingressos?v=${encodeURIComponent(vista)}`);
+    }, { rootMargin: "-25% 0px -65% 0px" });
+    document.querySelectorAll("[data-visualizacao]").forEach(el => obs.observe(el));
+    return () => obs.disconnect();
+  }, [ids]);
+
+  /** Mostra uma visualização na lista: guarda o painel que a pergunta já calculou e rola até ela. */
+  const mostrar = useCallback((id: string, a: Aberto) => {
+    setCalculados(c => ({ ...c, [id]: { ...a, chave: chaveDe({ id, receita: id.startsWith("seu:") ? a.receita : undefined }) } }));
+    marcar(id);
+    rolarPara.current = id;
+  }, [marcar]);
 
   const perguntar = useCallback(async (texto: string) => {
     const q = texto.trim();
-    if (!q || ocupado) return false;
+    if (!q || perguntando) return false;
     setAcompanhamento(null);
     if (eventoNovo.tratar(q)) { setEstado({ texto: "" }); return true; }
     setEstado({ texto: "Montando…" });
     setPerguntando(true);
     const chave = normalizar(q);
     const lembrado = lembradoDe(orgId, chave);
-    const resultado = await (lembrado ? pedir({ id: lembrado.id, receita: lembrado.receita, periodo: lembrado.periodo, evento: lembrado.evento ?? null }) : pedir({ pergunta: q, aberto: aberto?.receita })).finally(() => setPerguntando(false));
-    if (resultado && "falta" in resultado) { setEstado({ texto: "" }); setAcompanhamento({ pergunta: q, a: resultado.falta }); return true; }
-    if (!resultado || "erro" in resultado) { setEstado({ texto: MENSAGENS[resultado?.erro ?? "falha"] ?? MENSAGENS.falha, erro: true }); return false; }
+    const daVez = aberta.current ? calculados[aberta.current] : undefined;
+    const resultado = await (lembrado ? pedir({ id: lembrado.id, receita: lembrado.receita, periodo: lembrado.periodo, evento: lembrado.evento ?? null }) : pedir({ pergunta: q, aberto: carregado(daVez) ? daVez.receita : undefined })).finally(() => setPerguntando(false));
+    if ("falta" in resultado) { setEstado({ texto: "" }); setAcompanhamento({ pergunta: q, a: resultado.falta }); return true; }
+    if ("erro" in resultado) { setEstado({ texto: MENSAGENS[resultado.erro] ?? MENSAGENS.falha, erro: true }); return false; }
     setEstado({ texto: "" });
-    // Ajuste do painel aberto ("tira o gráfico de cupom"): muda a visualização que já está aberta, se for das criadas, e não se lembra
+    // Ajuste do painel da vez ("tira o gráfico de cupom"): muda a visualização da vez, se for das criadas, e não se lembra
     // da pergunta (ela só faz sentido com aquele painel). Ajuste de um pronto vira uma criada, como qualquer pergunta.
-    if (resultado.ajuste && aberta.current?.startsWith("seu:")) {
-      if (!(await atualizarVisualizacao(aberta.current, resultado.receita))) setEstado({ texto: MENSAGENS.nao_guardou, erro: true });
+    const daVezId = aberta.current;
+    if (resultado.ajuste && daVezId?.startsWith("seu:")) {
+      mostrar(daVezId, { ...resultado, novo: false });
+      if (!(await atualizarVisualizacao(daVezId, resultado.receita))) setEstado({ texto: MENSAGENS.nao_guardou, erro: true });
       return true;
     }
-    // Toda pergunta vira uma visualização nova, que o banco guarda e que entra no alto da lista do menu, com o nome da pergunta
+    // Toda pergunta vira uma visualização nova, que o banco guarda e que entra no alto da lista, com o nome da pergunta
     // quando ela caiu num painel pronto ("Vendas da semana" é o pronto de vendas em 7 dias). A mesma receita não se repete;
-    // se estava arquivada, volta. Exceção: a pergunta que dá exatamente um pronto, sem mudar período nem evento, só abre o pronto.
+    // se estava arquivada, volta. Exceção: a pergunta que dá exatamente um pronto, sem mudar período nem evento, só leva ao pronto.
     if (!lembrado && !resultado.ajuste) lembrar(orgId, chave, resultado.id ? { id: resultado.id, periodo: resultado.painel.periodo, evento: resultado.painel.evento?.id ?? null } : { receita: resultado.receita });
     const pronto = resultado.id ? painelPronto(resultado.id) : null;
-    const igualAoPronto = pronto && resultado.painel.periodo === pronto.receita.periodo && !resultado.painel.evento;
-    let id: string | null;
-    if (pronto && igualAoPronto) {
-      id = pronto.id;
-      if (estaArquivada(visualizacoes, id)) void arquivarVisualizacao(id, false);
-    } else {
-      const titulo = pronto ? (q.charAt(0).toUpperCase() + q.slice(1)).replace(/[?.!]+$/, "").slice(0, 60) : resultado.receita.titulo;
-      const receita: Receita = pronto ? { ...pronto.receita, titulo, periodo: resultado.painel.periodo, evento: resultado.painel.evento?.id ?? null } : resultado.receita;
-      id = await guardarVisualizacao(receita);
-      // A tela passa a mostrar a visualização criada (o nome da pergunta e os filtros dela), marcada como nova.
-      if (id) setAberto(atual => (atual ? { ...atual, id: undefined, receita, novo: true, painel: { ...atual.painel, titulo: receita.titulo } } : atual));
+    if (pronto && resultado.painel.periodo === pronto.receita.periodo && !resultado.painel.evento) {
+      if (estaArquivada(visualizacoes, pronto.id)) void arquivarVisualizacao(pronto.id, false);
+      mostrar(pronto.id, resultado);
+      return true;
     }
-    if (id) marcar(id);
+    const titulo = pronto ? (q.charAt(0).toUpperCase() + q.slice(1)).replace(/[?.!]+$/, "").slice(0, 60) : resultado.receita.titulo;
+    const receita: Receita = pronto ? { ...pronto.receita, titulo, periodo: resultado.painel.periodo, evento: resultado.painel.evento?.id ?? null } : resultado.receita;
+    const calculado: Aberto = { ...resultado, id: undefined, receita, novo: true, painel: { ...resultado.painel, titulo: receita.titulo } };
+    jaCalculados.current.set(JSON.stringify(receita), calculado);
+    const id = await guardarVisualizacao(receita);
+    if (!id) { setEstado({ texto: MENSAGENS.nao_guardou, erro: true }); return true; }
+    mostrar(id, calculado);
     return true;
-  }, [aberto, eventoNovo, marcar, ocupado, orgId, pedir, visualizacoes]);
-
-  /** Guarda a receita mudada: na visualização criada que está aberta, ou numa nova (quando o que estava aberto era um pronto). */
-  const guardarEdicao = useCallback(async (receita: Receita) => {
-    const atual = aberta.current;
-    const ok = atual?.startsWith("seu:") ? await atualizarVisualizacao(atual, receita) : await guardarVisualizacao(receita).then(id => { if (id) marcar(id); return !!id; });
-    if (!ok) setEstado({ texto: MENSAGENS.nao_guardou, erro: true });
-  }, [marcar]);
+  }, [calculados, eventoNovo, mostrar, perguntando, orgId, pedir, visualizacoes]);
 
   /** Arrastar ou tirar um bloco: a tela muda na hora (sem recalcular) e a visualização guarda a nova ordem. Tirar pode ser desfeito. */
-  const editar = useCallback((ordem: number[], aviso?: string) => {
-    if (!aberto) return;
-    const mudada = reordenarBlocos(aberto.receita, ordem);
+  const editar = useCallback(async (vid: string, ordem: number[], aviso?: string) => {
+    const atual = calculados[vid];
+    if (!carregado(atual)) return;
+    const mudada = reordenarBlocos(atual.receita, ordem);
     if (!mudada) return;
     // A receita leva o período e o evento que estão na tela (o pronto aberto com outro período guarda o que a pessoa vê).
-    const receita: Receita = { ...mudada, periodo: aberto.painel.periodo, evento: aberto.painel.evento?.id ?? null };
-    const antes: Aberto = { ...aberto, id: undefined, novo: false, receita: { ...aberto.receita, periodo: aberto.painel.periodo, evento: aberto.painel.evento?.id ?? null } };
+    const naTela = { periodo: atual.painel.periodo, evento: atual.painel.evento?.id ?? null };
+    const receita: Receita = { ...mudada, ...naTela };
+    const antes: Aberto = { ...atual, id: undefined, novo: false, receita: { ...atual.receita, ...naTela } };
     const vistos = new Set<number>();
-    const blocos = ordem.filter(i => i >= 0 && i < aberto.painel.blocos.length && !vistos.has(i) && vistos.add(i)).map(i => aberto.painel.blocos[i]);
-    setAberto({ ...antes, receita, painel: { ...aberto.painel, blocos } });
-    void guardarEdicao(receita);
-    if (aviso) setEstado({ texto: aviso, desfazer: () => { setAberto(antes); setEstado({ texto: "" }); void guardarEdicao(antes.receita); } });
-  }, [aberto, guardarEdicao]);
+    const blocos = ordem.filter(i => i >= 0 && i < atual.painel.blocos.length && !vistos.has(i) && vistos.add(i)).map(i => atual.painel.blocos[i]);
+    const depois: Aberto = { ...antes, receita, painel: { ...atual.painel, blocos } };
+    if (vid.startsWith("seu:")) {
+      setCalculados(c => ({ ...c, [vid]: { ...depois, chave: chaveDe({ id: vid, receita }) } }));
+      if (aviso) setEstado({ texto: aviso, desfazer: () => { setCalculados(c => ({ ...c, [vid]: { ...antes, chave: chaveDe({ id: vid, receita: antes.receita }) } })); setEstado({ texto: "" }); void atualizarVisualizacao(vid, antes.receita); } });
+      if (!(await atualizarVisualizacao(vid, receita))) setEstado({ texto: MENSAGENS.nao_guardou, erro: true });
+      return;
+    }
+    // Mexer num pronto: ele vira uma visualização da pessoa, no lugar dele (o pronto se arquiva, e desfazer traz o pronto de volta).
+    jaCalculados.current.set(JSON.stringify(receita), depois);
+    const id = await guardarVisualizacao(receita);
+    if (!id) { setEstado({ texto: MENSAGENS.nao_guardou, erro: true }); return; }
+    void arquivarVisualizacao(vid, true);
+    mostrar(id, depois);
+    setEstado({ texto: aviso ?? "Painel guardado nas suas visualizações", desfazer: () => { void arquivarVisualizacao(id, true); void arquivarVisualizacao(vid, false); marcar(vid); rolarPara.current = vid; setEstado({ texto: "" }); } });
+  }, [calculados, marcar, mostrar]);
 
-  const filtrar = (periodo: Periodo, evento: string | null) => {
-    if (!aberto) return;
-    void pedir(aberto.id ? { id: aberto.id, periodo, evento } : { receita: aberto.receita, periodo, evento }, false);
-  };
+  const filtrar = useCallback(async (vid: string, periodo: Periodo, evento: string | null) => {
+    const atual = calculados[vid];
+    if (!carregado(atual)) return;
+    setOcupados(o => ({ ...o, [vid]: true }));
+    const r = await pedir(vid.startsWith("seu:") ? { receita: atual.receita, periodo, evento } : { id: vid, periodo, evento });
+    setOcupados(o => ({ ...o, [vid]: false }));
+    if ("painel" in r) setCalculados(c => ({ ...c, [vid]: { ...r, receita: atual.receita, id: atual.id, novo: atual.novo, chave: atual.chave } }));
+    else setEstado({ texto: MENSAGENS.falha, erro: true });
+  }, [calculados, pedir]);
+
+  const arquivar = useCallback((vid: string) => {
+    void arquivarVisualizacao(vid, true);
+    setEstado({ texto: "Painel arquivado", desfazer: () => { void arquivarVisualizacao(vid, false); setEstado({ texto: "" }); } });
+  }, []);
 
   const exemplos = [
     ...(inicio?.eventos[0] ? [`Como está ${inicio.eventos[0].titulo}?`] : []),
@@ -253,12 +326,16 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
       {inicio && inicio.conta_situacao !== "aprovada" && (
         <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
-      {aberto ? <Painel aberto={aberto} eventos={inicio?.eventos ?? []} filtrar={filtrar} editar={editar} ocupado={ocupado} titulo={titulo} /> : !estado.erro && <PainelCarregando />}
+      {inicio && visualizacoes.carregado
+        ? ativas.map(i => (
+          <SecaoDoPainel key={i.id} vid={i.id} titulo={i.titulo} calculado={calculados[i.id]} eventos={inicio.eventos} ocupado={Boolean(ocupados[i.id])}
+            filtrar={(p, e) => void filtrar(i.id, p, e)} editar={(ordem, aviso) => void editar(i.id, ordem, aviso)} arquivar={() => arquivar(i.id)} />
+        ))
+        : !estado.erro && <PainelCarregando />}
     </div>
   );
 }
 
-/** O aviso da conta de recebimento: uma linha com o título e a ação; abre para mostrar o porquê e fecha até a próxima visita. */
 function AvisoDaConta({ lojaId, situacao }: { lojaId: string; situacao: Exclude<Situacao, "aprovada"> }) {
   const a = AVISOS_DA_CONTA[situacao];
   const chave = `ticketeria-aviso-fechado:${lojaId}:${situacao}`;
@@ -433,7 +510,47 @@ function PainelCarregando() {
   return <div className="mx-auto grid max-w-[72.5rem] place-items-center px-[clamp(1rem,4vw,2.5rem)] py-[clamp(3rem,8vw,5rem)]"><PolvoCarregando tamanho={84} rotulo="Carregando o painel" /></div>;
 }
 
-function Painel({ aberto, eventos, filtrar, editar, ocupado, titulo }: { aberto: Aberto; eventos: { id: string; titulo: string }[]; filtrar: (p: Periodo, e: string | null) => void; editar: (ordem: number[], aviso?: string) => void; ocupado: boolean; titulo: React.RefObject<HTMLHeadingElement | null> }) {
+/** Uma visualização na lista do Início: o título (com o arquivar ao lado), os filtros e os blocos. Antes do cálculo, o título e o polvo. */
+function SecaoDoPainel({ vid, titulo, calculado, eventos, ocupado, filtrar, editar, arquivar }: { vid: string; titulo: string; calculado: Calculado | undefined; eventos: { id: string; titulo: string }[]; ocupado: boolean; filtrar: (p: Periodo, e: string | null) => void; editar: (ordem: number[], aviso?: string) => void; arquivar: () => void }) {
+  const aberto = carregado(calculado) ? calculado : null;
+  const painel = aberto?.painel;
+  const nome = painel?.titulo ?? titulo;
+  return (
+    <section id={idDoPainel(vid)} data-visualizacao={vid} aria-label={nome} aria-busy={ocupado || !calculado} className="mx-auto max-w-[72.5rem] scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2.5rem,6vw,4.5rem)]">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+        <div className="flex min-w-0 items-center gap-2">
+          <h2 className={`m-0 min-w-0 break-words text-balance text-[clamp(1.875rem,4vw,2.875rem)] font-medium leading-[1.02] tracking-[-.035em] ${TINTA}`}>{nome}</h2>
+          {/* Arquivar ao lado do título: cinza bem claro, escuro ao passar o mouse (pedido do dono, 18/12/2026). */}
+          <button type="button" onClick={arquivar} aria-label={`Arquivar ${nome}`} title="Arquivar"
+            className="grid size-9 flex-none place-items-center rounded-lg text-black/20 transition-colors duration-200 hover:bg-black/[.04] hover:text-[#282525] focus-visible:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#282525]/40">
+            <Archive size={18} aria-hidden="true" />
+          </button>
+          {aberto?.novo && <span className="rounded-full border border-black/10 px-2.5 py-0.5 text-[0.75rem] text-black/55">Novo</span>}
+        </div>
+        {painel && (
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Período" className="flex flex-wrap gap-0.5 rounded-full bg-[#F3F3F1] p-1">
+              {(Object.keys(PERIODOS) as Periodo[]).map(p => (
+                <button key={p} type="button" aria-pressed={painel.periodo === p} onClick={() => filtrar(p, painel.evento?.id ?? null)}
+                  className={`min-h-9 rounded-full px-3.5 text-[0.8125rem] transition duration-200 ${painel.periodo === p ? `bg-white shadow-[0_1px_3px_rgba(13,13,13,.12)] ${TINTA}` : "text-black/50 hover:text-[#282525]"}`}>{PERIODOS[p]}</button>
+              ))}
+            </div>
+            {eventos.length > 1 && (
+              <CustomDropdown value={painel.evento?.id ?? "todos"} onChange={v => filtrar(painel.periodo, v === "todos" ? null : v)} emphasized={false}
+                options={[{ value: "todos", label: "Todos os eventos" }, ...eventos.map(e => ({ value: e.id, label: e.titulo }))]}
+                className="w-[15rem] max-w-full [&>button]:min-h-11 [&>button]:w-full [&>button]:rounded-full [&>button]:border-transparent [&>button]:bg-[#F3F3F1] [&>button]:px-4 [&>button]:text-[0.8125rem] [&>button]:hover:border-black/10" />
+            )}
+          </div>
+        )}
+      </div>
+      {aberto ? <Painel aberto={aberto} editar={editar} ocupado={ocupado} />
+        : calculado?.falhou ? <p className={`m-0 px-6 py-8 text-[0.9375rem] text-black/50 ${SUPERFICIE}`}>Não foi possível carregar este painel</p>
+          : <div className={`grid min-h-[16rem] place-items-center ${SUPERFICIE}`}><PolvoCarregando tamanho={64} rotulo="Carregando o painel" /></div>}
+    </section>
+  );
+}
+
+function Painel({ aberto, editar, ocupado }: { aberto: Aberto; editar: (ordem: number[], aviso?: string) => void; ocupado: boolean }) {
   const { painel } = aberto;
   // O número montado (bloco do Lego com visual "número") entra na mesma faixa dos números.
   const ehNumero = (b: BlocoCalculado) => b.tipo === "numero" || (b.tipo === "grafico" && b.visual === "numero" && !b.conectar?.length);
@@ -461,26 +578,7 @@ function Painel({ aberto, eventos, filtrar, editar, ocupado, titulo }: { aberto:
   const rotuloDe = (b: BlocoCalculado) => (b.tipo === "sessoes" ? "Próximas sessões" : b.rotulo);
   const chave = `${painel.titulo}|${painel.periodo}|${painel.evento?.id ?? ""}`;
   return (
-    <section id="painel-aberto" aria-label="Painel" aria-busy={ocupado} className="mx-auto max-w-[72.5rem] scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2rem,5vw,3.5rem)]">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
-        <div className="flex min-w-0 items-center gap-3">
-          <h2 ref={titulo} tabIndex={-1} className={`m-0 min-w-0 break-words text-balance text-[clamp(1.875rem,4vw,2.875rem)] font-medium leading-[1.02] tracking-[-.035em] outline-none ${TINTA}`}>{painel.titulo}</h2>
-          {aberto.novo && <span className="rounded-full border border-black/10 px-2.5 py-0.5 text-[0.75rem] text-black/55">Novo</span>}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div role="group" aria-label="Período" className="flex flex-wrap gap-0.5 rounded-full bg-[#F3F3F1] p-1">
-            {(Object.keys(PERIODOS) as Periodo[]).map(p => (
-              <button key={p} type="button" aria-pressed={painel.periodo === p} onClick={() => filtrar(p, painel.evento?.id ?? null)}
-                className={`min-h-9 rounded-full px-3.5 text-[0.8125rem] transition duration-200 ${painel.periodo === p ? `bg-white shadow-[0_1px_3px_rgba(13,13,13,.12)] ${TINTA}` : "text-black/50 hover:text-[#282525]"}`}>{PERIODOS[p]}</button>
-            ))}
-          </div>
-          {eventos.length > 1 && (
-            <CustomDropdown value={painel.evento?.id ?? "todos"} onChange={v => filtrar(painel.periodo, v === "todos" ? null : v)} emphasized={false}
-              options={[{ value: "todos", label: "Todos os eventos" }, ...eventos.map(e => ({ value: e.id, label: e.titulo }))]}
-              className="w-[15rem] max-w-full [&>button]:min-h-11 [&>button]:w-full [&>button]:rounded-full [&>button]:border-transparent [&>button]:bg-[#F3F3F1] [&>button]:px-4 [&>button]:text-[0.8125rem] [&>button]:hover:border-black/10" />
-          )}
-        </div>
-      </div>
+    <>
       <div key={chave} className={`painel-entra grid grid-cols-1 gap-4 transition-opacity duration-200 md:grid-cols-2 ${ocupado ? "opacity-55" : ""}`}>
         {numeros.length > 0 && (
           <DndContext id={idDosNumeros} sensors={sensores} collisionDetection={closestCenter} onDragEnd={soltar(true)}>
@@ -505,7 +603,7 @@ function Painel({ aberto, eventos, filtrar, editar, ocupado, titulo }: { aberto:
           </SortableContext>
         </DndContext>
       </div>
-    </section>
+    </>
   );
 }
 

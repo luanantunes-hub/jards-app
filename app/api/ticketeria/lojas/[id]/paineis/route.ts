@@ -20,6 +20,8 @@ import { perguntarAoClaude } from "@/lib/ticketeria/paineis-ia";
 
 export const dynamic = "force-dynamic";
 const MAX_PERGUNTA = 300;
+/** Quantos painéis o Início calcula de uma vez (todas as visualizações da lista, numa leitura só do banco). */
+const MAX_LISTA = 80;
 
 export async function GET(_req: NextRequest, rota: { params: Promise<{ id: string }> }) {
   const a = await autorizarLoja(rota, { chave: "paineis", max: 60 });
@@ -69,7 +71,7 @@ async function capaDoProximoEvento(t: ReturnType<typeof clienteDaTicketeria>, lo
   return evento?.imagem ? { imagem: evento.imagem, titulo: evento.titulo } : null;
 }
 
-type Corpo = { id?: unknown; receita?: unknown; pergunta?: unknown; aberto?: unknown; periodo?: unknown; evento?: unknown };
+type Corpo = { lista?: unknown; id?: unknown; receita?: unknown; pergunta?: unknown; aberto?: unknown; periodo?: unknown; evento?: unknown };
 
 export async function POST(req: NextRequest, rota: { params: Promise<{ id: string }> }) {
   const a = await autorizarLoja(rota, { chave: "paineis", max: 60 });
@@ -84,6 +86,17 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
     const devolver = (receita: Receita, origem: { id?: string; novo?: boolean; ajuste?: boolean }, escolha: { periodo?: Periodo; evento?: string | null } = { periodo, evento }) =>
       resposta({ receita, ...origem, painel: calcularPainel(dados, receita, escolha) });
 
+    // O Início inteiro: cada visualização da lista (pronta pelo id, criada pela receita) calculada sobre a mesma leitura dos dados.
+    // A que não vale mais (receita com evento apagado, pronta que saiu do catálogo) volta null, e a tela diz que não carregou.
+    if (Array.isArray(corpo.lista)) {
+      const paineis = corpo.lista.slice(0, MAX_LISTA).map(item => {
+        const o = (item ?? {}) as { id?: unknown; receita?: unknown };
+        const pronto = typeof o.id === "string" ? painelPronto(o.id) : null;
+        const receita = pronto ? pronto.receita : o.receita !== undefined ? validarReceita(o.receita, ids) : null;
+        return receita ? { receita, ...(pronto ? { id: pronto.id } : {}), painel: calcularPainel(dados, receita) } : null;
+      });
+      return resposta({ paineis });
+    }
     if (typeof corpo.id === "string") {
       const pronto = painelPronto(corpo.id);
       return pronto ? devolver(pronto.receita, { id: pronto.id }) : resposta({ error: "painel_nao_encontrado" }, 404);
