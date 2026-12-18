@@ -19,7 +19,7 @@ const DICA: Record<Tela, string> = {
 };
 
 /**
- * A Programação gira em torno do chat (pedido do dono, 18/12/2026), fixo embaixo da tela. Toda resposta é uma tela: Eventos ou
+ * A Programação gira em torno do chat (pedido do dono, 18/12/2026), numa barra discreta presa ao pé da tela. Toda resposta é uma tela: Eventos ou
  * Espaços. A frase leva a uma tela ("espaços") ou cria e muda algo ("sessão de Hamlet domingo 20h"), e aí mostra a tela onde a
  * mudança aparece. Logo acima do chat, as mesmas telas para quem prefere tocar. "Vendas por dia" leva ao Início (a visualização
  * "Quando compram"). A tela fica no endereço (?v=espacos); /ingressos/locais leva para cá.
@@ -74,22 +74,23 @@ function Programacao() {
       {/* O chat fica preso ao pé da área da lista (centrado nela, não na janela): com lista curta, desce até o fim da tela; com lista
           longa, acompanha a rolagem. Quem rola é a área principal do painel, por isso aqui não há rolagem própria. */}
       <div className="px-4 pt-5 md:px-8 md:pt-6">
-        <div className="flex min-h-[calc(100dvh-8.5rem)] flex-col">
+        <div className="flex min-h-[calc(100dvh-8.5rem)] flex-col gap-6">
           {/* As duas listas ficam montadas: o chat responde na tela certa mesmo antes de ela aparecer. */}
           <div hidden={tela !== "eventos"}><EventosDaProgramacao ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} /></div>
           <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} /></div>
-          <div className="sticky bottom-0 z-20 mx-auto mt-auto w-full max-w-[42.5rem] pb-4 pt-8 max-sm:pb-[4.25rem]">
-            <nav aria-label="Telas da Programação" className="mx-auto mb-2 flex w-fit items-center gap-0.5 rounded-full bg-white p-1 shadow-[0_6px_20px_-8px_rgba(13,13,13,.25)] ring-1 ring-black/10">
+          {/* A barra do chat: presa ao pé, com espaço próprio (a lista rola acima dela, nunca por baixo de algo flutuando). */}
+          <div className="sticky bottom-0 z-20 -mx-4 mt-auto border-t bg-white px-4 pb-4 pt-3 md:-mx-8 md:px-8 max-sm:pb-[4.75rem]" style={{ borderColor: "rgba(13,13,13,.08)" }}>
+            <nav aria-label="Telas da Programação" className="mb-2 flex items-center gap-1">
               {TELAS.map(t => (
                 <button key={t} type="button" onClick={() => irPara(t)} aria-pressed={t === tela}
-                  className={`rounded-full px-3.5 py-1.5 text-[0.8125rem] font-normal transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${t === tela ? "bg-black/[.07] text-[#282525]" : "text-black/50 hover:bg-black/[.04] hover:text-[#282525]"}`}>
+                  className={`rounded-xl px-3 py-1.5 text-[0.8125rem] font-normal transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${t === tela ? "bg-black/[.06] text-[#282525]" : "text-black/45 hover:bg-black/[.04] hover:text-black/70"}`}>
                   {ROTULO_DA_TELA[t]}
                 </button>
               ))}
             </nav>
             {podeEditar && lojaId && (
-              <AssistentePequeno doca pedir={pergunta => pedirAProgramacao(lojaId, { pergunta })} dica={DICA[tela]} etiqueta={etiquetas[tela] ?? null}
-                aoLimpar={limpar} aoResponder={responder} className="" />
+              <AssistentePequeno pedir={pergunta => pedirAProgramacao(lojaId, { pergunta })} dica={DICA[tela]} etiqueta={etiquetas[tela] ?? null}
+                aoLimpar={limpar} aoResponder={responder} className="sm:max-w-xl" />
             )}
           </div>
         </div>
