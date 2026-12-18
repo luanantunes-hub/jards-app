@@ -1,15 +1,15 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { CornerDownLeft, Loader2, Mic, Square, X } from "lucide-react";
 import { useDitado } from "@/lib/ticketeria/ditado";
 
 import type { Destino } from "@/lib/ticketeria/assistente-programacao";
-import type { Recorte } from "@/lib/ticketeria/assistente";
+import type { PedidoDeColunas, Recorte } from "@/lib/ticketeria/assistente";
 
 export type Mudanca = { tipo: "criar"; evento: string; titulo: string } | { tipo: "renomear"; evento: string; antes: string; depois: string } | { tipo: "sessao"; evento: string; sessao: string; quando: string };
 export type Foco = { evento: string; porVir: number; vendidos: number; lugares: number };
-export type RespostaDosEventos = { filtro?: Recorte; foco?: Foco; mudanca?: Mudanca };
+export type RespostaDosEventos = { filtro?: Recorte; colunas?: PedidoDeColunas; foco?: Foco; mudanca?: Mudanca };
 export type MudancaDoEspaco =
   | { tipo: "criar"; espaco: string; nome: string }
   | { tipo: "renomear"; espaco: string; antes: string; depois: string }
@@ -37,11 +37,18 @@ export async function pedirAProgramacao(lojaId: string, corpo: { pergunta: strin
  * pedido leva a uma tela, filtra, foca um item ou muda um dado, e a linha que mudou fica marcada (na página). O filtro ou o item em
  * foco aparece como etiqueta dentro do campo; o que não deu aparece no lugar do texto de exemplo. `pedir` fala com a rota.
  */
-export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder, className = "sm:w-[19rem]", acao }: { pedir: (pergunta: string) => Promise<R>; dica: string; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void; className?: string; /** Botão que mora dentro do campo, à esquerda do microfone (o "Novo evento" da Programação). */ acao?: ReactNode }) {
+export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder, className = "sm:w-[19rem]", acao }: { pedir: (pergunta: string) => Promise<R>; /** Um exemplo, ou vários que se revezam no campo vazio (o chat não é só filtro: cria, edita, informa, molda a lista). */ dica: string | readonly string[]; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void; className?: string; /** Botão que mora dentro do campo, à esquerda do microfone (o "Novo evento" da Programação). */ acao?: ReactNode }) {
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const ditado = useDitado(t => { setTexto(t); setAviso(null); }, setAviso);
+  const exemplos = typeof dica === "string" ? [dica] : dica;
+  const [vez, setVez] = useState(0);
+  useEffect(() => {
+    if (exemplos.length < 2) return;
+    const t = setInterval(() => setVez(v => v + 1), 4500);
+    return () => clearInterval(t);
+  }, [exemplos.length]);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();
@@ -67,7 +74,7 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
       )}
       <label htmlFor="assistente-programacao" className="sr-only">Pedir ao assistente</label>
       <input id="assistente-programacao" value={texto} onChange={e => { setTexto(e.target.value); setAviso(null); }} autoComplete="off" maxLength={300}
-        placeholder={ditado.ouvindo ? "Ouvindo…" : aviso ?? (etiqueta ? "" : "Pergunte ou peça")} title={aviso ?? dica}
+        placeholder={ditado.ouvindo ? "Ouvindo…" : aviso ?? (etiqueta ? "" : exemplos.length > 1 ? exemplos[vez % exemplos.length] : "Pergunte ou peça")} title={aviso ?? exemplos.join(" · ")}
         className={`min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.875rem] text-[#282525] outline-none ${aviso ? "placeholder:text-[#B23B3B]/80" : "placeholder:text-black/40"}`} />
       <span role="status" aria-live="polite" className="sr-only">{aviso ?? ""}</span>
       {acao}

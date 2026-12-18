@@ -13,9 +13,10 @@ import { EventosDaProgramacao } from "@/components/ticketeria/EventosDaProgramac
 import { EspacosDaProgramacao } from "@/components/ticketeria/EspacosDaProgramacao";
 import { PrimaryListAction } from "@/components/list/ListPagePrimitives";
 
-const DICA: Record<Tela, string> = {
-  eventos: "Ex.: sessão de Hamlet domingo 20h",
-  espacos: "Ex.: setor Plateia com 300 lugares no Teatro X",
+// O campo vazio mostra, um de cada vez, o que o chat faz: criar, editar, informar e moldar a lista (filtro e colunas).
+const DICA: Record<Tela, readonly string[]> = {
+  eventos: ["Crie o evento Festa Junina", "Sessão de Hamlet domingo 20h", "Como está o Hamlet?", "Renomeie Hamlet para Hamlet 2027", "Só os rascunhos, do mais vendido", "Mostre quantas sessões", "Tire a coluna onde"],
+  espacos: ["Crie o espaço Teatro Guaíra", "Setor Plateia com 300 lugares no Teatro X", "Mostre os arquivados"],
 };
 
 /**

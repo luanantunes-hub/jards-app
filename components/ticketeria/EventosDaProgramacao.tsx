@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from "react";
+import { useEffect, useImperativeHandle, useMemo, useState, useSyncExternalStore, type ReactNode, type Ref } from "react";
 import { ArrowDownUp, CalendarDays, Plus, Ticket, X } from "lucide-react";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
-import { ORDENS, QUANDOS, recorteVazio, type Ordem, type Quando, type Recorte } from "@/lib/ticketeria/assistente";
+import { COLUNAS, COLUNAS_PADRAO, ORDENS, QUANDOS, aplicarColunas, recorteVazio, type Coluna, type Ordem, type Quando, type Recorte } from "@/lib/ticketeria/assistente";
 import { ROTULO_DA_SITUACAO_DO_EVENTO, partesNoFuso, proximaSessao } from "@/lib/ticketeria/eventos";
 import { pedirAProgramacao, type AlcaDaTela, type Foco, type Mudanca, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { ListEmptyState } from "@/components/list/ListPagePrimitives";
@@ -22,6 +22,30 @@ const SITUACOES: readonly SituacaoDoEvento[] = ["rascunho", "publicado", "cancel
 const ROTULO_DO_QUANDO: Record<Quando, string> = { hoje: "Com sessão hoje", semana: "Com sessão esta semana", mes: "Com sessão este mês", sem_sessao: "Sem sessão por vir" };
 const ROTULO_DA_ORDEM: Record<Ordem, string> = { vendas: "Do mais vendido", data: "Da sessão mais próxima", nome: "De A a Z" };
 const SEM_RECORTE: Recorte = { situacao: null, quando: null, ordem: null };
+
+/** As colunas: o título, a largura (rem, no computador) e se o número fica à direita. A escolha (pelo chat) fica guardada neste aparelho. */
+const DA_COLUNA: Record<Coluna, { titulo: string; largura: number; direita?: boolean }> = {
+  quando: { titulo: "Próxima sessão", largura: 13 },
+  onde: { titulo: "Onde", largura: 12 },
+  sessoes: { titulo: "Sessões", largura: 6, direita: true },
+  vendidos: { titulo: "Vendidos", largura: 8, direita: true },
+  situacao: { titulo: "Situação", largura: 6 },
+};
+const CHAVE_DAS_COLUNAS = "jards:programacao-colunas";
+const AVISO_DAS_COLUNAS = "jards:programacao-colunas-mudou";
+/** A escolha guardada, lida como texto (estável entre leituras); no servidor e sem escolha, null (= o padrão). */
+const colunasGuardadas = {
+  ler: () => { try { return window.localStorage.getItem(CHAVE_DAS_COLUNAS); } catch { return null; } },
+  ouvir: (avisar: () => void) => { window.addEventListener(AVISO_DAS_COLUNAS, avisar); window.addEventListener("storage", avisar); return () => { window.removeEventListener(AVISO_DAS_COLUNAS, avisar); window.removeEventListener("storage", avisar); }; },
+  gravar: (colunas: readonly Coluna[]) => { try { window.localStorage.setItem(CHAVE_DAS_COLUNAS, JSON.stringify(colunas)); } catch { /* vale só nesta tela */ } window.dispatchEvent(new Event(AVISO_DAS_COLUNAS)); },
+};
+function lerColunas(texto: string | null): Coluna[] {
+  try {
+    const v = JSON.parse(texto ?? "null") as unknown;
+    if (Array.isArray(v)) return v.filter((c): c is Coluna => COLUNAS.includes(c as Coluna));
+  } catch { /* escolha inválida: vale o padrão */ }
+  return [...COLUNAS_PADRAO];
+}
 /** A próxima opção da lista, dando a volta: tocar numa peça troca o valor dela. */
 const seguinte = <T,>(lista: readonly T[], atual: T) => lista[(lista.indexOf(atual) + 1) % lista.length];
 
@@ -82,6 +106,9 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
   const [erro, setErro] = useState<string | null>(null);
   const [filtro, setFiltro] = useState<Recorte>(SEM_RECORTE);
   const [vendas, setVendas] = useState<Map<string, Vendas> | null>(null);
+  // As colunas que a pessoa pediu ao chat, guardadas neste aparelho (no servidor, o padrão).
+  const colunasTexto = useSyncExternalStore(colunasGuardadas.ouvir, colunasGuardadas.ler, () => null);
+  const colunas = useMemo(() => lerColunas(colunasTexto), [colunasTexto]);
   // "Por vir" é contado a partir de quando a tela abriu (a lista é lida de novo a cada mudança).
   const [agora] = useState(() => Date.now());
   const [foco, setFoco] = useState<Foco | null>(null);
@@ -91,6 +118,11 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
 
   useImperativeHandle(ref, () => ({
     responder(r) {
+      // Pôr ou tirar coluna não mexe no recorte: a lista continua a mesma, com outras colunas.
+      if (r.colunas) {
+        colunasGuardadas.gravar(aplicarColunas(lerColunas(colunasGuardadas.ler()), r.colunas));
+        return null;
+      }
       setFiltro(r.filtro ?? SEM_RECORTE);
       setFoco(r.foco ?? null);
       setMarca(r.mudanca ?? null);
@@ -143,8 +175,11 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
 
   // Quanto cada evento vendeu nas sessões por vir (e quantos lugares elas têm): só é lido quando o pedido fala de vendas.
   const pedeVendas = filtro.ordem === "vendas";
+  // Pedindo vendas, a coluna Vendidos vem para frente mesmo que a pessoa não a tenha posto.
+  const visiveis: Coluna[] = pedeVendas && !colunas.includes("vendidos") ? [...colunas, "vendidos"] : colunas;
+  const mostraVendas = visiveis.includes("vendidos");
   useEffect(() => {
-    if (!pedeVendas || !organizationId) return;
+    if (!mostraVendas || !organizationId) return;
     let ativo = true;
     void (async () => {
       const ticketeria = clienteDaTicketeria(createClient());
@@ -174,7 +209,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       if (ativo) setVendas(porEvento);
     })();
     return () => { ativo = false; };
-  }, [pedeVendas, organizationId, sessoes]);
+  }, [mostraVendas, organizationId, sessoes]);
 
   const linhas = useMemo(() => {
     const lista = (eventos ?? []).filter(evento => (!filtro.situacao || evento.situacao === filtro.situacao) && (!foco || evento.id === foco.evento)).map(evento => {
@@ -210,9 +245,9 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
     <>
       {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
       {/* As peças do pedido: a lista é uma resposta do chat, e cada parte do pedido fica à vista para tirar ou trocar. */}
-      {eventos !== null && eventos.length > 0 && (
+      {/* Sem pedido, nada em cima: a lista começa direto nas colunas (Luan, 18/12/2026). */}
+      {eventos !== null && eventos.length > 0 && temRecorte && (
         <div className="mb-4 flex max-w-[54.5rem] flex-wrap items-center gap-1.5" aria-label="Recorte da lista">
-          <span className="mr-0.5 text-[0.8125rem] text-[#282525]">{temRecorte ? "Eventos" : "Todos os eventos"}</span>
           {filtro.situacao && <Peca rotulo={ROTULO_DO_FILTRO[filtro.situacao]} aoTrocar={() => trocar({ situacao: seguinte(SITUACOES, filtro.situacao!) })} aoTirar={() => trocar({ situacao: null })} />}
           {filtro.quando && <Peca rotulo={ROTULO_DO_QUANDO[filtro.quando]} icone={<CalendarDays size={13} aria-hidden="true" className="text-black/45" />} aoTrocar={() => trocar({ quando: seguinte(QUANDOS, filtro.quando!) })} aoTirar={() => trocar({ quando: null })} />}
           {filtro.ordem && <Peca rotulo={ROTULO_DA_ORDEM[filtro.ordem]} icone={<ArrowDownUp size={13} aria-hidden="true" className="text-black/45" />} aoTrocar={() => trocar({ ordem: seguinte(ORDENS, filtro.ordem!) })} aoTirar={() => trocar({ ordem: null })} />}
@@ -220,21 +255,18 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
             className="grid size-7 place-items-center rounded-full border border-dashed border-black/20 text-black/45 transition-colors hover:border-black/35 hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">
             <Plus size={13} aria-hidden="true" />
           </button>
-          <span className="ml-auto flex items-center gap-3 text-[0.75rem] text-black/45">
-            <span className="tabular-nums">{linhas.length} {linhas.length === 1 ? "evento" : "eventos"}</span>
-            {temRecorte && <button type="button" onClick={() => setFiltro(SEM_RECORTE)} className="rounded-full px-1 text-black/55 underline-offset-2 hover:text-[#282525] hover:underline focus-visible:outline-2 focus-visible:outline-[#7259B5]">Lista completa</button>}
+          <span className="ml-auto flex items-center text-[0.75rem] text-black/45">
+            {<button type="button" onClick={() => setFiltro(SEM_RECORTE)} className="rounded-full px-1 text-black/55 underline-offset-2 hover:text-[#282525] hover:underline focus-visible:outline-2 focus-visible:outline-[#7259B5]">Lista completa</button>}
           </span>
         </div>
       )}
       {/* Estilo solto (Luan, 18/12/2026): sem caixa nem divisórias; título maior e o resto numa linha só. O cinza só ao passar o mouse. */}
-      <div className="-mx-3 max-w-[56rem]">
+      <div className="-mx-3" style={{ maxWidth: `${26 + visiveis.reduce((t, c) => t + DA_COLUNA[c].largura + 1, 0)}rem` }}>
         {/* Os títulos das colunas, discretos, para o olho saber o que está lendo (só no computador). */}
         {eventos !== null && linhas.length > 0 && (
           <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.6875rem] text-black/35 sm:flex">
             <span className="flex-1">Evento</span>
-            <span className="w-56 flex-none">Próxima sessão</span>
-            <span className={`flex-none ${pedeVendas ? "w-36" : "w-52"}`}>Onde</span>
-            {pedeVendas && <span className="w-32 flex-none text-right">Vendidos</span>}
+            {visiveis.map(c => <span key={c} className={`painel-entra flex-none ${DA_COLUNA[c].direita ? "text-right" : ""}`} style={{ width: `${DA_COLUNA[c].largura}rem` }}>{DA_COLUNA[c].titulo}</span>)}
           </div>
         )}
         {eventos === null ? (
@@ -248,22 +280,47 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
             {linhas.map(({ evento, proxima, venda, porVir }) => {
               const marcada = marca?.evento === evento.id;
               const focado = foco?.evento === evento.id ? foco : null;
-              const mais = porVir.length - 1;
-              const situacaoAVista = evento.situacao !== "publicado";
+              const mais = visiveis.includes("sessoes") ? 0 : porVir.length - 1;
+              const situacaoAVista = evento.situacao !== "publicado" && !visiveis.includes("situacao");
+              const nSessoes = `${porVir.length} ${porVir.length === 1 ? "sessão" : "sessões"}`;
+              const textoVendido = vendas === null ? "…" : venda.vendidos === 0 && venda.lugares === 0 ? "" : venda.lugares > 0 ? `${venda.vendidos.toLocaleString("pt-BR")} de ${venda.lugares.toLocaleString("pt-BR")}` : `${venda.vendidos.toLocaleString("pt-BR")} vendidos`;
+              const situacao = <span style={{ color: COR_DA_SITUACAO[evento.situacao] }}>{ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao]}</span>;
+              // Cada coluna, no computador (célula alinhada) e no celular (um pedaço da linha de baixo).
+              const celula = (c: Coluna): ReactNode => {
+                if (c === "quando") return proxima ? <>{proxima.dia} <span className="text-black/40">· {proxima.hora}</span>{mais > 0 && <span className="text-black/40"> · +{mais} {mais === 1 ? "data" : "datas"}</span>}</> : <span className="text-black/30">Sem data</span>;
+                if (c === "onde") return proxima ? <>{proxima.local}{proxima.cidade && <span className="text-black/40"> · {proxima.cidade}</span>}</> : null;
+                if (c === "sessoes") return porVir.length ? nSessoes : <span className="text-black/30">Nenhuma</span>;
+                if (c === "situacao") return situacao;
+                return (
+                  <>
+                    <span className="block text-[#282525]">{textoVendido || <span className="text-black/30">Nenhum</span>}</span>
+                    {venda.lugares > 0 && <span className="mt-1 block h-1 overflow-hidden rounded-full bg-black/[.07]"><span className="block h-full rounded-full bg-[#282525]" style={{ width: `${Math.min(100, Math.round((venda.vendidos / venda.lugares) * 100))}%` }} /></span>}
+                  </>
+                );
+              };
+              const noCelular = (c: Coluna): ReactNode => {
+                if (c === "quando") return proxima ? <span className={destacaData ? "text-[#282525]" : undefined}>{proxima.dia} · {proxima.hora}</span> : "Sem data";
+                if (c === "onde") return proxima?.local ?? null;
+                if (c === "sessoes") return nSessoes;
+                if (c === "situacao") return situacao;
+                return textoVendido ? <span className="text-[#282525]">{venda.lugares > 0 ? `${textoVendido} vendidos` : textoVendido}</span> : null;
+              };
+              const pedacos = visiveis.map(c => [c, noCelular(c)] as const).filter(([, v]) => v !== null);
               return (
                 <li key={evento.id} data-marcado={marcada || undefined} className={`flex items-center rounded-lg transition-colors duration-200 ${marcada ? "bg-[#7259B5]/[.07]" : ""}`}>
-                  {/* Como uma lista de compras (Luan, 18/12/2026): o nome manda; ao lado, em colunas alinhadas, quando e onde. A situação
-                      só aparece quando foge da regra (rascunho ou cancelado). No celular, quando e onde descem para uma linha só. */}
+                  {/* Como uma lista de compras (Luan, 18/12/2026): o nome manda; ao lado, em colunas alinhadas, o que a pessoa pediu ao
+                      chat (data, onde, sessões, vendidos, situação). No celular, as colunas descem para uma linha só. */}
                   <Link href={`/ingressos/eventos/${evento.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-lg px-3 py-2.5 transition-colors hover:bg-black/[.035] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
                     <span className="min-w-0 flex-1">
                       <span className="flex min-w-0 items-baseline gap-2">
                         <span className="truncate text-[0.9375rem] font-normal text-[#282525]">{evento.titulo}</span>
-                        {situacaoAVista && <span className="flex-none text-[0.75rem]" style={{ color: COR_DA_SITUACAO[evento.situacao] }}>{ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao]}</span>}
+                        {situacaoAVista && <span className="flex-none text-[0.75rem]">{situacao}</span>}
                       </span>
-                      {/* No celular: a próxima sessão e o lugar, numa linha. */}
-                      <span className="mt-0.5 block truncate text-[0.75rem] text-black/45 sm:hidden">
-                        {proxima ? <><span className={destacaData ? "text-[#282525]" : undefined}>{proxima.dia} · {proxima.hora}</span> · {proxima.local}</> : "Sem data"}
-                      </span>
+                      {pedacos.length > 0 && (
+                        <span className="mt-0.5 block truncate text-[0.75rem] text-black/45 sm:hidden">
+                          {pedacos.map(([c, v], k) => <span key={c}>{k > 0 && " · "}{v}</span>)}
+                        </span>
+                      )}
                       {focado && (
                         <span className="painel-entra mt-0.5 block truncate text-[0.75rem] tabular-nums text-[#282525]">
                           {focado.porVir === 0 ? "Sem sessão por vir" : `${focado.porVir} ${focado.porVir === 1 ? "sessão por vir" : "sessões por vir"} · ${focado.lugares > 0 ? `${focado.vendidos.toLocaleString("pt-BR")} de ${focado.lugares.toLocaleString("pt-BR")} lugares vendidos` : `${focado.vendidos.toLocaleString("pt-BR")} vendidos`}`}
@@ -271,21 +328,11 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                       )}
                       {marcada && marca && <span className="painel-entra mt-0.5 block truncate text-[0.75rem] text-[#5B4596]">{textoDaMarca(marca)}</span>}
                     </span>
-                    {/* Quando: o dia e a hora da próxima sessão; "+3 datas" se há mais por vir. */}
-                    <span className={`hidden w-56 flex-none truncate text-[0.8125rem] tabular-nums sm:block ${destacaData ? "text-[#282525]" : "text-black/60"}`}>
-                      {proxima ? <>{proxima.dia} <span className="text-black/40">· {proxima.hora}</span>{mais > 0 && <span className="text-black/40"> · +{mais} {mais === 1 ? "data" : "datas"}</span>}</> : <span className="text-black/30">Sem data</span>}
-                    </span>
-                    {/* Onde: o local e, menor, a cidade. */}
-                    <span className={`hidden flex-none truncate text-[0.8125rem] text-black/60 sm:block ${pedeVendas ? "w-36" : "w-52"}`}>
-                      {proxima ? <>{proxima.local}{proxima.cidade && <span className="text-black/40"> · {proxima.cidade}</span>}</> : null}
-                    </span>
-                    {pedeVendas && (
-                      // Pedindo vendas, a coluna que responde vem para frente: vendidos (de quantos lugares), com a barra.
-                      <span className="w-24 flex-none text-right tabular-nums sm:w-32">
-                        <span className="block text-[0.8125rem] text-[#282525]">{vendas === null ? "…" : venda.lugares > 0 ? `${venda.vendidos.toLocaleString("pt-BR")} de ${venda.lugares.toLocaleString("pt-BR")}` : `${venda.vendidos.toLocaleString("pt-BR")} vendidos`}</span>
-                        {venda.lugares > 0 && <span className="mt-1 block h-1 overflow-hidden rounded-full bg-black/[.07]"><span className="block h-full rounded-full bg-[#282525]" style={{ width: `${Math.min(100, Math.round((venda.vendidos / venda.lugares) * 100))}%` }} /></span>}
+                    {visiveis.map(c => (
+                      <span key={c} className={`painel-entra hidden flex-none truncate text-[0.8125rem] sm:block ${DA_COLUNA[c].direita ? "text-right tabular-nums" : ""} ${c === "quando" ? `tabular-nums ${destacaData ? "text-[#282525]" : "text-black/60"}` : "text-black/60"}`} style={{ width: `${DA_COLUNA[c].largura}rem` }}>
+                        {celula(c)}
                       </span>
-                    )}
+                    ))}
                   </Link>
                   {marcada && (
                     <button type="button" onClick={() => void desfazer()} disabled={desfazendo} className="painel-entra mr-2 h-7 flex-none rounded-full px-2.5 text-[0.75rem] text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50">Desfazer</button>

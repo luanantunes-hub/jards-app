@@ -38,10 +38,68 @@ export function lerRecorte(f: string): Recorte {
   return { situacao: situacao ? SITUACOES[situacao[1]] : null, quando, ordem };
 }
 
+/** As colunas da lista de eventos, ao lado do nome (Luan, 18/12/2026: "as colunas deveriam ser editáveis… tudo pelo chat"). */
+export type Coluna = "quando" | "onde" | "sessoes" | "vendidos" | "situacao";
+export const COLUNAS: readonly Coluna[] = ["quando", "onde", "sessoes", "vendidos", "situacao"];
+export const COLUNAS_PADRAO: readonly Coluna[] = ["quando", "onde"];
+/** Pôr e tirar colunas; `so` = deixar só as citadas ("deixa só a data"). */
+export type PedidoDeColunas = { mostrar: Coluna[]; tirar: Coluna[]; so: boolean };
+
+const PALAVRAS_DA_COLUNA: readonly [Coluna, RegExp][] = [
+  ["sessoes", /\b(?:quantas sess\w*|numero de sess\w*|sess(?:ao|oes))\b/],
+  ["vendidos", /\b(?:vendid\w*|vendas?|ocupacao|ingressos)\b/],
+  ["situacao", /\b(?:situac\w*|status)\b/],
+  ["onde", /\b(?:onde|local|lugar|cidades?)\b/],
+  ["quando", /\b(?:datas?|quando|proxima sessao|horas?|horarios?)\b/],
+];
+
+/** As colunas citadas na frase (já normalizada), na ordem em que aparecem. "Próxima sessão" é a data, não o número de sessões. */
+function colunasCitadas(f: string): Coluna[] {
+  const achadas: [number, Coluna][] = [];
+  let resto = f.replace(/\bproxima sessao\b/g, m => { achadas.push([f.indexOf(m), "quando"]); return " ".repeat(m.length); });
+  for (const [coluna, re] of PALAVRAS_DA_COLUNA) {
+    const m = resto.match(re);
+    if (m && !achadas.some(([, c]) => c === coluna)) { achadas.push([m.index ?? 0, coluna]); resto = resto.replace(re, " ".repeat(m[0].length)); }
+  }
+  return achadas.sort((a, b) => a[0] - b[0]).map(([, c]) => c);
+}
+
+const VERBO_DE_TIRAR = /^(?:pode )?(?:tira|tire|tirar|esconde|esconda|esconder|oculta|oculte|ocultar|remove|remova|remover)\b/;
+const VERBO_DE_MOSTRAR = /^(?:pode )?(?:mostra|mostre|mostrar|exibe|exiba|exibir|poe|ponha|por|coloca|coloque|colocar|inclui|inclua|incluir|adiciona|adicione|adicionar|quero ver|deixa|deixe|deixar|ver)\b/;
+
+/**
+ * Pôr ou tirar colunas da lista ("mostra quantas sessões", "tira o onde", "deixa só a data"). Só vale quando a frase fala de coluna,
+ * ou começa com o verbo e cita uma coluna sem citar evento nem recorte ("mostra os mais vendidos" é ordem, não coluna).
+ */
+export function lerColunas(f: string, citaEvento: boolean): PedidoDeColunas | null {
+  const tirar = VERBO_DE_TIRAR.test(f);
+  const falaDeColuna = /\bcolunas?\b/.test(f);
+  if (!falaDeColuna && (citaEvento || !(tirar || VERBO_DE_MOSTRAR.test(f)))) return null;
+  if (!falaDeColuna && !tirar && !recorteVazio(lerRecorte(f))) return null;
+  // "Tira a data e põe a cidade": cada parte com o seu verbo.
+  const partes = f.split(/\s*(?:,|\be\b(?=\s+(?:poe|ponha|coloca|coloque|mostra|mostre|tira|tire|esconde|esconda|inclui|inclua|adiciona|adicione)\b))\s*/);
+  const mostrar: Coluna[] = [], tira: Coluna[] = [];
+  let tirando = tirar;
+  for (const parte of partes) {
+    if (VERBO_DE_TIRAR.test(parte)) tirando = true;
+    else if (VERBO_DE_MOSTRAR.test(parte)) tirando = false;
+    for (const c of colunasCitadas(parte)) (tirando ? tira : mostrar).push(c);
+  }
+  if (!mostrar.length && !tira.length) return null;
+  return { mostrar, tirar: tira, so: !tirar && /\b(?:so|somente|apenas)\b/.test(f) };
+}
+
+/** As colunas depois do pedido. */
+export function aplicarColunas(atuais: readonly Coluna[], pedido: PedidoDeColunas): Coluna[] {
+  const base = pedido.so ? [] : atuais.filter(c => !pedido.tirar.includes(c));
+  return [...base, ...pedido.mostrar.filter(c => !base.includes(c))];
+}
+
 /** O que a pessoa pediu. `hora` null na sessão: vale a hora da última sessão do evento. */
 export type Intencao =
   | { acao: "informar"; evento: string }
   | { acao: "filtrar"; recorte: Recorte }
+  | { acao: "colunas"; colunas: PedidoDeColunas }
   | { acao: "criar"; titulo: string }
   | { acao: "renomear"; evento: string; titulo: string }
   | { acao: "sessao"; evento: string; dia: string; hora: string | null };
@@ -134,6 +192,10 @@ export function acharIntencao(frase: string, eventos: readonly EventoDoAssistent
     return evento && titulo ? { acao: "renomear", evento: evento.id, titulo } : null;
   }
 
+  // Colunas antes de sessão e de criar: "mostra quantas sessões" não é sessão nova, e "adiciona a coluna cidade" não é evento novo.
+  const colunas = lerColunas(f, Boolean(acharEvento(f, eventos)));
+  if (colunas) return { acao: "colunas", colunas };
+
   if (/\bsess(?:ao|oes)\b/.test(f)) {
     const evento = acharEvento(f.replace(/\bsess(?:ao|oes)\b/g, " "), eventos);
     // O título sai da frase antes de ler o dia e a hora ("Noite de Sábado" não é um sábado).
@@ -177,6 +239,11 @@ export function validarIntencao(bruta: unknown, eventos: readonly EventoDoAssist
         ordem: ORDENS.find(o => o === r.ordem) ?? null,
       };
       return recorteVazio(recorte) ? null : { acao: "filtrar", recorte };
+    }
+    case "colunas": {
+      const lista = (v: unknown) => (Array.isArray(v) ? [...new Set(v.filter((c): c is Coluna => COLUNAS.includes(c as Coluna)))] : []);
+      const mostrar = lista(r.mostrar), tirar = lista(r.tirar);
+      return mostrar.length || tirar.length ? { acao: "colunas", colunas: { mostrar, tirar, so: r.so === true } } : null;
     }
     case "criar": return titulo ? { acao: "criar", titulo } : null;
     case "renomear": return evento && titulo ? { acao: "renomear", evento, titulo } : null;

@@ -12,7 +12,7 @@ import { DESTINOS, type Pedido } from "@/lib/ticketeria/assistente-programacao";
 // a IA fica desligada.
 
 const RespostaZ = z.object({
-  acao: z.enum(["tela", "informar_evento", "filtrar", "criar_evento", "renomear_evento", "sessao", "informar_espaco", "arquivados", "criar_espaco", "renomear_espaco", "setor", "fora"]),
+  acao: z.enum(["tela", "informar_evento", "filtrar", "colunas", "criar_evento", "renomear_evento", "sessao", "informar_espaco", "arquivados", "criar_espaco", "renomear_espaco", "setor", "fora"]),
   tela: z.enum(DESTINOS).nullable(),
   evento: z.string().nullable(),
   espaco: z.string().nullable(),
@@ -21,6 +21,9 @@ const RespostaZ = z.object({
   situacao: z.enum(["rascunho", "publicado", "cancelado"]).nullable(),
   quando: z.enum(["hoje", "semana", "mes", "sem_sessao"]).nullable(),
   ordem: z.enum(["vendas", "data", "nome"]).nullable(),
+  mostrar: z.array(z.enum(["quando", "onde", "sessoes", "vendidos", "situacao"])).nullable(),
+  tirar: z.array(z.enum(["quando", "onde", "sessoes", "vendidos", "situacao"])).nullable(),
+  so: z.boolean().nullable(),
   dia: z.string().nullable(),
   hora: z.string().nullable(),
   cidade: z.string().nullable(),
@@ -33,6 +36,7 @@ const SISTEMA = [
   "- tela: a pessoa quer ver uma tela: eventos (a lista de eventos), espacos (a lista de espaços) ou vendas (como cada dia da semana vende).",
   "- informar_evento: a pessoa quer saber de um evento. evento = o id.",
   "- filtrar: a pessoa quer um recorte da lista de eventos. Qualquer combinação de: situacao (rascunho, publicado, cancelado); quando (hoje, semana = até domingo, mes = até o fim do mês, sem_sessao = sem sessão por vir); ordem (vendas = do mais vendido, data = da sessão mais próxima, nome = de A a Z).",
+  "- colunas: a pessoa quer pôr ou tirar colunas da lista de eventos. mostrar e tirar = listas de: quando (data e hora da próxima sessão), onde (local e cidade), sessoes (quantas sessões por vir), vendidos (ingressos vendidos de quantos lugares), situacao (rascunho, publicado, cancelado); so = true se a pessoa quer só as citadas.",
   "- criar_evento: um evento novo. nome = o nome do evento, como a pessoa escreveu.",
   "- renomear_evento: trocar o nome de um evento. evento = o id; nome = o nome novo.",
   "- sessao: uma sessão nova de um evento. evento = o id; dia = AAAA-MM-DD (a partir de hoje); hora = HH:MM, ou null se a pessoa não disse.",
@@ -49,7 +53,7 @@ export type ResultadoDoAssistente = { tipo: "ok"; pedido: Pedido } | { tipo: "fo
 /** O pedido validado: a resposta da IA vira o mesmo formato do atalho local, conferido contra os eventos e espaços da loja. */
 function paraPedido(r: z.infer<typeof RespostaZ>, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string): Pedido | null {
   if (r.acao === "tela") return r.tela ? { alvo: "tela", tela: r.tela } : null;
-  const doEvento = { informar_evento: "informar", filtrar: "filtrar", criar_evento: "criar", renomear_evento: "renomear", sessao: "sessao" } as const;
+  const doEvento = { informar_evento: "informar", filtrar: "filtrar", colunas: "colunas", criar_evento: "criar", renomear_evento: "renomear", sessao: "sessao" } as const;
   if (r.acao in doEvento) {
     const intencao = validarIntencao({ ...r, acao: doEvento[r.acao as keyof typeof doEvento], titulo: r.nome }, eventos, hoje);
     return intencao ? { alvo: "eventos", intencao } : null;

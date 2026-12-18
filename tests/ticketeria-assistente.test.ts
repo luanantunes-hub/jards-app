@@ -110,3 +110,30 @@ test("programação: a frase vai à tela, ao evento ou ao espaço", () => {
   assert.equal(acharPedido("rascunhos", EVENTOS, ESPACOS, hoje)?.alvo, "eventos");
   assert.equal(acharPedido("arquivados", EVENTOS, ESPACOS, hoje)?.alvo, "espacos");
 });
+
+import { aplicarColunas } from "../lib/ticketeria/assistente";
+
+test("colunas da lista pelo chat: pôr, tirar e deixar só", () => {
+  const col = (frase: string) => { const i = acharIntencao(frase, EVENTOS, HOJE); return i?.acao === "colunas" ? i.colunas : i; };
+  assert.deepEqual(col("mostra quantas sessões"), { mostrar: ["sessoes"], tirar: [], so: false });
+  assert.deepEqual(col("tira o onde"), { mostrar: [], tirar: ["onde"], so: false });
+  assert.deepEqual(col("põe a coluna de vendidos e a situação"), { mostrar: ["vendidos", "situacao"], tirar: [], so: false });
+  assert.deepEqual(col("adiciona a coluna cidade"), { mostrar: ["onde"], tirar: [], so: false }, "não é evento novo");
+  assert.deepEqual(col("deixa só a data"), { mostrar: ["quando"], tirar: [], so: true });
+  assert.deepEqual(col("tira a data e põe as sessões"), { mostrar: ["sessoes"], tirar: ["quando"], so: false });
+  assert.deepEqual(col("põe a coluna próxima sessão"), { mostrar: ["quando"], tirar: [], so: false }, "próxima sessão é a data");
+  // Não é coluna:
+  assert.equal(acharIntencao("mostra os mais vendidos", EVENTOS, HOJE)?.acao, "filtrar");
+  assert.equal(acharIntencao("o que tem sessão esta semana", EVENTOS, HOJE)?.acao, "filtrar");
+  assert.equal(acharIntencao("sem sessão por vir", EVENTOS, HOJE)?.acao, "filtrar");
+  assert.equal(acharIntencao("mostra as sessões de hoje", EVENTOS, HOJE)?.acao, "filtrar");
+  assert.equal(acharIntencao("sessão de Hamlet sábado 20h", EVENTOS, HOJE)?.acao, "sessao");
+  assert.equal(acharIntencao("criar evento Festa Junina", EVENTOS, HOJE)?.acao, "criar");
+  // Aplicar:
+  assert.deepEqual(aplicarColunas(["quando", "onde"], { mostrar: ["sessoes"], tirar: [], so: false }), ["quando", "onde", "sessoes"]);
+  assert.deepEqual(aplicarColunas(["quando", "onde"], { mostrar: [], tirar: ["onde"], so: false }), ["quando"]);
+  assert.deepEqual(aplicarColunas(["quando", "onde", "sessoes"], { mostrar: ["quando"], tirar: [], so: true }), ["quando"]);
+  // Vindo da IA:
+  assert.deepEqual(validarIntencao({ acao: "colunas", mostrar: ["sessoes", "x"], tirar: null, so: null }, EVENTOS, HOJE), { acao: "colunas", colunas: { mostrar: ["sessoes"], tirar: [], so: false } });
+  assert.equal(validarIntencao({ acao: "colunas", mostrar: [], tirar: [] }, EVENTOS, HOJE), null);
+});
