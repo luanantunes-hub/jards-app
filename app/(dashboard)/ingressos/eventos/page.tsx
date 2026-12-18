@@ -189,7 +189,14 @@ function Programacao() {
           {/* A barra do chat: presa ao pé, com espaço próprio (a lista rola acima dela, nunca por baixo de algo flutuando). Sem linha
               divisória (teste pedido pelo dono, 18/12/2026): o fundo branco basta para separar. */}
           <div className="sticky bottom-0 z-20 -mx-4 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:-mx-8 md:px-8">
-            <nav aria-label="Telas da Programação" className="mb-2 flex items-center gap-1">
+            {podeEditar && lojaId && (
+              <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)
+                  : tela === "espacos" && focoDoEspaco ? (focoDoEspaco.dica ? [focoDoEspaco.dica, ...DICA_DO_ESPACO.filter(d => d !== focoDoEspaco.dica)] : DICA_DO_ESPACO)
+                  : tela === "espacos" && espacoNovo ? DICA_DE_ESPACO_NOVO : DICA[tela]} etiqueta={etiquetas[tela] ?? null}
+                aoLimpar={limpar} aoResponder={responder} className="sm:max-w-2xl" acao={criar} />
+            )}
+            {/* Eventos · Espaços embaixo do chat (Luan, 18/12/2026): primeiro o pedido, depois para onde olhar. */}
+            <nav aria-label="Telas da Programação" className="mt-2 flex items-center gap-1">
               {TELAS.map(t => (
                 <button key={t} type="button" onClick={() => irPara(t)} aria-pressed={t === tela}
                   className={`flex h-7 items-center rounded-full px-3 text-[0.8125rem] font-normal transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${t === tela ? "bg-black/[.06] text-[#282525]" : "text-black/45 hover:bg-black/[.04] hover:text-black/70"}`}>
@@ -197,12 +204,6 @@ function Programacao() {
                 </button>
               ))}
             </nav>
-            {podeEditar && lojaId && (
-              <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)
-                  : tela === "espacos" && focoDoEspaco ? (focoDoEspaco.dica ? [focoDoEspaco.dica, ...DICA_DO_ESPACO.filter(d => d !== focoDoEspaco.dica)] : DICA_DO_ESPACO)
-                  : tela === "espacos" && espacoNovo ? DICA_DE_ESPACO_NOVO : DICA[tela]} etiqueta={etiquetas[tela] ?? null}
-                aoLimpar={limpar} aoResponder={responder} className="sm:max-w-2xl" acao={criar} />
-            )}
           </div>
         </div>
       </div>
