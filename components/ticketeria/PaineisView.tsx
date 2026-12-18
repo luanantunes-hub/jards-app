@@ -54,6 +54,12 @@ export function PaineisView({ lojaId }: { lojaId: string }) {
   const [guardado, mudarGuardado] = useGuardado(lojaId);
   const titulo = useRef<HTMLHeadingElement>(null);
   const url = `/api/ticketeria/lojas/${lojaId}/paineis`;
+  // O aviso some sozinho depois de alguns segundos ("Montando…" fica até a resposta chegar).
+  useEffect(() => {
+    if (!estado.texto || estado.texto === "Montando…") return;
+    const t = setTimeout(() => setEstado({ texto: "" }), 5000);
+    return () => clearTimeout(t);
+  }, [estado]);
 
   const pedir = useCallback(async (corpo: Pedido, focar = true): Promise<Aberto | { erro: string } | null> => {
     setOcupado(true);
@@ -217,7 +223,7 @@ function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto;
   const numeros = painel.blocos.filter(b => b.tipo === "numero");
   const outros = painel.blocos.filter(b => b.tipo !== "numero");
   return (
-    <main aria-busy={ocupado} className="mx-auto max-w-[1160px] scroll-mt-6 px-[clamp(16px,4vw,40px)] pt-[clamp(32px,5vw,56px)]">
+    <section aria-label="Painel" aria-busy={ocupado} className="mx-auto max-w-[1160px] scroll-mt-6 px-[clamp(16px,4vw,40px)] pt-[clamp(32px,5vw,56px)]">
       <div className="mb-5 flex flex-wrap items-end justify-between gap-4">
         <div>
           <h2 ref={titulo} tabIndex={-1} className="m-0 text-[clamp(30px,4vw,46px)] font-medium leading-[1.02] tracking-[-.035em] text-[#0B0A1F] outline-none">{painel.titulo}</h2>
@@ -239,29 +245,29 @@ function Painel({ aberto, eventos, filtrar, ocupado, titulo }: { aberto: Aberto;
       </div>
       <div className={`grid grid-cols-1 gap-x-9 gap-y-7 md:grid-cols-2 ${ocupado ? "opacity-60 transition-opacity" : ""}`}>
         {numeros.length > 0 && (
-          <div className={`col-span-full grid grid-cols-[repeat(auto-fit,minmax(190px,1fr))] border-t ${LINHA}`}>
+          <div className={`col-span-full grid grid-cols-[repeat(auto-fit,minmax(210px,1fr))] border-t ${LINHA}`}>
             {numeros.map((b, n) => b.tipo === "numero" && <Numero key={n} b={b} />)}
           </div>
         )}
         {outros.map((b, n) => <Bloco key={n} b={b} />)}
       </div>
-    </main>
+    </section>
   );
 }
 
 function Numero({ b }: { b: Extract<BlocoCalculado, { tipo: "numero" }> }) {
   const delta = b.anterior !== null && b.anterior > 0 ? Math.round(((b.valor - b.anterior) / b.anterior) * 100) : null;
   return (
-    <div className="pb-5 pr-5 pt-4.5">
+    <div className="min-w-0 pb-5 pr-6 pt-4.5">
       <div className={`text-[14px] ${MUDO}`}>{b.rotulo}</div>
-      <div className="my-1 text-[clamp(34px,4.2vw,52px)] font-medium leading-[1.05] tracking-[-.035em] text-[#0B0A1F] tabular-nums">{formatar(b.valor, b.formato)}</div>
+      <div className="my-1 text-[clamp(30px,3vw,44px)] font-medium leading-[1.05] whitespace-nowrap tracking-[-.035em] text-[#0B0A1F] tabular-nums">{formatar(b.valor, b.formato)}</div>
       {delta !== null && b.sobre && <div className={`text-[13px] ${delta > 0 ? "text-[#1F7A33]" : delta < 0 ? "text-[#B23B3B]" : MUDO}`}>{delta > 0 ? "+" : ""}{delta}% sobre {b.sobre}</div>}
     </div>
   );
 }
 
 function Bloco({ b }: { b: BlocoCalculado }) {
-  const larga = b.tipo === "pedidos" || b.tipo === "linha" ? "col-span-full" : "";
+  const larga = b.tipo === "pedidos" || b.tipo === "linha" || b.tipo === "sessoes" ? "col-span-full" : "";
   const rotulo = b.tipo === "sessoes" ? "Próximas sessões" : b.tipo === "numero" ? "" : b.rotulo;
   return (
     <section aria-label={rotulo} className={`border-t pt-4 ${LINHA} ${larga}`}>
