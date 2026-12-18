@@ -5,22 +5,29 @@ import { useRouter } from "next/navigation";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
-import { ListContent, ListPageHeader } from "@/components/list/ListPagePrimitives";
 import { DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
 import { VenderView } from "@/components/ticketeria/VenderView";
+import { AssistentePequeno } from "@/components/ticketeria/AssistenteDaProgramacao";
+import { DuvidaDoChat } from "@/components/ticketeria/DuvidaDoChat";
 import { depoisDeAdicionar, type EscolhasDaLoja } from "@/lib/ticketeria/menu";
-import type { Caixa } from "@/lib/ticketeria/vender";
+import { CAIXAS, type Caixa } from "@/lib/ticketeria/vender";
+import { DICA_DE_VENDAS, lerPedidoDeVendas, type RespostaDeVendas } from "@/lib/ticketeria/escolher-canal";
+import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 
 const TUDO: EscolhasDaLoja = { canais: null, usaEspacos: null };
 
 /**
  * Vendas: as formas de vender, em caixas (a Bilheteria, o site, o widget, o link de cada sessão e as que vêm por aí). Abrir uma caixa leva à página dela; se a caixa é
  * um canal que a loja ainda não usava (a Bilheteria, o site), abrir a adiciona, como o "+" da barra de abas fazia.
+ * A escolha também é pelo chat preso ao pé (Luan, 18/12/2026: "transformar essa escolha em IA"): a pessoa diz como quer vender, as caixas
+ * certas ganham destaque (viram as referências) e o acompanhamento em cima do chat oferece abrir. O que o leitor não entende vira acompanhamento.
  */
 export default function VenderPage() {
   const organizationId = useOrganizationId();
   const router = useRouter();
   const [loja, setLoja] = useState<{ id: string; escolhas: EscolhasDaLoja } | null | undefined>(undefined);
+  const [duvida, setDuvida] = useState<Duvida | null>(null);
+  const [destaque, setDestaque] = useState<string[]>([]);
 
   useEffect(() => {
     if (!organizationId) return;
@@ -42,13 +49,37 @@ export default function VenderPage() {
     router.push(caixa.href);
   }
 
+  /** O chat de Vendas: lê a frase aqui mesmo (sem custo de IA) e responde sempre, abrindo a caixa ou com o acompanhamento. */
+  const pedir = (frase: string): Promise<RespostaDeVendas> => {
+    setDuvida(null);
+    return Promise.resolve(lerPedidoDeVendas(frase, loja?.escolhas ?? TUDO));
+  };
+  const responder = (r: RespostaDeVendas) => {
+    const caixa = r.abrir ? CAIXAS.find(c => c.id === r.abrir) : undefined;
+    if (caixa) { void abrir(caixa); return; }
+    setDuvida(r.duvida ?? null);
+    setDestaque(r.destaque ?? []);
+    // Leva a galeria até a primeira caixa apontada, para a referência ficar à vista.
+    const primeira = r.destaque?.[0];
+    if (primeira) requestAnimationFrame(() => document.querySelector(`[data-caixa="${primeira}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
+  };
+  const focarChat = () => document.getElementById("assistente-programacao")?.focus();
+  const limpar = () => { setDuvida(null); setDestaque([]); };
+
   if (!organizationId || loja === undefined) return <DetailPageSkeleton />;
   return (
-    <>
-      <ListPageHeader title="Vendas" />
-      <ListContent>
-        <VenderView loja={loja?.escolhas ?? TUDO} onAbrir={caixa => void abrir(caixa)} />
-      </ListContent>
-    </>
+    <div className="flex min-h-full flex-col">
+      <h1 className="sr-only">Vendas</h1>
+      {/* Como na Programação: a galeria acima e o chat preso ao pé da área, na mesma largura (até 68rem, encostado à esquerda). */}
+      <div className="flex flex-1 flex-col px-4 pt-6 md:pl-8 md:pr-12 md:pt-8">
+        <div className="flex w-full max-w-[68rem] flex-1 flex-col gap-6">
+          <VenderView loja={loja?.escolhas ?? TUDO} onAbrir={caixa => void abrir(caixa)} destaque={destaque} />
+          <div className="sticky bottom-0 z-20 -mx-4 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:-mx-8 md:px-8">
+            {duvida && <DuvidaDoChat duvida={duvida} aoFechar={limpar} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />}
+            <AssistentePequeno pedir={pedir} dica={DICA_DE_VENDAS} etiqueta={null} aoLimpar={limpar} aoResponder={responder} className="w-full" />
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

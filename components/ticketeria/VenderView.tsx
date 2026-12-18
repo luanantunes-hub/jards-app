@@ -22,7 +22,7 @@ function Etiqueta({ estado }: { estado: EstadoDaCaixa }) {
 }
 
 /** Uma caixa: o ícone (ou a ilustração, com o texto ao lado), o nome, uma frase e, quando cabe, "Em uso" ou "Em breve". Sem destino ainda, não é um botão. */
-function CaixaDeVenda({ caixa, onAbrir }: { caixa: Caixa & { estado: EstadoDaCaixa }; onAbrir: (caixa: Caixa) => void }) {
+function CaixaDeVenda({ caixa, onAbrir, destacada }: { caixa: Caixa & { estado: EstadoDaCaixa }; onAbrir: (caixa: Caixa) => void; destacada: boolean }) {
   const Icone = ICONES[caixa.icone];
   const ilustracao = ILUSTRACAO_DA_CAIXA[caixa.id];
   const titulo = <span className={`block text-[1rem] font-normal ${caixa.estado === "em_breve" ? "text-black/45" : "text-[#282525]"}`}>{caixa.titulo}</span>;
@@ -48,23 +48,28 @@ function CaixaDeVenda({ caixa, onAbrir }: { caixa: Caixa & { estado: EstadoDaCai
       {descricao}
     </>
   );
-  if (caixa.estado === "em_breve") return <div className="rounded-xl border border-dashed border-black/[.14] p-5" aria-label={`${caixa.titulo}, em breve`}>{conteudo}</div>;
+  // A caixa que o chat apontou ganha um contorno roxo (a galeria mostra a referência da resposta).
+  const realce = destacada ? " ring-2 ring-[#7259B5]/45 ring-offset-2" : "";
+  if (caixa.estado === "em_breve") return <div data-caixa={caixa.id} className={`rounded-xl border border-dashed border-black/[.14] p-5 transition-shadow${realce}`} aria-label={`${caixa.titulo}, em breve`}>{conteudo}</div>;
   return (
-    <button type="button" onClick={() => onAbrir(caixa)} className={`rounded-xl border bg-white p-5 text-left transition hover:border-[#6450D2]/50 hover:bg-[#6450D2]/[.03] ${FOCO} ${caixa.estado === "em_uso" ? "border-[#6450D2]/45" : "border-black/[.12]"}`}>
+    <button type="button" data-caixa={caixa.id} onClick={() => onAbrir(caixa)} className={`rounded-xl border bg-white p-5 text-left transition hover:border-[#6450D2]/50 hover:bg-[#6450D2]/[.03] ${FOCO} ${caixa.estado === "em_uso" ? "border-[#6450D2]/45" : "border-black/[.12]"}${realce}`}>
       {conteudo}
     </button>
   );
 }
 
-/** A página de Vendas: as formas de vender, em caixas, de cinco em cinco grupos. `onAbrir` leva à página da caixa (e adiciona o canal, se a loja ainda não o usava). */
-export function VenderView({ loja, onAbrir }: { loja: EscolhasDaLoja; onAbrir: (caixa: Caixa) => void }) {
+/**
+ * A página de Vendas: as formas de vender, em caixas, de cinco em cinco grupos. `onAbrir` leva à página da caixa (e adiciona o canal, se a loja ainda não o usava).
+ * `destaque`: as caixas que o chat de Vendas apontou na última resposta.
+ */
+export function VenderView({ loja, onAbrir, destaque = [] }: { loja: EscolhasDaLoja; onAbrir: (caixa: Caixa) => void; destaque?: readonly string[] }) {
   return (
     <div className="space-y-8">
       {gruposDaLoja(loja).map(({ grupo, caixas }) => (
         <section key={grupo.id} aria-labelledby={`vender-${grupo.id}`}>
           <h2 id={`vender-${grupo.id}`} className={`mb-3 ${ROTULO_DO_GRUPO}`}>{grupo.titulo}</h2>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {caixas.map(caixa => <CaixaDeVenda key={caixa.id} caixa={caixa} onAbrir={onAbrir} />)}
+            {caixas.map(caixa => <CaixaDeVenda key={caixa.id} caixa={caixa} onAbrir={onAbrir} destacada={destaque.includes(caixa.id)} />)}
           </div>
         </section>
       ))}
