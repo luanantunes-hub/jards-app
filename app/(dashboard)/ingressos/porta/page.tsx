@@ -9,6 +9,7 @@ import { ListContent, ListEmptyState, ListPageHeader, ListTableSurface } from "@
 import { DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
 import { PortaView, type EntradaRecente, type ResultadoDaConferencia } from "@/components/ticketeria/PortaView";
 import { LinkDaEquipeSheet, type IngressoAchado, type LinkDaEquipe } from "@/components/ticketeria/PortaExtrasView";
+import { lerPortaBlocos, type BlocoDaPorta } from "@/lib/ticketeria/porta-blocos";
 import { frasesDoDesfazer, horaNoFuso, linksDaEquipe, normalizarCodigo, resultadoDaBusca, resultadoDoDesfazer, type ResumoDaPorta } from "@/lib/ticketeria/porta";
 
 type SessaoNaLista = { id: string; rotulo: string; inicio: number };
@@ -26,6 +27,7 @@ export default function PortaPage() {
   const [estado, setEstado] = useState<{ lojaId: string | null; sessoes: SessaoNaLista[] } | undefined>(undefined);
   const [sessaoId, setSessaoId] = useState("");
   const [resumo, setResumo] = useState<ResumoDaPorta | null>(null);
+  const [blocosDaPorta, setBlocosDaPorta] = useState<BlocoDaPorta[]>(() => lerPortaBlocos(null));
   const [codigo, setCodigo] = useState("");
   const [resultado, setResultado] = useState<ResultadoDaConferencia | null>(null);
   const [conferindo, setConferindo] = useState(false);
@@ -88,7 +90,7 @@ export default function PortaPage() {
     if (!lojaId || !sessaoId) return;
     try {
       const r = await fetch(`/api/ticketeria/lojas/${lojaId}/porta?sessao=${sessaoId}`, { cache: "no-store" });
-      if (r.ok) setResumo((await r.json()) as ResumoDaPorta);
+      if (r.ok) { const corpo = (await r.json()) as ResumoDaPorta & { blocos?: unknown }; setResumo(corpo); setBlocosDaPorta(lerPortaBlocos(corpo.blocos)); }
     } catch { /* o resumo se atualiza na próxima conferência */ }
   }, [lojaId, sessaoId]);
 
@@ -255,7 +257,7 @@ export default function PortaPage() {
           <ListTableSurface><ListEmptyState icon={ScanLine} title="Nenhuma sessão para conferir" /></ListTableSurface>
         ) : (
           <PortaView
-            sessoes={opcoes} sessaoId={sessaoId} onSessao={setSessaoId}
+            sessoes={opcoes} sessaoId={sessaoId} onSessao={setSessaoId} blocos={blocosDaPorta} guardarMarcas={sessaoId}
             entraram={resumo?.entraram ?? 0} lugares={resumo?.validos ?? 0} recentes={resumo?.recentes ?? ([] as EntradaRecente[])}
             codigo={codigo} onCodigo={setCodigo} onConferir={() => void conferir(codigo)} onLerQr={() => void lerQr()} lendo={lendo} conferindo={conferindo} semCamera={semCamera}
             resultado={resultado} onProximo={() => setResultado(null)}

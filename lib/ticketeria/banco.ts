@@ -441,6 +441,7 @@ export type BancoDaTicketeria = {
           classificacao: ClassificacaoIndicativa | null;
           situacao: SituacaoDoEvento;
           pagina_compra: Json | null;
+          porta_blocos: Json | null;
           criado_por: string | null;
           created_at: string;
           updated_at: string;
@@ -457,6 +458,7 @@ export type BancoDaTicketeria = {
           classificacao?: ClassificacaoIndicativa | null;
           situacao?: SituacaoDoEvento;
           pagina_compra?: Json | null;
+          porta_blocos?: Json | null;
           criado_por?: string | null;
           created_at?: string;
           updated_at?: string;
@@ -473,6 +475,7 @@ export type BancoDaTicketeria = {
           classificacao?: ClassificacaoIndicativa | null;
           situacao?: SituacaoDoEvento;
           pagina_compra?: Json | null;
+          porta_blocos?: Json | null;
           criado_por?: string | null;
           created_at?: string;
           updated_at?: string;

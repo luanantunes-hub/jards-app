@@ -10,25 +10,25 @@ import { BlocoDaCompraView } from "@/components/ticketeria/BlocosDaCompra";
 
 const MENSAGEM_DE_FALHA = "Não consegui falar com o servidor. Tente de novo";
 
-type Ajuste = { blocos: BlocoDaCompra[]; antes: BlocoDaCompra[]; resposta: string } | { aviso: string; fora?: boolean };
+type Ajuste = { blocos: unknown[]; antes: unknown[]; resposta: string } | { aviso: string; fora?: boolean };
 
-/** Pede à IA da página o ajuste descrito na frase; grava e devolve os blocos novos e os de antes. */
-export async function ajustarPagina(lojaId: string, eventoId: string, frase: string): Promise<Ajuste> {
+/** Pede à IA da página de compra (ou da porta, com `caminho`) o ajuste descrito na frase; grava e devolve os blocos novos e os de antes. */
+export async function ajustarPagina(lojaId: string, eventoId: string, frase: string, caminho: "pagina-de-compra" | "porta-blocos" = "pagina-de-compra"): Promise<Ajuste> {
   try {
-    const r = await fetch(`/api/ticketeria/lojas/${lojaId}/pagina-de-compra`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento_id: eventoId, frase }) });
+    const r = await fetch(`/api/ticketeria/lojas/${lojaId}/${caminho}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento_id: eventoId, frase }) });
     const corpo = (await r.json().catch(() => ({}))) as { blocos?: unknown; antes?: unknown; resposta?: string; aviso?: string; fora?: boolean };
     if (corpo.aviso) return { aviso: corpo.aviso, fora: corpo.fora };
     if (!r.ok || !Array.isArray(corpo.blocos)) return { aviso: MENSAGEM_DE_FALHA };
-    return { blocos: lerPaginaDeCompra(corpo.blocos), antes: lerPaginaDeCompra(corpo.antes), resposta: corpo.resposta ?? "Página ajustada" };
+    return { blocos: corpo.blocos, antes: Array.isArray(corpo.antes) ? corpo.antes : [], resposta: corpo.resposta ?? "Página ajustada" };
   } catch {
     return { aviso: MENSAGEM_DE_FALHA };
   }
 }
 
 /** Volta a página para os blocos de antes; devolve a frase do erro, ou null. */
-export async function desfazerPagina(lojaId: string, eventoId: string, antes: readonly BlocoDaCompra[]): Promise<string | null> {
+export async function desfazerPagina(lojaId: string, eventoId: string, antes: readonly unknown[], caminho: "pagina-de-compra" | "porta-blocos" = "pagina-de-compra"): Promise<string | null> {
   try {
-    const r = await fetch(`/api/ticketeria/lojas/${lojaId}/pagina-de-compra`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento_id: eventoId, blocos: antes }) });
+    const r = await fetch(`/api/ticketeria/lojas/${lojaId}/${caminho}`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento_id: eventoId, blocos: antes }) });
     return r.ok ? null : "Não consegui desfazer";
   } catch {
     return "Não consegui desfazer";
@@ -55,8 +55,8 @@ export function PaginaDeCompraDoEvento({ lojaId, eventoId, versao, editavel, aoM
     const r = await ajustarPagina(lojaId, eventoId, "Monte a página de compra");
     setMontando(false);
     if ("aviso" in r) { setMarca({ texto: r.aviso }); return; }
-    setBlocos(r.blocos);
-    setMarca({ texto: r.resposta, antes: r.antes });
+    setBlocos(lerPaginaDeCompra(r.blocos));
+    setMarca({ texto: r.resposta, antes: lerPaginaDeCompra(r.antes) });
     aoMudar();
   }
 

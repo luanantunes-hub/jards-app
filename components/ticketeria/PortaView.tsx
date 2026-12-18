@@ -1,7 +1,8 @@
 "use client";
 
-import type { ReactNode } from "react";
-import { AlertTriangle, CheckCircle2, ScanLine, XCircle } from "lucide-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { AlertTriangle, Check, CheckCircle2, Info, ScanLine, XCircle } from "lucide-react";
+import { PORTA_PADRAO, lembretesDoIngresso, type BlocoDaPorta } from "@/lib/ticketeria/porta-blocos";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { BuscaDaPorta, DesfazerEntrada, type IngressoAchado } from "@/components/ticketeria/PortaExtrasView";
 
@@ -31,7 +32,7 @@ function Cartao({ children, rotulo }: { children: ReactNode; rotulo: string }) {
 }
 
 /** O resultado, em um bloco só, com cor e palavra (nunca só a cor). */
-export function ResultadoDaPorta({ resultado, onProximo }: { resultado: ResultadoDaConferencia; onProximo?: () => void }) {
+export function ResultadoDaPorta({ resultado, onProximo, lembretes = [] }: { resultado: ResultadoDaConferencia; onProximo?: () => void; /** Os lembretes da porta para este tipo de ingresso (só no "Pode entrar"). */ lembretes?: readonly string[] }) {
   const base = "rounded-xl border px-4 py-4 md:px-5";
   const proximo = onProximo && <button type="button" onClick={onProximo} className="mt-4 h-11 w-full rounded-xl border border-black/15 bg-white text-[0.875rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Próximo ingresso</button>;
   if (resultado.tipo === "pode_entrar") {
@@ -41,6 +42,7 @@ export function ResultadoDaPorta({ resultado, onProximo }: { resultado: Resultad
         <p className="mt-2 text-[1.0625rem] font-normal text-[#282525]">{resultado.ingresso}</p>
         {resultado.assento && <p className="mt-0.5 text-[1.25rem] font-medium tracking-[-.01em] text-[#282525]">{resultado.assento}</p>}
         <p className="text-[0.875rem] text-black/60">{resultado.comprador}</p>
+        {lembretes.map((l, i) => <p key={i} className="mt-3 flex items-start gap-2 rounded-lg bg-white px-3 py-2.5 text-[1rem] font-medium leading-snug text-[#282525] shadow-[0_0_0_1px_rgba(13,13,13,.08)]"><Info size={18} aria-hidden="true" className="mt-0.5 shrink-0 text-[#7259B5]" />{l}</p>)}
         <p className="mt-2 text-[0.75rem] tabular-nums tracking-[.1em] text-black/45">{resultado.codigo} · faltam {resultado.restantes.toLocaleString("pt-BR")} entrar</p>
         {proximo}
       </div>
@@ -73,7 +75,7 @@ export function ResultadoDaPorta({ resultado, onProximo }: { resultado: Resultad
   );
 }
 
-export function PortaView({ sessoes, sessaoId, onSessao, entraram, lugares, codigo, onCodigo, onConferir, onLerQr, lendo, conferindo, resultado, onProximo, recentes, semCamera, previa, busca, onBusca, onDarEntrada, desfazer, onDesfazer, onConfirmarDesfazer, onCancelarDesfazer, relatorioHref, acoes }: {
+export function PortaView({ sessoes, sessaoId, onSessao, entraram, lugares, codigo, onCodigo, onConferir, onLerQr, lendo, conferindo, resultado, onProximo, recentes, semCamera, previa, busca, onBusca, onDarEntrada, desfazer, onDesfazer, onConfirmarDesfazer, onCancelarDesfazer, relatorioHref, acoes, blocos = PORTA_PADRAO, guardarMarcas }: {
   sessoes: SessaoDaPorta[]; sessaoId: string; onSessao?: (id: string) => void;
   /** Quantos já entraram e quantos ingressos válidos há para a sessão. */
   entraram: number; lugares: number;
@@ -93,6 +95,10 @@ export function PortaView({ sessoes, sessaoId, onSessao, entraram, lugares, codi
   relatorioHref?: string;
   /** Ações extras no cartão da sessão (por exemplo, o link da equipe). */
   acoes?: ReactNode;
+  /** Os blocos da porta do evento (lib/ticketeria/porta-blocos.ts), na ordem; sem eles, o leitor e as últimas entradas. */
+  blocos?: readonly BlocoDaPorta[];
+  /** Onde guardar as marcações do "Antes de abrir" neste aparelho (a sessão); sem isto, as marcações valem só enquanto a tela está aberta. */
+  guardarMarcas?: string;
 }) {
   const pct = lugares > 0 ? Math.min(100, Math.round((entraram / lugares) * 100)) : 0;
   return (
@@ -108,41 +114,94 @@ export function PortaView({ sessoes, sessaoId, onSessao, entraram, lugares, codi
         {(relatorioHref || acoes) && <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[0.8125rem]">{relatorioHref && <a href={relatorioHref} className="text-black/55 underline underline-offset-2 hover:text-black/75">Relatório da sessão</a>}{acoes}</div>}
       </Cartao>
 
-      {resultado ? <ResultadoDaPorta resultado={resultado} onProximo={onProximo} /> : (
-        <Cartao rotulo="Conferir ingresso">
-          {previa}
-          {!semCamera && (
-            <button type="button" onClick={onLerQr} disabled={conferindo} className="acao-principal flex h-14 w-full items-center justify-center gap-2 rounded-xl border-transparent text-[1rem] font-normal text-white transition-transform duration-150 disabled:opacity-50">
-              <ScanLine size={20} aria-hidden="true" />{lendo ? "Aponte para o QR Code…" : "Ler QR Code"}
-            </button>
-          )}
-          <form className={semCamera ? "" : "mt-4"} onSubmit={e => { e.preventDefault(); onConferir?.(); }}>
-            <label htmlFor="porta-codigo" className={`mb-1.5 block ${ROTULO}`}>{semCamera ? "Código do ingresso" : "Ou digite o código"}</label>
-            <div className="flex gap-2">
-              <input id="porta-codigo" className={CAMPO} value={codigo} onChange={e => onCodigo?.(e.target.value)} placeholder="Código do ingresso" autoComplete="off" autoCapitalize="characters" maxLength={14} disabled={conferindo} />
-              <button type="submit" disabled={conferindo || codigo.trim().length === 0} className="h-12 shrink-0 rounded-xl border border-black/15 bg-white px-5 text-[0.875rem] font-normal text-[#282525] transition hover:bg-black/[.04] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Conferir</button>
-            </div>
-          </form>
-          {busca && <BuscaDaPorta termo={busca.termo} onTermo={onBusca} resultados={busca.resultados} buscando={busca.buscando} onDarEntrada={onDarEntrada} desligado={conferindo} />}
-        </Cartao>
-      )}
-      {desfazer && <DesfazerEntrada comprador={desfazer.comprador} ingresso={desfazer.ingresso} trabalhando={desfazer.trabalhando} erro={desfazer.erro} onConfirmar={onConfirmarDesfazer} onCancelar={onCancelarDesfazer} />}
-
-      <section aria-label="Últimas entradas">
-        <h2 className={`mb-2 ${ROTULO}`}>Últimas entradas</h2>
-        {recentes.length === 0 ? (
-          <p className="rounded-xl border bg-white px-4 py-5 text-[0.8125rem] text-black/45" style={{ borderColor: BORDA }}>Ninguém entrou ainda.</p>
-        ) : (
-          <ul className="divide-y divide-black/[.08] overflow-hidden rounded-xl border bg-white" style={{ borderColor: BORDA }}>
-            {recentes.map(r => (
-              <li key={r.codigo} className="flex items-center justify-between gap-3 px-4 py-3">
-                <div className="min-w-0"><p className="truncate text-[0.875rem] text-[#282525]">{r.comprador}</p><p className="text-[0.6875rem] text-black/45">{r.ingresso}{r.assento ? ` · ${r.assento}` : ""} · <span className="tabular-nums tracking-[.08em]">{r.codigo}</span></p></div>
-                <div className="flex shrink-0 items-center gap-3"><span className="text-[0.75rem] tabular-nums text-black/45">{r.hora}</span>{onDesfazer && <button type="button" onClick={() => onDesfazer(r.codigo)} className="rounded-xl px-1 text-[0.75rem] text-black/45 underline underline-offset-2 hover:text-black/70" aria-label={`Desfazer a entrada de ${r.comprador}`}>Desfazer</button>}</div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      {blocos.map((bloco, indice) => {
+        switch (bloco.tipo) {
+          case "conferir":
+            return (
+              <div key={indice} className="space-y-4">
+              {resultado ? <ResultadoDaPorta resultado={resultado} onProximo={onProximo} lembretes={resultado.tipo === "pode_entrar" ? lembretesDoIngresso(blocos, resultado.ingresso) : []} /> : (
+                <Cartao rotulo="Conferir ingresso">
+                  {previa}
+                  {!semCamera && (
+                    <button type="button" onClick={onLerQr} disabled={conferindo} className="acao-principal flex h-14 w-full items-center justify-center gap-2 rounded-xl border-transparent text-[1rem] font-normal text-white transition-transform duration-150 disabled:opacity-50">
+                      <ScanLine size={20} aria-hidden="true" />{lendo ? "Aponte para o QR Code…" : "Ler QR Code"}
+                    </button>
+                  )}
+                  <form className={semCamera ? "" : "mt-4"} onSubmit={e => { e.preventDefault(); onConferir?.(); }}>
+                    <label htmlFor="porta-codigo" className={`mb-1.5 block ${ROTULO}`}>{semCamera ? "Código do ingresso" : "Ou digite o código"}</label>
+                    <div className="flex gap-2">
+                      <input id="porta-codigo" className={CAMPO} value={codigo} onChange={e => onCodigo?.(e.target.value)} placeholder="Código do ingresso" autoComplete="off" autoCapitalize="characters" maxLength={14} disabled={conferindo} />
+                      <button type="submit" disabled={conferindo || codigo.trim().length === 0} className="h-12 shrink-0 rounded-xl border border-black/15 bg-white px-5 text-[0.875rem] font-normal text-[#282525] transition hover:bg-black/[.04] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Conferir</button>
+                    </div>
+                  </form>
+                  {busca && <BuscaDaPorta termo={busca.termo} onTermo={onBusca} resultados={busca.resultados} buscando={busca.buscando} onDarEntrada={onDarEntrada} desligado={conferindo} />}
+                </Cartao>
+              )}
+              {desfazer && <DesfazerEntrada comprador={desfazer.comprador} ingresso={desfazer.ingresso} trabalhando={desfazer.trabalhando} erro={desfazer.erro} onConfirmar={onConfirmarDesfazer} onCancelar={onCancelarDesfazer} />}
+              </div>
+            );
+          case "recentes":
+            return (
+              <div key={indice}>
+              <section aria-label="Últimas entradas">
+                <h2 className={`mb-2 ${ROTULO}`}>Últimas entradas</h2>
+                {recentes.length === 0 ? (
+                  <p className="rounded-xl border bg-white px-4 py-5 text-[0.8125rem] text-black/45" style={{ borderColor: BORDA }}>Ninguém entrou ainda.</p>
+                ) : (
+                  <ul className="divide-y divide-black/[.08] overflow-hidden rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+                    {recentes.map(r => (
+                      <li key={r.codigo} className="flex items-center justify-between gap-3 px-4 py-3">
+                        <div className="min-w-0"><p className="truncate text-[0.875rem] text-[#282525]">{r.comprador}</p><p className="text-[0.6875rem] text-black/45">{r.ingresso}{r.assento ? ` · ${r.assento}` : ""} · <span className="tabular-nums tracking-[.08em]">{r.codigo}</span></p></div>
+                        <div className="flex shrink-0 items-center gap-3"><span className="text-[0.75rem] tabular-nums text-black/45">{r.hora}</span>{onDesfazer && <button type="button" onClick={() => onDesfazer(r.codigo)} className="rounded-xl px-1 text-[0.75rem] text-black/45 underline underline-offset-2 hover:text-black/70" aria-label={`Desfazer a entrada de ${r.comprador}`}>Desfazer</button>}</div>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+              </div>
+            );
+          case "aviso":
+            return <p key={indice} className="rounded-xl border border-[#282525]/15 bg-[#F6F5F3] px-4 py-3 text-[0.9375rem] leading-snug text-[#282525]">{bloco.texto}</p>;
+          case "checklist":
+            return <AntesDeAbrir key={indice} titulo={bloco.titulo} itens={bloco.itens} guardar={guardarMarcas ? `${guardarMarcas}:${indice}` : undefined} />;
+          case "lembrete":
+            return null;
+        }
+      })}
     </div>
+  );
+}
+
+/** "Antes de abrir": o que conferir antes de abrir as portas. Marcar fica neste aparelho (localStorage), não no banco. */
+function AntesDeAbrir({ titulo, itens, guardar }: { titulo: string; itens: readonly string[]; guardar?: string }) {
+  const chave = guardar ? `jards:porta:antes:${guardar}` : null;
+  const [marcados, setMarcados] = useState<number[]>([]);
+  useEffect(() => {
+    if (!chave) return;
+    try { const lidos = JSON.parse(localStorage.getItem(chave) ?? "[]"); if (Array.isArray(lidos)) queueMicrotask(() => setMarcados(lidos.filter((n): n is number => typeof n === "number"))); } catch { /* sem marcas */ }
+  }, [chave]);
+  const alternar = (i: number) => setMarcados(atual => {
+    const novo = atual.includes(i) ? atual.filter(n => n !== i) : [...atual, i];
+    if (chave) try { localStorage.setItem(chave, JSON.stringify(novo)); } catch { /* sem espaço: fica só na tela */ }
+    return novo;
+  });
+  const feitos = itens.filter((_, i) => marcados.includes(i)).length;
+  return (
+    <Cartao rotulo={titulo || "Antes de abrir"}>
+      <div className="mb-2 flex items-baseline justify-between gap-3">
+        <p className={ROTULO}>{titulo || "Antes de abrir"}</p>
+        <p className="text-[0.75rem] tabular-nums text-black/45">{feitos} de {itens.length}</p>
+      </div>
+      <ul className="space-y-1">
+        {itens.map((item, i) => (
+          <li key={i}>
+            <button type="button" role="checkbox" aria-checked={marcados.includes(i)} onClick={() => alternar(i)} className="flex min-h-11 w-full items-center gap-3 rounded-lg px-1 text-left text-[0.9375rem] text-[#282525] transition hover:bg-black/[.03] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
+              <span aria-hidden="true" className={`grid size-5 shrink-0 place-items-center rounded border ${marcados.includes(i) ? "border-[#2E8932] bg-[#2E8932] text-white" : "border-black/25 bg-white"}`}>{marcados.includes(i) && <Check size={14} strokeWidth={3} />}</span>
+              <span className={marcados.includes(i) ? "text-black/45 line-through" : ""}>{item}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </Cartao>
   );
 }
