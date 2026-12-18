@@ -20,7 +20,7 @@ import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
 // O campo vazio mostra, um de cada vez, o que o chat faz: criar, editar, informar e moldar a lista (filtro e colunas).
 const DICA: Record<Tela, readonly string[]> = {
   eventos: ["Crie Hamlet no Teatro Guaíra, 20/12 às 20h, R$ 50", "Crie o evento Festa Junina", "Sessão de Hamlet domingo 20h", "Como está o Hamlet?", "Renomeie Hamlet para Hamlet 2027", "Só os rascunhos, do mais vendido", "Mostre quantas sessões", "Tire a coluna onde"],
-  espacos: ["Crie o espaço Teatro Guaíra", "Setor Plateia com 300 lugares no Teatro X", "Mostre os arquivados"],
+  espacos: ["Crie o espaço Teatro Guaíra", "Setor Plateia com 300 lugares no Teatro X", "Esse espaço tem outra sala, o Guairinha", "Mostre os arquivados"],
 };
 
 // Com o rascunho na lista, o campo ensina a descrever e a corrigir.

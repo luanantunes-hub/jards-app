@@ -10,7 +10,8 @@ export type EspacoDoAssistente = { id: string; titulo: string; arquivado: boolea
 /** As colunas da lista de espaços, ao lado do nome (pedidas pelo chat, como na de eventos). */
 export type ColunaDoEspaco = "cidade" | "lugares" | "salas" | "setores" | "sessoes" | "fuso";
 export const COLUNAS_DO_ESPACO: readonly ColunaDoEspaco[] = ["cidade", "lugares", "salas", "setores", "sessoes", "fuso"];
-export const COLUNAS_DO_ESPACO_PADRAO: readonly ColunaDoEspaco[] = ["cidade", "salas", "lugares"];
+// Sem "salas" por padrão: quase todo espaço tem uma sala só, e a palavra confundia com setor (Luan, 18/12/2026). Pede-se "mostra as salas".
+export const COLUNAS_DO_ESPACO_PADRAO: readonly ColunaDoEspaco[] = ["cidade", "setores", "lugares"];
 const PALAVRAS_DA_COLUNA_DO_ESPACO: readonly [ColunaDoEspaco, RegExp][] = [
   ["sessoes", /\b(?:quantas sess\w*|numero de sess\w*|sess(?:ao|oes)(?: por vir)?)\b/],
   ["setores", /\bsetor(?:es)?\b/],
@@ -114,8 +115,8 @@ export function acharIntencaoDeEspaco(frase: string, espacos: readonly EspacoDoA
     return espaco ? { acao: "arquivar", espaco: espaco.id, arquivar: /^(?:arquiv|guard)/.test(f) } : null;
   }
 
-  // Sala nova: "sala Térreo no Teatro X", "crie a sala 2", "nova sala Mezanino".
-  const sala = f.match(/^(?:(?:quero\s+)?(?:cri[ae]r?|adicion[ae]r?|nova|mais uma)\s+)?(?:(?:a|uma)\s+)?(?:nova\s+)?sala\b\s*/);
+  // Sala nova: "sala Térreo no Teatro X", "crie a sala 2", "nova sala Mezanino", "esse espaço tem outra sala, o Guairinha".
+  const sala = f.match(/^(?:(?:ess[ea]|o|a)\s+(?:espaco|local|teatro|casa)\s+)?(?:(?:tem|temos|ha|existe)\s+)?(?:(?:quero\s+)?(?:cri[ae]r?|adicion[ae]r?|nova|mais uma|outra)\s+)?(?:(?:a|uma)\s+)?(?:nova\s+|outra\s+)?sala\b[\s,:]*/);
   if (sala) {
     let resto = original.slice(sala[0].length);
     const espaco = acharEvento(f, espacos);
@@ -125,7 +126,7 @@ export function acharIntencaoDeEspaco(frase: string, espacos: readonly EspacoDoA
       if (i >= 0) resto = resto.slice(0, i);
     }
     const alvo = espaco ?? doFoco;
-    const nome = limparTitulo(resto.replace(/^(?:chamad[ao]|com o nome|de nome)\s+/i, "")).slice(0, 120);
+    const nome = limparTitulo(resto.replace(/^(?:(?:chamad[ao]|com o nome|de nome)\s+|(?:o|a)\s+)/i, "")).slice(0, 120);
     return alvo && nome ? { acao: "sala", espaco: alvo.id, nome } : null;
   }
 

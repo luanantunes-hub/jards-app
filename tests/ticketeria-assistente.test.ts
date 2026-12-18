@@ -174,6 +174,8 @@ test("espaços pelo chat, sem janelas: cidade, endereço, fuso, arquivar, sala e
   assert.deepEqual(acharIntencaoDeEspaco("mostre os arquivados", E), { acao: "arquivados" });
   assert.deepEqual(acharIntencaoDeEspaco("sala Mezanino no Teatro Guaíra", E), { acao: "sala", espaco: "g", nome: "Mezanino" });
   assert.deepEqual(acharIntencaoDeEspaco("crie a sala 2", E, "g"), { acao: "sala", espaco: "g", nome: "2" });
+  assert.deepEqual(acharIntencaoDeEspaco("Esse espaço tem outra sala, o Guairinha", E, "g"), { acao: "sala", espaco: "g", nome: "Guairinha" });
+  assert.deepEqual(acharIntencaoDeEspaco("tem outra sala chamada Mini no Teatro Guaíra", E), { acao: "sala", espaco: "g", nome: "Mini" });
   assert.deepEqual(acharIntencaoDeEspaco("renomeie para Guaíra", E, "g"), { acao: "renomear", espaco: "g", nome: "Guaíra" });
   assert.equal(acharIntencaoDeEspaco("renomeie Hamlet para Hamlet 2", E, "g"), null, "nome que não é espaço vai para os eventos");
   assert.deepEqual(acharIntencaoDeEspaco("Plateia com 350 lugares", E, "g"), { acao: "setor", espaco: "g", sala: null, nome: "Plateia", lugares: 350 });

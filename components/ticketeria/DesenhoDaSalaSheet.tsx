@@ -172,7 +172,7 @@ export function DesenhoDaSalaSheet({ organizationId, localId, sala, nomeDoLocal,
   const passoDaPista = (dx: number, dy: number) => { if (d && setorDaPista) { const a = d.areas.find(x => x.setor === setorDaPista); if (a) mudar(posicionarPista(d, setorDaPista, a.x + dx, a.y + dy)); } };
 
   return (
-    <TopSheet titulo="Desenhar a sala" etiqueta={`${nomeDoLocal} · ${sala.nome}`} largura="58rem" onClose={onClose}
+    <TopSheet titulo="Mapa de lugares" etiqueta={`${nomeDoLocal} · ${sala.nome}`} largura="58rem" onClose={onClose}
       footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar a sala" onSalvar={() => void gravar(fechar)} onApagar={tinhaPlanta ? () => void gravar(fechar, true) : undefined} rotuloApagar="Tirar o mapa da sala" arquivar />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}

@@ -212,7 +212,7 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
               // Cada coluna, no computador (célula alinhada) e no celular (um pedaço da linha de baixo; o vazio não entra).
               const celula = (c: ColunaDoEspaco): [ReactNode, string | null] => {
                 if (c === "cidade") return [cidade ?? vazio("Sem cidade"), cidade ?? null];
-                if (c === "salas") return [plural(salasDele.length || 1, "sala", "salas"), salasDele.length > 1 ? plural(salasDele.length, "sala", "salas") : null];
+                if (c === "salas") return salasDele.length > 1 ? [plural(salasDele.length, "sala", "salas"), plural(salasDele.length, "sala", "salas")] : ["—", null];
                 if (c === "setores") return [emUso ? plural(emUso, "setor", "setores") : vazio("Nenhum"), emUso ? plural(emUso, "setor", "setores") : null];
                 if (c === "lugares") return [capacidade > 0 ? numero(capacidade) : vazio("Sem setores"), capacidade > 0 ? plural(capacidade, "lugar", "lugares") : null];
                 if (c === "sessoes") return [nPorVir ? plural(nPorVir, "sessão", "sessões") : vazio("Nenhuma"), nPorVir ? `${plural(nPorVir, "sessão", "sessões")} por vir` : null];
@@ -253,29 +253,32 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
                   {aberto && (
                     <div className="painel-entra px-3 pb-3 pt-1">
                     {salasDele.length <= 1 ? (
-                      // Uma sala só: ela é o próprio espaço, e os setores aparecem direto.
+                      // Uma sala só: ela é o próprio espaço e a palavra "sala" não aparece (Luan, 18/12/2026: sala e setor confundiam).
+                      // Os setores aparecem direto; outra sala entra pelo chat ("esse espaço tem outra sala, o Guairinha").
                       <div className="flex flex-wrap items-center gap-2">
                         {deles.length === 0 && <span className="text-[0.6875rem] text-black/45">Sem setores{podeEditar && !local.arquivado && salasDele[0] && <> · <button type="button" onClick={() => setFolha({ tipo: "sala", local, sala: salasDele[0] })} className="underline underline-offset-2 hover:text-black/65">começar de um modelo</button></>}</span>}
                         {deles.map(setor => botaoDoSetor(setor, local))}
                         {podeEditar && !local.arquivado && (
                           <>
                             <button type="button" onClick={() => editar(local, "Setor Plateia com 300 lugares")} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">+ Setor</button>
-                            {salasDele[0] && <button type="button" onClick={() => setFolha({ tipo: "mapa-sala", local, sala: salasDele[0] })} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Desenhar a sala</button>}
-                            <button type="button" onClick={() => editar(local, "Sala Mezanino")} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">+ Sala</button>
+                            {salasDele[0] && <button type="button" onClick={() => setFolha({ tipo: "mapa-sala", local, sala: salasDele[0] })} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Mapa de lugares</button>}
                           </>
                         )}
                       </div>
                     ) : (
-                      <div className="space-y-2.5">
+                      <div className="space-y-3">
+                        {/* Várias salas: cada sala é um título e os setores dela ficam embaixo, recuados (a sala contém os setores). */}
                         {salasDele.map(sala => {
                           const dela = deles.filter(setor => setor.sala_id === sala.id);
                           return (
-                            <div key={sala.id} className="flex flex-wrap items-center gap-2">
-                              <button type="button" disabled={!podeEditar} onClick={() => setFolha({ tipo: "sala", local, sala })} title="Editar a sala" className={`min-w-[5.5rem] rounded-xl px-1 py-1 text-left text-[0.6875rem] font-normal transition enabled:hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5] ${sala.arquivado ? "text-black/35 line-through" : "text-[#282525]"}`}>{sala.nome}</button>
-                              {dela.length === 0 && <span className="text-[0.6875rem] text-black/45">Sem setores</span>}
-                              {dela.map(setor => botaoDoSetor(setor, local))}
-                              {podeEditar && !local.arquivado && !sala.arquivado && <button type="button" onClick={() => editar(local, `Setor Plateia com 300 lugares na ${sala.nome}`)} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">+ Setor</button>}
-                              {podeEditar && !local.arquivado && !sala.arquivado && <button type="button" onClick={() => setFolha({ tipo: "mapa-sala", local, sala })} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Desenhar a sala</button>}
+                            <div key={sala.id}>
+                              <button type="button" disabled={!podeEditar} onClick={() => setFolha({ tipo: "sala", local, sala })} title="Editar a sala" className={`rounded-xl px-1 py-0.5 text-left text-[0.75rem] font-medium transition enabled:hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5] ${sala.arquivado ? "text-black/35 line-through" : "text-[#282525]"}`}>{sala.nome}</button>
+                              <div className="ml-1.5 mt-1 flex flex-wrap items-center gap-2 border-l border-black/[.08] pl-3">
+                                {dela.length === 0 && <span className="text-[0.6875rem] text-black/45">Sem setores</span>}
+                                {dela.map(setor => botaoDoSetor(setor, local))}
+                                {podeEditar && !local.arquivado && !sala.arquivado && <button type="button" onClick={() => editar(local, `Setor Plateia com 300 lugares na ${sala.nome}`)} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">+ Setor</button>}
+                                {podeEditar && !local.arquivado && !sala.arquivado && <button type="button" onClick={() => setFolha({ tipo: "mapa-sala", local, sala })} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Mapa de lugares</button>}
+                              </div>
                             </div>
                           );
                         })}
