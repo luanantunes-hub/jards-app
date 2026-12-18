@@ -24,6 +24,8 @@ const AC = "#6450D2";
 const BARRA = "#8C7CE0";
 const LINHA = "border-black/10";
 const MUDO = "text-black/55";
+// Provisório (Luan, 18/12/2026): o polvo no Martinelli atrás do campo, escurecido para o texto branco e o campo se destacarem.
+const FUNDO = "linear-gradient(180deg,rgba(20,10,45,.30) 0%,rgba(20,10,45,.50) 100%),url(/assets/ticketeria-polvo-inicio.webp)";
 
 const formatar = (v: number, f: Formato) => (f === "moeda" ? formatarMoeda(v).replace(/,00$/, "") : v.toLocaleString("pt-BR"));
 const saudacao = () => { const h = new Date().getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
@@ -188,8 +190,8 @@ function Topo({ exemplos, ocupado, estado, perguntar }: { exemplos: string[]; oc
 
   return (
     <>
-      <section className="mx-[clamp(6px,1.2vw,14px)] mt-[clamp(6px,1.2vw,14px)] rounded-[clamp(24px,3vw,40px)] bg-[linear-gradient(180deg,#E9E9E7_0%,#F6F6F5_100%)] px-[clamp(16px,4vw,40px)] pb-[clamp(36px,5vw,64px)] pt-[clamp(40px,7vw,88px)] text-center">
-        <h1 className="m-0 mb-[clamp(26px,4vw,40px)] text-[clamp(40px,6.4vw,72px)] font-medium leading-none tracking-[-.04em] text-[#0B0A1F]">{ola}</h1>
+      <section className="mx-[clamp(6px,1.2vw,14px)] mt-[clamp(6px,1.2vw,14px)] rounded-[clamp(24px,3vw,40px)] bg-[#3B2E5A] bg-cover bg-[center_28%] px-[clamp(16px,4vw,40px)] pb-[clamp(36px,5vw,64px)] pt-[clamp(40px,7vw,88px)] text-center" style={{ backgroundImage: FUNDO }}>
+        <h1 className="m-0 mb-[clamp(26px,4vw,40px)] text-[clamp(40px,6.4vw,72px)] font-medium leading-none tracking-[-.04em] text-white [text-shadow:0_2px_24px_rgba(20,10,45,.45)]">{ola}</h1>
         <form ref={form} onSubmit={e => void enviar(e, texto, () => setTexto(""))} className="mx-auto max-w-[780px] rounded-[32px] border border-black/10 bg-white py-5 pl-7 pr-4 text-left shadow-[0_10px_36px_rgba(20,10,45,.08)] focus-within:border-[#6450D2] max-sm:pl-5">
           <div className="relative">
             <label htmlFor="pergunta" className="sr-only">O que você quer ver?</label>
@@ -203,7 +205,7 @@ function Topo({ exemplos, ocupado, estado, perguntar }: { exemplos: string[]; oc
             <button type="submit" disabled={ocupado} aria-label="Ver painel" className="grid size-14 place-items-center rounded-full text-white transition hover:opacity-90 disabled:opacity-50" style={{ background: BTN }}><ArrowUp size={22} aria-hidden="true" /></button>
           </div>
         </form>
-        <p role="status" aria-live="polite" className={`mx-auto mb-0 mt-3.5 min-h-[22px] max-w-[780px] text-[15px] ${estado.erro ? "text-[#B23B3B]" : MUDO}`}>{doca ? "" : estado.texto}</p>
+        <p role="status" aria-live="polite" className={`mx-auto mb-0 mt-3.5 min-h-[22px] max-w-[780px] text-[15px] ${estado.erro ? "text-[#FFD2D2]" : "text-white/85"}`}>{doca ? "" : estado.texto}</p>
       </section>
 
       <div inert={!doca} className={`fixed bottom-[max(16px,env(safe-area-inset-bottom))] left-1/2 z-30 w-[min(680px,calc(100%-24px))] transition duration-200 motion-reduce:transition-none ${doca ? "-translate-x-1/2 opacity-100" : "pointer-events-none -translate-x-1/2 translate-y-6 opacity-0"}`}>
