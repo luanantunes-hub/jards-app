@@ -1,49 +1,96 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { createClient } from "@/lib/supabase/client";
+import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { CATALOGO, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 
-// As visualizações do Início da Ticketeria: as prontas do catálogo e as que a pessoa criou perguntando.
-// Ficam neste navegador, por organização, e são lidas por dois lugares: o Início (components/ticketeria/PaineisView.tsx)
-// e a lista no menu lateral (components/ticketeria/VisualizacoesDoMenu.tsx). Quem muda avisa o outro por um evento da janela.
-// Arquivar só tira da lista: a visualização continua guardada e volta pelo grupo "Arquivadas".
+// As visualizações do Início da Ticketeria: as prontas do catálogo e as que a pessoa criou perguntando. Ficam no banco, de cada pessoa
+// em cada loja (/api/ticketeria/lojas/{id}/visualizacoes), e dois lugares leem a mesma lista: o Início (components/ticketeria/PaineisView.tsx)
+// e o menu lateral (components/ticketeria/VisualizacoesDoMenu.tsx). Arquivar só tira da lista; o grupo "Arquivadas" devolve.
+// A lembrança das perguntas já feitas (pergunta → visualização, para não perguntar à IA de novo) é só um atalho e fica neste navegador.
 
+export type Criada = { id: string; titulo: string; receita: Receita; arquivada: boolean };
 export type Lembrado = { id?: string; receita?: Receita; periodo?: Periodo; evento?: string | null };
-export type Visualizacoes = { seus: { chave: string; receita: Receita }[]; lembra: Record<string, Lembrado>; arquivadas: string[] };
+type Estado = { orgId: string | null; lojaId: string | null; carregado: boolean; criadas: Criada[]; prontasArquivadas: string[] };
 
-const VAZIO: Visualizacoes = { seus: [], lembra: {}, arquivadas: [] };
-const AVISO = "ticketeria-visualizacoes";
-const chaveDe = (orgId: string) => `ticketeria-visualizacoes:${orgId}`;
-
-/** A identidade de uma visualização no endereço (`/ingressos?v=…`) e na lista de arquivadas. */
-export const idDoSeu = (chave: string) => `seu:${chave}`;
+/** A identidade de uma visualização no endereço (`/ingressos?v=…`): o id do catálogo, ou `seu:` e o id da criada. */
+export const idDoSeu = (id: string) => `seu:${id}`;
 export const PRONTAS = CATALOGO.filter(c => !c.precisaEvento).map(c => ({ id: c.id, titulo: c.receita.titulo }));
 
-function ler(orgId: string): Visualizacoes {
-  try {
-    const v = JSON.parse(localStorage.getItem(chaveDe(orgId)) ?? "null") as Partial<Visualizacoes> | null;
-    if (v && Array.isArray(v.seus) && v.lembra) return { seus: v.seus, lembra: v.lembra, arquivadas: Array.isArray(v.arquivadas) ? v.arquivadas : [] };
-  } catch { /* sem armazenamento: começa vazio */ }
-  return VAZIO;
+const INICIAL: Estado = { orgId: null, lojaId: null, carregado: false, criadas: [], prontasArquivadas: [] };
+let estado = INICIAL;
+let carregando: Promise<void> | null = null;
+const ouvintes = new Set<() => void>();
+const definir = (parcial: Partial<Estado>) => { estado = { ...estado, ...parcial }; ouvintes.forEach(f => f()); };
+const ouvir = (f: () => void) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; };
+const url = () => `/api/ticketeria/lojas/${estado.lojaId}/visualizacoes`;
+
+function carregar(orgId: string): Promise<void> {
+  if (estado.orgId === orgId && (estado.carregado || carregando)) return carregando ?? Promise.resolve();
+  definir({ ...INICIAL, orgId });
+  const atual = (async () => {
+    try {
+      const { data: loja } = await clienteDaTicketeria(createClient()).from("ticketeria_lojas").select("id").eq("organization_id", orgId).maybeSingle();
+      if (!loja?.id || estado.orgId !== orgId) return;
+      definir({ lojaId: loja.id });
+      const r = await fetch(url(), { cache: "no-store" });
+      const j = r.ok ? ((await r.json()) as { criadas?: Criada[]; prontas_arquivadas?: string[] }) : null;
+      if (estado.orgId !== orgId) return;
+      definir({ carregado: true, criadas: j?.criadas ?? [], prontasArquivadas: j?.prontas_arquivadas ?? [] });
+    } catch { /* sem rede: a lista fica só com as prontas */ } finally { if (estado.orgId === orgId) carregando = null; }
+  })();
+  carregando = atual;
+  return atual;
 }
 
+/** A lista de visualizações da organização aberta (carrega uma vez e é a mesma para o menu e o Início). */
 export function useVisualizacoes(orgId: string | null) {
-  const [v, setV] = useState<Visualizacoes>(VAZIO);
-  useEffect(() => {
-    if (!orgId) return;
-    const atualizar = () => setV(ler(orgId));
-    const deOutraAba = (e: StorageEvent) => { if (e.key === chaveDe(orgId)) atualizar(); };
-    atualizar();
-    window.addEventListener(AVISO, atualizar);
-    window.addEventListener("storage", deOutraAba);
-    return () => { window.removeEventListener(AVISO, atualizar); window.removeEventListener("storage", deOutraAba); };
-  }, [orgId]);
-  const mudar = useCallback((f: (v: Visualizacoes) => Visualizacoes) => {
-    if (!orgId) return;
-    const novo = f(ler(orgId));
-    setV(novo);
-    try { localStorage.setItem(chaveDe(orgId), JSON.stringify(novo)); } catch { /* sem armazenamento: fica só nesta visita */ }
-    window.dispatchEvent(new Event(AVISO));
-  }, [orgId]);
-  return [v, mudar] as const;
+  const v = useSyncExternalStore(ouvir, () => estado, () => INICIAL);
+  useEffect(() => { if (orgId) void carregar(orgId); }, [orgId]);
+  return v;
+}
+
+/** Guarda uma visualização criada (ou acha a mesma já guardada) e devolve a identidade dela no endereço; null se não deu. */
+export async function guardarVisualizacao(receita: Receita): Promise<string | null> {
+  if (!estado.lojaId && carregando) await carregando;
+  if (!estado.lojaId) return null;
+  try {
+    const r = await fetch(url(), { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ receita }) });
+    const j = (await r.json()) as { visualizacao?: Criada };
+    if (!r.ok || !j.visualizacao) return null;
+    const c = j.visualizacao;
+    definir({ criadas: [c, ...estado.criadas.filter(x => x.id !== c.id)] });
+    return idDoSeu(c.id);
+  } catch { return null; }
+}
+
+/** Arquiva ou desarquiva (na hora na tela; volta atrás se o banco recusar). */
+export async function arquivarVisualizacao(vid: string, arquivada: boolean) {
+  if (!estado.lojaId) return;
+  const antes = { criadas: estado.criadas, prontasArquivadas: estado.prontasArquivadas };
+  const criadaId = vid.startsWith("seu:") ? vid.slice(4) : null;
+  if (criadaId) definir({ criadas: estado.criadas.map(c => (c.id === criadaId ? { ...c, arquivada } : c)) });
+  else definir({ prontasArquivadas: arquivada ? [...estado.prontasArquivadas.filter(p => p !== vid), vid] : estado.prontasArquivadas.filter(p => p !== vid) });
+  try {
+    const r = await fetch(url(), { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(criadaId ? { id: criadaId, arquivada } : { pronta: vid, arquivada }) });
+    if (!r.ok) definir(antes);
+  } catch { definir(antes); }
+}
+
+export const estaArquivada = (v: Estado, vid: string) =>
+  vid.startsWith("seu:") ? Boolean(v.criadas.find(c => idDoSeu(c.id) === vid)?.arquivada) : v.prontasArquivadas.includes(vid);
+
+const chaveDaLembranca = (orgId: string) => `ticketeria-perguntas:${orgId}`;
+export function lembrado(orgId: string, pergunta: string): Lembrado | undefined {
+  try { return (JSON.parse(localStorage.getItem(chaveDaLembranca(orgId)) ?? "{}") as Record<string, Lembrado>)[pergunta]; } catch { return undefined; }
+}
+export function lembrar(orgId: string, pergunta: string, m: Lembrado) {
+  try {
+    const todas = JSON.parse(localStorage.getItem(chaveDaLembranca(orgId)) ?? "{}") as Record<string, Lembrado>;
+    const chaves = Object.keys(todas);
+    // Guarda as 200 mais recentes: é só um atalho.
+    if (chaves.length >= 200) delete todas[chaves[0]];
+    localStorage.setItem(chaveDaLembranca(orgId), JSON.stringify({ ...todas, [pergunta]: m }));
+  } catch { /* sem armazenamento: pergunta de novo */ }
 }

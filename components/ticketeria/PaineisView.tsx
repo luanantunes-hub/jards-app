@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { AlertTriangle, ArrowDownRight, ArrowUp, ArrowUpRight, Check, ChevronDown, Clock, Loader2, Pause, Play, X } from "lucide-react";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { formatarValorCurto } from "@/lib/valor";
@@ -10,7 +10,7 @@ import { normalizar, PERIODOS, type Periodo, type Receita } from "@/lib/ticketer
 import type { BlocoCalculado, Formato, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
-import { idDoSeu, useVisualizacoes, type Lembrado } from "@/lib/ticketeria/visualizacoes";
+import { arquivarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, lembrado as lembradoDe, lembrar, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
 
 // O Início da Ticketeria: um campo arredondado no alto ("o que você quer ver?") e, embaixo, o painel aberto e o catálogo.
 // A pergunta nunca vira texto: abre uma visualização pronta ou uma nova, que entra na lista do menu lateral
@@ -38,6 +38,8 @@ const ROXO_NOITE = "bg-[linear-gradient(180deg,#28164B_0%,#1C0E33_55%,#160A2A_10
 const formatar = (v: number, f: Formato) => (f === "moeda" ? formatarMoeda(v).replace(/,00$/, "") : v.toLocaleString("pt-BR"));
 const formatarCurto = (v: number, f: Formato) => (f === "moeda" ? formatarValorCurto(v / 100) : v.toLocaleString("pt-BR"));
 const saudacao = () => { const h = new Date().getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
+/** Para useSyncExternalStore com valores que só existem no navegador e não avisam quando mudam. */
+const semAviso = () => () => {};
 const MENSAGENS: Record<string, string> = {
   desligada: "A IA está desligada.", ocupada: "Espere um pouco e peça de novo.", nao_entendi: "Não entendi. Tente de outro jeito.",
   falha: "Não deu certo. Tente de novo.", fora: "Não achei um painel para isso.",
@@ -49,7 +51,7 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
   const [estado, setEstado] = useState<{ texto: string; erro?: boolean }>({ texto: "" });
   const [ocupado, setOcupado] = useState(false);
   const [perguntando, setPerguntando] = useState(false);
-  const [guardado, mudarGuardado] = useVisualizacoes(orgId);
+  const visualizacoes = useVisualizacoes(orgId);
   const titulo = useRef<HTMLHeadingElement>(null);
   const router = useRouter();
   const v = useSearchParams().get("v");
@@ -70,7 +72,8 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
       const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
       const j = (await r.json()) as Partial<Aberto> & { erro?: string; fora?: boolean; error?: string };
       if (j.painel && j.receita) {
-        const novo: Aberto = { painel: j.painel, receita: j.receita, id: j.id, novo: j.novo };
+        // "Novo" só quando a pergunta acabou de criar a visualização; reaberta pelo menu, não.
+        const novo: Aberto = { painel: j.painel, receita: j.receita, id: j.id, novo: corpo.pergunta !== undefined && j.novo };
         setAberto(novo);
         if (focar) requestAnimationFrame(() => { titulo.current?.focus({ preventScroll: true }); titulo.current?.scrollIntoView({ behavior: "smooth", block: "start" }); });
         return novo;
@@ -104,13 +107,14 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     if (!inicio || v === tratado.current) return;
     tratado.current = v;
     if (v && v === aberta.current) return;
-    if (!v) { const id = inicio.pagas_hoje >= 5 ? "hoje" : "vendas"; marcar(id); void pedir({ id }, false); return; }
-    if (!v.startsWith("seu:")) { aberta.current = v; void pedir({ id: v }); return; }
-    const seu = guardado.seus.find(s => idDoSeu(s.chave) === v);
-    if (!seu) { tratado.current = undefined; return; }
+    // O pedido sai fora do efeito (queueMicrotask): ele mexe no estado da tela, e o efeito só decide o que abrir.
+    if (!v) { const id = inicio.pagas_hoje >= 5 ? "hoje" : "vendas"; marcar(id); queueMicrotask(() => void pedir({ id }, false)); return; }
+    if (!v.startsWith("seu:")) { aberta.current = v; queueMicrotask(() => void pedir({ id: v })); return; }
+    const seu = visualizacoes.criadas.find(c => idDoSeu(c.id) === v);
+    if (!seu) { if (!visualizacoes.carregado) tratado.current = undefined; return; }
     aberta.current = v;
-    void pedir({ receita: seu.receita });
-  }, [inicio, v, guardado.seus, marcar, pedir]);
+    queueMicrotask(() => void pedir({ receita: seu.receita }));
+  }, [inicio, v, visualizacoes.criadas, visualizacoes.carregado, marcar, pedir]);
 
   const perguntar = useCallback(async (texto: string) => {
     const q = texto.trim();
@@ -118,28 +122,18 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     setEstado({ texto: "Montando…" });
     setPerguntando(true);
     const chave = normalizar(q);
-    const lembrado = guardado.lembra[chave];
+    const lembrado = lembradoDe(orgId, chave);
     const resultado = await (lembrado ? pedir({ id: lembrado.id, receita: lembrado.receita, periodo: lembrado.periodo, evento: lembrado.evento ?? null }) : pedir({ pergunta: q, aberto: aberto?.receita })).finally(() => setPerguntando(false));
     if (!resultado || "erro" in resultado) { setEstado({ texto: MENSAGENS[resultado?.erro ?? "falha"] ?? MENSAGENS.falha, erro: true }); return false; }
     setEstado({ texto: "" });
-    // A visualização que a pergunta abriu: uma pronta, uma criada antes (mesma receita) ou uma nova, que entra no alto da lista.
-    // Se estava arquivada, volta para a lista.
-    const mesma = (r: Receita) => JSON.stringify(r) === JSON.stringify(resultado.receita);
-    let id: string | null = resultado.id ?? null;
-    mudarGuardado(g => {
-      let seus = g.seus;
-      if (!resultado.id) {
-        const existente = g.seus.find(s => mesma(s.receita));
-        const chaveNova = existente?.chave ?? `${Date.now()}`;
-        if (!existente) seus = [{ chave: chaveNova, receita: resultado.receita }, ...g.seus].slice(0, 40);
-        id = idDoSeu(chaveNova);
-      }
-      const memoria: Lembrado = resultado.id ? { id: resultado.id, periodo: resultado.painel.periodo, evento: resultado.painel.evento?.id ?? null } : { receita: resultado.receita };
-      return { seus, lembra: lembrado ? g.lembra : { ...g.lembra, [chave]: memoria }, arquivadas: g.arquivadas.filter(x => x !== id) };
-    });
-    marcar(id);
+    // A visualização que a pergunta abriu: uma pronta, ou uma criada, que o banco guarda (a mesma receita não se repete) e que
+    // entra no alto da lista do menu. Se estava arquivada, volta para a lista.
+    if (!lembrado) lembrar(orgId, chave, resultado.id ? { id: resultado.id, periodo: resultado.painel.periodo, evento: resultado.painel.evento?.id ?? null } : { receita: resultado.receita });
+    const id = resultado.id ?? await guardarVisualizacao(resultado.receita);
+    if (id && resultado.id && estaArquivada(visualizacoes, id)) void arquivarVisualizacao(id, false);
+    if (id) marcar(id);
     return true;
-  }, [aberto, guardado.lembra, marcar, mudarGuardado, ocupado, pedir]);
+  }, [aberto, marcar, ocupado, orgId, pedir, visualizacoes]);
 
   const filtrar = (periodo: Periodo, evento: string | null) => {
     if (!aberto) return;
@@ -167,15 +161,19 @@ function AvisoDaConta({ lojaId, situacao }: { lojaId: string; situacao: Exclude<
   const a = AVISOS_DA_CONTA[situacao];
   const chave = `ticketeria-aviso-fechado:${lojaId}:${situacao}`;
   const id = useId();
-  const [visivel, setVisivel] = useState(false);
+  // Fechado nesta visita? Lido do navegador (no servidor fica escondido até a página chegar).
+  const jaFechado = useSyncExternalStore(semAviso, () => { try { return sessionStorage.getItem(chave) === "1"; } catch { return false; } }, () => true);
+  const [visivel, setVisivel] = useState(true);
   const [aberto, setAberto] = useState(false);
   const [saindo, setSaindo] = useState(false);
-  useEffect(() => { try { setVisivel(sessionStorage.getItem(chave) !== "1"); } catch { setVisivel(true); } }, [chave]);
-  if (!visivel) return null;
+  if (jaFechado || !visivel) return null;
   const fechar = () => {
     setSaindo(true);
-    try { sessionStorage.setItem(chave, "1"); } catch { /* sem armazenamento: volta na próxima carga */ }
-    setTimeout(() => setVisivel(false), 240);
+    // Grava só depois da animação: gravar antes esconderia o aviso de uma vez.
+    setTimeout(() => {
+      setVisivel(false);
+      try { sessionStorage.setItem(chave, "1"); } catch { /* sem armazenamento: volta na próxima carga */ }
+    }, 240);
   };
   return (
     <div className={`grid transition-[grid-template-rows,opacity,transform] duration-200 ${CURVA} motion-reduce:transition-none ${saindo ? "-translate-y-1 grid-rows-[0fr] opacity-0" : "grid-rows-[1fr] opacity-100"}`}>
@@ -224,9 +222,8 @@ function Topo({ exemplos, ocupado, estado, perguntar }: { exemplos: string[]; oc
   const [pausado, setPausado] = useState(false);
   const [doca, setDoca] = useState(false);
   const form = useRef<HTMLFormElement>(null);
-  const [ola, setOla] = useState("Olá");
-
-  useEffect(() => { setOla(saudacao()); }, []);
+  // A saudação depende da hora de quem vê: no servidor sai "Olá".
+  const ola = useSyncExternalStore(semAviso, saudacao, () => "Olá");
   useEffect(() => {
     if (pausado || texto) return;
     const t = setInterval(() => setI(n => (n + 1) % exemplos.length), 3800);

@@ -3113,6 +3113,45 @@ export type BancoDaTicketeria = {
         };
         Relationships: [];
       };
+      ticketeria_visualizacoes: {
+        Row: {
+          id: string;
+          organization_id: string;
+          loja_id: string;
+          user_id: string;
+          pronta: string | null;
+          titulo: string | null;
+          receita: Json | null;
+          arquivada: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          loja_id: string;
+          user_id: string;
+          pronta?: string | null;
+          titulo?: string | null;
+          receita?: Json | null;
+          arquivada?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          loja_id?: string;
+          user_id?: string;
+          pronta?: string | null;
+          titulo?: string | null;
+          receita?: Json | null;
+          arquivada?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
       ticketeria_partidas: {
         Row: {
           id: string;

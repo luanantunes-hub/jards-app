@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useId, useState } from "react";
 import { Archive, ArchiveRestore, ChevronDown } from "lucide-react";
-import { idDoSeu, PRONTAS, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
+import { arquivarVisualizacao, estaArquivada, idDoSeu, PRONTAS, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
 
 /**
  * A lista de visualizações no menu lateral da Ticketeria, como o histórico de um assistente: as que a pessoa criou
@@ -12,19 +12,18 @@ import { idDoSeu, PRONTAS, useVisualizacoes } from "@/lib/ticketeria/visualizaco
  * as arquivadas ficam num grupo recolhido no fim, de onde voltam.
  */
 export function VisualizacoesDoMenu({ orgId }: { orgId: string | null }) {
-  const [v, mudar] = useVisualizacoes(orgId);
+  const v = useVisualizacoes(orgId);
   const caminho = usePathname();
   const params = useSearchParams();
   const atual = caminho === "/ingressos" ? params.get("v") : null;
   const [verArquivadas, setVerArquivadas] = useState(false);
   const idLista = useId();
 
-  const todas = [...v.seus.map(s => ({ id: idDoSeu(s.chave), titulo: s.receita.titulo })), ...PRONTAS];
-  const arquivadas = new Set(v.arquivadas);
-  const ativas = todas.filter(i => !arquivadas.has(i.id));
-  const guardadas = todas.filter(i => arquivadas.has(i.id));
-  const arquivar = (id: string) => mudar(g => ({ ...g, arquivadas: [...g.arquivadas.filter(x => x !== id), id] }));
-  const desarquivar = (id: string) => mudar(g => ({ ...g, arquivadas: g.arquivadas.filter(x => x !== id) }));
+  const todas = [...v.criadas.map(c => ({ id: idDoSeu(c.id), titulo: c.titulo })), ...PRONTAS];
+  const ativas = todas.filter(i => !estaArquivada(v, i.id));
+  const guardadas = todas.filter(i => estaArquivada(v, i.id));
+  const arquivar = (id: string) => void arquivarVisualizacao(id, true);
+  const desarquivar = (id: string) => void arquivarVisualizacao(id, false);
 
   return (
     <section aria-label="Visualizações" className="mt-6">
