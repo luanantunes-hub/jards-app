@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { CornerDownLeft, Loader2, Mic, Square, X } from "lucide-react";
 import { useDitado } from "@/lib/ticketeria/ditado";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
@@ -37,7 +37,7 @@ export async function pedirAProgramacao(lojaId: string, corpo: { pergunta: strin
  * pedido leva a uma tela, filtra, foca um item ou muda um dado, e a linha que mudou fica marcada (na página). O filtro ou o item em
  * foco aparece como etiqueta dentro do campo; o que não deu aparece no lugar do texto de exemplo. `pedir` fala com a rota.
  */
-export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder, className = "sm:w-[19rem]" }: { pedir: (pergunta: string) => Promise<R>; dica: string; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void; className?: string }) {
+export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder, className = "sm:w-[19rem]", acao }: { pedir: (pergunta: string) => Promise<R>; dica: string; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void; className?: string; /** Botão que mora dentro do campo, à esquerda do microfone (o "Novo evento" da Programação). */ acao?: ReactNode }) {
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -70,6 +70,7 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
         placeholder={ditado.ouvindo ? "Ouvindo…" : aviso ?? (etiqueta ? "" : "Pergunte ou peça")} title={aviso ?? dica}
         className={`min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.8125rem] text-[#282525] outline-none ${aviso ? "placeholder:text-[#B23B3B]/80" : "placeholder:text-black/40"}`} />
       <span role="status" aria-live="polite" className="sr-only">{aviso ?? ""}</span>
+      {acao}
       {ditado.suportado && (
         <button type="button" onClick={ditado.ouvindo ? ditado.parar : ditado.comecar} aria-label={ditado.ouvindo ? "Parar de ouvir" : "Falar"} aria-pressed={ditado.ouvindo}
           className={`grid size-6 flex-none place-items-center rounded-full transition-colors ${ditado.ouvindo ? "bg-[#7259B5]/10 text-[#7259B5]" : "text-black/40 hover:bg-black/5 hover:text-[#282525]"}`}>

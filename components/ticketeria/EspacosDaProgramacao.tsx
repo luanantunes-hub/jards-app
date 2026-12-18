@@ -125,7 +125,7 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo }: { ref?: 
           <div className="h-32 rounded-xl border bg-black/[.02] motion-safe:animate-pulse" style={{ borderColor: "rgba(13,13,13,.06)" }} />
         ) : visiveis.length === 0 ? (
           <ListTableSurface>
-            <ListEmptyState icon={MapPin} title={locais.length === 0 ? "Nenhum local ainda" : "Nenhum local aqui"} action={locais.length === 0 ? novo : undefined} />
+            <ListEmptyState icon={MapPin} title={locais.length === 0 ? "Nenhum espaço ainda" : "Nenhum espaço aqui"} action={locais.length === 0 ? novo : undefined} />
           </ListTableSurface>
         ) : (
           <ul className="space-y-3">

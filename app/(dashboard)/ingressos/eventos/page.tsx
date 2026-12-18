@@ -61,19 +61,24 @@ function Programacao() {
     setEtiquetas(atual => ({ ...atual, [tela]: null }));
   };
 
-  const novo = !podeEditar ? undefined : tela === "espacos"
-    ? <PrimaryListAction onClick={() => espacos.current?.novo()}><Plus size={13} aria-hidden="true" /> Novo local</PrimaryListAction>
-    : <PrimaryListAction onClick={criarEvento}><Plus size={13} aria-hidden="true" /> Novo evento</PrimaryListAction>;
+  // Criar mora dentro do chat, à esquerda do microfone (pedido do dono, 18/12/2026), e muda com a tela. No celular, só o "+".
+  const criarNaTela = tela === "espacos" ? () => espacos.current?.novo() : criarEvento;
+  const rotuloDeCriar = tela === "espacos" ? "Novo espaço" : "Novo evento";
+  const criar = !podeEditar ? undefined : (
+    <button type="button" onClick={criarNaTela} aria-label={rotuloDeCriar} title={rotuloDeCriar}
+      className="flex h-6 flex-none items-center gap-1 rounded-full px-1.5 text-[0.75rem] text-black/50 transition-colors hover:bg-black/5 hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5] sm:px-2">
+      <Plus size={14} aria-hidden="true" /><span className="max-sm:hidden">{rotuloDeCriar}</span>
+    </button>
+  );
+  // Quando a lista está vazia, o convite a criar aparece também no meio dela.
+  const novo = !podeEditar ? undefined : <PrimaryListAction onClick={criarNaTela}><Plus size={13} aria-hidden="true" /> {rotuloDeCriar}</PrimaryListAction>;
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="flex shrink-0 justify-end px-4 pt-6 md:px-8 md:pt-8">
-        <h1 className="sr-only">Programação</h1>
-        {novo}
-      </header>
+      <h1 className="sr-only">Programação</h1>
       {/* O chat fica preso ao pé da área da lista (centrado nela, não na janela): com lista curta, desce até o fim da tela; com lista
           longa, acompanha a rolagem. Quem rola é a área principal do painel, por isso aqui não há rolagem própria. */}
-      <div className="flex flex-1 flex-col px-4 pt-5 md:px-8 md:pt-6">
+      <div className="flex flex-1 flex-col px-4 pt-6 md:px-8 md:pt-8">
         <div className="flex flex-1 flex-col gap-6">
           {/* As duas listas ficam montadas: o chat responde na tela certa mesmo antes de ela aparecer. */}
           <div hidden={tela !== "eventos"}><EventosDaProgramacao ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} /></div>
@@ -90,7 +95,7 @@ function Programacao() {
             </nav>
             {podeEditar && lojaId && (
               <AssistentePequeno pedir={pergunta => pedirAProgramacao(lojaId, { pergunta })} dica={DICA[tela]} etiqueta={etiquetas[tela] ?? null}
-                aoLimpar={limpar} aoResponder={responder} className="sm:max-w-xl" />
+                aoLimpar={limpar} aoResponder={responder} className="sm:max-w-xl" acao={criar} />
             )}
           </div>
         </div>
