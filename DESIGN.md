@@ -13,6 +13,15 @@ Princípios:
 - feedback direto, sem linguagem técnica desnecessária;
 - consistência entre desktop e celular.
 
+As referências que embasam estas regras estão em `docs/design-visual.md`: *Refactoring UI* (Wathan e Schoger), para o ofício, e os 10 princípios de Dieter Rams ("menos, porém melhor"), para o critério. Onde elas sugerem outra coisa, vale este arquivo; elas servem para decidir o que ainda não está decidido aqui. Antes de publicar uma tela:
+
+- em cinza, sem cor, já dá para saber o que é principal;
+- espaços, tamanhos e cores saem das escalas, sem valor inventado;
+- entre grupos há mais espaço do que dentro deles; separar por espaço e fundo antes de pôr borda;
+- o dado vem antes do rótulo, e o rótulo é pequeno e claro;
+- estado vazio, carregando, erro e celular também são desenhados;
+- o conteúdo do produtor aparece mais que o Jards, e o que pode sair sem perda sai.
+
 ## Texto de tela
 
 O texto segue `docs/ux-writing.md`, que parte de dois livros: *Writing Is Designing* (Metts e Welfle) e *Strategic Writing for UX* (Podmajersky). O essencial:
