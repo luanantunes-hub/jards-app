@@ -10,7 +10,7 @@ import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { ORDENS, QUANDOS, recorteVazio, type Ordem, type Quando, type Recorte } from "@/lib/ticketeria/assistente";
 import { ROTULO_DA_SITUACAO_DO_EVENTO, proximaSessao, quandoDaSessao } from "@/lib/ticketeria/eventos";
 import { pedirAProgramacao, type AlcaDaTela, type Foco, type Mudanca, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
-import { ListEmptyState, ListTableSurface } from "@/components/list/ListPagePrimitives";
+import { ListEmptyState } from "@/components/list/ListPagePrimitives";
 
 type Evento = { id: string; titulo: string; situacao: SituacaoDoEvento };
 type Sessao = { id: string; evento_id: string; local_id: string; sala_id: string | null; inicio: string; fim: string | null; cancelada_em: string | null };
@@ -215,54 +215,54 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
           </span>
         </div>
       )}
-      <ListTableSurface>
+      {/* Estilo solto (Luan, 18/12/2026): sem caixa nem divisórias; título maior e o resto numa linha só. O cinza só ao passar o mouse. */}
+      <div className="-mx-3">
         {eventos === null ? (
-          <div className="h-32 bg-black/[.02] motion-safe:animate-pulse" />
+          <div className="mx-3 h-32 rounded-xl bg-black/[.02] motion-safe:animate-pulse" />
         ) : eventos.length === 0 ? (
           <ListEmptyState icon={Ticket} title="Nenhum evento ainda" action={novo} />
         ) : linhas.length === 0 ? (
           <ListEmptyState icon={Ticket} title="Nenhum evento aqui" />
         ) : (
-          <ul key={`${filtro.situacao}-${filtro.quando}-${filtro.ordem}`} className="painel-entra divide-y divide-black/[.06]">
+          <ul key={`${filtro.situacao}-${filtro.quando}-${filtro.ordem}`} className="painel-entra space-y-0.5">
             {linhas.map(({ evento, total, proxima, venda }) => {
               const marcada = marca?.evento === evento.id;
               const focado = foco?.evento === evento.id ? foco : null;
+              const data = proxima ?? (total === 0 ? "Sem sessões" : "Nenhuma sessão por vir");
               return (
-                <li key={evento.id} data-marcado={marcada || undefined} className={`flex items-center transition-colors duration-200 ${marcada ? "bg-[#7259B5]/[.07]" : ""}`}>
-                  <Link href={`/ingressos/eventos/${evento.id}`} className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition hover:bg-black/[.02] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
-                    <span className="min-w-0 flex-1 basis-60">
-                      <span className="block truncate text-[0.8125rem] font-normal text-[#282525]">{evento.titulo}</span>
-                      <span className={`flex items-center gap-1.5 truncate ${destacaData ? "text-[0.75rem] text-[#282525]" : "text-[0.6875rem] text-black/45"}`}>
-                        <CalendarDays size={12} aria-hidden="true" className={`shrink-0 ${destacaData ? "text-[#282525]" : "text-black/40"}`} />
-                        {proxima ?? (total === 0 ? "Sem sessões" : "Nenhuma sessão por vir")}
+                <li key={evento.id} data-marcado={marcada || undefined} className={`flex items-center rounded-lg transition-colors duration-200 ${marcada ? "bg-[#7259B5]/[.07]" : ""}`}>
+                  <Link href={`/ingressos/eventos/${evento.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-lg px-3 py-2.5 transition-colors hover:bg-black/[.035] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[0.9375rem] font-normal text-[#282525]">{evento.titulo}</span>
+                      <span className="mt-0.5 block truncate text-[0.75rem] text-black/45">
+                        <span className={destacaData ? "text-[#282525]" : undefined}>{data}</span>
+                        {!pedeVendas && <> · <span className="tabular-nums">{total} {total === 1 ? "sessão" : "sessões"}</span></>}
+                        {" · "}<span style={{ color: COR_DA_SITUACAO[evento.situacao] }}>{ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao]}</span>
                       </span>
                       {focado && (
-                        <span className="painel-entra mt-0.5 block truncate text-[0.6875rem] tabular-nums text-[#282525]">
+                        <span className="painel-entra mt-0.5 block truncate text-[0.75rem] tabular-nums text-[#282525]">
                           {focado.porVir === 0 ? "Sem sessão por vir" : `${focado.porVir} ${focado.porVir === 1 ? "sessão por vir" : "sessões por vir"} · ${focado.lugares > 0 ? `${focado.vendidos.toLocaleString("pt-BR")} de ${focado.lugares.toLocaleString("pt-BR")} lugares vendidos` : `${focado.vendidos.toLocaleString("pt-BR")} vendidos`}`}
                         </span>
                       )}
-                      {marcada && marca && <span className="painel-entra mt-0.5 block truncate text-[0.6875rem] text-[#5B4596]">{textoDaMarca(marca)}</span>}
+                      {marcada && marca && <span className="painel-entra mt-0.5 block truncate text-[0.75rem] text-[#5B4596]">{textoDaMarca(marca)}</span>}
                     </span>
-                    {pedeVendas ? (
+                    {pedeVendas && (
                       // Pedindo vendas, a coluna que responde vem para frente: vendidos (de quantos lugares), com a barra.
-                      <span className="w-32 flex-none text-right tabular-nums">
+                      <span className="w-28 flex-none text-right tabular-nums sm:w-32">
                         <span className="block text-[0.8125rem] text-[#282525]">{vendas === null ? "…" : venda.lugares > 0 ? `${venda.vendidos.toLocaleString("pt-BR")} de ${venda.lugares.toLocaleString("pt-BR")}` : `${venda.vendidos.toLocaleString("pt-BR")} vendidos`}</span>
                         {venda.lugares > 0 && <span className="mt-1 block h-1 overflow-hidden rounded-full bg-black/[.07]"><span className="block h-full rounded-full bg-[#282525]" style={{ width: `${Math.min(100, Math.round((venda.vendidos / venda.lugares) * 100))}%` }} /></span>}
                       </span>
-                    ) : (
-                      <span className="text-[0.6875rem] tabular-nums text-black/45">{total} {total === 1 ? "sessão" : "sessões"}</span>
                     )}
-                    <span className="rounded-xl border bg-white px-2 py-1 text-[0.625rem] font-normal" style={{ borderColor: COR_DA_SITUACAO[evento.situacao] + "47", color: COR_DA_SITUACAO[evento.situacao] }}>{ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao]}</span>
                   </Link>
                   {marcada && (
-                    <button type="button" onClick={() => void desfazer()} disabled={desfazendo} className="painel-entra mr-3 h-7 flex-none rounded-full px-2.5 text-[0.75rem] text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50">Desfazer</button>
+                    <button type="button" onClick={() => void desfazer()} disabled={desfazendo} className="painel-entra mr-2 h-7 flex-none rounded-full px-2.5 text-[0.75rem] text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50">Desfazer</button>
                   )}
                 </li>
               );
             })}
           </ul>
         )}
-      </ListTableSurface>
+      </div>
     </>
   );
 }
