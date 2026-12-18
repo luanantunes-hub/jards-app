@@ -50,9 +50,9 @@ const formatarCurto = (v: number, f: Formato) => (f === "moeda" ? formatarValorC
 // com o valor exato no `title`. O tamanho da letra acompanha a largura da célula (container query), para nada estourar.
 const formatarGrande = (v: number, f: Formato) => (f === "moeda" ? (Math.abs(v) >= 10_000_000 ? formatarValorCurto(v / 100) : formatar(v, f)) : formatarCurto(v, f));
 const variacao = (d: number) => (Math.abs(d) > 999 ? `${d > 0 ? "+" : "−"}999%` : `${d > 0 ? "+" : ""}${d}%`);
-// O subtítulo da saudação (Luan, 18/12/2026): uma carta das Estratégias Oblíquas por dia, da mesma tabela
-// da tela de entrada (estrategias_obliquas, leitura pública). A carta do dia depende da data de quem vê.
-const diaDoAno = (hoje: Date) => Math.floor((Date.UTC(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()) - Date.UTC(hoje.getFullYear(), 0, 0)) / 86_400_000);
+// O subtítulo da saudação (Luan, 18/12/2026): uma carta das Estratégias Oblíquas sorteada a cada visita ao Início, da mesma
+// tabela da tela de entrada (estrategias_obliquas, leitura pública). Não repete a última carta mostrada neste navegador.
+const ULTIMA_CARTA = "jards:ticketeria-ultima-carta";
 function useCartaDoDia(): string {
   const [carta, setCarta] = useState("");
   useEffect(() => {
@@ -60,8 +60,13 @@ function useCartaDoDia(): string {
     // A tabela não está no tipo do banco escrito à mão (lib/supabase/types.ts): lida sem tipo, como na tela de entrada.
     void (createClient() as unknown as SupabaseClient).from("estrategias_obliquas").select("texto").order("id").then(({ data }) => {
       const cartas = ((data ?? []) as { texto: unknown }[]).map(c => String(c.texto ?? "").trim()).filter(Boolean);
-      const hoje = new Date();
-      if (vivo && cartas.length) setCarta(cartas[(diaDoAno(hoje) + hoje.getFullYear()) % cartas.length]);
+      if (!vivo || !cartas.length) return;
+      let ultima: string | null = null;
+      try { ultima = localStorage.getItem(ULTIMA_CARTA); } catch { /* sem armazenamento: sorteia sem evitar repetição */ }
+      const opcoes = cartas.length > 1 ? cartas.filter(c => c !== ultima) : cartas;
+      const sorteada = opcoes[Math.floor(Math.random() * opcoes.length)];
+      try { localStorage.setItem(ULTIMA_CARTA, sorteada); } catch { /* idem */ }
+      setCarta(sorteada);
     });
     return () => { vivo = false; };
   }, []);
