@@ -1,0 +1,174 @@
+// O assistente da Programação (pedido do dono, 18/12/2026): uma IA pequena, no cabeçalho da lista de eventos, que cria e edita
+// evento e informa sobre ele numa frase. Nada de texto longo nem de janela: ela entende o pedido, responde numa linha e propõe
+// uma ação, que só acontece quando a pessoa confirma. Este arquivo é só lógica (sem banco): entender a frase com atalhos locais,
+// sem custo, e escrever as frases. A rota é app/api/ticketeria/lojas/[id]/assistente; a IA (quando o atalho não entende) está
+// em assistente-ia.ts. Testes: tests/ticketeria-assistente.test.ts.
+
+import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
+
+export type EventoDoAssistente = { id: string; titulo: string; situacao: SituacaoDoEvento };
+
+/** O que a pessoa pediu. `hora` null na sessão: vale a hora da última sessão do evento. */
+export type Intencao =
+  | { acao: "informar"; evento: string }
+  | { acao: "filtrar"; situacao: SituacaoDoEvento }
+  | { acao: "criar"; titulo: string }
+  | { acao: "renomear"; evento: string; titulo: string }
+  | { acao: "sessao"; evento: string; dia: string; hora: string | null };
+
+export const MAX_TITULO = 200;
+const DIAS_DA_SEMANA = ["domingo", "segunda", "terca", "quarta", "quinta", "sexta", "sabado"];
+const SITUACOES: Record<string, SituacaoDoEvento> = { rascunho: "rascunho", publicado: "publicado", cancelado: "cancelado" };
+
+/** Minúsculas e sem acento, com o mesmo comprimento do texto (para recortar o original nas mesmas posições). */
+export function normalizar(texto: string): string {
+  return [...texto.normalize("NFC")].map(c => { const r = c.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase(); return r.length === c.length ? r : c; }).join("");
+}
+
+const limparTitulo = (t: string) => t.trim().replace(/^["“'‘]+|["”'’.!?]+$/g, "").replace(/\s+/g, " ").trim().slice(0, MAX_TITULO);
+
+/** O evento citado na frase: o título mais longo que aparece nela (ou a frase inteira dentro de um título, com 4 letras ou mais). */
+export function acharEvento(frase: string, eventos: readonly EventoDoAssistente[]): EventoDoAssistente | null {
+  const f = normalizar(frase);
+  // O título vale como palavra inteira; título de uma ou duas letras só se for a frase toda.
+  const citados = eventos.filter(e => {
+    const t = normalizar(e.titulo).trim();
+    if (!t) return false;
+    if (t.length < 3) return f.trim() === t;
+    // O artigo do começo do título é opcional ("sessão do Auto da Compadecida").
+    const semArtigo = t.replace(/^(?:o|a|os|as|um|uma)\s+/, "");
+    return [t, semArtigo].some(nome => nome.length >= 3 && new RegExp(`(^|[^\\p{L}\\p{N}])${nome.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\p{L}\\p{N}]|$)`, "u").test(f));
+  }).sort((a, b) => b.titulo.length - a.titulo.length);
+  if (citados[0]) return citados[0];
+  const curta = f.trim();
+  if (curta.length >= 4) return eventos.find(e => normalizar(e.titulo).includes(curta) && normalizar(e.titulo).trim().length >= 3) ?? null;
+  return null;
+}
+
+const dataUTC = (dia: string) => new Date(`${dia}T12:00:00Z`);
+export const somarDias = (dia: string, n: number) => { const d = dataUTC(dia); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const doisDigitos = (n: number) => String(n).padStart(2, "0");
+
+/** O dia citado ("hoje", "amanhã", "domingo", "22/03", "dia 22"), a partir de `hoje` (AAAA-MM-DD, no fuso da casa). */
+export function lerDia(frase: string, hoje: string): string | null {
+  const f = normalizar(frase);
+  if (/\bdepois de amanha\b/.test(f)) return somarDias(hoje, 2);
+  if (/\bamanha\b/.test(f)) return somarDias(hoje, 1);
+  if (/\bhoje\b/.test(f)) return hoje;
+  const data = f.match(/\b(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/);
+  if (data) {
+    const [dd, mm] = [Number(data[1]), Number(data[2])];
+    let ano = data[3] ? Number(data[3].length === 2 ? `20${data[3]}` : data[3]) : Number(hoje.slice(0, 4));
+    let dia = `${ano}-${doisDigitos(mm)}-${doisDigitos(dd)}`;
+    if (!data[3] && dia < hoje) { ano += 1; dia = `${ano}-${doisDigitos(mm)}-${doisDigitos(dd)}`; }
+    const d = dataUTC(dia);
+    return d.getUTCDate() === dd && d.getUTCMonth() + 1 === mm ? dia : null;
+  }
+  const semana = DIAS_DA_SEMANA.findIndex(nome => new RegExp(`\\b(?:${nome}|${nome.slice(0, 3)})\\b`).test(f));
+  if (semana >= 0) {
+    const hojeNaSemana = dataUTC(hoje).getUTCDay();
+    return somarDias(hoje, ((semana - hojeNaSemana + 7) % 7) || 7);
+  }
+  const soDia = f.match(/\bdia (\d{1,2})\b/);
+  if (soDia) {
+    const dd = Number(soDia[1]);
+    for (let meses = 0; meses < 3; meses++) {
+      const base = dataUTC(`${hoje.slice(0, 7)}-01`);
+      base.setUTCMonth(base.getUTCMonth() + meses, dd);
+      const dia = base.toISOString().slice(0, 10);
+      if (base.getUTCDate() === dd && dia >= hoje) return dia;
+    }
+  }
+  return null;
+}
+
+/** A hora citada ("20h", "18:30", "às 21", "20h30"), como HH:MM. */
+export function lerHora(frase: string): string | null {
+  const f = normalizar(frase);
+  const m = f.match(/\b(\d{1,2})\s*(?:h|:)\s*(\d{2})?\b/) ?? f.match(/\bas (\d{1,2})\b/);
+  if (!m) return null;
+  const h = Number(m[1]), min = Number(m[2] ?? 0);
+  return h <= 23 && min <= 59 ? `${doisDigitos(h)}:${doisDigitos(min)}` : null;
+}
+
+/** O atalho local: entende os pedidos mais comuns sem custo. Null quando não entende (aí vai à IA). */
+export function acharIntencao(frase: string, eventos: readonly EventoDoAssistente[], hoje: string): Intencao | null {
+  const original = frase.normalize("NFC").trim();
+  const f = normalizar(original);
+  if (!f) return null;
+
+  const renomear = f.match(/\b(?:renomear|renomeia|renomeie|(?:troca|trocar|troque|muda|mudar|mude) o (?:nome|titulo))\b(.*?)\bpara\b/);
+  if (renomear) {
+    const evento = acharEvento(renomear[1], eventos);
+    const titulo = limparTitulo(original.slice((renomear.index ?? 0) + renomear[0].length));
+    return evento && titulo ? { acao: "renomear", evento: evento.id, titulo } : null;
+  }
+
+  if (/\bsess(?:ao|oes)\b/.test(f)) {
+    const evento = acharEvento(f.replace(/\bsess(?:ao|oes)\b/g, " "), eventos);
+    // O título sai da frase antes de ler o dia e a hora ("Noite de Sábado" não é um sábado).
+    const nome = evento ? normalizar(evento.titulo).trim() : "";
+    const resto = evento ? f.replace(nome, " ").replace(nome.replace(/^(?:o|a|os|as|um|uma)\s+/, ""), " ") : f;
+    const dia = lerDia(resto, hoje);
+    if (evento && dia) return { acao: "sessao", evento: evento.id, dia, hora: lerHora(resto) };
+    return null;
+  }
+
+  const criar = f.match(/^(?:quero )?(?:criar?|crie|cadastrar?|cadastre|novo evento|nova pe[cç]a|adicionar?|adicione)\b(?:\s+(?:o|um|uma))?(?:\s+novo)?(?:\s+(?:evento|espetaculo|show|peca))?(?:\s+(?:chamad[oa]|com o nome|de nome))?[\s:]*/);
+  if (criar) {
+    const titulo = limparTitulo(original.slice(criar[0].length));
+    return titulo ? { acao: "criar", titulo } : null;
+  }
+
+  const evento = acharEvento(f, eventos);
+  const situacao = f.match(/\b(rascunho|publicado|cancelado)s?\b/);
+  if (situacao && !evento) return { acao: "filtrar", situacao: SITUACOES[situacao[1]] };
+  return evento ? { acao: "informar", evento: evento.id } : null;
+}
+
+// ─── Frases ─────────────────────────────────────────────────────────────────
+
+const ROTULO_DA_SITUACAO: Record<SituacaoDoEvento, string> = { rascunho: "rascunho", publicado: "publicado", cancelado: "cancelado" };
+const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
+
+/** O evento numa frase: a situação, as sessões por vir, a próxima e quanto já vendeu delas. */
+export function fraseDoEvento(e: { titulo: string; situacao: SituacaoDoEvento; porVir: number; proxima: string | null; vendidos: number; lugares: number }): string {
+  const partes = [`${e.titulo}, ${ROTULO_DA_SITUACAO[e.situacao]}`];
+  if (e.porVir === 0) partes.push("sem sessão por vir");
+  else {
+    partes.push(`${plural(e.porVir, "sessão por vir", "sessões por vir")}${e.proxima ? `, a próxima ${e.proxima}` : ""}`);
+    partes.push(e.lugares > 0 ? `${e.vendidos.toLocaleString("pt-BR")} de ${e.lugares.toLocaleString("pt-BR")} lugares vendidos` : plural(e.vendidos, "ingresso vendido", "ingressos vendidos"));
+  }
+  return `${partes.join(" · ")}.`;
+}
+
+/** O resultado do filtro numa frase. */
+export function fraseDoFiltro(situacao: SituacaoDoEvento, quantos: number): string {
+  const nome = { rascunho: ["rascunho", "rascunhos"], publicado: ["evento publicado", "eventos publicados"], cancelado: ["evento cancelado", "eventos cancelados"] }[situacao];
+  return quantos === 0 ? `Nenhum ${nome[0]}.` : `${plural(quantos, nome[0], nome[1])}.`;
+}
+
+// ─── Validação ──────────────────────────────────────────────────────────────
+
+const DIA = /^\d{4}-\d{2}-\d{2}$/;
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/** A intenção vinda de fora (da IA ou do "confirmar" da tela), conferida campo a campo contra os eventos da loja. */
+export function validarIntencao(bruta: unknown, eventos: readonly EventoDoAssistente[], hoje: string): Intencao | null {
+  if (!bruta || typeof bruta !== "object") return null;
+  const r = bruta as Record<string, unknown>;
+  const evento = typeof r.evento === "string" && eventos.some(e => e.id === r.evento) ? r.evento : null;
+  const titulo = typeof r.titulo === "string" ? limparTitulo(r.titulo) : "";
+  switch (r.acao) {
+    case "informar": return evento ? { acao: "informar", evento } : null;
+    case "filtrar": return typeof r.situacao === "string" && r.situacao in SITUACOES ? { acao: "filtrar", situacao: SITUACOES[r.situacao] } : null;
+    case "criar": return titulo ? { acao: "criar", titulo } : null;
+    case "renomear": return evento && titulo ? { acao: "renomear", evento, titulo } : null;
+    case "sessao": {
+      const dia = typeof r.dia === "string" && DIA.test(r.dia) && r.dia >= hoje && r.dia <= somarDias(hoje, 730) ? r.dia : null;
+      const hora = typeof r.hora === "string" && HORA.test(r.hora) ? r.hora : null;
+      return evento && dia ? { acao: "sessao", evento, dia, hora } : null;
+    }
+    default: return null;
+  }
+}

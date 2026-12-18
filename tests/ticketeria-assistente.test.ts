@@ -1,0 +1,60 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { acharIntencao, fraseDoEvento, fraseDoFiltro, lerDia, lerHora, normalizar } from "../lib/ticketeria/assistente";
+
+const EVENTOS = [
+  { id: "e1", titulo: "Hamlet", situacao: "publicado" as const },
+  { id: "e2", titulo: "O Auto da Compadecida", situacao: "publicado" as const },
+  { id: "e3", titulo: "Noite de Sábado", situacao: "rascunho" as const },
+  { id: "e4", titulo: "s", situacao: "rascunho" as const },
+  { id: "e5", titulo: "Ham", situacao: "rascunho" as const },
+];
+const HOJE = "2026-12-18"; // sexta-feira
+
+test("normalizar mantém o comprimento e tira acento", () => {
+  assert.equal(normalizar("Sessão ÀS 20h 🎭"), "sessao as 20h 🎭");
+  assert.equal(normalizar("Sessão ÀS 20h 🎭").length, "Sessão ÀS 20h 🎭".length);
+});
+
+test("dia e hora por extenso", () => {
+  assert.equal(lerDia("domingo", HOJE), "2026-12-20");
+  assert.equal(lerDia("sexta", HOJE), "2026-12-25");
+  assert.equal(lerDia("sáb", HOJE), "2026-12-19");
+  assert.equal(lerDia("amanhã", HOJE), "2026-12-19");
+  assert.equal(lerDia("22/03", HOJE), "2027-03-22");
+  assert.equal(lerDia("31/02", HOJE), null);
+  assert.equal(lerDia("dia 5", HOJE), "2027-01-05");
+  assert.equal(lerHora("às 21"), "21:00");
+  assert.equal(lerHora("20h30"), "20:30");
+  assert.equal(lerHora("18:00"), "18:00");
+  assert.equal(lerHora("sem hora"), null);
+});
+
+test("sessão nova de um evento", () => {
+  assert.deepEqual(acharIntencao("sessão extra de Hamlet domingo 18h", EVENTOS, HOJE), { acao: "sessao", evento: "e1", dia: "2026-12-20", hora: "18:00" });
+  assert.deepEqual(acharIntencao("nova sessão do auto da compadecida 22/03", EVENTOS, HOJE), { acao: "sessao", evento: "e2", dia: "2027-03-22", hora: null });
+  // O sábado do título não é o dia da sessão.
+  assert.deepEqual(acharIntencao("sessão de Noite de Sábado amanhã às 21", EVENTOS, HOJE), { acao: "sessao", evento: "e3", dia: "2026-12-19", hora: "21:00" });
+  assert.equal(acharIntencao("sessão de Hamlet", EVENTOS, HOJE), null);
+});
+
+test("criar, renomear, filtrar e informar", () => {
+  assert.deepEqual(acharIntencao("criar evento chamado Bodas de Sangue", EVENTOS, HOJE), { acao: "criar", titulo: "Bodas de Sangue" });
+  assert.deepEqual(acharIntencao("Novo evento: “Bodas de Sangue”", EVENTOS, HOJE), { acao: "criar", titulo: "Bodas de Sangue" });
+  assert.deepEqual(acharIntencao("renomear Hamlet para Hamlet, o príncipe", EVENTOS, HOJE), { acao: "renomear", evento: "e1", titulo: "Hamlet, o príncipe" });
+  assert.deepEqual(acharIntencao("rascunhos", EVENTOS, HOJE), { acao: "filtrar", situacao: "rascunho" });
+  assert.deepEqual(acharIntencao("como está hamlet?", EVENTOS, HOJE), { acao: "informar", evento: "e1" });
+  assert.deepEqual(acharIntencao("compadecida", EVENTOS, HOJE), { acao: "informar", evento: "e2" });
+  assert.equal(acharIntencao("qual a previsão do tempo", EVENTOS, HOJE), null);
+  // Título curto não aparece dentro de outras palavras.
+  assert.deepEqual(acharIntencao("como está hamlet", EVENTOS, HOJE), { acao: "informar", evento: "e1" });
+  assert.deepEqual(acharIntencao("s", EVENTOS, HOJE), { acao: "informar", evento: "e4" });
+});
+
+test("frases curtas", () => {
+  assert.equal(fraseDoEvento({ titulo: "Hamlet", situacao: "publicado", porVir: 2, proxima: "sáb., 19 de dez. · 20:00", vendidos: 312, lugares: 400 }),
+    "Hamlet, publicado · 2 sessões por vir, a próxima sáb., 19 de dez. · 20:00 · 312 de 400 lugares vendidos.");
+  assert.equal(fraseDoEvento({ titulo: "Oficina", situacao: "rascunho", porVir: 0, proxima: null, vendidos: 0, lugares: 0 }), "Oficina, rascunho · sem sessão por vir.");
+  assert.equal(fraseDoFiltro("rascunho", 2), "2 rascunhos.");
+  assert.equal(fraseDoFiltro("publicado", 0), "Nenhum evento publicado.");
+});

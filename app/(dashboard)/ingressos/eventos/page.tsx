@@ -11,6 +11,7 @@ import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { ROTULO_DA_SITUACAO_DO_EVENTO, proximaSessao, quandoDaSessao } from "@/lib/ticketeria/eventos";
 import { ComoCadaDiaVende, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
+import { AssistenteDaProgramacao } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { ListContent, ListEmptyState, ListPageHeader, ListTableSurface, PrimaryListAction } from "@/components/list/ListPagePrimitives";
 
 type Evento = { id: string; titulo: string; situacao: SituacaoDoEvento };
@@ -29,6 +30,9 @@ export default function IngressosPage() {
   const [locais, setLocais] = useState<Local[]>([]);
   const [erro, setErro] = useState<string | null>(null);
   const [lojaId, setLojaId] = useState<string | null>(null);
+  // O assistente filtra a lista pela situação e pede para ler de novo depois de criar ou mudar algo.
+  const [filtro, setFiltro] = useState<SituacaoDoEvento | null>(null);
+  const [versao, setVersao] = useState(0);
   const podeEditar = podeEditarATicketeria(papel);
   // Como cada dia vende na casa: só quem edita a Ticketeria lê.
   const previsao = usePrevisaoDaSessao(podeEditar ? lojaId : null, null);
@@ -52,20 +56,25 @@ export default function IngressosPage() {
       setErro(ev.error || se.error || lo.error ? "Não foi possível carregar os eventos. Recarregue a página." : null);
     })();
     return () => { ativo = false; };
-  }, [organizationId]);
+  }, [organizationId, versao]);
 
-  const linhas = useMemo(() => (eventos ?? []).map(evento => {
+  const linhas = useMemo(() => (eventos ?? []).filter(evento => !filtro || evento.situacao === filtro).map(evento => {
     const delas = sessoes.filter(sessao => sessao.evento_id === evento.id);
     const proxima = proximaSessao(delas);
     const local = proxima ? locais.find(item => item.id === proxima.local_id) : undefined;
     return { evento, total: delas.filter(sessao => !sessao.cancelada_em).length, proxima: proxima && local ? `${quandoDaSessao(proxima.inicio, local.fuso)} · ${local.nome}` : null };
-  }), [eventos, sessoes, locais]);
+  }), [eventos, sessoes, locais, filtro]);
 
   const novo = podeEditar ? <PrimaryListAction onClick={() => router.push("/ingressos/eventos/novo")}><Plus size={13} aria-hidden="true" /> Novo evento</PrimaryListAction> : undefined;
 
   return (
     <>
-      <ListPageHeader title="Programação" actions={eventos && eventos.length > 0 ? novo : undefined} />
+      <ListPageHeader title="Programação" actions={eventos && eventos.length > 0 ? (
+        <div className="flex w-full items-start gap-3 sm:w-auto">
+          {podeEditar && lojaId && <AssistenteDaProgramacao lojaId={lojaId} aoFiltrar={setFiltro} aoMudar={() => setVersao(v => v + 1)} />}
+          <div className="flex-none">{novo}</div>
+        </div>
+      ) : undefined} />
       <ListContent>
         {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
         {previsao && <ComoCadaDiaVende dias={previsao.dias} frase={previsao.frase} />}
