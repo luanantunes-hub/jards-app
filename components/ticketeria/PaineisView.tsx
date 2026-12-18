@@ -11,8 +11,6 @@ import type { BlocoCalculado, Formato, PainelCalculado } from "@/lib/ticketeria/
 import { AVISOS_DA_CONTA, tetoDoEixo } from "@/components/ticketeria/InicioView";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
-import { createClient } from "@/lib/supabase/client";
-import type { SupabaseClient } from "@supabase/supabase-js";
 import { useDitado } from "@/lib/ticketeria/ditado";
 import { arquivarVisualizacao, estaArquivada, guardarVisualizacao, idDoSeu, irAoPainel, lembrado as lembradoDe, lembrar, useVisualizacoes } from "@/lib/ticketeria/visualizacoes";
 
@@ -51,28 +49,8 @@ const formatarCurto = (v: number, f: Formato) => (f === "moeda" ? formatarValorC
 // com o valor exato no `title`. O tamanho da letra acompanha a largura da célula (container query), para nada estourar.
 const formatarGrande = (v: number, f: Formato) => (f === "moeda" ? (Math.abs(v) >= 10_000_000 ? formatarValorCurto(v / 100) : formatar(v, f)) : formatarCurto(v, f));
 const variacao = (d: number) => (Math.abs(d) > 999 ? `${d > 0 ? "+" : "−"}999%` : `${d > 0 ? "+" : ""}${d}%`);
-// O subtítulo da saudação (Luan, 18/12/2026): uma carta das Estratégias Oblíquas sorteada a cada visita ao Início, da mesma
-// tabela da tela de entrada (estrategias_obliquas, leitura pública). Não repete a última carta mostrada neste navegador.
-const ULTIMA_CARTA = "jards:ticketeria-ultima-carta";
-function useCartaDoDia(): string {
-  const [carta, setCarta] = useState("");
-  useEffect(() => {
-    let vivo = true;
-    // A tabela não está no tipo do banco escrito à mão (lib/supabase/types.ts): lida sem tipo, como na tela de entrada.
-    void (createClient() as unknown as SupabaseClient).from("estrategias_obliquas").select("texto").order("id").then(({ data }) => {
-      const cartas = ((data ?? []) as { texto: unknown }[]).map(c => String(c.texto ?? "").trim()).filter(Boolean);
-      if (!vivo || !cartas.length) return;
-      let ultima: string | null = null;
-      try { ultima = localStorage.getItem(ULTIMA_CARTA); } catch { /* sem armazenamento: sorteia sem evitar repetição */ }
-      const opcoes = cartas.length > 1 ? cartas.filter(c => c !== ultima) : cartas;
-      const sorteada = opcoes[Math.floor(Math.random() * opcoes.length)];
-      try { localStorage.setItem(ULTIMA_CARTA, sorteada); } catch { /* idem */ }
-      setCarta(sorteada);
-    });
-    return () => { vivo = false; };
-  }, []);
-  return carta;
-}
+// O subtítulo da saudação (Luan, 18/12/2026): uma frase só, sempre a mesma (antes era uma carta das Estratégias Oblíquas por visita).
+const SUBTITULO = "Você está sempre no começo de algo e sempre muito perto do sucesso";
 const saudacao = () => { const h = new Date().getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
 /** Para useSyncExternalStore com valores que só existem no navegador e não avisam quando mudam. */
 const semAviso = () => () => {};
@@ -302,7 +280,7 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar }: { ca
   const camadaDoChat = useRef<HTMLElement>(null);
   // A saudação depende da hora de quem vê: no servidor sai "Olá".
   const ola = useSyncExternalStore(semAviso, saudacao, () => "Olá");
-  const subtitulo = useCartaDoDia();
+  const subtitulo = SUBTITULO;
   useEffect(() => {
     if (pausado || texto) return;
     const t = setInterval(() => setI(n => (n + 1) % exemplos.length), 3800);
