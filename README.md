@@ -123,3 +123,12 @@ tests/                  testes de regras críticas e pré-deploy
 - logs administrativos e operações de billing idempotentes.
 
 Antes de produção, execute o `predeploy`, valide as URLs permitidas no Supabase Auth e confirme a entrega dos templates transacionais.
+
+## Licença
+
+O Jards é código aberto, sob a [GNU Affero General Public License v3.0](LICENSE) (AGPL-3.0).
+Você pode usar, estudar, modificar e instalar o Jards no seu próprio servidor. Se oferecer uma versão
+modificada a outras pessoas pela internet, publique o código dessa versão nos mesmos termos.
+
+A licença cobre o código, não a marca: o nome "Jards", os logotipos, os mascotes e as ilustrações são reservados,
+e fontes, logotipos e fotos de terceiros seguem as licenças dos donos. Os detalhes estão em [NOTICE.md](NOTICE.md).
