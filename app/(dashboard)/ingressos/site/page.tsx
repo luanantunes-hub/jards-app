@@ -239,7 +239,7 @@ export default function SiteDaLojaPage() {
           </div>
           <button type="button" onClick={() => setEditando(true)} className="inline-flex h-10 items-center gap-2 rounded-xl bg-[#6450D2] px-4 text-[0.75rem] font-normal text-white transition hover:bg-[#5342BA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]"><PencilLine size={13} aria-hidden="true" /> {podeEditar ? "Abrir o editor" : "Ver as páginas"}</button>
         </section>
-        <DominiosDoSite siteId={site.id} podeEditar={podeEditar} />
+        <DominiosDoSite siteId={site.id} podeEditar={podeEditar} podeComprar={papel === "admin"} nomeDoSite={site.titulo ?? site.nome} />
         {podeEditar && <div className="mt-12"><button type="button" onClick={apagar} className="text-[0.75rem] font-normal text-black/45 underline underline-offset-2 hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Apagar este site</button></div>}
       </DetailPageContent>
       {editando && <EditorDoSite siteId={site.id} nomeDoSite={site.titulo ?? site.nome} organizationId={organizationId} podeEditar={podeEditar} espacos={espacos} eventos={eventos} onFechar={() => setEditando(false)} />}

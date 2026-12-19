@@ -20,6 +20,10 @@ export const TEMAS_DO_SITE: readonly TemaDoSite[] = ["classico", "editorial", "m
 export type SituacaoDoDominio = "aguardando" | "verificando" | "ativo" | "erro";
 export const SITUACOES_DO_DOMINIO: readonly SituacaoDoDominio[] = ["aguardando", "verificando", "ativo", "erro"];
 
+/** `ticketeria_dominio_compras.situacao`: o .com comprado pelo Jards, da cobrança ao domínio no ar (ou ao fim). */
+export type SituacaoDaCompraDeDominio = "cobrando" | "registrando" | "ativo" | "falhou" | "cancelado" | "expirado";
+export const SITUACOES_DA_COMPRA_DE_DOMINIO: readonly SituacaoDaCompraDeDominio[] = ["cobrando", "registrando", "ativo", "falhou", "cancelado", "expirado"];
+
 // Locais, eventos e sessões (T2, supabase/migrations/*_ticketeria_eventos.sql).
 
 /** `ticketeria_eventos.situacao`: rascunho (só a equipe vê), publicado ou cancelado (não volta). */

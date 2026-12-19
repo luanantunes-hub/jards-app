@@ -4,11 +4,11 @@
 // dela em lib/producao/banco.ts. Este arquivo faz o mesmo para a Ticketeria, no formato que o @supabase/supabase-js espera
 // de um `Database`: o cliente de cliente.ts faz o compilador acusar tabela, coluna e valor de lista fechada que não existem.
 //
-// De onde vêm os dados: supabase/migrations/20261118233242_ticketeria_lojas_site.sql (T1), 20261119002840_ticketeria_eventos.sql (T2), 20261119011007_ticketeria_catalogo.sql (T3), 20261119033509_ticketeria_pagamentos.sql (T4) 20261119041904_ticketeria_custo_do_meio.sql (T5), 20261119190000_ticketeria_custo_real_do_pagamento.sql e 20261119210000_ticketeria_validacao_de_saque.sql (o cadeado do repasse), conferidas contra o gerador do conector
+// De onde vêm os dados: supabase/migrations/20261118233242_ticketeria_lojas_site.sql (T1), 20261119002840_ticketeria_eventos.sql (T2), 20261119011007_ticketeria_catalogo.sql (T3), 20261119033509_ticketeria_pagamentos.sql (T4) 20261119041904_ticketeria_custo_do_meio.sql (T5), 20261119190000_ticketeria_custo_real_do_pagamento.sql e 20261119210000_ticketeria_validacao_de_saque.sql (o cadeado do repasse), 20261218000000_ticketeria_dominio_compras.sql (a compra do .com), conferidas contra o gerador do conector
 // (supabase gen types) em 18/11/2026, depois de aplicada: as mesmas colunas e anulabilidade. tests/ticketeria-banco-tipos.test.ts compara este arquivo com a migration.
 // Relationships não lista as chaves para auth.users (`criado_por`): o PostgREST só expõe o schema public.
 
-import type { CategoriaDoIngresso, ClassificacaoIndicativa, ContaDoRazao, MeioDePagamento, QuemPagaATaxa, SituacaoDoDominio, SituacaoDoEvento, SituacaoDoPedido, OrigemDaVersao, SituacaoDoSite, TipoDeImagem, TemaDoSite, TipoDeTransacao, TipoDoCupom } from "@/lib/ticketeria/estados";
+import type { CategoriaDoIngresso, ClassificacaoIndicativa, ContaDoRazao, MeioDePagamento, QuemPagaATaxa, SituacaoDaCompraDeDominio, SituacaoDoDominio, SituacaoDoEvento, SituacaoDoPedido, OrigemDaVersao, SituacaoDoSite, TipoDeImagem, TemaDoSite, TipoDeTransacao, TipoDoCupom } from "@/lib/ticketeria/estados";
 import type { Json } from "@/lib/supabase/types";
 
 export type BancoDaTicketeria = {
@@ -201,6 +201,7 @@ export type BancoDaTicketeria = {
           criado_por: string | null;
           created_at: string;
           updated_at: string;
+          compra_id: string | null;
         };
         Insert: {
           id?: string;
@@ -215,6 +216,7 @@ export type BancoDaTicketeria = {
           criado_por?: string | null;
           created_at?: string;
           updated_at?: string;
+          compra_id?: string | null;
         };
         Update: {
           id?: string;
@@ -229,6 +231,7 @@ export type BancoDaTicketeria = {
           criado_por?: string | null;
           created_at?: string;
           updated_at?: string;
+          compra_id?: string | null;
         };
         Relationships: [
           {
@@ -240,6 +243,100 @@ export type BancoDaTicketeria = {
           },
           {
             foreignKeyName: "ticketeria_site_dominios_site_id_fkey";
+            columns: ["site_id"];
+            isOneToOne: false;
+            referencedRelation: "ticketeria_sites";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ticketeria_site_dominios_compra_id_fkey";
+            columns: ["compra_id"];
+            isOneToOne: false;
+            referencedRelation: "ticketeria_dominio_compras";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ticketeria_dominio_compras: {
+        Row: {
+          id: string;
+          organization_id: string;
+          site_id: string;
+          dominio: string;
+          situacao: SituacaoDaCompraDeDominio;
+          preco_centavos: number;
+          preco_fornecedor: number;
+          stripe_customer_id: string | null;
+          stripe_payment_method_id: string | null;
+          stripe_payment_intent_id: string | null;
+          stripe_checkout_session_id: string | null;
+          pedido_fornecedor: string | null;
+          expira_em: string | null;
+          renovar: boolean;
+          renovacao_payment_intent_id: string | null;
+          renovacao_tentativas: number;
+          renovacao_tentada_em: string | null;
+          erro: string | null;
+          criado_por: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          site_id: string;
+          dominio: string;
+          situacao?: SituacaoDaCompraDeDominio;
+          preco_centavos: number;
+          preco_fornecedor: number;
+          stripe_customer_id?: string | null;
+          stripe_payment_method_id?: string | null;
+          stripe_payment_intent_id?: string | null;
+          stripe_checkout_session_id?: string | null;
+          pedido_fornecedor?: string | null;
+          expira_em?: string | null;
+          renovar?: boolean;
+          renovacao_payment_intent_id?: string | null;
+          renovacao_tentativas?: number;
+          renovacao_tentada_em?: string | null;
+          erro?: string | null;
+          criado_por?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          site_id?: string;
+          dominio?: string;
+          situacao?: SituacaoDaCompraDeDominio;
+          preco_centavos?: number;
+          preco_fornecedor?: number;
+          stripe_customer_id?: string | null;
+          stripe_payment_method_id?: string | null;
+          stripe_payment_intent_id?: string | null;
+          stripe_checkout_session_id?: string | null;
+          pedido_fornecedor?: string | null;
+          expira_em?: string | null;
+          renovar?: boolean;
+          renovacao_payment_intent_id?: string | null;
+          renovacao_tentativas?: number;
+          renovacao_tentada_em?: string | null;
+          erro?: string | null;
+          criado_por?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ticketeria_dominio_compras_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ticketeria_dominio_compras_site_id_fkey";
             columns: ["site_id"];
             isOneToOne: false;
             referencedRelation: "ticketeria_sites";
