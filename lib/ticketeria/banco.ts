@@ -433,6 +433,7 @@ export type BancoDaTicketeria = {
       };
       ticketeria_eventos: {
         Row: {
+          perguntas: Json;
           id: string;
           organization_id: string;
           loja_id: string;
@@ -450,6 +451,7 @@ export type BancoDaTicketeria = {
           updated_at: string;
         };
         Insert: {
+          perguntas?: Json;
           id?: string;
           organization_id: string;
           loja_id: string;
@@ -467,6 +469,7 @@ export type BancoDaTicketeria = {
           updated_at?: string;
         };
         Update: {
+          perguntas?: Json;
           id?: string;
           organization_id?: string;
           loja_id?: string;
@@ -1050,6 +1053,7 @@ export type BancoDaTicketeria = {
       };
       ticketeria_pedidos: {
         Row: {
+          respostas: Json | null;
           id: string;
           organization_id: string;
           loja_id: string;
@@ -1089,6 +1093,7 @@ export type BancoDaTicketeria = {
           declarou_acessibilidade: boolean;
         };
         Insert: {
+          respostas?: Json | null;
           id?: string;
           organization_id: string;
           loja_id: string;
@@ -1128,6 +1133,7 @@ export type BancoDaTicketeria = {
           declarou_acessibilidade?: boolean;
         };
         Update: {
+          respostas?: Json | null;
           id?: string;
           organization_id?: string;
           loja_id?: string;
@@ -4008,6 +4014,10 @@ export type BancoDaTicketeria = {
       };
       fn_ticketeria_registrar_novidades: {
         Args: { p_pedido: string; p_versao: string; p_whatsapp: string | null };
+        Returns: undefined;
+      };
+      fn_ticketeria_registrar_respostas: {
+        Args: { p_pedido: string; p_respostas: Json };
         Returns: undefined;
       };
       fn_ticketeria_registrar_origem: {

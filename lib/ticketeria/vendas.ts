@@ -4,6 +4,7 @@
 // O repasse segue a mesma conta do banco (`fn_ticketeria_saldo_liberavel`): a parte do produtor (o preço menos a taxa do Jards) menos o custo REAL do
 // Pix, quando o Asaas já o informou, ou a estimativa da tabela. Retido = repasse − o que já sacou − o que já pode sacar.
 
+import { lerRespostasDoPedido, type RespostaDoPedido } from "@/lib/ticketeria/perguntas";
 import type { CompraDaLista, DetalheDaCompra, ReembolsoDaLista, ResumoDasVendas, SessaoDeVendas, SituacaoDaCompra, SituacaoDaSessao, SituacaoDoReembolso } from "@/components/ticketeria/VendasView";
 import { diaEHoraDoEvento } from "@/lib/ticketeria/pagamento/ingressos";
 
@@ -11,6 +12,8 @@ export type LinhaDePedido = {
   id: string; codigo: string; comprador_nome: string; comprador_email: string; sessao_id: string; situacao: string;
   total_centavos: number; taxa_centavos: number; produtor_centavos: number; custo_meio_centavos: number; custo_meio_real_centavos: number | null;
   pago_em: string | null; created_at: string;
+  /** As respostas às perguntas na compra (`ticketeria_pedidos.respostas`); ausente ou nulo = nenhuma. */
+  respostas?: unknown;
 };
 export type LinhaDeSessao = { id: string; evento_id: string; local_id: string; sala_id: string; inicio: string; cancelada_em: string | null };
 export type LinhaDeIngressoEmitido = { codigo: string; nome: string; assento_rotulo?: string | null; pedido_id: string; usado_em: string | null; cancelado_em: string | null };
@@ -56,6 +59,11 @@ export function situacaoDaSessao(s: { inicio: string; cancelada_em: string | nul
   return "a_venda";
 }
 
+function comRespostas(bruto: unknown): { respostas?: RespostaDoPedido[] } {
+  const respostas = lerRespostasDoPedido(bruto);
+  return respostas.length > 0 ? { respostas } : {};
+}
+
 type CompraComDetalhe = CompraDaLista & { detalhe: Omit<DetalheDaCompra, "endereco_do_pedido"> };
 
 /** O que a tela mostra de cada pedido: a linha da lista e o detalhe (com os ingressos), da mais recente para a mais antiga. Usada pela página inteira e pela página de compras (a rota paginada). */
@@ -77,6 +85,7 @@ export function montarCompras(e: Pick<EntradaDasVendas, "pedidos" | "quantidadeP
         pago_em: p.pago_em ? `${partes(p.pago_em, FUSO_PADRAO, { day: "2-digit", month: "2-digit", year: "numeric" })} às ${partes(p.pago_em, FUSO_PADRAO, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}` : null,
         ingressos: (ingressosDoPedido.get(p.id) ?? []).map(i => ({ codigo: i.codigo, nome: i.nome, assento: i.assento_rotulo ?? null, usado: i.usado_em !== null, cancelado: i.cancelado_em !== null })),
         total_centavos: p.total_centavos, taxa_centavos: p.taxa_centavos, custo_do_pix_centavos: situacao === "pago" ? custo : null, repasse_centavos: situacao === "pago" ? repasseDoPedido(p) : 0,
+        ...comRespostas(p.respostas),
       },
     };
   });

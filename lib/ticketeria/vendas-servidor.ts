@@ -11,7 +11,7 @@ export const TAMANHO_DA_PAGINA_DE_COMPRAS = 50;
 export type FiltroDeCompras = "todas" | "pagas" | "aguardando";
 export type ComprasDaPagina = { compras: VendasDaLoja["compras"]; ha_mais: boolean };
 
-const COLUNAS_DO_PEDIDO = "id, codigo, comprador_nome, comprador_email, sessao_id, situacao, total_centavos, taxa_centavos, produtor_centavos, custo_meio_centavos, custo_meio_real_centavos, pago_em, created_at";
+const COLUNAS_DO_PEDIDO = "id, codigo, comprador_nome, comprador_email, sessao_id, situacao, total_centavos, taxa_centavos, produtor_centavos, custo_meio_centavos, custo_meio_real_centavos, pago_em, created_at, respostas";
 
 /**
  * As vendas de uma loja, lidas com a chave de serviço (quem chama já foi conferido como quem edita a Ticketeria da organização).

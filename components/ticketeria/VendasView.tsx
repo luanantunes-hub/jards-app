@@ -160,13 +160,15 @@ export type DetalheDaCompra = {
   ingressos: { codigo: string; nome: string; assento?: string | null; usado: boolean; cancelado: boolean }[];
   total_centavos: number; taxa_centavos: number; custo_do_pix_centavos: number | null; repasse_centavos: number;
   endereco_do_pedido: string;
+  /** As respostas às perguntas na compra, com o texto da pergunta da hora da compra. */
+  respostas?: { pergunta: string; resposta: string }[];
 };
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   return <div className="flex items-baseline justify-between gap-4 py-1.5 text-[0.8125rem]"><dt className="text-black/55">{rotulo}</dt><dd className="tabular-nums text-[#282525]">{valor}</dd></div>;
 }
 
-/** Os detalhes de uma compra, na folha que desce do topo: quem comprou, os ingressos com o código de cada um e de onde vem o valor do repasse. */
+/** Os detalhes de uma compra, na folha da direita: quem comprou, os ingressos com o código de cada um e de onde vem o valor do repasse. */
 export function DetalheDaCompraSheet({ compra, onClose }: { compra: DetalheDaCompra; onClose: () => void }) {
   return (
     <RightSheet titulo={`Compra ${compra.codigo}`} etiqueta={compra.evento} onClose={onClose} footer={fechar => (
@@ -191,6 +193,16 @@ export function DetalheDaCompraSheet({ compra, onClose }: { compra: DetalheDaCom
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+        {compra.respostas && compra.respostas.length > 0 && (
+          <div>
+            <p className={`mb-1 ${ROTULO}`}>Respostas</p>
+            <dl className="divide-y divide-black/[.08]">
+              {compra.respostas.map(r => (
+                <div key={r.pergunta} className="py-1.5 text-[0.8125rem]"><dt className="text-black/55">{r.pergunta}</dt><dd className="mt-0.5 text-[#282525]">{r.resposta}</dd></div>
+              ))}
+            </dl>
           </div>
         )}
         <div>

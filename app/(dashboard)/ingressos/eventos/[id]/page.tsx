@@ -23,6 +23,7 @@ import { Aviso, type EventoEditavel, type LocalDaSessao, type SessaoEditavel } f
 import { ProcuraSobrandoAviso, VendaDaSessao, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
 import { ChatDoEvento, fraseDaSessao, type Confirmacao, type FocoDoChat } from "@/components/ticketeria/ChatDoEvento";
 import { PaginaDeCompraDoEvento } from "@/components/ticketeria/PaginaDeCompraDoEvento";
+import { PerguntasDaCompra } from "@/components/ticketeria/PerguntasDaCompra";
 import { PortaDoEvento } from "@/components/ticketeria/PortaDoEvento";
 
 type Evento = EventoEditavel & { situacao: SituacaoDoEvento; loja_id: string; slug: string };
@@ -192,7 +193,12 @@ export default function EventoPage() {
           </div>
         )}
         {aba === "porta" && <PortaDoEvento lojaId={evento.loja_id} eventoId={evento.id} versao={versaoDaPagina} editavel={editavel} aoMudar={() => setVersaoDaPagina(v => v + 1)} />}
-        {aba === "compra" && <PaginaDeCompraDoEvento lojaId={evento.loja_id} eventoId={evento.id} versao={versaoDaPagina} editavel={editavel} aoMudar={() => setVersaoDaPagina(v => v + 1)} />}
+        {aba === "compra" && (
+          <>
+            <PaginaDeCompraDoEvento lojaId={evento.loja_id} eventoId={evento.id} versao={versaoDaPagina} editavel={editavel} aoMudar={() => setVersaoDaPagina(v => v + 1)} />
+            <PerguntasDaCompra eventoId={evento.id} editavel={editavel} />
+          </>
+        )}
         {aba === "precificacao" && editavel && (
           <div className="[&>section:first-child]:mt-0">
             <QuadroDePrecificacao lojaId={evento.loja_id} eventoId={evento.id} chave={versaoDoCatalogo} />

@@ -8,6 +8,7 @@ import { textoSobreCor } from "@/lib/ticketeria/site";
 import { disponivelNasFaixas, totalNasFaixas, type IngressoDaVitrine } from "@/lib/ticketeria/vitrine";
 import { partesDaPagina, type BlocoDaCompra } from "@/lib/ticketeria/pagina-de-compra";
 import { BlocosDaCompra } from "@/components/ticketeria/BlocosDaCompra";
+import { MAX_RESPOSTA, opcoesDaPergunta, type Pergunta } from "@/lib/ticketeria/perguntas";
 
 // A compra de ingressos desenhada (passo C da T5): quatro telas de quem compra, sem login, no celular primeiro. Só desenho: os dados e as ações chegam por
 // props (a página busca no servidor e liga os botões). Segue o site da pessoa (fundo branco, cabeçalho na cor dela, ação principal em tinta #282525).
@@ -193,13 +194,15 @@ export function TelaEscolherIngressos({ site, evento, ingressos, quantidades, on
 /** `total_centavos` é o que a pessoa paga (já com o desconto); `desconto` é o cupom aplicado, que sai da soma das linhas. */
 export type ResumoDoPedido = { linhas: { nome: string; quantidade: number; total_centavos: number }[]; total_centavos: number; desconto?: { codigo: string; centavos: number } };
 
-export function TelaDados({ site, evento, resumo, valores, erro, trabalhando, aceito = false, onAceitar, novidades = false, onNovidades, whatsapp = "", onWhatsapp, meio = "pix", onMeio, parcelasMax = 1, parcelas = 1, onParcelas, onMudar, onVoltar, onGerarPix }: {
+export function TelaDados({ site, evento, resumo, valores, erro, trabalhando, aceito = false, onAceitar, novidades = false, onNovidades, whatsapp = "", onWhatsapp, meio = "pix", onMeio, parcelasMax = 1, parcelas = 1, onParcelas, onMudar, onVoltar, onGerarPix, perguntas = [], respostas = {}, onResponder }: {
   site: { titulo: string; cor?: string }; evento: EventoParaComprar; resumo: ResumoDoPedido; valores: { nome: string; email: string; documento: string };
   erro?: string | null; trabalhando?: boolean; aceito?: boolean; onAceitar?: (aceito: boolean) => void;
   /** O aceite de novidades do produtor (desmarcado de início) e o WhatsApp opcional, que só aparece com a caixa marcada. */
   novidades?: boolean; onNovidades?: (aceito: boolean) => void; whatsapp?: string; onWhatsapp?: (valor: string) => void;
   /** Como pagar: Pix (o código aparece na hora) ou cartão (a pessoa paga na página segura do provedor). `parcelasMax` é até quantas vezes a loja oferece, sem juros para quem compra. */
   meio?: "pix" | "cartao"; onMeio?: (meio: "pix" | "cartao") => void; parcelasMax?: number; parcelas?: number; onParcelas?: (parcelas: number) => void; onMudar?: (campo: "nome" | "email" | "documento", valor: string) => void; onVoltar?: () => void; onGerarPix?: () => void;
+  /** As perguntas do produtor (lib/ticketeria/perguntas.ts) e as respostas por id: respondidas uma vez por compra. */
+  perguntas?: readonly Pergunta[]; respostas?: Record<string, string>; onResponder?: (id: string, valor: string) => void;
 }) {
   return (
     <Moldura titulo={site.titulo} cor={site.cor} passo={{ atual: 2, total: 3 }}
@@ -220,6 +223,7 @@ export function TelaDados({ site, evento, resumo, valores, erro, trabalhando, ac
         <div><label className={ROTULO} htmlFor="c-nome">Nome completo</label><input id="c-nome" className={CAMPO} value={valores.nome} onChange={e => onMudar?.("nome", e.target.value)} autoComplete="name" maxLength={120} disabled={trabalhando} /></div>
         <div><label className={ROTULO} htmlFor="c-email">E-mail</label><input id="c-email" type="email" inputMode="email" className={CAMPO} value={valores.email} onChange={e => onMudar?.("email", e.target.value)} autoComplete="email" maxLength={200} placeholder="seus ingressos chegam aqui" disabled={trabalhando} /></div>
         <div><label className={ROTULO} htmlFor="c-doc">CPF ou CNPJ</label><input id="c-doc" inputMode="numeric" className={CAMPO} value={valores.documento} onChange={e => onMudar?.("documento", e.target.value)} placeholder="000.000.000-00" disabled={trabalhando} /><p className="mt-1.5 text-[0.75rem] text-black/50">Exigido pelo provedor de pagamento. Não fica guardado.</p></div>
+        {perguntas.map(p => <PerguntaDoComprador key={p.id} pergunta={p} valor={respostas[p.id] ?? ""} onResponder={v => onResponder?.(p.id, v)} desligada={trabalhando} />)}
       </form>
       <fieldset className="mt-6" disabled={trabalhando}>
         <legend className={ROTULO}>Como pagar</legend>
@@ -256,6 +260,28 @@ export function TelaDados({ site, evento, resumo, valores, erro, trabalhando, ac
       )}
       <p className="mt-4 text-[0.75rem] leading-relaxed text-black/50">{meio === "cartao" ? "Os lugares ficam reservados por 15 minutos para você pagar." : "Os lugares ficam reservados por 15 minutos depois que você gera o código."}</p>
     </Moldura>
+  );
+}
+
+/** Uma pergunta do produtor: escrita num campo, ou escolhida entre botões (nunca a lista do sistema). */
+function PerguntaDoComprador({ pergunta, valor, onResponder, desligada }: { pergunta: Pergunta; valor: string; onResponder: (v: string) => void; desligada?: boolean }) {
+  const rotulo = <>{pergunta.texto}{!pergunta.obrigatoria && <span className="ml-1.5 normal-case tracking-normal text-black/35">(opcional)</span>}</>;
+  const opcoes = opcoesDaPergunta(pergunta);
+  if (opcoes.length === 0) {
+    return <div><label className={ROTULO} htmlFor={`c-p-${pergunta.id}`}>{rotulo}</label><input id={`c-p-${pergunta.id}`} className={CAMPO} value={valor} onChange={e => onResponder(e.target.value)} maxLength={MAX_RESPOSTA} disabled={desligada} /></div>;
+  }
+  return (
+    <div role="radiogroup" aria-label={pergunta.texto}>
+      <span className={ROTULO}>{rotulo}</span>
+      <div className="flex flex-wrap gap-2">
+        {opcoes.map(o => (
+          <button key={o} type="button" role="radio" aria-checked={valor === o} disabled={desligada} onClick={() => onResponder(valor === o && !pergunta.obrigatoria ? "" : o)}
+            className={`min-h-11 rounded-xl border px-4 text-[0.9375rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#282525] ${valor === o ? "border-[#282525] bg-black/[.03]" : "border-black/15 hover:bg-black/[.02]"}`}>
+            {o}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }
 

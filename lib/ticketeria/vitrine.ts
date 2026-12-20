@@ -3,6 +3,7 @@
 // seguem em sequência; um lote cuja janela ainda não abriu segura os seguintes, o que fechou ou esgotou passa a vez ao próximo.
 
 import type { Pixels } from "@/lib/ticketeria/pixels";
+import type { Pergunta } from "@/lib/ticketeria/perguntas";
 import type { BlocoDaCompra } from "@/lib/ticketeria/pagina-de-compra";
 
 export type LoteDaVitrine = { id: string; ordem: number; preco_centavos: number; quantidade: number; vendas_inicio: string | null; vendas_fim: string | null; ocupados: number };
@@ -67,6 +68,8 @@ export type VitrineDaSessao = {
   pagina?: BlocoDaCompra[];
   /** Os pixels de anúncio da loja (lib/ticketeria/pixels.ts); ausente = nenhum ligado. */
   rastreio?: { loja: string; pixels: Pixels };
+  /** As perguntas na compra do evento (lib/ticketeria/perguntas.ts); ausente = nenhuma. */
+  perguntas?: Pergunta[];
 };
 
 /** O estado da venda de uma sessão, na ordem em que o comprador precisa saber: não publicado, cancelada, encerrada, sem conta de recebimento, aberta. */

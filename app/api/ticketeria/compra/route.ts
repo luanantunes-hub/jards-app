@@ -16,7 +16,7 @@ import { portasDaCompraDoSupabase } from "@/lib/ticketeria/pagamento/portas-supa
 import { mandarIngressosDoPedido } from "@/lib/ticketeria/pagamento/envio-do-servidor";
 
 export const dynamic = "force-dynamic";
-const TAMANHO_MAXIMO = 8 * 1024;
+const TAMANHO_MAXIMO = 12 * 1024; // cabe a compra com as 8 respostas da pergunta mais longa (300 letras cada)
 const resposta = (corpo: object, status: number) => NextResponse.json(corpo, { status, headers: { "cache-control": "no-store" } });
 
 export async function POST(req: NextRequest) {
@@ -38,7 +38,7 @@ export async function POST(req: NextRequest) {
     const compra = await iniciarCompra(leitura.corpo, { ...portas, aposPagamento: mandarIngressosDoPedido });
     return resposta(compra, 201);
   } catch (erro) {
-    if (erro instanceof ErroDaCompra) return resposta({ error: erro.codigo, mensagem: erro.mensagem }, erro.codigo === "reserva_recusada" || erro.codigo === "meio_indisponivel" ? 409 : erro.codigo === "vendas_indisponiveis" ? 503 : 502);
+    if (erro instanceof ErroDaCompra) return resposta({ error: erro.codigo, mensagem: erro.mensagem }, erro.codigo === "respostas_faltando" ? 400 : erro.codigo === "reserva_recusada" || erro.codigo === "meio_indisponivel" ? 409 : erro.codigo === "vendas_indisponiveis" ? 503 : 502);
     console.error("[ticketeria] compra falhou:", erro instanceof Error ? erro.message : erro);
     return resposta({ error: "falha_na_compra", mensagem: "Não foi possível concluir agora. Tente de novo em instantes." }, 500);
   }

@@ -11,6 +11,7 @@ import { VERSAO_DOS_TERMOS_DE_COMPRA } from "@/lib/ticketeria/termos-de-compra";
 import { codigoDoCupomValido, normalizarCodigo } from "@/lib/ticketeria/cupom";
 import { VERSAO_DAS_NOVIDADES, lerWhatsapp, type NovidadesDaCompra } from "@/lib/ticketeria/novidades";
 import { lerOrigem, type OrigemDaCompra } from "@/lib/ticketeria/origem";
+import { conferirRespostas, lerRespostasBrutas, type Pergunta, type RespostaDoPedido } from "@/lib/ticketeria/perguntas";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const MAX_ITENS_POR_COMPRA = 10;
@@ -32,7 +33,8 @@ export type CorpoDaCompra = { sessao_id: string; itens: ItemDaCompra[]; nome: st
   /** O comprador declarou que ele, ou quem acompanha, precisa de lugar para cadeira de rodas ou com mobilidade reduzida (libera os lugares reservados de acessibilidade). */
   acessibilidade: boolean;
   /** De qual link de divulgação a pessoa veio (canal, ação, utm), ou null. Só rótulo: nunca barra a compra. */ origem: OrigemDaCompra | null;
-  /** O aceite de novidades do produtor (caixa desmarcada de início) e, se informado, o WhatsApp. null: a pessoa não aceitou, e nada é guardado. */ novidades: NovidadesDaCompra | null };
+  /** O aceite de novidades do produtor (caixa desmarcada de início) e, se informado, o WhatsApp. null: a pessoa não aceitou, e nada é guardado. */ novidades: NovidadesDaCompra | null;
+  /** As respostas às perguntas do evento (lib/ticketeria/perguntas.ts), por id da pergunta. Ausente = nenhuma. O servidor confere contra as perguntas antes de reservar. */ respostas?: Record<string, string> };
 
 /** CPF (11) ou CNPJ (14) com os dígitos verificadores certos; só os números. */
 export function documentoValido(bruto: string): boolean {
@@ -119,12 +121,17 @@ export function lerCorpoDaCompra(entrada: unknown): LeituraDaCompra {
   const lugares = lerLugares(e.lugares, itens);
   if (lugares === null) problemas.push("lugares");
   if (problemas.length > 0) return { ok: false, problemas };
-  return { ok: true, corpo: { sessao_id: sessao.toLowerCase(), itens, nome, email, documento, termos: VERSAO_DOS_TERMOS_DE_COMPRA, meio: meio as MeioDaCompra, parcelas: parcelas as number, cupom, lugares: lugares ?? [], acessibilidade: e.acessibilidade === true, origem: lerOrigem(e.origem), novidades: aceitouNovidades ? { versao: VERSAO_DAS_NOVIDADES, whatsapp } : null } };
+  return { ok: true, corpo: { sessao_id: sessao.toLowerCase(), itens, nome, email, documento, termos: VERSAO_DOS_TERMOS_DE_COMPRA, meio: meio as MeioDaCompra, parcelas: parcelas as number, cupom, lugares: lugares ?? [], acessibilidade: e.acessibilidade === true, origem: lerOrigem(e.origem), novidades: aceitouNovidades ? { versao: VERSAO_DAS_NOVIDADES, whatsapp } : null, ...respostasDoCorpo(e.respostas) } };
+}
+
+function respostasDoCorpo(bruto: unknown): { respostas?: Record<string, string> } {
+  const respostas = lerRespostasBrutas(bruto);
+  return Object.keys(respostas).length > 0 ? { respostas } : {};
 }
 
 /** O que o comprador precisa entender quando a compra não segue. */
 export class ErroDaCompra extends Error {
-  constructor(readonly codigo: "vendas_indisponiveis" | "reserva_recusada" | "cobranca_falhou" | "meio_indisponivel", readonly mensagem: string) {
+  constructor(readonly codigo: "vendas_indisponiveis" | "reserva_recusada" | "cobranca_falhou" | "meio_indisponivel" | "respostas_faltando", readonly mensagem: string) {
     super(codigo);
     this.name = "ErroDaCompra";
   }
@@ -141,6 +148,10 @@ export type PortasDaCompra = {
   registrarOrigem?(pedido: string, origem: OrigemDaCompra): Promise<void>;
   /** fn_ticketeria_registrar_novidades: guarda o aceite de novidades (versão do texto e hora) e o WhatsApp, se informado. Melhor esforço: falhar aqui NUNCA falha a compra. */
   registrarNovidades?(pedido: string, novidades: NovidadesDaCompra): Promise<void>;
+  /** As perguntas do evento da sessão (`ticketeria_eventos.perguntas`). Sem a porta, nenhuma. */
+  perguntasDaSessao?(sessao: string): Promise<Pergunta[]>;
+  /** fn_ticketeria_registrar_respostas: guarda as respostas no pedido, uma vez. Melhor esforço: as respostas já foram conferidas; falhar aqui não derruba a compra. */
+  registrarRespostas?(pedido: string, respostas: RespostaDoPedido[]): Promise<void>;
   /** fn_ticketeria_definir_meio. Meio ou parcelas que a loja não oferece (ou que o custo não deixa) saem como ErroDaCompra("meio_indisponivel"). */
   definirMeio(pedido: string, meio: MeioDaCompra, parcelas: number | null): Promise<void>;
   /** O provedor que abre a cobrança na subconta (com a chave dela). */
@@ -167,8 +178,14 @@ export async function iniciarCompra(corpo: CorpoDaCompra, portas: PortasDaCompra
     portas.registrarErro?.(new Error("carteira do Jards não configurada (ASAAS_WALLET_JARDS): a comissão não tem para onde ir"));
     throw new ErroDaCompra("vendas_indisponiveis", "As vendas deste evento estão pausadas. Tente mais tarde.");
   }
+  // As perguntas do evento: toda obrigatória respondida e escolha só entre as opções, antes de reservar (nada fica preso se faltar resposta).
+  const conferidas = conferirRespostas(await portas.perguntasDaSessao?.(corpo.sessao_id) ?? [], corpo.respostas ?? {});
+  if (!conferidas.ok) throw new ErroDaCompra("respostas_faltando", conferidas.erro);
   const pedido = await portas.reservar(corpo, MINUTOS_DE_RESERVA);
   await portas.registrarAceite(pedido.pedido_id, corpo.termos);
+  if (conferidas.respostas.length > 0) {
+    try { await portas.registrarRespostas?.(pedido.pedido_id, conferidas.respostas); } catch (erro) { portas.registrarErro?.(erro); }
+  }
   if (corpo.novidades) {
     try { await portas.registrarNovidades?.(pedido.pedido_id, corpo.novidades); } catch (erro) { portas.registrarErro?.(erro); }
   }
