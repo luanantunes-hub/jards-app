@@ -442,6 +442,7 @@ function GradeDeHorarios({ dias, byDate, hoje, agora, detalhado, onEdit, onNew, 
   const scrollRef = useRef<HTMLDivElement>(null);
   const corpoRef = useRef<HTMLDivElement>(null);
   const cabecalhoRef = useRef<HTMLDivElement>(null);
+  const [hidratado, setHidratado] = useState(false);
   const [arrasto, setArrasto] = useState<Arrasto | null>(null);
   const arrastoRef = useRef<Arrasto | null>(null);
   const acabouDeArrastar = useRef(false);
@@ -472,10 +473,13 @@ function GradeDeHorarios({ dias, byDate, hoje, agora, detalhado, onEdit, onNew, 
   // A grade mostra só a faixa útil do dia (7h–22h, crescendo para caber os compromissos) e rola com a página.
   const faixa = faixaDeHoras(dias.flatMap(date => (byDate.get(isoLocal(date)) ?? []).map(intervaloNaGrade).filter((i): i is { inicio: number; fim: number } => i !== null)));
   const faixaRef = useRef(faixa);
+  useEffect(() => { setHidratado(true); }, []);
   useEffect(() => { faixaRef.current = faixa; });
   const horasNaFaixa = (faixa.fim - faixa.inicio) / 60;
   const topo = (minuto: number) => `${(minuto - faixa.inicio) / 60 * HORA_REM}rem`;
-  const agoraNaFaixa = hojeVisivel && agoraMin >= faixa.inicio && agoraMin <= faixa.fim;
+  // O relógio é deliberadamente client-only: o minuto pode virar entre o HTML
+  // do servidor e a hidratação, fazendo texto e posição divergirem.
+  const agoraNaFaixa = hidratado && hojeVisivel && agoraMin >= faixa.inicio && agoraMin <= faixa.fim;
 
   const minutoNoPonto = (clientY: number) => {
     const r = corpoRef.current!.getBoundingClientRect();
