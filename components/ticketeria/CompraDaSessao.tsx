@@ -297,5 +297,5 @@ export function CompraDaSessao({ vitrine, cupomInicial = null }: { vitrine: Vitr
     onRemoverCupom={() => { setCupom(null); setCupomErro(null); }}
     aviso={avisoDaEscolha} lugaresEscolhidos={Object.fromEntries(Object.entries(lugares).map(([id, ls]) => [id, ls.map(l => rotuloDoLugar(l.fileira, l.numero))]))} onEscolherLugares={abrirMapa}
     onLimparLugares={id => { setLugares(l => { const novo = { ...l }; delete novo[id]; return novo; }); setQuantidades(q => ({ ...q, [id]: 0 })); }}
-    onEntrarNaEspera={id => { setEsperaIngresso(id); setEsperaQuantidade(1); setEsperaErro(null); setPasso("espera"); }} />;
+    onEntrarNaEspera={id => { setEsperaIngresso(id); setEsperaQuantidade(1); setEsperaErro(null); setPasso("espera"); }} pagina={vitrine.pagina} />;
 }

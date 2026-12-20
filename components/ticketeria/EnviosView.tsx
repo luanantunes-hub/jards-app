@@ -1,5 +1,6 @@
 "use client";
 
+import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import { Dropdown } from "@/components/ui/Dropdown";
@@ -107,9 +108,9 @@ export function ParaQuemFuncionaView({ dados }: { dados: ParaQuemFunciona | null
 export function LimitePorSemana({ limite, onMudar }: { limite: number; onMudar: (n: number) => void }) {
   return (
     <p className="text-[0.75rem] text-black/50">Limite: cada pessoa recebe no máximo
-      <select aria-label="Limite de e-mails por semana" value={limite} onChange={e => onMudar(Number(e.target.value))} className="mx-1.5 rounded-lg border bg-white px-1.5 py-0.5 text-[0.75rem] text-[#282525]" style={{ borderColor: BORDA }}>
-        {Array.from({ length: 14 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}</option>)}
-      </select>
+      <CustomDropdown value={String(limite)} onChange={v => onMudar(Number(v))} emphasized={false} compact
+        options={Array.from({ length: 14 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
+        className="mx-1.5 inline-block w-[4.25rem] align-middle [&>button]:rounded-lg [&>button]:px-2 [&>button]:py-1" />
       {limite === 1 ? "e-mail" : "e-mails"} seus por semana. Quem já recebeu fica de fora do próximo envio.
     </p>
   );

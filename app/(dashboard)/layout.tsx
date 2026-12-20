@@ -57,6 +57,8 @@ import {
   Megaphone,
   Receipt,
   Wallet,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { User } from "@supabase/supabase-js";
@@ -66,7 +68,9 @@ import { EtiquetasProvider } from "@/contexts/EtiquetasContext";
 import { TaxonomiasComerciaisProvider } from "@/contexts/TaxonomiasComerciaisContext";
 import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
-import { BuscaDoTopo } from "@/components/ticketeria/BuscaDoTopo";
+import { VisualizacoesDoMenu } from "@/components/ticketeria/VisualizacoesDoMenu";
+import { SUBITENS_DO_MENU } from "@/lib/ticketeria/menu";
+import { SubitensDoMenu } from "@/components/ticketeria/SubitensDoMenu";
 import { AjudaFlutuante } from "@/components/suporte/AjudaFlutuante";
 import { SeletorDeModulo, type OpcaoDeModulo } from "@/components/navegacao/SeletorDeModulo";
 import { ConvitePrestacao } from "@/components/navegacao/ConvitePrestacao";
@@ -202,7 +206,7 @@ const NAV_POR_MODULO: Record<ModuloId, { section: string; icone?: React.ElementT
         { label: "Vendas", href: "/ingressos/vender", icon: Receipt },
         { label: "Financeiro", href: "/ingressos/recebimentos", icon: Wallet },
         { label: "Marketing", href: "/ingressos/divulgacao", icon: Megaphone },
-        // Integrações e espaços moram aqui; a barra de abas (SubmenuDaTicketeria) leva de um a outro. O href é o da primeira aba.
+        // O href é o da primeira página do grupo (lib/ticketeria/menu.ts); Financeiro e Marketing abrem as suas páginas como subitens.
         { label: "Configurações", href: "/ingressos/integracoes", icon: Settings },
       ],
     },
@@ -234,6 +238,11 @@ function getDisplayName(user: User | null): string {
 // Em rem: acompanham a fonte base, como o recuo md:pl-14 (3.5rem) do conteúdo.
 const COLLAPSED_W = "3.5rem";
 const EXPANDED_W  = "14rem";
+// Na Ticketeria a pessoa arrasta a borda do menu para alargar ou estreitar (Luan, 18/12/2026); a largura fica guardada neste navegador.
+const MENU_LARGURA_PADRAO = 224;
+const MENU_LARGURA_MIN = 192;
+const MENU_LARGURA_MAX = 360;
+const limitarLarguraDoMenu = (px: number) => Math.round(Math.min(MENU_LARGURA_MAX, Math.max(MENU_LARGURA_MIN, px)));
 
 // ─── Plano da organização ──────────────────────────────────────────────────
 // O rótulo e o "Fazer upgrade" seguem a assinatura da organização aberta (useCreditos),
@@ -283,6 +292,53 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   const [user, setUser]                     = useState<User | null>(null);
   const [expanded, setExpanded]             = useState(false);
+  // Ticketeria: largura do menu (arrastando a borda) e menu recolhido só com os ícones. Lidos do navegador depois de montar.
+  const [larguraDoMenu, setLarguraDoMenu]   = useState(MENU_LARGURA_PADRAO);
+  const [menuRecolhido, setMenuRecolhido]   = useState(false);
+  const [arrastandoMenu, setArrastandoMenu] = useState(false);
+  useEffect(() => {
+    try {
+      const largura = Number(localStorage.getItem("jards:ticketeria-menu-largura"));
+      // Ler o navegador só depois de montar evita que o servidor e o navegador desenhem menus diferentes.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      if (largura) setLarguraDoMenu(limitarLarguraDoMenu(largura));
+      setMenuRecolhido(localStorage.getItem("jards:ticketeria-menu-recolhido") === "1");
+    } catch { /* localStorage indisponível — fica o padrão */ }
+  }, []);
+  const guardarLarguraDoMenu = (px: number) => { try { localStorage.setItem("jards:ticketeria-menu-largura", String(px)); } catch { /* só nesta sessão */ } };
+  function alternarMenuRecolhido() {
+    setMenuRecolhido(atual => {
+      try { localStorage.setItem("jards:ticketeria-menu-recolhido", atual ? "0" : "1"); } catch { /* só nesta sessão */ }
+      return !atual;
+    });
+  }
+  function arrastarMenu(e: React.PointerEvent<HTMLDivElement>) {
+    e.preventDefault();
+    const alca = e.currentTarget;
+    alca.setPointerCapture(e.pointerId);
+    setArrastandoMenu(true);
+    let ultima = larguraDoMenu;
+    const mover = (ev: PointerEvent) => { ultima = limitarLarguraDoMenu(ev.clientX); setLarguraDoMenu(ultima); };
+    const soltar = () => {
+      alca.removeEventListener("pointermove", mover);
+      alca.removeEventListener("pointerup", soltar);
+      alca.removeEventListener("pointercancel", soltar);
+      setArrastandoMenu(false);
+      guardarLarguraDoMenu(ultima);
+    };
+    alca.addEventListener("pointermove", mover);
+    alca.addEventListener("pointerup", soltar);
+    alca.addEventListener("pointercancel", soltar);
+  }
+  function larguraPeloTeclado(e: React.KeyboardEvent<HTMLDivElement>) {
+    const passo = e.shiftKey ? 32 : 8;
+    const nova = e.key === "ArrowLeft" ? larguraDoMenu - passo : e.key === "ArrowRight" ? larguraDoMenu + passo : e.key === "Home" ? MENU_LARGURA_MIN : e.key === "End" ? MENU_LARGURA_MAX : null;
+    if (nova === null) return;
+    e.preventDefault();
+    const limitada = limitarLarguraDoMenu(nova);
+    setLarguraDoMenu(limitada);
+    guardarLarguraDoMenu(limitada);
+  }
   // As seções do menu que a pessoa abriu ou fechou à mão. A seção da página aberta abre sozinha, a menos que a pessoa a feche.
   const [secoesAbertas, setSecoesAbertas] = useState<ReadonlySet<string>>(new Set());
   const [secoesFechadas, setSecoesFechadas] = useState<ReadonlySet<string>>(new Set());
@@ -504,7 +560,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // No celular o menu lateral vira gaveta: sempre com rótulos quando aberto.
   // Na Ticketeria o menu fica sempre aberto (com rótulos) e o conteúdo se afasta dele; nos outros módulos abre ao passar o mouse.
   const menuFixoAberto = moduloDoMenu === "ticketeria";
-  const isExpanded  = expanded || mobileOpen || seletorAberto || menuFixoAberto;
+  // Na Ticketeria o menu só fica nos ícones quando a pessoa o recolhe (e não abre ao passar o mouse); a gaveta do celular abre sempre com os nomes.
+  const isExpanded  = menuFixoAberto ? !menuRecolhido || mobileOpen : expanded || mobileOpen || seletorAberto;
+  const larguraFixa = `${larguraDoMenu}px`;
   // Cantos de 12px em tudo na Ticketeria (menu, barra do topo, botões e os menus que abrem sobre a página, que saem do layout): a classe vai no body e a regra está em globals.css.
   useEffect(() => {
     document.body.classList.toggle("cantos-ticketeria", menuFixoAberto);
@@ -544,8 +602,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 {items.map(({ label, href, icon: Icon }) => {
                   const active = href === hrefAtivo;
                   return (
+                    <div key={href} className="relative">
                     <Link
-                      key={href}
                       href={href}
                       // Sem antecipar a página: cada item do menu antecipado era uma página inteira pedida ao servidor (com a checagem de login), e dezenas delas disputavam a banda com a página que a pessoa abriu.
                       prefetch={false}
@@ -553,8 +611,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       aria-label={!isExpanded ? label : undefined}
                       aria-current={active ? "page" : undefined}
                       className={`flex items-center rounded text-[0.8125rem] font-medium transition-colors whitespace-nowrap overflow-hidden focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#7259B5] ${
-                        // Na Ticketeria o item da página aberta fica branco, com o contorno e o nome em violeta íris (a cor da logo); nos outros módulos, roxo noite cheio.
-                        active ? (menuFixoAberto ? "bg-white text-[#6450D2] ring-1 ring-inset ring-[#6450D2]" : "bg-[#1C0E33] text-white") : "text-black/40 hover:text-[#282525] hover:bg-black/[0.05]"
+                        // Na Ticketeria o item da página aberta fica num cinza claro com o nome em grafite, como num assistente (pedido do dono em 18/12/2026); nos outros módulos, roxo noite cheio.
+                        active ? (menuFixoAberto ? "rounded-lg bg-black/[.06] text-[#282525]" : "bg-[#1C0E33] text-white") : menuFixoAberto ? "rounded-lg text-black/55 hover:text-[#282525] hover:bg-black/[.04]" : "text-black/40 hover:text-[#282525] hover:bg-black/[0.05]"
                       }`}
                       style={{
                         gap: isExpanded ? 10 : 0,
@@ -565,6 +623,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                       <Icon size={16} className="flex-shrink-0" aria-hidden="true" />
                       {isExpanded && <span>{label}</span>}
                     </Link>
+                    {/* Na Ticketeria, as visualizações do Início (as prontas e as criadas perguntando) ficam alinhadas como subitens dele, com arquivar. */}
+                    {menuFixoAberto && isExpanded && href === "/ingressos" && <Suspense fallback={null}><VisualizacoesDoMenu orgId={organizationId} /></Suspense>}
+                    {/* As páginas de Financeiro e Marketing, que eram abas no alto da página, viram subitens do item aberto (Luan, 18/12/2026). */}
+                    {menuFixoAberto && isExpanded && active && SUBITENS_DO_MENU[href] && <SubitensDoMenu rotulo={label} abas={SUBITENS_DO_MENU[href]} path={path} />}
+                    </div>
                   );
                 })}
               </div>
@@ -644,8 +707,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         aria-label="Menu principal"
         className={`fixed top-0 left-0 bottom-0 flex flex-col overflow-hidden z-30 motion-reduce:transition-none ${mobileOpen ? "" : "max-md:-translate-x-full"} ${telaCheia ? "hidden" : ""}`}
         style={{
-          width: isExpanded ? EXPANDED_W : COLLAPSED_W,
-          transition: "width 220ms cubic-bezier(0.4,0,0.2,1), transform 220ms cubic-bezier(0.4,0,0.2,1)",
+          width: isExpanded ? (menuFixoAberto ? larguraFixa : EXPANDED_W) : COLLAPSED_W,
+          transition: arrastandoMenu ? "none" : "width 220ms cubic-bezier(0.4,0,0.2,1), transform 220ms cubic-bezier(0.4,0,0.2,1)",
           background: "#FFFFFF",
           borderRight: "1px solid rgba(13,13,13,.08)",
           // Na Ticketeria o menu é fixo e não cobre o conteúdo: sem sombra, o fundo do menu e o do workspace ficam iguais (só o fio da borda separa).
@@ -658,9 +721,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         onClick={event => { if ((event.target as HTMLElement).closest("a")) setMobileOpen(false); }}
       >
         {/* Na Ticketeria não há logo: a faixa do topo, com a linha alinhada à da barra do topo, leva o nome da organização (alinhado aos ícones do menu) e a lista começa abaixo dela. */}
+        {/* Sem linha embaixo (Luan, 18/12/2026). À direita do nome, o botão de recolher o menu aos ícones; recolhido, só ele fica, no lugar do nome. */}
         {menuFixoAberto && (
-          <div className="flex flex-shrink-0 items-center border-b px-[1.125rem]" style={{ height: "3.5rem", borderColor: "rgba(13,13,13,.07)" }}>
-            {org.nome && <p className="min-w-0 truncate text-[0.875rem] font-medium text-[#282525]" title={org.nome}>{org.nome}</p>}
+          <div className={`flex flex-shrink-0 items-center ${isExpanded ? "gap-2 pl-[1.125rem] pr-2" : "justify-center"}`} style={{ height: "3.5rem" }}>
+            {isExpanded && org.nome && <p className="min-w-0 flex-1 truncate text-[0.875rem] font-medium text-[#282525]" title={org.nome}>{org.nome}</p>}
+            <button type="button" onClick={alternarMenuRecolhido} aria-expanded={isExpanded} aria-controls="menu-principal"
+              aria-label={menuRecolhido ? "Abrir o menu" : "Recolher o menu"} title={menuRecolhido ? "Abrir o menu" : "Recolher o menu"}
+              className="grid size-8 flex-none place-items-center rounded-lg text-black/40 transition-colors hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[#7259B5] max-md:hidden">
+              {menuRecolhido ? <PanelLeftOpen size={16} aria-hidden="true" /> : <PanelLeftClose size={16} aria-hidden="true" />}
+            </button>
           </div>
         )}
         {/* Logo */}
@@ -835,7 +904,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           {usaCaptacao && <BotaoUpgrade expandido={isExpanded} />}
         </nav>
 
-        {/* Bottom (na Ticketeria não há rodapé no menu: configurações e notificações ficam na barra do topo) */}
+        {/* Na Ticketeria o pé do menu tem as notificações e as configurações da conta (saíram da barra do topo em 18/12/2026). */}
+        {menuFixoAberto && (
+          <div className={`flex flex-shrink-0 items-center gap-1 py-2.5 ${isExpanded ? "px-3" : "flex-col"}`}>
+            {user && <NotificationBell userId={user.id} modulo="ticketeria" noMenu />}
+            <Link
+              href="/configuracoes"
+              prefetch={false}
+              title="Conta e organização"
+              aria-label="Conta e organização"
+              aria-current={correspondeRota(path, "/configuracoes") ? "page" : undefined}
+              className={`flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-black/[.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${correspondeRota(path, "/configuracoes") ? "bg-black/[.06] text-[#282525]" : "text-black/45 hover:text-[#282525]"}`}
+            >
+              <Settings size={16} aria-hidden="true" />
+            </Link>
+          </div>
+        )}
+        {/* Bottom */}
         {!menuFixoAberto && <div className="px-2 py-2.5 border-t space-y-0.5 flex-shrink-0" style={{ borderColor: "rgba(13,13,13,.07)" }}>
           {isSuperAdmin && !isWorkspaceCaptador && (
             <Link
@@ -924,13 +1009,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             {isExpanded && <span>Sair</span>}
           </button>
         </div>}
+        {/* A borda do menu da Ticketeria se arrasta para os lados (também pelo teclado: setas, Home e End). Dois cliques voltam à largura de sempre. */}
+        {menuFixoAberto && isExpanded && !mobileOpen && (
+          <div role="separator" aria-orientation="vertical" aria-label="Largura do menu" tabIndex={0}
+            aria-valuemin={MENU_LARGURA_MIN} aria-valuemax={MENU_LARGURA_MAX} aria-valuenow={larguraDoMenu}
+            onPointerDown={arrastarMenu} onKeyDown={larguraPeloTeclado}
+            onDoubleClick={() => { setLarguraDoMenu(MENU_LARGURA_PADRAO); guardarLarguraDoMenu(MENU_LARGURA_PADRAO); }}
+            className="group absolute inset-y-0 right-0 z-10 w-1.5 cursor-col-resize touch-none focus-visible:outline-none max-md:hidden">
+            {/* Parada, a borda é a de sempre (sem cinza, Luan 18/12/2026); só escurece enquanto é arrastada ou com o foco do teclado. */}
+            <span aria-hidden="true" className={`absolute inset-y-0 right-0 w-0.5 transition-colors group-focus-visible:bg-[#1C0E33] ${arrastandoMenu ? "bg-[#1C0E33]" : "bg-transparent"}`} />
+          </div>
+        )}
       </aside>
       {/* Main */}
-      <div className={`flex flex-col h-full overflow-hidden transition-[padding] duration-200 motion-reduce:transition-none ${telaCheia ? "" : menuFixoAberto ? "md:pl-56" : "md:pl-14"}`}>
+      <div className={`flex flex-col h-full overflow-hidden motion-reduce:transition-none ${arrastandoMenu ? "select-none" : "transition-[padding] duration-200"} ${telaCheia ? "" : menuFixoAberto ? "md:pl-[var(--menu-ticketeria)]" : "md:pl-14"}`}
+        style={menuFixoAberto ? { "--menu-ticketeria": isExpanded ? larguraFixa : COLLAPSED_W } as React.CSSProperties : undefined}>
 
         {/* Top bar */}
         <header
-          className={`flex-shrink-0 flex items-center justify-end px-4 md:px-8 border-b ${telaCheia ? "hidden" : ""}`}
+          className={`flex-shrink-0 flex items-center justify-end px-4 md:px-8 border-b ${telaCheia ? "hidden" : menuFixoAberto ? "md:hidden" : ""}`}
           style={{ height: "3.5rem", background: "#FFFFFF", borderColor: "rgba(13,13,13,.08)" }}
         >
           <div className={`${menuFixoAberto ? "" : "mr-auto"} flex items-center gap-2 md:hidden`}>
@@ -946,22 +1043,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </button>
             {!menuFixoAberto && <img src="/jards-icon.svg" alt="Jards" className="h-6 w-6" />}
           </div>
-          {/* Na Ticketeria a barra do topo tem a busca, as notificações e as configurações */}
-          {menuFixoAberto && <BuscaDoTopo organizationId={organizationId} />}
+          {/* Na Ticketeria não há menu no topo (Luan, 18/12/2026): no computador a barra some; no celular fica só o botão do menu.
+              As notificações e as configurações da conta moram no pé do menu lateral. */}
           {/* Right actions */}
-          <div className={`flex items-center gap-3 ${menuFixoAberto ? "ml-auto shrink-0 pl-3" : ""}`}>
-            {user && <NotificationBell userId={user.id} modulo={menuFixoAberto ? "ticketeria" : undefined} />}
-            {menuFixoAberto && (
-              <Link
-                href="/configuracoes"
-                title="Configurações"
-                aria-label="Configurações"
-                aria-current={correspondeRota(path, "/configuracoes") ? "page" : undefined}
-                className={`flex h-9 w-9 items-center justify-center rounded-xl transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${correspondeRota(path, "/configuracoes") ? "bg-black/[.05] text-[#282525]" : "text-black/45 hover:text-[#282525]"}`}
-              >
-                <Settings size={18} aria-hidden="true" />
-              </Link>
-            )}
+          <div className={`flex items-center gap-3 ${menuFixoAberto ? "hidden" : ""}`}>
+            {user && !menuFixoAberto && <NotificationBell userId={user.id} />}
             {/* Na Ticketeria o nome da organização fica no topo do menu: aqui não há o botão de trocar. */}
             {memberships.length > 1 && !menuFixoAberto ? (
               <div className="relative">

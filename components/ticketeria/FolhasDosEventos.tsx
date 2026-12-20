@@ -169,7 +169,7 @@ export function SessaoSheet({ organizationId, eventoId, locais, salas = [], sess
         {erro && <Aviso texto={erro} />}
         {emUso.length === 0 ? (
           <div className="rounded-xl border border-black/[.08] px-3 py-3 text-[0.75rem] text-black/55">
-            Cadastre primeiro o local onde a sessão acontece. <button type="button" onClick={onNovoLocal} className="font-normal text-[#282525] underline underline-offset-2">Novo local</button>
+            Cadastre primeiro o espaço onde a sessão acontece. <button type="button" onClick={onNovoLocal} className="font-normal text-[#282525] underline underline-offset-2">Novo espaço</button>
           </div>
         ) : (
           <div><span className={ROTULO}>Local</span><Dropdown ariaLabel="Local da sessão" value={localEscolhido} onChange={setLocalId} disabled={salvando} options={emUso.map(local => ({ value: local.id, label: local.nome }))} /></div>
@@ -227,7 +227,7 @@ export function LocalSheet({ organizationId, nomeDaOrganizacao, local, onClose, 
 
   return (
     <TopSheet
-      titulo={local ? "Editar local" : "Novo local"}
+      titulo={local ? "Editar espaço" : "Novo espaço"}
       onClose={onClose}
       footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo={local ? "Salvar" : "Criar local"} onSalvar={() => void gravar(fechar)} onApagar={local ? () => void gravar(fechar, { arquivado: !local.arquivado }) : undefined} rotuloApagar={local?.arquivado ? "Tirar do arquivo" : "Arquivar"} arquivar />}
     >

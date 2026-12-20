@@ -136,6 +136,9 @@ export function AjudaFlutuante() {
   const ultimaPergunta = [...trocas].reverse().find((t) => t.pergunta)?.pergunta;
   const textoDoWhatsapp = ultimaPergunta ? `Olá! Preciso de ajuda no Jards: ${ultimaPergunta}` : "Olá! Preciso de ajuda no Jards.";
 
+  // Na Ticketeria não há o "?" em lugar nenhum (Luan, 18/12/2026): as perguntas vão pelo chat das telas.
+  if (caminho === "/ingressos" || caminho?.startsWith("/ingressos/")) return null;
+
   return (
     <>
       <button

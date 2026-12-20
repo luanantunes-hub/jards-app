@@ -3,8 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { CalendarPlus, MapPin, Pencil } from "lucide-react";
-import { useOrganizationId, useOrganizationName, useOrganizationRole } from "@/contexts/OrganizationContext";
-import { useDeleteConfirm } from "@/contexts/DeleteConfirmContext";
+import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
@@ -13,43 +12,58 @@ import { ROTULO_DA_CLASSIFICACAO, ROTULO_DA_SITUACAO_DO_EVENTO, mensagemDoErroDo
 import { PaginaDoEventoNoSite } from "@/components/ticketeria/PaginaDoEventoNoSite";
 import { DetailBackLink, DetailNotFound, DetailPageContent, DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
 import { SecondaryListAction } from "@/components/list/ListPagePrimitives";
-import { CatalogoDoEvento } from "@/components/ticketeria/CatalogoDoEvento";
+import { CatalogoDoEvento, useCatalogoDoEvento } from "@/components/ticketeria/CatalogoDoEvento";
 import { temVariasSalas, type SalaDoEspaco } from "@/lib/ticketeria/salas";
 import { QuadroDePrecificacao } from "@/components/ticketeria/QuadroDePrecificacao";
 import { PrecoDinamicoDoEvento } from "@/components/ticketeria/PrecoDinamicoDoEvento";
 import { LinkDeVenda } from "@/components/ticketeria/LinkDeVenda";
 import { SubAbas } from "@/components/producao/SubAbas";
 import { abaDoEndereco, abasDoEvento, type AbaDoEvento } from "@/lib/ticketeria/abas-do-evento";
-import { Aviso, EventoSheet, LocalSheet, SessaoSheet, type EventoEditavel, type LocalDaSessao, type SessaoEditavel } from "@/components/ticketeria/FolhasDosEventos";
-import { ESeAcrescentarSessao, ProcuraSobrandoAviso, VendaDaSessao, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
+import { Aviso, type EventoEditavel, type LocalDaSessao, type SessaoEditavel } from "@/components/ticketeria/FolhasDosEventos";
+import { ProcuraSobrandoAviso, VendaDaSessao, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
+import { ChatDoEvento, fraseDaSessao, type Confirmacao, type FocoDoChat } from "@/components/ticketeria/ChatDoEvento";
+import { PaginaDeCompraDoEvento } from "@/components/ticketeria/PaginaDeCompraDoEvento";
+import { PortaDoEvento } from "@/components/ticketeria/PortaDoEvento";
 
 type Evento = EventoEditavel & { situacao: SituacaoDoEvento; loja_id: string; slug: string };
 type Sessao = SessaoEditavel & { cancelada_em: string | null };
-type Folha = { tipo: "evento" } | { tipo: "sessao"; sessao?: Sessao; sugestao?: { dia: string; hora: string; localId?: string; salaId?: string } } | { tipo: "local" };
+
+// Sem janelas ("tudo vira chat", 18/12/2026): os botões põem o foco no chat com o exemplo do que dizer.
+const DICA_DA_PAGINA = ["Monte a página de compra", "Aviso: não entra comida nem bebida", "Põe o mapa do teatro", "Perguntas sobre meia-entrada", "Vídeo https://youtube.com/…", "Tire o mapa"];
+const DICA_DA_PORTA = ["Monte a porta", "Lembra a equipe de pedir o documento da meia", "Aviso: portas abrem às 19h30", "Antes de abrir: celular carregado, internet", "Tire as últimas entradas"];
+const DICA_DO_EVENTO = ["Sessão sábado 20h", "Renomeie para …", "Artista Cia. Atores de Mar", "Classificação 14 anos", "Descrição: …", "Cartaz https://…", "Publique"];
+const DICA_DE_SESSAO_NOVA = ["Sessão sábado 20h", "Sessões 20 e 21/12 às 20h", "Sessão 27/12 às 21h no Teatro Guaíra, portas às 20h"];
+const dicaDaSessao = (publicado: boolean) => ["Mude para domingo 21h", "Portas às 19h", "Termina às 22h", "No Teatro Guaíra", publicado ? "Cancele" : "Apague"];
+const focarChat = () => requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus());
 
 const BOTAO_ESCURO = "inline-flex h-10 items-center rounded-xl bg-[#6450D2] px-4 text-[0.75rem] font-normal text-white transition hover:bg-[#5342BA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const BOTAO_CLARO = "inline-flex h-10 items-center rounded-xl border border-black/[.12] bg-white px-4 text-[0.75rem] font-normal text-black/60 transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const ROTULO_DA_SESSAO = { agendada: "Por vir", realizada: "Realizada", cancelada: "Cancelada" } as const;
 
-/** O evento (T2): título, situação, publicar ou cancelar, e as sessões com dia, hora e local. */
+/** O evento (T2): título, situação, publicar ou cancelar, e as sessões com dia, hora e local. Editar é pelo chat, preso ao pé da tela. */
 export default function EventoPage() {
   const { id } = useParams<{ id: string }>();
   const organizationId = useOrganizationId();
-  const nomeDaOrganizacao = useOrganizationName();
   const papel = useOrganizationRole();
   const router = useRouter();
-  const { confirmDelete } = useDeleteConfirm();
   const [evento, setEvento] = useState<Evento | null | undefined>(undefined);
   const [abaPedida, setAbaPedida] = useState<AbaDoEvento>(() => (typeof window === "undefined" ? "sessoes" : abaDoEndereco(window.location.hash, true)));
   const [sessoes, setSessoes] = useState<Sessao[]>([]);
   const [versaoDoCatalogo, setVersaoDoCatalogo] = useState(0);
+  // Chegou da Programação logo depois de criar (?criado=1): o chat mostra os próximos passos. O parâmetro sai do endereço na hora.
+  const [criadoAgora] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).has("criado"));
+  useEffect(() => { if (criadoAgora) window.history.replaceState(null, "", window.location.pathname + window.location.hash); }, [criadoAgora]);
   const [locais, setLocais] = useState<LocalDaSessao[]>([]);
   const [salas, setSalas] = useState<SalaDoEspaco[]>([]);
-  const [folha, setFolha] = useState<Folha | null>(null);
+  const [foco, setFoco] = useState<FocoDoChat | null>(null);
+  const [dica, setDica] = useState<readonly string[]>(() => (typeof window !== "undefined" && window.location.hash === "#compra" ? DICA_DA_PAGINA : typeof window !== "undefined" && window.location.hash === "#porta" ? DICA_DA_PORTA : DICA_DO_EVENTO));
+  const [versaoDaPagina, setVersaoDaPagina] = useState(0);
+  const [confirmar, setConfirmar] = useState<Confirmacao | null>(null);
+  const pedirAoChat = (novaDica: readonly string[], novoFoco: FocoDoChat | null = null) => { setDica(novaDica); setFoco(novoFoco); setConfirmar(null); focarChat(); };
+  const catalogo = useCatalogoDoEvento(organizationId, id, versaoDoCatalogo);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
-  const [eSe, setESe] = useState(false);
   const podeEditar = podeEditarATicketeria(papel);
   const recarregar = () => setVersao(atual => atual + 1);
   // A previsão por sessão (procura sobrando, "e se", a venda de cada sessão): só quem edita a Ticketeria lê.
@@ -94,30 +108,6 @@ export default function EventoPage() {
     recarregar();
   }
 
-  function cancelarEvento() {
-    if (!evento) return;
-    confirmDelete({
-      title: "Cancelar o evento?", description: `"${evento.titulo}" fica cancelado e não volta. As sessões ficam registradas.`, confirmLabel: "Cancelar o evento", pendingLabel: "Cancelando…", illustration: false,
-      onConfirm: async () => {
-        const { error } = await clienteDaTicketeria(createClient()).from("ticketeria_eventos").update({ situacao: "cancelado" }).eq("id", evento.id);
-        if (error) throw new Error(mensagemDoErroDoEvento(error));
-        recarregar();
-      },
-    });
-  }
-
-  function apagarEvento() {
-    if (!evento) return;
-    confirmDelete({
-      title: "Apagar o evento?", description: `"${evento.titulo}" e as sessões dele saem. Só rascunho se apaga.`, confirmLabel: "Apagar", pendingLabel: "Apagando…", illustration: false,
-      onConfirm: async () => {
-        const { error } = await clienteDaTicketeria(createClient()).from("ticketeria_eventos").delete().eq("id", evento.id);
-        if (error) throw new Error(mensagemDoErroDoEvento(error));
-        router.push("/ingressos/eventos");
-      },
-    });
-  }
-
   async function cancelarSessao(sessao: Sessao, cancelar: boolean) {
     setErro(null);
     const { error } = await clienteDaTicketeria(createClient()).from("ticketeria_sessoes").update({ cancelada_em: cancelar ? new Date().toISOString() : null }).eq("id", sessao.id);
@@ -131,11 +121,11 @@ export default function EventoPage() {
   const editavel = podeEditar && evento.situacao !== "cancelado";
   // A Precificação é só de quem edita; quem não pode vê-la cai em Sessões (mesmo que o endereço peça a outra).
   const aba: AbaDoEvento = abasDoEvento(editavel).some(item => item.id === abaPedida) ? abaPedida : "sessoes";
-  const escolherAba = (nova: AbaDoEvento) => { setAbaPedida(nova); window.history.replaceState(null, "", `#${nova}`); };
+  const escolherAba = (nova: AbaDoEvento) => { setAbaPedida(nova); window.history.replaceState(null, "", `#${nova}`); if (nova === "compra" || nova === "porta") { setFoco(null); setDica(nova === "compra" ? DICA_DA_PAGINA : DICA_DA_PORTA); } else if (aba === "compra" || aba === "porta") setDica(DICA_DO_EVENTO); };
   const resumo = [ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao], evento.classificacao ? ROTULO_DA_CLASSIFICACAO[evento.classificacao as ClassificacaoIndicativa] : null].filter(Boolean).join(" · ");
 
   return (
-    <div className="min-h-full">
+    <div className="flex min-h-full flex-col">
       <header className="border-b" style={{ borderColor: "rgba(13,13,13,.06)" }}>
         <div className="mx-auto max-w-pagina px-4 pb-6 pt-6 sm:px-6 lg:px-10 lg:pt-9">
           <DetailBackLink href="/ingressos/eventos" label="Eventos" />
@@ -147,7 +137,7 @@ export default function EventoPage() {
             </div>
             {editavel && (
               <div className="flex flex-wrap items-center gap-2">
-                <button type="button" onClick={() => setFolha({ tipo: "evento" })} className={BOTAO_CLARO}><Pencil size={13} aria-hidden="true" className="mr-1.5" /> Editar</button>
+                <button type="button" onClick={() => pedirAoChat(DICA_DO_EVENTO)} className={BOTAO_CLARO}><Pencil size={13} aria-hidden="true" className="mr-1.5" /> Editar</button>
                 {evento.situacao === "rascunho"
                   ? <button type="button" disabled={salvando} onClick={() => void mudarSituacao("publicado")} className={BOTAO_ESCURO}>Publicar</button>
                   : <button type="button" disabled={salvando} onClick={() => void mudarSituacao("rascunho")} className={BOTAO_CLARO}>Voltar para rascunho</button>}
@@ -165,9 +155,9 @@ export default function EventoPage() {
         <section aria-labelledby="sessoes-do-evento">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <h2 id="sessoes-do-evento" className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Sessões</h2>
-            {editavel && <SecondaryListAction onClick={() => setFolha({ tipo: "sessao" })}><CalendarPlus size={13} aria-hidden="true" /> Nova sessão</SecondaryListAction>}
+            {editavel && <SecondaryListAction onClick={() => pedirAoChat(DICA_DE_SESSAO_NOVA)}><CalendarPlus size={13} aria-hidden="true" /> Nova sessão</SecondaryListAction>}
           </div>
-          {editavel && previsao?.procura && <ProcuraSobrandoAviso procura={previsao.procura} temOpcoes={previsao.opcoes.length > 0} onAbrir={() => setESe(true)} />}
+          {editavel && previsao?.procura && <ProcuraSobrandoAviso procura={previsao.procura} temOpcoes={previsao.opcoes.length > 0} onAbrir={() => pedirAoChat(previsao.opcoes.slice(0, 4).map(o => fraseDaSessao(o.dia, o.hora)))} />}
           {linhas.length === 0 ? (
             <div className="rounded-xl border bg-white px-5 py-8 text-center" style={{ borderColor: "rgba(13,13,13,.08)" }}>
               <p className="text-[0.8125rem] font-normal text-black/55">Nenhuma sessão ainda</p>
@@ -176,7 +166,7 @@ export default function EventoPage() {
           ) : (
             <ul className="divide-y divide-black/[.06] overflow-hidden rounded-xl border bg-white" style={{ borderColor: "rgba(13,13,13,.08)" }}>
               {linhas.map(({ sessao, local, sala, quando, situacao, detalhes }) => (
-                <li key={sessao.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+                <li key={sessao.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors ${foco?.tipo === "sessao" && foco.id === sessao.id ? "bg-[#7259B5]/[.06]" : ""}`}>
                   <span className="min-w-0 flex-1 basis-60">
                     <span className={`block text-[0.8125rem] font-normal tabular-nums ${situacao === "cancelada" ? "text-black/40 line-through" : "text-[#282525]"}`}>{quando}</span>
                     <span className="flex items-center gap-1.5 truncate text-[0.6875rem] text-black/45"><MapPin size={12} aria-hidden="true" className="shrink-0 text-black/40" />{[local?.nome ?? "Local", sala?.nome, detalhes].filter(Boolean).join(" · ")}</span>
@@ -186,7 +176,7 @@ export default function EventoPage() {
                   {evento.situacao === "publicado" && situacao === "agendada" && <LinkDeVenda sessaoId={sessao.id} />}
                   {editavel && (
                     <span className="flex items-center gap-1">
-                      {situacao !== "cancelada" && <button type="button" onClick={() => setFolha({ tipo: "sessao", sessao })} className="h-8 rounded-xl px-2.5 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Editar</button>}
+                      {situacao !== "cancelada" && <button type="button" onClick={() => pedirAoChat(dicaDaSessao(evento.situacao === "publicado"), { tipo: "sessao", id: sessao.id })} className="h-8 rounded-xl px-2.5 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Editar</button>}
                       {evento.situacao === "publicado" && situacao !== "realizada" && <button type="button" onClick={() => void cancelarSessao(sessao, situacao !== "cancelada")} className="h-8 rounded-xl px-2.5 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">{situacao === "cancelada" ? "Desfazer cancelamento" : "Cancelar"}</button>}
                     </span>
                   )}
@@ -198,9 +188,11 @@ export default function EventoPage() {
         )}
         {aba === "ingressos" && (
           <div className="[&>section:first-child]:mt-0">
-            <CatalogoDoEvento organizationId={organizationId} eventoId={evento.id} locaisDasSessoes={[...new Set(sessoes.map(sessao => sessao.local_id))]} podeEditar={editavel} onMudou={() => setVersaoDoCatalogo(v => v + 1)} />
+            <CatalogoDoEvento dados={catalogo.dados} erro={catalogo.erro} podeEditar={editavel} foco={foco && foco.tipo !== "sessao" ? { tipo: foco.tipo, id: foco.id } : null} aoPedir={(novaDica, novoFoco) => pedirAoChat(novaDica, novoFoco)} />
           </div>
         )}
+        {aba === "porta" && <PortaDoEvento lojaId={evento.loja_id} eventoId={evento.id} versao={versaoDaPagina} editavel={editavel} aoMudar={() => setVersaoDaPagina(v => v + 1)} />}
+        {aba === "compra" && <PaginaDeCompraDoEvento lojaId={evento.loja_id} eventoId={evento.id} versao={versaoDaPagina} editavel={editavel} aoMudar={() => setVersaoDaPagina(v => v + 1)} />}
         {aba === "precificacao" && editavel && (
           <div className="[&>section:first-child]:mt-0">
             <QuadroDePrecificacao lojaId={evento.loja_id} eventoId={evento.id} chave={versaoDoCatalogo} />
@@ -210,18 +202,15 @@ export default function EventoPage() {
         {editavel && (
           <div className="mt-12">
             {evento.situacao === "rascunho"
-              ? <button type="button" onClick={apagarEvento} className="text-[0.75rem] font-normal text-black/45 underline underline-offset-2 hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Apagar este evento</button>
-              : <button type="button" onClick={cancelarEvento} className="text-[0.75rem] font-normal text-black/45 underline underline-offset-2 hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Cancelar este evento</button>}
+              ? <button type="button" onClick={() => { setConfirmar({ tipo: "apagar-evento" }); focarChat(); }} className="text-[0.75rem] font-normal text-black/45 underline underline-offset-2 hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Apagar este evento</button>
+              : <button type="button" onClick={() => { setConfirmar({ tipo: "cancelar-evento" }); focarChat(); }} className="text-[0.75rem] font-normal text-black/45 underline underline-offset-2 hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Cancelar este evento</button>}
           </div>
         )}
       </DetailPageContent>
-      {folha?.tipo === "evento" && <EventoSheet organizationId={organizationId} nomeDaOrganizacao={nomeDaOrganizacao} evento={evento} onClose={() => setFolha(null)} onSaved={recarregar} />}
-      {folha?.tipo === "sessao" && <SessaoSheet organizationId={organizationId} eventoId={evento.id} locais={locais} salas={salas} sessao={folha.sessao} sugestao={folha.sugestao} podeApagar={evento.situacao === "rascunho"} onClose={() => setFolha(null)} onSaved={recarregar} onNovoLocal={() => setFolha({ tipo: "local" })} />}
-      {eSe && previsao && previsao.opcoes.length > 0 && (
-        <ESeAcrescentarSessao opcoes={previsao.opcoes} evento={evento.titulo} naEspera={previsao.procura?.naEspera ?? 0} onFechar={() => setESe(false)}
-          onCriar={opcao => { setESe(false); setFolha({ tipo: "sessao", sugestao: { dia: opcao.dia, hora: opcao.hora, localId: previsao.local?.localId, salaId: previsao.local?.salaId } }); }} />
+      {editavel && (
+        <ChatDoEvento criadoAgora={criadoAgora} aoPedirDica={d => pedirAoChat([d])} lojaId={evento.loja_id} naPaginaDeCompra={aba === "compra"} naPorta={aba === "porta"} aoMudarPagina={() => setVersaoDaPagina(v => v + 1)} organizationId={organizationId} evento={evento} sessoes={sessoes} locais={locais} salas={salas} catalogo={catalogo.dados} foco={foco} aoLimparFoco={() => { setFoco(null); setDica(DICA_DO_EVENTO); }}
+          dica={dica} confirmar={confirmar} setConfirmar={setConfirmar} onMudou={() => { recarregar(); setVersaoDoCatalogo(v => v + 1); }} aoMudarCatalogo={() => { setVersaoDoCatalogo(v => v + 1); if (aba === "sessoes") escolherAba("ingressos"); }} onApagado={() => router.push("/ingressos/eventos")} />
       )}
-      {folha?.tipo === "local" && <LocalSheet organizationId={organizationId} nomeDaOrganizacao={nomeDaOrganizacao} onClose={() => setFolha({ tipo: "sessao" })} onSaved={() => recarregar()} />}
     </div>
   );
 }

@@ -1,7 +1,8 @@
-// As abas da Ticketeria. O menu lateral tem seis itens e, dentro de Programação, Financeiro, Marketing e Configurações, uma barra de abas leva às páginas que
-// antes eram itens soltos. Vendas não tem abas: é uma página de caixas, uma por forma de vender (lib/ticketeria/vender.ts), e as páginas de cada caixa
+// As páginas agrupadas da Ticketeria. O menu lateral tem seis itens; Financeiro e Marketing abrem as suas páginas como subitens no próprio menu
+// (SUBITENS_DO_MENU; desde 18/12/2026 não há mais barra de abas no alto da página). A Programação não tem abas: gira em torno do chat, e Eventos, Espaços e Vendas por dia são telas dele
+// (app/(dashboard)/ingressos/eventos/page.tsx). Vendas não tem abas: é uma página de caixas, uma por forma de vender (lib/ticketeria/vender.ts), e as páginas de cada caixa
 // (a Bilheteria, a Loja online) têm um "← Vendas" no lugar da barra. O espaço de trabalho se ajusta ao que o produtor faz (migration
-// ticketeria_canais_da_loja): os Espaços só aparecem em Programação para quem trabalha com um espaço, e o que falta aparece como um "+" na própria barra.
+// ticketeria_canais_da_loja): o que falta aparece como um "+" na própria barra.
 // Pedidos e o Controle de entrada ficam em Financeiro, para todos. Puro (sem imports de servidor): roda nos testes (tests/ticketeria-menu.test.ts).
 
 export type Canal = "porta" | "online";
@@ -14,7 +15,7 @@ export type Aba = { rotulo: string; href: string; /** Só esta rota acende a aba
 /** O que um "+" faz: a escolha que ele grava na loja e a página para onde leva em seguida. */
 export type Adicao = { rotulo: string; href: string; grava: { canal: Canal } | { usaEspacos: true } };
 
-export type GrupoId = "programacao" | "financeiro" | "divulgacao" | "configuracoes";
+export type GrupoId = "financeiro" | "divulgacao" | "configuracoes";
 
 /** Um trecho da barra: as abas e, logo depois delas, os "+" do que a loja ainda pode acrescentar ali. */
 export type Secao = { abas: Aba[]; mais: Adicao[] };
@@ -22,8 +23,6 @@ export type Secao = { abas: Aba[]; mais: Adicao[] };
 /** As abas de um grupo, em seções (uma linha fina separa uma seção da outra). */
 export type BarraDeAbas = { grupo: GrupoId; secoes: Secao[]; ativa: Aba };
 
-const EVENTOS: Aba = { rotulo: "Eventos", href: "/ingressos/eventos", exata: true };
-const ESPACOS: Aba = { rotulo: "Espaços", href: "/ingressos/locais" };
 const RECEBIMENTOS: Aba = { rotulo: "Recebimentos", href: "/ingressos/recebimentos" };
 const PEDIDOS: Aba = { rotulo: "Pedidos", href: "/ingressos/vendas" };
 const ENTRADA: Aba = { rotulo: "Controle de entrada", href: "/ingressos/porta" };
@@ -38,26 +37,21 @@ const INTEGRACOES: Aba = { rotulo: "Integrações", href: "/ingressos/integracoe
 
 const casa = (path: string, aba: Aba) => (aba.exata ? path === aba.href : path === aba.href || path.startsWith(aba.href + "/"));
 
-const comEspacos = (loja: EscolhasDaLoja) => loja.usaEspacos === null || loja.usaEspacos;
-
 /** Toda aba que existe, por grupo, para achar a página aberta mesmo quando a loja não escolheu aquela aba (quem chega por um endereço antigo a vê). */
 const TODAS: Record<GrupoId, Aba[]> = {
-  programacao: [EVENTOS, ESPACOS],
   financeiro: [RECEBIMENTOS, PEDIDOS, ENTRADA],
   divulgacao: DIVULGACAO,
   configuracoes: [INTEGRACOES],
 };
 
+/** Os subitens do menu lateral, pelo href do item-mãe: aparecem embaixo dele quando ele está aberto. */
+export const SUBITENS_DO_MENU: Readonly<Record<string, readonly Aba[]>> = {
+  "/ingressos/recebimentos": TODAS.financeiro,
+  "/ingressos/divulgacao": TODAS.divulgacao,
+};
+
 /** As abas e os "+" de um grupo para esta loja. */
-export function barraDoGrupo(grupo: GrupoId, loja: EscolhasDaLoja, ativa: Aba): BarraDeAbas {
-  const noMenu = (aba: Aba) => aba === ativa; // a aba da página aberta fica sempre à vista
-  if (grupo === "programacao") {
-    const espacos = comEspacos(loja) || noMenu(ESPACOS);
-    return {
-      grupo, ativa,
-      secoes: [{ abas: [EVENTOS, ...(espacos ? [ESPACOS] : [])], mais: espacos ? [] : [{ rotulo: "Espaços", href: ESPACOS.href, grava: { usaEspacos: true } }] }],
-    };
-  }
+export function barraDoGrupo(grupo: GrupoId, _loja: EscolhasDaLoja, ativa: Aba): BarraDeAbas {
   return { grupo, ativa, secoes: [{ abas: TODAS[grupo], mais: [] }] };
 }
 

@@ -135,7 +135,7 @@ function Linhas({ vazio, children }: { vazio: boolean; children: ReactNode }) {
 
 export const PERIODOS: { id: PeriodoDoInicio; rotulo: string }[] = [{ id: "tudo", rotulo: "Desde o início" }, { id: "30d", rotulo: "30 dias" }, { id: "7d", rotulo: "7 dias" }];
 
-const AVISOS_DA_CONTA = {
+export const AVISOS_DA_CONTA = {
   sem_conta: { titulo: "Cadastre a conta de recebimento", texto: "Sem ela, as vendas ficam pausadas e ninguém consegue comprar.", link: "Cadastrar conta", cor: "#B07A14" },
   pendente: { titulo: "Ative sua conta no Asaas", texto: "Abra o e-mail que o Asaas enviou ao titular, crie a senha e envie os documentos. Até ficar ativa, as vendas ficam pausadas.", link: "Ver a conta", cor: "#B07A14" },
   bloqueada: { titulo: "O Asaas precisa de mais informações", texto: "Um dado ou documento do titular não foi aceito. As vendas ficam pausadas até resolver.", link: "Ver a conta", cor: "#D94A4A" },

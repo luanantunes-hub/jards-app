@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeft, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
+import { EsqueletoOuPolvo } from "@/components/ticketeria/EsqueletoOuPolvo";
 
 type DetailTab = {
   id: string;
@@ -115,6 +116,11 @@ export function DetailBackLink({ href, label }: { href: string; label: string })
 
 /** Esqueleto de carregamento com a mesma largura e cabeçalho da página final. */
 export function DetailPageSkeleton({ sidebar = true }: { sidebar?: boolean }) {
+  // Na Ticketeria o carregamento é o polvo (components/ticketeria/PolvoCarregando.tsx), não os blocos cinza.
+  return <EsqueletoOuPolvo esqueleto={<EsqueletoDaPagina sidebar={sidebar} />} />;
+}
+
+function EsqueletoDaPagina({ sidebar }: { sidebar: boolean }) {
   return (
     <div className="min-h-full" aria-busy="true" aria-label="Carregando">
       <div className="border-b" style={{ borderColor: "rgba(13,13,13,.06)" }}>

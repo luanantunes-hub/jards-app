@@ -30,11 +30,11 @@ test("as abas aparecem só nas páginas agrupadas e acendem a aba certa", () => 
   assert.equal(abasDaRota("/ingressos/site"), null);
   assert.equal(abasDaRota("/ingressos/eventos/abc"), null, "a página de um evento não leva a barra");
   assert.equal(abasDaRota("/ingressos/comecar"), null);
-  assert.equal(abasDaRota("/ingressos/eventos")?.ativa.rotulo, "Eventos");
+  assert.equal(abasDaRota("/ingressos/eventos"), null, "a Programação gira em torno do chat: sem abas");
+  assert.equal(abasDaRota("/ingressos/locais"), null, "os Espaços são uma tela da Programação");
   assert.equal(abasDaRota("/ingressos/porta/relatorio")?.ativa.rotulo, "Controle de entrada");
   assert.equal(abasDaRota("/ingressos/vendas")?.ativa.rotulo, "Pedidos");
   assert.equal(abasDaRota("/ingressos/publico")?.grupo, "divulgacao");
-  assert.equal(abasDaRota("/ingressos/locais")?.ativa.rotulo, "Espaços");
 });
 
 test("Financeiro tem Recebimentos, Pedidos e o Controle de entrada, para todas as lojas", () => {
@@ -53,30 +53,13 @@ test("as páginas das caixas de Vendas têm o caminho de volta e as outras não"
   assert.equal(voltaDaRota("/ingressos/eventos"), null);
 });
 
-test("loja que ainda não escolheu: Programação mostra tudo e nenhum + é oferecido", () => {
-  assert.equal(rotulos("/ingressos/eventos"), "Eventos+Espaços");
-  assert.equal(mais("/ingressos/eventos"), "");
-});
-
-test("Programação: os Espaços só para quem trabalha com espaço; os outros recebem um +", () => {
-  assert.equal(rotulos("/ingressos/eventos", SO_PORTA), "Eventos");
-  assert.equal(mais("/ingressos/eventos", SO_PORTA), "Espaços");
-  assert.equal(rotulos("/ingressos/eventos", SO_ONLINE), "Eventos+Espaços");
-  assert.equal(mais("/ingressos/eventos", SO_ONLINE), "");
-});
-
-test("a aba da página aberta fica à vista mesmo que a loja não a tenha escolhido (endereço antigo, link do e-mail)", () => {
-  assert.equal(rotulos("/ingressos/locais", SO_PORTA), "Eventos+Espaços");
-});
-
 test("a barra de uma aba só e sem + não aparece (Configurações tem só Integrações)", () => {
   assert.equal(barraTemOQueMostrar(abasDaRota("/ingressos/integracoes")!), false);
-  assert.equal(barraTemOQueMostrar(abasDaRota("/ingressos/eventos", SO_PORTA)!), true, "uma aba mais um + aparece");
   assert.equal(barraTemOQueMostrar(abasDaRota("/ingressos/recebimentos")!), true);
 });
 
 test("tocar no + grava a escolha sem repetir e sem perder as outras", () => {
-  const espacos = abasDaRota("/ingressos/eventos", SO_PORTA)!.secoes[0].mais[0];
+  const espacos = { rotulo: "Espaços", href: "/ingressos/eventos?v=espacos", grava: { usaEspacos: true as const } };
   assert.deepEqual(depoisDeAdicionar(SO_PORTA, espacos), { canais: ["porta"], usaEspacos: true });
   const online = { rotulo: "Site próprio", href: "/ingressos/site", grava: { canal: "online" as const } };
   assert.deepEqual(depoisDeAdicionar(SO_PORTA, online), { canais: ["porta", "online"], usaEspacos: false });

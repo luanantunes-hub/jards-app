@@ -1,100 +1,239 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { CalendarDays, Plus, Ticket } from "lucide-react";
-import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationContext";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { Plus } from "lucide-react";
+import { useOrganizationId, useOrganizationName, useOrganizationRole } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
-import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
-import { ROTULO_DA_SITUACAO_DO_EVENTO, proximaSessao, quandoDaSessao } from "@/lib/ticketeria/eventos";
-import { ComoCadaDiaVende, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
-import { ListContent, ListEmptyState, ListPageHeader, ListTableSurface, PrimaryListAction } from "@/components/list/ListPagePrimitives";
+import { ROTULO_DA_TELA, TELAS, lerTela, type Tela } from "@/lib/ticketeria/assistente-programacao";
+import { AssistentePequeno, pedirAProgramacao, type AlcaDaTela, type RespostaDaProgramacao, type RespostaDosEspacos, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
+import { EventosDaProgramacao } from "@/components/ticketeria/EventosDaProgramacao";
+import { EspacosDaProgramacao } from "@/components/ticketeria/EspacosDaProgramacao";
+import { PrimaryListAction } from "@/components/list/ListPagePrimitives";
+import { DuvidaDoChat } from "@/components/ticketeria/DuvidaDoChat";
+import { duvidaDoChat, type Duvida } from "@/lib/ticketeria/duvida-do-chat";
+import { RascunhoDoEvento, criarDoRascunho, type LocalDoRascunho } from "@/components/ticketeria/RascunhoDoEvento";
+import { normalizar } from "@/lib/ticketeria/assistente";
+import { NADA_EXTRAIDO, comandoDoRascunho, emendarEvento, type EventoExtraido } from "@/lib/ticketeria/extrair-evento";
+import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
 
-type Evento = { id: string; titulo: string; situacao: SituacaoDoEvento };
-type Sessao = { id: string; evento_id: string; local_id: string; inicio: string; fim: string | null; cancelada_em: string | null };
-type Local = { id: string; nome: string; fuso: string };
+// O campo vazio mostra, um de cada vez, o que o chat faz: criar, editar, informar e moldar a lista (filtro e colunas).
+const DICA: Record<Tela, readonly string[]> = {
+  eventos: ["Crie Hamlet no Teatro Guaíra, 20/12 às 20h, R$ 50", "Crie o evento Festa Junina", "Sessão de Hamlet domingo 20h", "Como está o Hamlet?", "Renomeie Hamlet para Hamlet 2027", "Só os rascunhos, do mais vendido", "Mostre quantas sessões", "Tire a coluna onde"],
+  espacos: ["Crie o espaço Teatro Guaíra", "Setor Plateia com 300 lugares no Teatro X", "Esse espaço tem outra sala, o Guairinha", "Mostre os arquivados"],
+};
 
-const COR_DA_SITUACAO: Record<SituacaoDoEvento, string> = { rascunho: "#6B6767", publicado: "#2E8932", cancelado: "#B23B3B" };
+// Com o rascunho na lista, o campo ensina a descrever e a corrigir.
+const DESCREVA = ["Descreva: Hamlet no Teatro Guaíra, 20/12 às 20h, R$ 50"];
+// Com um espaço em foco (o lápis da lista), o que dá para pedir sobre ele; "Novo espaço" mostra como criar.
+const DICA_DO_ESPACO = ["Fica em Curitiba/PR", "Renomeie para …", "Sala Mezanino", "Setor Plateia com 300 lugares", "Endereço Rua XV, 100", "Fuso do Acre", "Arquive"];
+const DICA_DE_ESPACO_NOVO = ["Crie o espaço Teatro Guaíra em Curitiba/PR"];
+const DICA_DO_RASCUNHO = ["Às 21h", "E dia 22/12", "No Teatro Guaíra", "300 lugares", "Sem meia", "O nome é Hamlet 2027", "Pode criar"];
 
-/** Os eventos da loja (T2): título, situação, a próxima sessão e quantas sessões há. "Novo evento" abre o assistente em tela cheia (/ingressos/eventos/novo). */
-export default function IngressosPage() {
+/**
+ * A Programação gira em torno do chat (pedido do dono, 18/12/2026), numa barra discreta presa ao pé da tela. Toda resposta é uma tela: Eventos ou
+ * Espaços. A frase leva a uma tela ("espaços") ou cria e muda algo ("sessão de Hamlet domingo 20h"), e aí mostra a tela onde a
+ * mudança aparece. Logo acima do chat, as mesmas telas para quem prefere tocar. "Vendas por dia" leva ao Início (a visualização
+ * "Quando compram"). A tela fica no endereço (?v=espacos); /ingressos/locais leva para cá.
+ */
+export default function ProgramacaoPage() {
+  return <Suspense fallback={null}><Programacao /></Suspense>;
+}
+
+function Programacao() {
   const organizationId = useOrganizationId();
-  const papel = useOrganizationRole();
+  const podeEditar = podeEditarATicketeria(useOrganizationRole());
   const router = useRouter();
-  const [eventos, setEventos] = useState<Evento[] | null>(null);
-  const [sessoes, setSessoes] = useState<Sessao[]>([]);
-  const [locais, setLocais] = useState<Local[]>([]);
-  const [erro, setErro] = useState<string | null>(null);
+  const parametros = useSearchParams();
+  const tela = lerTela(parametros.get("v"));
+  const pedeNovo = parametros.has("novo");
   const [lojaId, setLojaId] = useState<string | null>(null);
-  const podeEditar = podeEditarATicketeria(papel);
-  // Como cada dia vende na casa: só quem edita a Ticketeria lê.
-  const previsao = usePrevisaoDaSessao(podeEditar ? lojaId : null, null);
+  const [etiquetas, setEtiquetas] = useState<Partial<Record<Tela, string | null>>>({});
+  const eventos = useRef<AlcaDaTela<RespostaDosEventos>>(null);
+  const espacos = useRef<AlcaDaTela<RespostaDosEspacos>>(null);
+  const nomeDaOrganizacao = useOrganizationName();
+  // O evento novo, em rascunho na lista, feito pelo chat ("tudo vira chat"): null sem rascunho.
+  const [rascunho, setRascunho] = useState<EventoExtraido | null>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("novo") ? NADA_EXTRAIDO : null));
+  const [criando, setCriando] = useState(false);
+  const [erroDoRascunho, setErroDoRascunho] = useState<string | null>(null);
+  const [locais, setLocais] = useState<LocalDoRascunho[]>([]);
+  // O espaço em que o chat está (o lápis, um setor, ou o último espaço citado): as frases sem espaço são dele.
+  const [focoDoEspaco, setFocoDoEspaco] = useState<{ id: string; nome: string; dica: string | null } | null>(null);
+  const [espacoNovo, setEspacoNovo] = useState(false);
+  const focarChat = () => requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus());
+  // A IA desligada (sem chave) responde vazio: aí não pergunta de novo.
+  const semIA = useRef(false);
 
   useEffect(() => {
     if (!organizationId) return;
     let ativo = true;
-    void (async () => {
-      const ticketeria = clienteDaTicketeria(createClient());
-      const [ev, se, lo, loja] = await Promise.all([
-        ticketeria.from("ticketeria_eventos").select("id, titulo, situacao").eq("organization_id", organizationId).order("created_at", { ascending: false }),
-        ticketeria.from("ticketeria_sessoes").select("id, evento_id, local_id, inicio, fim, cancelada_em").eq("organization_id", organizationId).order("inicio"),
-        ticketeria.from("ticketeria_locais").select("id, nome, fuso").eq("organization_id", organizationId),
-        ticketeria.from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle(),
-      ]);
-      if (!ativo) return;
-      setEventos((ev.data ?? []) as Evento[]);
-      setSessoes((se.data ?? []) as Sessao[]);
-      setLocais((lo.data ?? []) as Local[]);
-      setLojaId(loja.data?.id ?? null);
-      setErro(ev.error || se.error || lo.error ? "Não foi possível carregar os eventos. Recarregue a página." : null);
-    })();
+    const ticketeria = clienteDaTicketeria(createClient());
+    void ticketeria.from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle().then(({ data }) => { if (ativo) setLojaId(data?.id ?? null); });
+    void ticketeria.from("ticketeria_locais").select("id, nome, cidade, uf, fuso, arquivado").eq("organization_id", organizationId).eq("arquivado", false).then(({ data }) => {
+      if (ativo) setLocais((data ?? []).map(l => ({ id: l.id, titulo: l.nome, cidade: l.cidade, uf: l.uf, fuso: l.fuso, arquivado: l.arquivado })));
+    });
     return () => { ativo = false; };
   }, [organizationId]);
 
-  const linhas = useMemo(() => (eventos ?? []).map(evento => {
-    const delas = sessoes.filter(sessao => sessao.evento_id === evento.id);
-    const proxima = proximaSessao(delas);
-    const local = proxima ? locais.find(item => item.id === proxima.local_id) : undefined;
-    return { evento, total: delas.filter(sessao => !sessao.cancelada_em).length, proxima: proxima && local ? `${quandoDaSessao(proxima.inicio, local.fuso)} · ${local.nome}` : null };
-  }), [eventos, sessoes, locais]);
+  const irPara = useCallback((t: Tela) => router.replace(t === "eventos" ? "/ingressos/eventos" : `/ingressos/eventos?v=${t}`, { scroll: false }), [router]);
+  // "Novo evento" não abre janela: põe um rascunho vazio no alto da lista e o foco no chat, onde a pessoa descreve o evento.
+  const criarEvento = useCallback(() => {
+    setRascunho(r => r ?? NADA_EXTRAIDO);
+    setErroDoRascunho(null);
+    if (tela !== "eventos") irPara("eventos");
+    requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus());
+  }, [tela, irPara]);
+  // "Criar outro evento", sugerido na página do evento, chega aqui com ?novo=1.
+  // O rascunho já nasce aberto (o estado inicial do rascunho lê ?novo); aqui só limpa o endereço e põe o foco no chat.
+  useEffect(() => {
+    if (!pedeNovo) return;
+    router.replace("/ingressos/eventos", { scroll: false });
+    requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus());
+  }, [pedeNovo, router]);
 
-  const novo = podeEditar ? <PrimaryListAction onClick={() => router.push("/ingressos/eventos/novo")}><Plus size={13} aria-hidden="true" /> Novo evento</PrimaryListAction> : undefined;
+  // A IA (quando ligada) completa só o que a leitura local não achou na frase.
+  const completarComIA = (frase: string) => {
+    if (!lojaId || semIA.current || frase.trim().length < 20) return;
+    void fetch(`/api/ticketeria/lojas/${lojaId}/assistente`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ extrair: frase }) })
+      .then(r => (r.ok ? r.json() : null))
+      .then((r: { extraido?: EventoExtraido | null } | null) => {
+        if (r && r.extraido === null) { semIA.current = true; return; }
+        const x = r?.extraido;
+        if (x) setRascunho(atual => atual && {
+          ...atual, titulo: atual.titulo ?? x.titulo, espaco: atual.espaco ?? (atual.espacoNovo ? null : x.espaco), espacoNovo: atual.espacoNovo ?? (atual.espaco ? null : x.espacoNovo),
+          cidade: atual.cidade ?? x.cidade, uf: atual.uf ?? x.uf, ...(atual.datas.length ? {} : { datas: x.datas, periodo: x.periodo }),
+          ...(atual.horas.length ? {} : { horas: x.horas, hora: x.horas[0] ?? null }), duracao: atual.duracao ?? x.duracao,
+          lugares: atual.lugares ?? x.lugares, preco: atual.preco ?? x.preco, meia: atual.meia ?? x.meia,
+        });
+      })
+      .catch(() => undefined);
+  };
+
+  const confirmar = async () => {
+    if (!rascunho || !organizationId || criando) return;
+    setCriando(true);
+    setErroDoRascunho(null);
+    const r = await criarDoRascunho(rascunho, locais, organizationId, nomeDaOrganizacao);
+    if ("erro" in r) { setCriando(false); setErroDoRascunho(r.erro); return; }
+    router.push(`/ingressos/eventos/${r.evento}?criado=1`);
+  };
+  const descartar = () => { setRascunho(null); setErroDoRascunho(null); };
+
+  // Com rascunho, o chat é dele: "pode criar" grava, "descarta" desiste e o resto o corrige ("às 21h", "e dia 22"). Sem rascunho,
+  // quem descreve o evento ("Crie Hamlet no Teatro Guaíra dia 20 às 20h, R$ 50") ganha o rascunho para conferir; só o nome
+  // ("Crie o evento Festa Junina") segue criando direto, como antes.
+  // O que o chat não entendeu inteiro vira acompanhamento em cima dele, nunca um aviso escondido no campo.
+  const [duvida, setDuvida] = useState<Duvida | null>(null);
+  const pedir = (pergunta: string): Promise<RespostaDaProgramacao> => {
+    const hoje = hojeEmBrasilia();
+    setDuvida(null);
+    if (rascunho) {
+      const comando = comandoDoRascunho(pergunta);
+      if (comando === "criar") { void confirmar(); return Promise.resolve({}); }
+      if (comando === "descartar") { descartar(); return Promise.resolve({}); }
+      const { rascunho: novo, mudou } = emendarEvento(rascunho, pergunta, locais, hoje);
+      if (mudou) {
+        setRascunho(novo);
+        setErroDoRascunho(null);
+        if (tela !== "eventos") irPara("eventos");
+        if (!rascunho.titulo) completarComIA(pergunta);
+        return Promise.resolve({});
+      }
+    } else if (tela === "eventos" && /^(?:quero\s+)?(?:cri[ae]r?|cadastr[ae]r?|nov[oa])\b/.test(normalizar(pergunta).trim())) {
+      const { rascunho: novo } = emendarEvento(NADA_EXTRAIDO, pergunta, locais, hoje);
+      if (novo.datas.length || novo.espaco || novo.espacoNovo || novo.preco !== null || novo.lugares) { setRascunho(novo); completarComIA(pergunta); return Promise.resolve({}); }
+    }
+    setEspacoNovo(false);
+    return pedirAProgramacao(lojaId!, { pergunta, tela, foco: tela === "espacos" ? focoDoEspaco?.id ?? null : null }).then(r => {
+      if (r.aviso) { setDuvida(duvidaDoChat(pergunta, r.aviso, tela)); return {}; }
+      if (!r.rascunho) return r;
+      setRascunho(r.rascunho);
+      setErroDoRascunho(null);
+      completarComIA(pergunta);
+      return {};
+    });
+  };
+  const editarEspaco = (espaco: { id: string; nome: string }, dica: string) => {
+    setFocoDoEspaco({ ...espaco, dica });
+    setEtiquetas(atual => ({ ...atual, espacos: espaco.nome }));
+    setEspacoNovo(false);
+    focarChat();
+  };
+
+  const responder = (r: RespostaDaProgramacao) => {
+    if (!r.alvo) return;
+    if (r.eventos) { const e = eventos.current?.responder(r.eventos) ?? null; setEtiquetas(atual => ({ ...atual, eventos: e })); }
+    if (r.espacos) {
+      const e = espacos.current?.responder(r.espacos) ?? null;
+      // O espaço citado vira o foco do chat; uma mudança mantém o foco que já havia.
+      const foco = r.espacos.foco?.espaco ?? (r.espacos.mudanca ? focoDoEspaco?.id : null) ?? null;
+      if (r.espacos.foco && e) setFocoDoEspaco({ id: r.espacos.foco.espaco, nome: e, dica: null });
+      else if (!foco) setFocoDoEspaco(null);
+      setEtiquetas(atual => ({ ...atual, espacos: e ?? (foco ? focoDoEspaco?.nome ?? null : null) }));
+    }
+    if (r.alvo === "vendas") router.push("/ingressos?v=quando");
+    else if (r.alvo !== tela) irPara(r.alvo);
+  };
+  const limpar = () => {
+    if (tela === "eventos") eventos.current?.limpar();
+    if (tela === "espacos") { espacos.current?.limpar(); setFocoDoEspaco(null); }
+    setEtiquetas(atual => ({ ...atual, [tela]: null }));
+  };
+
+  // Criar mora dentro do chat, à esquerda do microfone (pedido do dono, 18/12/2026), e muda com a tela. No celular, só o "+".
+  const criarNaTela = tela === "espacos" ? () => { espacos.current?.novo(); setFocoDoEspaco(null); setEtiquetas(atual => ({ ...atual, espacos: null })); setEspacoNovo(true); focarChat(); } : criarEvento;
+  const rotuloDeCriar = tela === "espacos" ? "Novo espaço" : "Novo evento";
+  const criar = !podeEditar ? undefined : (
+    <button type="button" onClick={criarNaTela} aria-label={rotuloDeCriar} title={rotuloDeCriar}
+      className="flex h-7 flex-none items-center gap-1 rounded-full px-1.5 text-[0.8125rem] text-black/45 transition-colors hover:bg-black/[.04] hover:text-black/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5] sm:px-3">
+      <Plus size={14} aria-hidden="true" /><span className="max-sm:hidden">{rotuloDeCriar}</span>
+    </button>
+  );
+  // Quando a lista está vazia, o convite a criar aparece também no meio dela.
+  const novo = !podeEditar ? undefined : <PrimaryListAction onClick={criarNaTela}><Plus size={13} aria-hidden="true" /> {rotuloDeCriar}</PrimaryListAction>;
 
   return (
-    <>
-      <ListPageHeader title="Programação" actions={eventos && eventos.length > 0 ? novo : undefined} />
-      <ListContent>
-        {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
-        {previsao && <ComoCadaDiaVende dias={previsao.dias} frase={previsao.frase} />}
-        <ListTableSurface>
-          {eventos === null ? (
-            <div className="h-32 bg-black/[.02] motion-safe:animate-pulse" />
-          ) : eventos.length === 0 ? (
-            <ListEmptyState icon={Ticket} title="Nenhum evento ainda" action={novo} />
-          ) : (
-            <ul className="divide-y divide-black/[.06]">
-              {linhas.map(({ evento, total, proxima }) => (
-                <li key={evento.id}>
-                  <Link href={`/ingressos/eventos/${evento.id}`} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition hover:bg-black/[.02] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
-                    <span className="min-w-0 flex-1 basis-60">
-                      <span className="block truncate text-[0.8125rem] font-normal text-[#282525]">{evento.titulo}</span>
-                      <span className="flex items-center gap-1.5 truncate text-[0.6875rem] text-black/45">
-                        <CalendarDays size={12} aria-hidden="true" className="shrink-0 text-black/40" />
-                        {proxima ?? (total === 0 ? "Sem sessões" : "Nenhuma sessão por vir")}
-                      </span>
-                    </span>
-                    <span className="text-[0.6875rem] tabular-nums text-black/45">{total} {total === 1 ? "sessão" : "sessões"}</span>
-                    <span className="rounded-xl border bg-white px-2 py-1 text-[0.625rem] font-normal" style={{ borderColor: COR_DA_SITUACAO[evento.situacao] + "47", color: COR_DA_SITUACAO[evento.situacao] }}>{ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao]}</span>
-                  </Link>
-                </li>
+    <div className="flex min-h-full flex-col">
+      <h1 className="sr-only">Programação</h1>
+      {/* O chat fica preso ao pé da área da lista (centrado nela, não na janela): com lista curta, desce até o fim da tela; com lista
+          longa, acompanha a rolagem. Quem rola é a área principal do painel, por isso aqui não há rolagem própria. */}
+      <div className="flex flex-1 flex-col px-4 pt-6 md:pl-8 md:pr-12 md:pt-8">
+        {/* Largura (Luan, 18/12/2026): lista, filtros e chat ocupam o espaço até 68rem, encostados à esquerda. Assim acompanham o menu
+            quando ele muda de largura e, em tela larga, não grudam na borda direita. */}
+        <div className="flex w-full max-w-[68rem] flex-1 flex-col gap-6">
+          {/* As duas listas ficam montadas: o chat responde na tela certa mesmo antes de ela aparecer. */}
+          <div hidden={tela !== "eventos"}><EventosDaProgramacao ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} /></div>
+          <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} aoEditar={editarEspaco} /></div>
+          {/* A barra do chat: presa ao pé, com espaço próprio (a lista rola acima dela, nunca por baixo de algo flutuando). Sem linha
+              divisória (teste pedido pelo dono, 18/12/2026): o fundo branco basta para separar. */}
+          <div className="sticky bottom-0 z-20 -mx-4 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:-mx-8 md:px-8">
+            {/* O evento novo, em rascunho em cima do chat (como o Claude mostra o que está em andamento): o chat o preenche e corrige, e
+                as respostas prontas do próximo passo mandam a frase como se fosse escrita. */}
+            {rascunho && tela === "eventos" && (
+              <RascunhoDoEvento rascunho={rascunho} locais={locais} hoje={hojeEmBrasilia()} criando={criando} erro={erroDoRascunho}
+                onCriar={() => void confirmar()} onDescartar={descartar} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />
+            )}
+            {duvida && <DuvidaDoChat duvida={duvida} aoFechar={() => setDuvida(null)} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />}
+            {podeEditar && lojaId && (
+              <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)
+                  : tela === "espacos" && focoDoEspaco ? (focoDoEspaco.dica ? [focoDoEspaco.dica, ...DICA_DO_ESPACO.filter(d => d !== focoDoEspaco.dica)] : DICA_DO_ESPACO)
+                  : tela === "espacos" && espacoNovo ? DICA_DE_ESPACO_NOVO : DICA[tela]} etiqueta={etiquetas[tela] ?? null}
+                aoLimpar={limpar} aoResponder={responder} className="w-full" acao={criar} />
+            )}
+            {/* Eventos · Espaços embaixo do chat (Luan, 18/12/2026): primeiro o pedido, depois para onde olhar. */}
+            <nav aria-label="Telas da Programação" className="mt-2 flex items-center gap-1">
+              {TELAS.map(t => (
+                <button key={t} type="button" onClick={() => irPara(t)} aria-pressed={t === tela}
+                  className={`flex h-7 items-center rounded-full px-3 text-[0.8125rem] font-normal transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${t === tela ? "bg-black/[.06] text-[#282525]" : "text-black/45 hover:bg-black/[.04] hover:text-black/70"}`}>
+                  {ROTULO_DA_TELA[t]}
+                </button>
               ))}
-            </ul>
-          )}
-        </ListTableSurface>
-      </ListContent>
-    </>
+            </nav>
+          </div>
+        </div>
+      </div>
+    </div>
   );
 }

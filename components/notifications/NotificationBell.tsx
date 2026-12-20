@@ -116,9 +116,12 @@ function relativeTime(value: string) {
 }
 
 /** Com `modulo`, o sino mostra só as notificações desse módulo (sem os editais com prazo perto, que são da captação). */
-export function NotificationBell({ userId, modulo }: { userId: string; modulo?: ModuloDeNotificacao }) {
+/** noMenu: o sino está no pé do menu lateral (Ticketeria); o painel abre ao lado do menu, para cima, fora do menu (que corta o que passa da borda). */
+export function NotificationBell({ userId, modulo, noMenu = false }: { userId: string; modulo?: ModuloDeNotificacao; noMenu?: boolean }) {
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
+  // No pé do menu, o painel abre logo à direita da borda do menu, que muda de largura (arrastar, recolher): a borda é medida ao abrir.
+  const [bordaDoMenu, setBordaDoMenu] = useState<number | null>(null);
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -291,7 +294,10 @@ export function NotificationBell({ userId, modulo }: { userId: string; modulo?: 
         type="button"
         aria-label={unreadCount > 0 ? `Notificações, ${unreadCount} não lidas` : "Notificações"}
         aria-expanded={open}
-        onClick={() => setOpen(value => !value)}
+        onClick={() => {
+          if (noMenu) setBordaDoMenu(rootRef.current?.closest("aside")?.getBoundingClientRect().right ?? null);
+          setOpen(value => !value);
+        }}
         className="relative flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-black/[.06] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#7259B5]/35"
       >
         <Bell size={16} className="text-black/45" />
@@ -303,7 +309,10 @@ export function NotificationBell({ userId, modulo }: { userId: string; modulo?: 
       </button>
 
       {open && (
-        <div className="absolute right-0 top-10 z-50 w-[22.5rem] overflow-hidden rounded bg-white border elevacao-1">
+        <div
+          className={`${noMenu ? "fixed bottom-16 left-3 max-w-[calc(100vw-1.5rem)] md:bottom-3 md:left-[var(--borda-do-menu)]" : "absolute right-0 top-10"} z-50 w-[22.5rem] overflow-hidden rounded bg-white border elevacao-1`}
+          style={noMenu ? ({ "--borda-do-menu": `${(bordaDoMenu ?? 224) + 8}px` } as React.CSSProperties) : undefined}
+        >
           <div className="flex items-center justify-between border-b border-black/[.07] px-4 py-3">
             <div>
               <p className="text-[0.8125rem] font-bold text-[#282525]">Notificações</p>

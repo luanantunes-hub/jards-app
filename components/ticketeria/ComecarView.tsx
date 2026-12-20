@@ -567,21 +567,21 @@ function EventoPronto({ r, resultado, recomecar }: { r: RespostasDoComecar; resu
       {resultado.salasFalharam && (
         <div className="mt-4 space-y-2">
           <Aviso texto="O evento foi criado, mas as salas do espaço não ficaram prontas." />
-          <Link href="/ingressos/locais" className={LINK}>Abrir os espaços e criar as salas</Link>
+          <Link href="/ingressos/eventos?v=espacos" className={LINK}>Abrir os espaços e criar as salas</Link>
         </div>
       )}
 
       {resultado.mapa === "mantido" && (
         <div className="mt-4 space-y-2">
           <Aviso texto="O espaço já existia com outro tamanho (ou já tinha mapa), então ficou como estava e o auditório que você desenhou não foi gravado nele." />
-          <Link href="/ingressos/locais" className={LINK}>Abrir os espaços e montar o mapa</Link>
+          <Link href="/ingressos/eventos?v=espacos" className={LINK}>Abrir os espaços e montar o mapa</Link>
         </div>
       )}
 
       {resultado.mapa === "falhou" && resultado.erroDoMapa && (
         <div className="mt-4 space-y-2">
           <Aviso texto={`O evento foi criado, mas o mapa de assentos não ficou pronto: ${resultado.erroDoMapa}`} />
-          <Link href="/ingressos/locais" className={LINK}>Abrir os espaços e montar o mapa</Link>
+          <Link href="/ingressos/eventos?v=espacos" className={LINK}>Abrir os espaços e montar o mapa</Link>
         </div>
       )}
 

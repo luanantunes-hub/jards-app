@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { lerPortaBlocos } from "@/lib/ticketeria/porta-blocos";
 import { PortaView, type ResultadoDaConferencia } from "@/components/ticketeria/PortaView";
 import type { IngressoAchado } from "@/components/ticketeria/PortaExtrasView";
 import { useLeitorDeQr } from "@/components/ticketeria/useLeitorDeQr";
@@ -107,7 +108,7 @@ export function PortaDaEquipe({ token }: { token: string }) {
       <p className="mx-auto mb-4 max-w-[34rem] text-[0.6875rem] font-semibold uppercase tracking-[.14em] text-[#684DB0]">Porta{dados.link ? ` · ${dados.link}` : ""}</p>
       {(erro || erroDoLeitor) && <p role="alert" className="mx-auto mb-4 max-w-[34rem] rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro ?? erroDoLeitor}</p>}
       <PortaView
-        sessoes={[{ id: "sessao", rotulo }]} sessaoId="sessao"
+        sessoes={[{ id: "sessao", rotulo }]} sessaoId="sessao" blocos={lerPortaBlocos((dados as { blocos?: unknown }).blocos)} guardarMarcas={token.slice(0, 16)}
         entraram={dados.resumo.entraram} lugares={dados.resumo.validos} recentes={dados.resumo.recentes}
         codigo={codigo} onCodigo={setCodigo} onConferir={() => void conferir(codigo)} onLerQr={() => { setResultado(null); void alternar(); }} lendo={lendo} conferindo={conferindo} semCamera={semCamera}
         resultado={resultado} onProximo={() => setResultado(null)}

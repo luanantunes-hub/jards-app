@@ -8,6 +8,7 @@ import { diaEHoraDoEvento } from "@/lib/ticketeria/pagamento/ingressos";
 import { MAX_PARCELAS, PARCELAMENTO_LIBERADO } from "@/lib/ticketeria/pagamento/compra";
 import { estadoDaVenda, faixasDoIngresso, limitarFaixas, type IngressoDaVitrine, type VitrineDaSessao } from "@/lib/ticketeria/vitrine";
 import { aplicarPrecosDaSessao } from "@/lib/ticketeria/preco-da-sessao";
+import { lerPaginaDeCompra } from "@/lib/ticketeria/pagina-de-compra";
 
 type Admin = SupabaseClient<Database>;
 
@@ -27,7 +28,7 @@ export async function vitrineDaSessao(admin: Admin, sessaoId: string, agora: num
   const { data: sessao } = await t.from("ticketeria_sessoes").select("id, evento_id, local_id, sala_id, inicio, cancelada_em").eq("id", sessaoId).maybeSingle();
   if (!sessao) return null;
   const [{ data: evento }, { data: local }] = await Promise.all([
-    t.from("ticketeria_eventos").select("id, loja_id, titulo, descricao, classificacao, situacao").eq("id", sessao.evento_id).maybeSingle(),
+    t.from("ticketeria_eventos").select("id, loja_id, titulo, descricao, classificacao, situacao, pagina_compra").eq("id", sessao.evento_id).maybeSingle(),
     t.from("ticketeria_locais").select("nome, cidade, uf, fuso").eq("id", sessao.local_id).maybeSingle(),
   ]);
   if (!evento || !local) return null;
@@ -41,6 +42,7 @@ export async function vitrineDaSessao(admin: Admin, sessaoId: string, agora: num
       quando: quando.charAt(0).toUpperCase() + quando.slice(1), local: [local.nome, [local.cidade, local.uf].filter(Boolean).join("/")].filter(Boolean).join(", "),
     },
     ingressos: [],
+    ...(evento.pagina_compra ? { pagina: lerPaginaDeCompra(evento.pagina_compra) } : {}),
   };
   if (estado !== "aberta") return vitrine;
 

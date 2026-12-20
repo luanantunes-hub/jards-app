@@ -29,11 +29,11 @@ test("compra achada leva à tela de vendas já com a compra aberta; sem texto, n
   assert.deepEqual(buscarNaTicketeria("zzzz", eventos, compras), []);
 });
 
-test("na Ticketeria o topo tem busca, notificações e configurações, e o menu não tem rodapé nem a bolinha com a letra", async () => {
+test("na Ticketeria não há menu no topo: o sino e as configurações ficam no pé do menu lateral", async () => {
   const layout = await readFile("app/(dashboard)/layout.tsx", "utf8");
-  assert.match(layout, /menuFixoAberto && <BuscaDoTopo organizationId=\{organizationId\} \/>/);
-  assert.match(layout, /\{user && <NotificationBell userId=\{user\.id\}/);
-  assert.match(layout, /\{!menuFixoAberto && <div className="px-2 py-2\.5 border-t/);
+  assert.doesNotMatch(layout, /<BuscaDoTopo/);
+  assert.match(layout, /<NotificationBell userId=\{user\.id\} modulo="ticketeria" noMenu \/>/);
+  assert.match(layout, /menuFixoAberto \? "md:hidden"/);
   assert.match(layout, /\) : menuFixoAberto \? null : \(/);
   assert.doesNotMatch(layout, /Sair da Ticketeria/);
 });

@@ -1,11 +1,12 @@
 // /api/ticketeria/lojas/{id}/porta: conferir os ingressos na entrada do evento (passo C5 da T5). Quem pede precisa EDITAR a Ticketeria da organização da loja.
 //
-//   GET  ?sessao={id}                     o resumo da sessão: quantos ingressos válidos, quantos já entraram e as últimas entradas
+//   GET  ?sessao={id}                     o resumo da sessão: quantos ingressos válidos, quantos já entraram, as últimas entradas e os blocos da porta do evento
 //   POST { sessao_id, codigo }            confere o código e, se vale, marca como usado (uma vez só): pode_entrar, ja_usado, outra_sessao, cancelado ou nao_encontrado
 
 import { type NextRequest } from "next/server";
 import { autorizarLoja, resposta } from "@/lib/ticketeria/pagamento/autorizar-loja";
 import { normalizarCodigo, resultadoDaConferencia, resumoDaPorta } from "@/lib/ticketeria/porta";
+import { blocosDaSessao } from "@/lib/ticketeria/porta-blocos-servidor";
 
 export const dynamic = "force-dynamic";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -24,7 +25,7 @@ export async function GET(req: NextRequest, rota: { params: Promise<{ id: string
   const { data, error } = await a.admin.rpc("fn_ticketeria_porta_resumo", { p_loja: a.loja.id, p_sessao: sessao.toLowerCase() });
   if (error) return erroDaPorta(error);
   const resumo = resumoDaPorta(data);
-  return resumo ? resposta(resumo) : resposta({ error: "resposta_inesperada" }, 500);
+  return resumo ? resposta({ ...resumo, blocos: await blocosDaSessao(a.admin, sessao.toLowerCase(), a.loja.id) }) : resposta({ error: "resposta_inesperada" }, 500);
 }
 
 export async function POST(req: NextRequest, rota: { params: Promise<{ id: string }> }) {
