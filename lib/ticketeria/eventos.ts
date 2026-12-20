@@ -197,6 +197,7 @@ export function mensagemDoErroDoEvento(erro: { code?: string; message?: string }
   if (erro.code === "42501") return "Você não pode mudar a Ticketeria desta organização.";
   if (m.includes("local_arquivado")) return "Esse local está arquivado. Escolha outro ou tire-o do arquivo.";
   if (m.includes("evento_cancelado")) return "O evento está cancelado e não muda mais.";
+  if (m.includes("evento_nao_encontrado")) return "Evento não encontrado. Ele pode ter sido apagado ou você não tem acesso.";
   if (m.includes("evento_publicado")) return "Evento publicado não se apaga: cancele-o.";
   if (m.includes("sessao_de_evento_publicado")) return "Sessão de evento publicado não se apaga: cancele-a.";
   if (m.includes("ticketeria_sessoes_local_id_fkey")) return "Esse local tem sessões e não se apaga: arquive-o.";

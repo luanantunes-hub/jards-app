@@ -4032,6 +4032,10 @@ export type BancoDaTicketeria = {
         Args: { p_pedido: string; p_respostas: Json };
         Returns: undefined;
       };
+      fn_ticketeria_duplicar_evento: {
+        Args: { p_evento: string };
+        Returns: string;
+      };
       fn_ticketeria_transferir_ingresso: {
         Args: { p_pedido: string; p_codigo: string; p_nome: string; p_email: string };
         Returns: Json;
