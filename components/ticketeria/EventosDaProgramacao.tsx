@@ -283,7 +283,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                 return (
                   <>
                     <span className="block text-[#282525]">{vendas === null ? <PolvoCarregando tamanho={24} rotulo="Contando as vendas" className="justify-end" /> : textoVendido || <span className="text-black/30">Nenhum</span>}</span>
-                    {venda.lugares > 0 && <span className="mt-1 block h-1 overflow-hidden rounded-full bg-black/[.07]"><span className="block h-full rounded-full bg-[#282525]" style={{ width: `${Math.min(100, Math.round((venda.vendidos / venda.lugares) * 100))}%` }} /></span>}
+                    {venda.lugares > 0 && <span className="mt-1 block h-1 overflow-hidden rounded-full bg-black/[.07]"><span className="block h-full rounded-full bg-[#282525]/80" style={{ width: `${Math.min(100, Math.round((venda.vendidos / venda.lugares) * 100))}%` }} /></span>}
                   </>
                 );
               };

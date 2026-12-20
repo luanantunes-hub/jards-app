@@ -30,7 +30,9 @@ test("o sino da Ticketeria não busca editais e a lista completa respeita o mód
   assert.match(sino, /notificacaoDoModulo\(n, modulo\)/);
   assert.match(sino, /\/notificacoes\?modulo=\$\{modulo\}/);
   const layout = await readFile("app/(dashboard)/layout.tsx", "utf8");
-  assert.match(layout, /<NotificationBell userId=\{user\.id\} modulo=\{menuFixoAberto \? "ticketeria" : undefined\} \/>/);
+  // Na Ticketeria o sino mora no pé do menu lateral e leva o módulo; fora dela, o sino do topo é o de sempre (18/12/2026).
+  assert.match(layout, /\{menuFixoAberto && \([\s\S]*?<NotificationBell userId=\{user\.id\} modulo="ticketeria" noMenu \/>/);
+  assert.match(layout, /\{user && !menuFixoAberto && <NotificationBell userId=\{user\.id\} \/>\}/);
   const pagina = await readFile("app/(dashboard)/notificacoes/page.tsx", "utf8");
   assert.match(pagina, /moduloDaBusca\(window\.location\.search\)/);
 });
