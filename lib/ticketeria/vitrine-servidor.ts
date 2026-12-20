@@ -1,3 +1,4 @@
+import { lerPixels, temPixels } from "@/lib/ticketeria/pixels";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/types";
@@ -32,7 +33,7 @@ export async function vitrineDaSessao(admin: Admin, sessaoId: string, agora: num
     t.from("ticketeria_locais").select("nome, cidade, uf, fuso").eq("id", sessao.local_id).maybeSingle(),
   ]);
   if (!evento || !local) return null;
-  const [site, { data: conta }, { data: lojaDoEvento }] = await Promise.all([siteDaLoja(admin, evento.loja_id), t.from("ticketeria_contas_asaas").select("situacao").eq("loja_id", evento.loja_id).maybeSingle(), t.from("ticketeria_lojas").select("parcelas_max").eq("id", evento.loja_id).maybeSingle()]);
+  const [site, { data: conta }, { data: lojaDoEvento }] = await Promise.all([siteDaLoja(admin, evento.loja_id), t.from("ticketeria_contas_asaas").select("situacao").eq("loja_id", evento.loja_id).maybeSingle(), t.from("ticketeria_lojas").select("parcelas_max, pixels").eq("id", evento.loja_id).maybeSingle()]);
   const estado = estadoDaVenda({ eventoPublicado: evento.situacao === "publicado", canceladaEm: sessao.cancelada_em, inicio: sessao.inicio, contaAprovada: conta?.situacao === "aprovada" }, agora);
   const quando = diaEHoraDoEvento(sessao.inicio, local.fuso);
   const vitrine: VitrineDaSessao = {
@@ -44,6 +45,8 @@ export async function vitrineDaSessao(admin: Admin, sessaoId: string, agora: num
     ingressos: [],
     ...(evento.pagina_compra ? { pagina: lerPaginaDeCompra(evento.pagina_compra) } : {}),
   };
+  const pixels = lerPixels(lojaDoEvento?.pixels);
+  if (temPixels(pixels)) vitrine.rastreio = { loja: evento.loja_id, pixels };
   if (estado !== "aberta") return vitrine;
 
   const { data: setores } = await t.from("ticketeria_setores").select("id, nome, numerado, lugares").eq("sala_id", sessao.sala_id);

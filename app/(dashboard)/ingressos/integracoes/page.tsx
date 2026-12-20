@@ -10,6 +10,8 @@ import { DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
 import { CartaoDaChave, CartaoDoCodigo, GirarChaveSheet, type ChaveDaLoja } from "@/components/ticketeria/IntegracoesView";
 import { AvisosSheet, CartaoDosWebhooks, WebhookSheet } from "@/components/ticketeria/WebhooksView";
 import { lerWebhooks, type WebhookDaLista } from "@/lib/ticketeria/webhooks-tela";
+import { CartaoDosPixels, PixelsSheet } from "@/components/ticketeria/PixelsView";
+import { lerPixels, type Pixels } from "@/lib/ticketeria/pixels";
 import { Plug } from "lucide-react";
 
 /** Integrações: a chave pública da loja e o código do widget para colar no site (WordPress, Wix, Webflow...). Lê e muda pela rota do servidor, que confere quem edita a Ticketeria. */
@@ -26,15 +28,18 @@ export default function IntegracoesPage() {
   // A folha dos webhooks: `novo`, `editar` (com o endereço) ou `avisos` (com o endereço).
   const [folhaDosWebhooks, setFolhaDosWebhooks] = useState<{ tipo: "novo" } | { tipo: "editar" | "avisos"; id: string } | null>(null);
   const [avisoDoTeste, setAvisoDoTeste] = useState<string | null>(null);
+  const [pixels, setPixels] = useState<Pixels>({});
+  const [mudandoPixels, setMudandoPixels] = useState(false);
 
   useEffect(() => {
     if (!organizationId) return;
     let ativo = true;
     void (async () => {
-      const { data: loja, error } = await clienteDaTicketeria(createClient()).from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle();
+      const { data: loja, error } = await clienteDaTicketeria(createClient()).from("ticketeria_lojas").select("id, pixels").eq("organization_id", organizationId).maybeSingle();
       if (!ativo) return;
       if (error) { setErro("Não foi possível carregar as integrações. Recarregue a página."); setEstado({ lojaId: null, chave: null }); return; }
       if (!loja) { setEstado({ lojaId: null, chave: null }); return; }
+      setPixels(lerPixels(loja.pixels));
       try {
         const resposta = await fetch(`/api/ticketeria/lojas/${loja.id}/integracao`, { cache: "no-store" });
         if (!resposta.ok) throw new Error(String(resposta.status));
@@ -102,13 +107,15 @@ export default function IntegracoesPage() {
               onTestar={id => void testar(id)}
             />
           </>
-        ) : !erro && (
+        ) : !erro && !estado.lojaId && (
           <ListTableSurface><ListEmptyState icon={Plug} title="Crie a loja da Ticketeria para ligar o seu site" /></ListTableSurface>
         )}
+        {estado.lojaId && <CartaoDosPixels pixels={pixels} podeEditar={podeEditar} onMudar={() => setMudandoPixels(true)} />}
       </ListContent>
       {folhaDosWebhooks?.tipo === "novo" && estado.lojaId && <WebhookSheet lojaId={estado.lojaId} webhook={null} onClose={() => setFolhaDosWebhooks(null)} onSaved={() => setVersao(v => v + 1)} />}
       {folhaDosWebhooks?.tipo === "editar" && doWebhook && estado.lojaId && <WebhookSheet key={doWebhook.id} lojaId={estado.lojaId} webhook={doWebhook} onClose={() => setFolhaDosWebhooks(null)} onSaved={() => setVersao(v => v + 1)} />}
       {folhaDosWebhooks?.tipo === "avisos" && doWebhook && estado.lojaId && <AvisosSheet lojaId={estado.lojaId} webhook={doWebhook} onClose={() => setFolhaDosWebhooks(null)} />}
+      {mudandoPixels && estado.lojaId && <PixelsSheet lojaId={estado.lojaId} pixels={pixels} onClose={() => setMudandoPixels(false)} onSaved={setPixels} />}
       {girando && <GirarChaveSheet onClose={() => setGirando(false)} onGirar={() => mudar("girar")} />}
     </>
   );

@@ -1,5 +1,6 @@
 "use client";
 
+import { avisarPixels } from "@/components/ticketeria/PixelsDaLoja";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TelaAbrindoPagamento, TelaAviso, TelaDados, TelaEscolherIngressos, TelaPagarPix } from "@/components/ticketeria/CompraView";
@@ -291,7 +292,8 @@ export function CompraDaSessao({ vitrine, cupomInicial = null }: { vitrine: Vitr
   }
   if (ingressos.length === 0) return <TelaAviso site={site} titulo="Ainda não há ingressos à venda" texto="Volte em breve." />;
   return <TelaEscolherIngressos site={site} evento={evento} ingressos={ingressos} quantidades={quantidades}
-    onMudar={(id, novo) => setQuantidades(q => ({ ...q, [id]: Math.max(0, novo) }))} onContinuar={() => { setErro(null); setPasso("dados"); }}
+    onMudar={(id, novo) => setQuantidades(q => ({ ...q, [id]: Math.max(0, novo) }))}
+    onContinuar={() => { setErro(null); setPasso("dados"); avisarPixels({ tipo: "iniciar", evento: evento.titulo, valorCentavos: total, quantidade: linhas.reduce((n, l) => n + l.quantidade, 0) }); }}
     cupom={cupomParaMostrar} cupomErro={cupomErro} codigoDoCupom={codigoDoCupom} cupomAberto={cupomAberto} aplicandoCupom={aplicandoCupom}
     onCodigoDoCupom={codigo => { setCodigoDoCupom(codigo); setCupomErro(null); }} onAbrirCupom={() => setCupomAberto(true)} onAplicarCupom={() => void aplicarCupom()}
     onRemoverCupom={() => { setCupom(null); setCupomErro(null); }}

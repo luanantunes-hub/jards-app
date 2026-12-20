@@ -27,6 +27,7 @@ export type BancoDaTicketeria = {
           created_at: string;
           updated_at: string;
           limite_emails_semana: number;
+          pixels: Json;
         };
         Insert: {
           id?: string;
@@ -40,6 +41,7 @@ export type BancoDaTicketeria = {
           created_at?: string;
           updated_at?: string;
           limite_emails_semana?: number;
+          pixels?: Json;
         };
         Update: {
           id?: string;
@@ -53,6 +55,7 @@ export type BancoDaTicketeria = {
           created_at?: string;
           updated_at?: string;
           limite_emails_semana?: number;
+          pixels?: Json;
         };
         Relationships: [
           {

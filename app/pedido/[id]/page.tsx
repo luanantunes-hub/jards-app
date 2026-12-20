@@ -11,6 +11,8 @@ import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { diaEHoraDoEvento, type IngressosDoPedido } from "@/lib/ticketeria/pagamento/ingressos";
 import { emailMascarado, podePedirReembolsoNaPagina } from "@/lib/ticketeria/pagamento/reembolso-pagina";
 import { siteDaLoja } from "@/lib/ticketeria/vitrine-servidor";
+import { PixelsDaLoja } from "@/components/ticketeria/PixelsDaLoja";
+import { lerPixels, temPixels } from "@/lib/ticketeria/pixels";
 
 export const dynamic = "force-dynamic";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,7 +44,12 @@ export default async function PaginaDoPedido({ params }: { params: Promise<{ id:
   const pode = podePedirReembolsoNaPagina({ situacao: pedido.situacao, pago_em: pedido.pago_em, reembolsado_em: pedido.reembolsado_em, total_centavos: pedido.total_centavos, provedor: pedido.provedor, ingresso_usado: ingressoUsado }, new Date());
   const passouDoPrazo = !pode && !ingressoUsado && !!pedido.pago_em && pedido.provedor === "asaas" && pedido.total_centavos > 0;
   const reembolso: ReembolsoDaPagina = pode ? { estado: "pode", acao: <PedirReembolso pedido={pedidoId} codigo={dados.codigo} emailMascarado={emailMascarado(pedido.comprador_email)} /> } : passouDoPrazo ? { estado: "prazo_passou" } : { estado: "indisponivel" };
+  const { data: loja } = await t.from("ticketeria_lojas").select("pixels").eq("id", pedido.loja_id).maybeSingle();
+  const pixels = lerPixels(loja?.pixels);
+  const validos = dados.ingressos.filter(i => !i.cancelado).length;
   return (
+    <>
+    {temPixels(pixels) && !pedido.reembolsado_em && <PixelsDaLoja lojaId={pedido.loja_id} pixels={pixels} evento={{ tipo: "compra", evento: dados.evento, valorCentavos: pedido.total_centavos, quantidade: validos, pedido: pedidoId }} />}
     <TelaIngressos
       site={site}
       evento={{ titulo: dados.evento, quando: quando.charAt(0).toUpperCase() + quando.slice(1), local: [dados.local, [dados.cidade, dados.uf].filter(Boolean).join("/")].filter(Boolean).join(", ") }}
@@ -52,5 +59,6 @@ export default async function PaginaDoPedido({ params }: { params: Promise<{ id:
       emailDeReembolso={process.env.TICKETERIA_EMAIL_DE_REEMBOLSO || "luan.antunes@jards.com.br"}
       reembolso={reembolso}
     />
+    </>
   );
 }
