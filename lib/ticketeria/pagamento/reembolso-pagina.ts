@@ -21,11 +21,11 @@ export function lerCodigoDoLink(texto: unknown): string | null {
   return /^[0-9a-f]{64}$/.test(t) ? t : null;
 }
 
-export type PedidoNaPagina = { situacao: string; pago_em: string | null; reembolsado_em: string | null; total_centavos: number; provedor: string | null; ingresso_usado: boolean };
+export type PedidoNaPagina = { situacao: string; pago_em: string | null; reembolsado_em: string | null; total_centavos: number; provedor: string | null; ingresso_usado: boolean; ingresso_transferido?: boolean };
 
 /** O botão "Pedir reembolso" aparece? Só com o pedido pago, no Asaas, dentro dos 7 dias da compra, sem reembolso e sem ingresso usado. O servidor confere tudo de novo ao pedir. */
 export function podePedirReembolsoNaPagina(pedido: PedidoNaPagina, agora: Date): boolean {
-  if (pedido.situacao !== "pago" || !pedido.pago_em || pedido.reembolsado_em || pedido.ingresso_usado) return false;
+  if (pedido.situacao !== "pago" || !pedido.pago_em || pedido.reembolsado_em || pedido.ingresso_usado || pedido.ingresso_transferido) return false;
   if (pedido.provedor !== "asaas" || pedido.total_centavos <= 0) return false;
   const pago = Date.parse(pedido.pago_em);
   if (!Number.isFinite(pago)) return false;
@@ -44,13 +44,14 @@ export function emailMascarado(email: string): string {
   return `${usuario.slice(0, Math.min(2, Math.max(1, usuario.length - 1)))}***@${dominio}`;
 }
 
-export type MotivoDaRecusa = "nao_encontrado" | "fora_do_prazo" | "ingresso_usado" | "nao_elegivel" | "ja_reembolsado" | "em_andamento" | "aguarde" | "muitos_pedidos";
+export type MotivoDaRecusa = "nao_encontrado" | "fora_do_prazo" | "ingresso_usado" | "ingresso_transferido" | "nao_elegivel" | "ja_reembolsado" | "em_andamento" | "aguarde" | "muitos_pedidos";
 
 /** O que a página diz, e o status HTTP, quando o link não pode ser enviado. `nao_encontrado` responde como a página do pedido (404), sem dizer mais. */
 export const RECUSAS_DO_PEDIDO: Record<MotivoDaRecusa, { status: number; mensagem: string }> = {
   nao_encontrado: { status: 404, mensagem: "Pedido não encontrado." },
   fora_do_prazo: { status: 409, mensagem: "O prazo de 7 dias da compra já passou, então o reembolso não pode mais ser pedido por aqui." },
   ingresso_usado: { status: 409, mensagem: "Algum ingresso deste pedido já foi usado na entrada, então o reembolso não pode ser pedido por aqui." },
+  ingresso_transferido: { status: 409, mensagem: "Um ingresso deste pedido foi passado para outra pessoa, então o reembolso não pode ser pedido por aqui. Fale com quem organiza o evento." },
   nao_elegivel: { status: 409, mensagem: "Este pedido não pode ser reembolsado por aqui." },
   ja_reembolsado: { status: 409, mensagem: "Este pedido já foi reembolsado." },
   em_andamento: { status: 409, mensagem: "O reembolso deste pedido já está em andamento." },

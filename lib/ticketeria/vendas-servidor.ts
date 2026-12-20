@@ -66,7 +66,7 @@ export async function comprasDaLoja(admin: Admin, lojaId: string, o: { pagina: n
   const idsDasSessoes = [...new Set(pedidos.map(p => p.sessao_id))];
   const [{ data: itens }, { data: emitidos }, { data: sessoes }] = await Promise.all([
     t.from("ticketeria_pedido_itens").select("pedido_id, quantidade").in("pedido_id", ids),
-    t.from("ticketeria_ingressos_emitidos").select("codigo, nome, assento_rotulo, pedido_id, usado_em, cancelado_em").in("pedido_id", ids),
+    t.from("ticketeria_ingressos_emitidos").select("codigo, nome, assento_rotulo, pedido_id, usado_em, cancelado_em, titular_nome").in("pedido_id", ids),
     t.from("ticketeria_sessoes").select("id, evento_id, local_id, sala_id, inicio, cancelada_em").in("id", idsDasSessoes),
   ]);
   const idsDosEventos = [...new Set((sessoes ?? []).map(s => s.evento_id))];
@@ -137,7 +137,7 @@ async function entradaDasVendas(admin: Admin, lojaId: string, agora: number): Pr
   await Promise.all(lotes.map(async lote => {
     const [{ data: itens }, { data: ing }, { data: reemb }] = await Promise.all([
       t.from("ticketeria_pedido_itens").select("pedido_id, quantidade").in("pedido_id", lote),
-      t.from("ticketeria_ingressos_emitidos").select("codigo, nome, assento_rotulo, pedido_id, usado_em, cancelado_em").in("pedido_id", lote),
+      t.from("ticketeria_ingressos_emitidos").select("codigo, nome, assento_rotulo, pedido_id, usado_em, cancelado_em, titular_nome").in("pedido_id", lote),
       t.from("ticketeria_reembolsos").select("id, pedido_id, remetente, recebido_em, situacao, valor_centavos, origem").in("pedido_id", lote),
     ]);
     for (const it of itens ?? []) quantidadePorPedido[it.pedido_id] = (quantidadePorPedido[it.pedido_id] ?? 0) + it.quantidade;

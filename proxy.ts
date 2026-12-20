@@ -210,6 +210,8 @@ export async function proxy(request: NextRequest) {
         // Compra de ingressos e os ingressos de um pedido (sem login): o id da sessão e o do pedido (UUID sorteado) são a prova; o servidor confere tudo.
         pathname.startsWith("/comprar/") ||
         pathname.startsWith("/pedido/") ||
+        // O ingresso passado para outra pessoa (sem login): o acesso (UUID sorteado) do link do e-mail é a prova.
+        pathname.startsWith("/ingresso/") ||
         // Sair da lista de espera pelo link do e-mail (sem login): o token do link, conferido no servidor, é a prova.
         pathname.startsWith("/espera/") ||
         // Sair da lista de novidades do produtor pelo link do e-mail de divulgação (sem login): o token do link, conferido no servidor, é a prova.
@@ -298,6 +300,7 @@ export async function proxy(request: NextRequest) {
     // Compra de ingressos e os ingressos de um pedido (sem login): o id da sessão e o do pedido (UUID sorteado) são a prova; o servidor confere tudo.
     pathname.startsWith("/comprar/") ||
     pathname.startsWith("/pedido/") ||
+    pathname.startsWith("/ingresso/") ||
     pathname.startsWith("/espera/") ||
     pathname.startsWith("/novidades/") ||
     pathname.startsWith("/porta/") ||

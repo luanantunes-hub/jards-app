@@ -343,10 +343,38 @@ export function TelaPagarPix({ site, evento, pedido, onCopiar, copiado, onVoltar
 // ─── 4. Os ingressos ────────────────────────────────────────────────────────
 
 /** `assento` só vem quando o ingresso é de um setor com lugares numerados: "Fileira C · lugar 7". */
-export type IngressoDaPagina = { codigo: string; nome: string; assento?: string | null; usado?: boolean; cancelado?: boolean };
+/** `transferidoPara`: o ingresso foi passado a essa pessoa (fica sem código e sem QR Code para quem comprou). `acao`: o botão "Passar para outra pessoa". */
+export type IngressoDaPagina = { codigo: string | null; nome: string; assento?: string | null; usado?: boolean; cancelado?: boolean; transferidoPara?: string | null; acao?: ReactNode };
 
 /** O que a seção de reembolso mostra: "pode" (o botão de pedir pela página, em `acao`, com o e-mail como reserva), "prazo_passou" (os 7 dias da compra acabaram) ou "indisponivel" (só o e-mail: por exemplo, um ingresso já usado). */
 export type ReembolsoDaPagina = { estado: "pode"; acao: ReactNode } | { estado: "prazo_passou" } | { estado: "indisponivel" };
+
+/** A página de quem recebeu um ingresso passado (/ingresso/{acesso}): o ingresso dessa pessoa, com o QR Code. */
+export function TelaIngressoRecebido({ site, evento, titular, deQuem, ingresso, sessaoCancelada }: {
+  site: { titulo: string; cor?: string }; evento: EventoParaComprar; titular: string; deQuem: string; ingresso: IngressoDaPagina & { codigo: string }; sessaoCancelada?: boolean;
+}) {
+  const vale = !ingresso.cancelado && !sessaoCancelada;
+  return (
+    <Moldura titulo={site.titulo} cor={site.cor}>
+      <h1 className="text-[1.5rem] font-medium tracking-[-.025em]">Seu ingresso</h1>
+      <p className="mt-1 text-[0.9375rem] text-black/70">Olá, {titular}. {deQuem} passou este ingresso para você. Mostre o QR Code ou o código na entrada.</p>
+      <p className="mt-3 text-[1.0625rem] font-normal">{evento.titulo}</p>
+      <p className="text-[0.9375rem] text-black/70">{evento.quando}</p>
+      <p className="text-[0.9375rem] text-black/70">{evento.local}</p>
+      <div className={`mt-5 rounded-xl border border-black/15 px-4 py-5 ${vale ? "" : "opacity-50"}`}>
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0"><p className="text-[1rem] font-normal">{ingresso.nome}</p>{ingresso.assento && <p className="mt-0.5 text-[0.9375rem] text-black/70">{ingresso.assento}</p>}</div>
+          {!vale && <span className={ETIQUETA} style={{ borderColor: "#D94A4A47", color: "#D94A4A" }}>{sessaoCancelada ? "Sessão cancelada" : "Cancelado"}</span>}
+          {vale && ingresso.usado && <span className={ETIQUETA} style={{ borderColor: "#6b676747", color: "#6b6767" }}>Já usado</span>}
+        </div>
+        <div className="mt-3 flex flex-col items-center">
+          <QrCode valor={ingresso.codigo} tamanho={200} rotulo={`QR Code do ingresso ${ingresso.codigo}`} />
+          <p className="mt-2 text-[1.25rem] font-medium tabular-nums tracking-[.18em]">{ingresso.codigo}</p>
+        </div>
+      </div>
+    </Moldura>
+  );
+}
 
 export function TelaIngressos({ site, evento, comprador, pedido, ingressos, emailDeReembolso, reembolso = { estado: "indisponivel" } }: {
   site: { titulo: string; cor?: string }; evento: EventoParaComprar; comprador: string; pedido: string; ingressos: IngressoDaPagina[]; emailDeReembolso: string; reembolso?: ReembolsoDaPagina;
@@ -360,17 +388,22 @@ export function TelaIngressos({ site, evento, comprador, pedido, ingressos, emai
       <p className="text-[0.9375rem] text-black/70">{evento.quando}</p>
       <p className="text-[0.9375rem] text-black/70">{evento.local}</p>
       <ul className="mt-5 space-y-4">
-        {ingressos.map(i => (
-          <li key={i.codigo} className={`rounded-xl border border-black/15 px-4 py-5 ${i.cancelado ? "opacity-50" : ""}`}>
+        {ingressos.map((i, n) => (
+          <li key={i.codigo ?? `passado-${n}`} className={`rounded-xl border border-black/15 px-4 py-5 ${i.cancelado ? "opacity-50" : ""}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0"><p className="text-[1rem] font-normal">{i.nome}</p>{i.assento && <p className="mt-0.5 text-[0.9375rem] text-black/70">{i.assento}</p>}</div>
               {i.cancelado && <span className={ETIQUETA} style={{ borderColor: "#D94A4A47", color: "#D94A4A" }}>Cancelado</span>}
               {i.usado && !i.cancelado && <span className={ETIQUETA} style={{ borderColor: "#6b676747", color: "#6b6767" }}>Já usado</span>}
             </div>
-            <div className="mt-3 flex flex-col items-center">
-              <QrCode valor={i.codigo} tamanho={200} rotulo={`QR Code do ingresso ${i.codigo}`} />
-              <p className="mt-2 text-[1.25rem] font-medium tabular-nums tracking-[.18em]">{i.codigo}</p>
-            </div>
+            {i.transferidoPara || !i.codigo ? (
+              <p className="mt-2 text-[0.9375rem] text-black/70">Passado para {i.transferidoPara ?? "outra pessoa"}, que recebeu o ingresso por e-mail.</p>
+            ) : (
+              <div className="mt-3 flex flex-col items-center">
+                <QrCode valor={i.codigo} tamanho={200} rotulo={`QR Code do ingresso ${i.codigo}`} />
+                <p className="mt-2 text-[1.25rem] font-medium tabular-nums tracking-[.18em]">{i.codigo}</p>
+                {i.acao}
+              </div>
+            )}
           </li>
         ))}
       </ul>
