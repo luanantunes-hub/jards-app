@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
 import { emCentavos, lerValorEmReais } from "@/lib/producao/dinheiro";
 import { rotuloDoCanalDeGasto, type Confianca } from "@/lib/ticketeria/modelo";
@@ -34,7 +34,7 @@ export function SimularOrcamentoSheet({ canais, gastoSemanal, onClose, valorInic
   const ganho = nova ? Math.round(nova.ingressos) - Math.round(hoje.ingressos) : 0;
 
   return (
-    <TopSheet titulo="Simular orçamento" onClose={onClose} largura="40rem" footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Fechar</button>}>
+    <RightSheet titulo="Simular orçamento" onClose={onClose} largura="40rem" footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Fechar</button>}>
       <div className="space-y-4">
         <p className="text-[0.8125rem] text-black/55">Quanto você quer gastar por semana em anúncios? O modelo sugere como dividir entre os canais e mostra o que esperar. É uma previsão, não uma garantia.</p>
         <div>
@@ -67,6 +67,6 @@ export function SimularOrcamentoSheet({ canais, gastoSemanal, onClose, valorInic
         {confianca !== "boa" && <p className="rounded-xl border px-3 py-2 text-[0.75rem] text-black/60" style={{ borderColor: "rgba(176,122,20,.25)", background: "#FFFBF2" }}>{semanas ? `Com ${semanas} semanas` : "Com este histórico"} de dados, trate este resultado como indício: o modelo costuma errar mais quando tem menos de 104 semanas.</p>}
         {comCurva.length === 0 && <p className="text-[0.8125rem] text-black/45">Ainda não há canal com anúncio e curva para simular.</p>}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

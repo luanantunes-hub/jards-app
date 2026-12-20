@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
@@ -74,7 +74,7 @@ export function SalaSheet({ organizationId, localId, nomeDoLocal, salasDoLocal, 
   const podeArquivar = sala && (sala.arquivado || emUso.length > 1);
 
   return (
-    <TopSheet
+    <RightSheet
       titulo={sala ? "Editar sala" : "Nova sala"}
       etiqueta={nomeDoLocal}
       onClose={onClose}
@@ -97,6 +97,6 @@ export function SalaSheet({ organizationId, localId, nomeDoLocal, salasDoLocal, 
         </p>
         {sala && emUso.length <= 1 && !sala.arquivado && <p className="text-[0.75rem] text-black/45">É a única sala em uso: o espaço precisa de ao menos uma, por isso ela não se arquiva.</p>}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

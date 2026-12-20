@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
@@ -58,7 +58,7 @@ export function CadastroDaContaSheet({ organizationId, nomeDaOrganizacao, onClos
   }
 
   return (
-    <TopSheet titulo="Cadastrar conta" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Cadastrar conta" onSalvar={() => void cadastrar(fechar)} />}>
+    <RightSheet titulo="Cadastrar conta" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Cadastrar conta" onSalvar={() => void cadastrar(fechar)} />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         <div><label className={ROTULO} htmlFor={`${id}-nome`}>Nome ou razão social</label><input id={`${id}-nome`} autoFocus className={CAMPO} value={f.nome} onChange={e => muda("nome", e.target.value)} maxLength={200} autoComplete="organization" disabled={salvando} /></div>
@@ -101,7 +101,7 @@ export function CadastroDaContaSheet({ organizationId, nomeDaOrganizacao, onClos
           {maisDetalhes && <div className="mt-3"><label className={ROTULO} htmlFor={`${id}-comp`}>Complemento do endereço</label><input id={`${id}-comp`} className={CAMPO} value={f.complemento} onChange={e => muda("complemento", e.target.value)} maxLength={150} disabled={salvando} /></div>}
         </div>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 
@@ -155,7 +155,7 @@ export function TrocaDaContaSheet({ lojaId, retomar, onClose, onDone }: { lojaId
   }
 
   return (
-    <TopSheet
+    <RightSheet
       titulo={passo === "conta" ? "Alterar conta para saques" : "Digite o código"}
       onClose={onClose}
       footer={fechar => passo === "conta"
@@ -183,7 +183,7 @@ export function TrocaDaContaSheet({ lojaId, retomar, onClose, onDone }: { lojaId
           </>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

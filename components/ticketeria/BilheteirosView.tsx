@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Link2, UserRound } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 import type { BilheteiroParaLista } from "@/lib/ticketeria/bilheteria";
 
@@ -78,7 +78,7 @@ export function BilheteiroSheet({ editando, valores, ativo, erro, salvando, onMu
   onMudar?: <K extends keyof FormularioDoBilheteiro>(campo: K, valor: FormularioDoBilheteiro[K]) => void; onClose: () => void; onSalvar?: () => void; onAlternar?: () => void;
 }) {
   return (
-    <TopSheet titulo={editando ? "Editar bilheteira" : "Nova bilheteira"} onClose={onClose}
+    <RightSheet titulo={editando ? "Editar bilheteira" : "Nova bilheteira"} onClose={onClose}
       footer={fechar => <Rodape fechar={fechar} salvando={!!salvando} rotulo={editando ? "Salvar" : "Cadastrar"} onSalvar={() => onSalvar?.()} onApagar={editando ? onAlternar : undefined} rotuloApagar={ativo ? "Desligar acesso" : "Ligar acesso"} arquivar={!ativo} />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
@@ -90,6 +90,6 @@ export function BilheteiroSheet({ editando, valores, ativo, erro, salvando, onMu
             : "A pessoa só vende e confere ingressos: não vê relatórios, repasses nem configurações. Se ainda não tiver conta no Jards, recebe um e-mail para criar a senha."}
         </p>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

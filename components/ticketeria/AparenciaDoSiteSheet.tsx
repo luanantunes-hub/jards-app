@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
@@ -96,7 +96,7 @@ export function MenuDoSiteSheet({ siteId, aparenciaAtual, onClose, onSaved }: { 
   }
 
   return (
-    <TopSheet titulo="Menu do site" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar" onSalvar={() => void salvar(fechar)} />}>
+    <RightSheet titulo="Menu do site" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar" onSalvar={() => void salvar(fechar)} />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         <Escolha id={`${id}-layout`} titulo="Como mostrar o menu" opcoes={LAYOUTS_DO_MENU} rotulos={ROTULO_DO_LAYOUT_DO_MENU} valor={layout} onChange={setLayout} desabilitado={salvando} />
@@ -108,7 +108,7 @@ export function MenuDoSiteSheet({ siteId, aparenciaAtual, onClose, onSaved }: { 
         {layout === "duas_camadas" && <ListaDeLinks id={`${id}-faixa`} titulo="Faixa fina (imprensa, contato, educativo…)" links={faixa} max={MAX_LINKS_DA_FAIXA} onChange={setFaixa} desabilitado={salvando} rotuloDoLink="Link da faixa" />}
         <p className="text-[0.75rem] text-black/55">No celular, os links vão para um painel que abre pelo botão de menu; o botão de ingressos continua à vista.</p>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 
@@ -143,7 +143,7 @@ export function RodapeDoSiteSheet({ siteId, aparenciaAtual, nomeDoSite, onClose,
   const campo = (rotulo: string, valor: string, mudar: (v: string) => void, max: number, placeholder = "") => { const campoId = `${id}-${rotulo}`; return <div><label className={ROTULO} htmlFor={campoId}>{rotulo}</label><input id={campoId} className={CAMPO} value={valor} onChange={e => mudar(e.target.value)} maxLength={max} placeholder={placeholder} disabled={salvando} /></div>; };
 
   return (
-    <TopSheet titulo="Rodapé do site" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar" onSalvar={() => void salvar(fechar)} />}>
+    <RightSheet titulo="Rodapé do site" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar" onSalvar={() => void salvar(fechar)} />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         <Escolha id={`${id}-layout`} titulo="Como mostrar o rodapé" opcoes={LAYOUTS_DO_RODAPE} rotulos={ROTULO_DO_LAYOUT_DO_RODAPE} valor={layout} onChange={setLayout} desabilitado={salvando} />
@@ -177,6 +177,6 @@ export function RodapeDoSiteSheet({ siteId, aparenciaAtual, nomeDoSite, onClose,
           </div>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { Upload } from "lucide-react";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
 import {
   MAX_BYTES_DO_ARQUIVO, ROTULO_DO_TIPO, adivinharColunas, consolidarGastos, consolidarVendas, importacoesQueSeSobrepoem, lerCsv, modeloDeCsv,
@@ -140,7 +140,7 @@ export function ImportarPlanilhaSheet({ existentes, erro, importando, arquivoIni
   const corpo = (): CorpoDaImportacao | null => (resumo && arquivo ? { tipo, arquivo: arquivo.nome, linhas: resumo.linhas } : null);
 
   return (
-    <TopSheet titulo="Importar planilha" onClose={onClose} largura="38rem" footer={fechar => (
+    <RightSheet titulo="Importar planilha" onClose={onClose} largura="38rem" footer={fechar => (
       <>
         <button type="button" onClick={fechar} disabled={importando} className={CANCELAR}>Cancelar</button>
         <button type="button" onClick={() => { const c = corpo(); if (c) onImportar?.(c); }} disabled={!pode} className={SALVAR}>{importando ? "Importando…" : resumo && resumo.linhas.length > 0 ? `Importar ${numero(resumo.linhas.length)} ${resumo.linhas.length === 1 ? "linha" : "linhas"}` : "Importar"}</button>
@@ -222,6 +222,6 @@ export function ImportarPlanilhaSheet({ existentes, erro, importando, arquivoIni
           </>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

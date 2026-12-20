@@ -1,7 +1,7 @@
 "use client";
 
 import { Ticket } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 
 // A tela do produtor (passo C3 da T5): as vendas da loja. Só desenho: os dados e as ações chegam por props (a página busca no banco e no servidor).
@@ -169,7 +169,7 @@ function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
 /** Os detalhes de uma compra, na folha que desce do topo: quem comprou, os ingressos com o código de cada um e de onde vem o valor do repasse. */
 export function DetalheDaCompraSheet({ compra, onClose }: { compra: DetalheDaCompra; onClose: () => void }) {
   return (
-    <TopSheet titulo={`Compra ${compra.codigo}`} etiqueta={compra.evento} onClose={onClose} footer={fechar => (
+    <RightSheet titulo={`Compra ${compra.codigo}`} etiqueta={compra.evento} onClose={onClose} footer={fechar => (
       <>
         <a href={compra.endereco_do_pedido} target="_blank" rel="noopener noreferrer" className={`mr-auto ${LINK}`}>Ver a página do pedido</a>
         <button type="button" onClick={fechar} className={CANCELAR}>Fechar</button>
@@ -204,7 +204,7 @@ export function DetalheDaCompraSheet({ compra, onClose }: { compra: DetalheDaCom
           {compra.pago_em && <p className="mt-1 text-[0.6875rem] text-black/45">Pago em {compra.pago_em}.</p>}
         </div>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

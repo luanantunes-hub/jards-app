@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria, type ClienteDaTicketeria } from "@/lib/ticketeria/cliente";
@@ -79,7 +79,7 @@ export function EventoSheet({ organizationId, nomeDaOrganizacao, evento, onClose
   }
 
   return (
-    <TopSheet titulo={evento ? "Editar evento" : "Novo evento"} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo={evento ? "Salvar" : "Criar evento"} onSalvar={() => void salvar(fechar)} />}>
+    <RightSheet titulo={evento ? "Editar evento" : "Novo evento"} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo={evento ? "Salvar" : "Criar evento"} onSalvar={() => void salvar(fechar)} />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         <div><label className={ROTULO} htmlFor="ev-titulo">Título</label><input id="ev-titulo" autoFocus className={CAMPO} value={titulo} onChange={e => setTitulo(e.target.value)} placeholder="Hamlet" maxLength={200} disabled={salvando} /></div>
@@ -103,7 +103,7 @@ export function EventoSheet({ organizationId, nomeDaOrganizacao, evento, onClose
           </div>
         </details>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 
@@ -164,7 +164,7 @@ export function SessaoSheet({ organizationId, eventoId, locais, salas = [], sess
   }
 
   return (
-    <TopSheet titulo={sessao ? "Editar sessão" : "Nova sessão"} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo={sessao ? "Salvar" : "Criar sessão"} onSalvar={() => void salvar(fechar)} onApagar={sessao && podeApagar ? () => void apagar(fechar) : undefined} rotuloApagar="Apagar a sessão" />}>
+    <RightSheet titulo={sessao ? "Editar sessão" : "Nova sessão"} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo={sessao ? "Salvar" : "Criar sessão"} onSalvar={() => void salvar(fechar)} onApagar={sessao && podeApagar ? () => void apagar(fechar) : undefined} rotuloApagar="Apagar a sessão" />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         {emUso.length === 0 ? (
@@ -185,7 +185,7 @@ export function SessaoSheet({ organizationId, eventoId, locais, salas = [], sess
         </div>
         <p className="text-[0.75rem] text-black/55">Horas no fuso do local. Um fim antes do início termina no dia seguinte.</p>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 
@@ -226,7 +226,7 @@ export function LocalSheet({ organizationId, nomeDaOrganizacao, local, onClose, 
   }
 
   return (
-    <TopSheet
+    <RightSheet
       titulo={local ? "Editar espaço" : "Novo espaço"}
       onClose={onClose}
       footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo={local ? "Salvar" : "Criar local"} onSalvar={() => void gravar(fechar)} onApagar={local ? () => void gravar(fechar, { arquivado: !local.arquivado }) : undefined} rotuloApagar={local?.arquivado ? "Tirar do arquivo" : "Arquivar"} arquivar />}
@@ -246,7 +246,7 @@ export function LocalSheet({ organizationId, nomeDaOrganizacao, local, onClose, 
           </div>
         </details>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

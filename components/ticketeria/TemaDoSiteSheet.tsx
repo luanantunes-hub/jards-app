@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
@@ -45,7 +45,7 @@ export function TemaDoSiteSheet({ siteId, temaAtual, cor, onClose, onSaved }: { 
   }
 
   return (
-    <TopSheet titulo="Tema do site" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar" onSalvar={() => void salvar(fechar)} />}>
+    <RightSheet titulo="Tema do site" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar" onSalvar={() => void salvar(fechar)} />}>
       <div className="space-y-3">
         {erro && <Aviso texto={erro} />}
         <div role="radiogroup" aria-label="Tema do site" className="space-y-2">
@@ -65,6 +65,6 @@ export function TemaDoSiteSheet({ siteId, temaAtual, cor, onClose, onSaved }: { 
         </div>
         <p className="text-[0.75rem] text-black/55">O tema vale na hora, na prévia e no site publicado. A cor do site continua sendo a cor de destaque.</p>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

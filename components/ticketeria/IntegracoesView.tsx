@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 import { chaveResumida, codigoDoWidget } from "@/lib/ticketeria/integracao";
 
@@ -90,12 +90,12 @@ export function GirarChaveSheet({ onClose, onGirar }: { onClose: () => void; onG
     fechar();
   }
   return (
-    <TopSheet titulo="Gerar outra chave" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Gerar outra chave" onSalvar={() => void girar(fechar)} />}>
+    <RightSheet titulo="Gerar outra chave" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Gerar outra chave" onSalvar={() => void girar(fechar)} />}>
       <div className="space-y-3">
         {erro && <Aviso texto={erro} />}
         <p className="text-[0.8125rem] text-black/70">A chave atual deixa de valer na hora. Os sites que a usam param de mostrar os seus ingressos até você colar o código novo.</p>
         <p className="text-[0.75rem] text-black/55">Use isto se a chave foi parar onde não devia. Ela só mostra eventos e preços públicos, mas você pode trocá-la quando quiser.</p>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

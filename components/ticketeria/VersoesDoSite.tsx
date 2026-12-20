@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
@@ -42,7 +42,7 @@ export function VersoesSheet({ paginaId, titulo, publicados, podeEditar, onClose
   const linhas = linhasDasVersoes(lista, publicados);
 
   return (
-    <TopSheet titulo="Versões da página" onClose={onClose} footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/55 transition hover:text-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Fechar</button>}>
+    <RightSheet titulo="Versões da página" onClose={onClose} footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/55 transition hover:text-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Fechar</button>}>
       <div className="space-y-3">
         <p className="text-[0.75rem] text-black/55">{titulo} · volte a uma versão que já esteve no ar. Ficam as {MAX_VERSOES_GUARDADAS} mais recentes.</p>
         {erro && <Aviso texto={erro} />}
@@ -77,6 +77,6 @@ export function VersoesSheet({ paginaId, titulo, publicados, podeEditar, onClose
             </ul>
           ))}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

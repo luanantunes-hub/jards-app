@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check, Copy, Mail } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { PRECO_DO_EMAIL_CENTAVOS, textoParaQuemCuidaDoSite, type RegistroDeDns, type RemetenteParaATela } from "@/lib/ticketeria/remetente";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { Aviso, CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
@@ -189,7 +189,7 @@ function Consumo({ email, onGerenciar }: { email: RemetenteParaATela; onGerencia
 /** Antes do pagamento: o que está sendo contratado e quanto custa, com a explicação do valor. */
 export function AtivarEmailSheet({ cota, trabalhando, erro, onContinuar, onClose }: { cota: number; trabalhando?: boolean; erro?: string | null; onContinuar?: () => void; onClose: () => void }) {
   return (
-    <TopSheet titulo="Ativar o e-mail da Ticketeria" onClose={onClose} footer={fechar => (
+    <RightSheet titulo="Ativar o e-mail da Ticketeria" onClose={onClose} footer={fechar => (
       <>
         <button type="button" onClick={fechar} disabled={trabalhando} className={CANCELAR}>Cancelar</button>
         <button type="button" onClick={onContinuar} disabled={trabalhando} className={FINAL}>{trabalhando ? "Abrindo o pagamento…" : "Continuar para o pagamento"}</button>
@@ -204,7 +204,7 @@ export function AtivarEmailSheet({ cota, trabalhando, erro, onContinuar, onClose
         </div>
         <p className="text-[0.75rem] text-black/55">Esse valor cobre o custo do provedor de e-mail: o domínio verificado, o envio e o acompanhamento de aberturas e cliques. Você cancela quando quiser, e o que já foi enviado continua no histórico.</p>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 
@@ -217,7 +217,7 @@ export function DominioDoEmailSheet({ inicial, trabalhando, erro, onSalvar, onCl
   const dominioLimpo = d.dominio.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
   const pode = !trabalhando && dominioLimpo.includes(".") && d.nome_exibicao.trim() !== "";
   return (
-    <TopSheet titulo="Seu domínio de envio" onClose={onClose} largura="34rem" footer={fechar => (
+    <RightSheet titulo="Seu domínio de envio" onClose={onClose} largura="34rem" footer={fechar => (
       <>
         <button type="button" onClick={fechar} disabled={trabalhando} className={CANCELAR}>Cancelar</button>
         <button type="button" onClick={() => onSalvar?.(d)} disabled={!pode} className={FINAL}>{trabalhando ? "Continuando…" : "Continuar"}</button>
@@ -246,7 +246,7 @@ export function DominioDoEmailSheet({ inicial, trabalhando, erro, onSalvar, onCl
           <input id="email-respostas" className={CAMPO} type="email" value={d.responder_para} onChange={mudar("responder_para")} placeholder="contato@seusite.com.br" autoComplete="off" disabled={trabalhando} />
         </div>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

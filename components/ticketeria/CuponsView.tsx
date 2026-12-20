@@ -2,7 +2,7 @@
 
 import { Tag } from "lucide-react";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import type { SituacaoDoCupom } from "@/lib/ticketeria/cupom";
 import { Aviso, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 
@@ -66,7 +66,7 @@ export function CupomSheet({ editando, valores, eventos, ingressos, erro, salvan
   erro?: string | null; salvando?: boolean; onMudar?: <K extends keyof FormularioDoCupom>(campo: K, valor: FormularioDoCupom[K]) => void; onClose: () => void; onSalvar?: () => void; onDesativar?: () => void;
 }) {
   return (
-    <TopSheet titulo={editando ? "Editar cupom" : "Novo cupom"} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!salvando} rotulo={editando ? "Salvar" : "Criar cupom"} onSalvar={() => onSalvar?.()} onApagar={editando ? onDesativar : undefined} rotuloApagar={valores.ativo ? "Desativar" : "Reativar"} arquivar />}>
+    <RightSheet titulo={editando ? "Editar cupom" : "Novo cupom"} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!salvando} rotulo={editando ? "Salvar" : "Criar cupom"} onSalvar={() => onSalvar?.()} onApagar={editando ? onDesativar : undefined} rotuloApagar={valores.ativo ? "Desativar" : "Reativar"} arquivar />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         <div><label className={ROTULO} htmlFor="cp-codigo">Código</label><input id="cp-codigo" className={`${CAMPO} uppercase tracking-[.08em]`} value={valores.codigo} onChange={e => onMudar?.("codigo", e.target.value)} placeholder="AMIGOS20" maxLength={20} autoCapitalize="characters" disabled={salvando || editando} /><p className="mt-1.5 text-[0.75rem] text-black/45">Letras e números, de 3 a 20. O comprador digita assim.</p></div>
@@ -82,6 +82,6 @@ export function CupomSheet({ editando, valores, eventos, ingressos, erro, salvan
         </div>
         <p className="text-[0.75rem] text-black/50">O desconto vale em cada ingresso. A taxa do Jards (2,5%) é sobre o que o comprador paga, já com o desconto. Desconto de 100% vira ingresso gratuito.</p>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

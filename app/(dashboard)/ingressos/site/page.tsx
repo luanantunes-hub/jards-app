@@ -12,7 +12,7 @@ import type { SituacaoDoSite } from "@/lib/ticketeria/estados";
 import { corDoTema } from "@/lib/ticketeria/site";
 import { ListContent, ListEmptyState, ListPageHeader, ListTableSurface, PrimaryListAction } from "@/components/list/ListPagePrimitives";
 import { DetailPageContent, DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { TemaDoSiteSheet } from "@/components/ticketeria/TemaDoSiteSheet";
 import { MenuDoSiteSheet, RodapeDoSiteSheet } from "@/components/ticketeria/AparenciaDoSiteSheet";
 import { lerAparencia, ROTULO_DO_LAYOUT_DO_MENU, ROTULO_DO_LAYOUT_DO_RODAPE } from "@/lib/ticketeria/aparencia";
@@ -60,7 +60,7 @@ function NovoSiteSheet({ organizationId, loja, espacos, onClose, onCreated }: { 
   }
 
   return (
-    <TopSheet
+    <RightSheet
       titulo="Novo site"
       onClose={onClose}
       footer={fechar => (
@@ -93,7 +93,7 @@ function NovoSiteSheet({ organizationId, loja, espacos, onClose, onCreated }: { 
         <div className="flex items-center gap-3"><label className={`${ROTULO} mb-0`} htmlFor="site-cor">Cor do cabeçalho</label><input id="site-cor" type="color" value={cor} onChange={event => setCor(event.target.value)} className="h-10 w-14 cursor-pointer rounded-xl border border-black/[.12] bg-white p-1" disabled={salvando} /></div>
         <p className="text-[0.75rem] text-black/55">Os textos do modelo são exemplos: troque todos pelos seus antes de publicar. O site abre só no domínio da sua casa, festival ou companhia, que você liga depois de criar.</p>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

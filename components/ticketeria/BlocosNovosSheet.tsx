@@ -2,7 +2,7 @@
 
 import { useId, useState } from "react";
 import { WalletCards, CalendarClock, Clock, Columns2, HelpCircle, Image as IconeImagem, ImagePlus, LayoutGrid, MapPin, MousePointerClick, Phone, Play, Store, Ticket, Type, AlignLeft, CalendarDays, Plus, Trash2, type LucideIcon } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, AREA, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 import { CampoDeImagem } from "@/components/ticketeria/CampoDeImagem";
 import { instanteNoFuso, partesNoFuso } from "@/lib/ticketeria/eventos";
@@ -27,7 +27,7 @@ const NOME_CURTO: Partial<Record<TipoDeBloco, string>> = { agenda: "Agenda", pro
 /** A folha "Acrescentar bloco": os blocos em grupos, cada um com seu ícone. Programação só aparece com espaço da Produção, e ingressos só com evento na loja. */
 export function AcrescentarBlocoSheet({ temEspacos, temEventos, onEscolher, onClose }: { temEspacos: boolean; temEventos: boolean; onEscolher: (tipo: TipoDeBloco) => void; onClose: () => void }) {
   return (
-    <TopSheet titulo="Acrescentar bloco" onClose={onClose} footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Cancelar</button>}>
+    <RightSheet titulo="Acrescentar bloco" onClose={onClose} footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Cancelar</button>}>
       <div className="space-y-4">
         {GRUPOS_DE_BLOCOS.map(grupo => {
           const tipos = grupo.tipos.filter(t => (t !== "programacao" || temEspacos) && ((t !== "ingressos" && t !== "agenda") || temEventos));
@@ -51,7 +51,7 @@ export function AcrescentarBlocoSheet({ temEspacos, temEventos, onEscolher, onCl
         })}
         <BlocosEmBreve />
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 
@@ -188,7 +188,7 @@ export function BlocoNovoSheet({ bloco, tipo, organizationId, onClose, onSalvar 
   const mudar = <T,>(lista: T[], indice: number, valor: Partial<T>): T[] => lista.map((x, i) => (i === indice ? { ...x, ...valor } : x));
 
   return (
-    <TopSheet
+    <RightSheet
       titulo={`${bloco ? "Editar" : "Novo"} bloco: ${ROTULO_DO_TIPO_DE_BLOCO[tipo]}`}
       onClose={onClose}
       footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo={bloco ? "Salvar" : "Acrescentar"} onSalvar={() => void salvar(fechar)} />}
@@ -352,6 +352,6 @@ export function BlocoNovoSheet({ bloco, tipo, organizationId, onClose, onSalvar 
           </>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

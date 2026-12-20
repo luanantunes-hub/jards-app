@@ -1,7 +1,7 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 import { Moldura, type EventoParaComprar } from "@/components/ticketeria/CompraView";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
@@ -356,9 +356,9 @@ export function EditorDoMapa({ fileiras, lugares, bloqueados, vendidos, corredor
 /** O editor do mapa numa folha: o mesmo EditorDoMapa, com o botão de salvar. */
 export function MapaEditorSheet({ setor, local, onClose, onSalvar, salvando, ...editor }: PropsDoEditor & { setor: string; local: string; onClose: () => void; onSalvar?: () => void; salvando?: boolean }) {
   return (
-    <TopSheet titulo={`Mapa de ${setor}`} etiqueta={local} largura="46rem" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!salvando} rotulo="Salvar mapa" onSalvar={() => onSalvar?.()} />}>
+    <RightSheet titulo={`Mapa de ${setor}`} etiqueta={local} largura="46rem" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!salvando} rotulo="Salvar mapa" onSalvar={() => onSalvar?.()} />}>
       <EditorDoMapa {...editor} />
-    </TopSheet>
+    </RightSheet>
   );
 }
 

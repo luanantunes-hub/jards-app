@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plug } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { diaCurtoEHora } from "@/lib/ticketeria/vendas";
@@ -141,7 +141,7 @@ export function EscolherContaSheet({ fonte = "Meta", tipo = "gasto", contas, esc
   const [interno, setInterno] = useState(escolhida);
   const atual = escolhida ?? interno;
   return (
-    <TopSheet titulo={tipo === "visitas" ? "Escolha o site do Analytics" : "Escolha a conta de anúncios"} onClose={onClose} footer={fechar => (
+    <RightSheet titulo={tipo === "visitas" ? "Escolha o site do Analytics" : "Escolha a conta de anúncios"} onClose={onClose} footer={fechar => (
       <>
         <button type="button" onClick={fechar} disabled={salvando} className={CANCELAR}>Cancelar</button>
         <button type="button" onClick={onSalvar} disabled={salvando || !atual} className={SALVAR}>{salvando ? "Conectando…" : "Conectar esta conta"}</button>
@@ -172,6 +172,6 @@ export function EscolherContaSheet({ fonte = "Meta", tipo = "gasto", contas, esc
           </div>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

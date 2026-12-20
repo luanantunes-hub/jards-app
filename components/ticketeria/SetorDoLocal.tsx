@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { createClient } from "@/lib/supabase/client";
 import type { Json } from "@/lib/supabase/types";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
@@ -95,7 +95,7 @@ export function SetorSheet({ organizationId, localId, salaId, nomeDoLocal, setor
   }
 
   return (
-    <TopSheet
+    <RightSheet
       titulo={setor ? "Editar setor" : "Novo setor"}
       etiqueta={nomeDoLocal}
       onClose={onClose}
@@ -131,6 +131,6 @@ export function SetorSheet({ organizationId, localId, salaId, nomeDoLocal, setor
           </>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
