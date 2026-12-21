@@ -350,8 +350,10 @@ export type IngressoDaPagina = { codigo: string | null; nome: string; assento?: 
 export type ReembolsoDaPagina = { estado: "pode"; acao: ReactNode } | { estado: "prazo_passou" } | { estado: "indisponivel" };
 
 /** A página de quem recebeu um ingresso passado (/ingresso/{acesso}): o ingresso dessa pessoa, com o QR Code. */
-export function TelaIngressoRecebido({ site, evento, titular, deQuem, ingresso, sessaoCancelada }: {
+export function TelaIngressoRecebido({ site, evento, titular, deQuem, ingresso, sessaoCancelada, pdf }: {
   site: { titulo: string; cor?: string }; evento: EventoParaComprar; titular: string; deQuem: string; ingresso: IngressoDaPagina & { codigo: string }; sessaoCancelada?: boolean;
+  /** O endereço do PDF (só quando o ingresso ainda vale). */
+  pdf?: string | null;
 }) {
   const vale = !ingresso.cancelado && !sessaoCancelada;
   return (
@@ -372,12 +374,15 @@ export function TelaIngressoRecebido({ site, evento, titular, deQuem, ingresso, 
           <p className="mt-2 text-[1.25rem] font-medium tabular-nums tracking-[.18em]">{ingresso.codigo}</p>
         </div>
       </div>
+      {pdf && <a href={pdf} download className={`${BOTAO_SECUNDARIO} mt-4 w-full`}>Baixar o ingresso em PDF</a>}
     </Moldura>
   );
 }
 
-export function TelaIngressos({ site, evento, comprador, pedido, ingressos, emailDeReembolso, reembolso = { estado: "indisponivel" } }: {
+export function TelaIngressos({ site, evento, comprador, pedido, ingressos, emailDeReembolso, reembolso = { estado: "indisponivel" }, pdf }: {
   site: { titulo: string; cor?: string }; evento: EventoParaComprar; comprador: string; pedido: string; ingressos: IngressoDaPagina[]; emailDeReembolso: string; reembolso?: ReembolsoDaPagina;
+  /** O endereço do PDF dos ingressos (só quando algum ainda vale). */
+  pdf?: string | null;
 }) {
   return (
     <Moldura titulo={site.titulo} cor={site.cor}>
@@ -407,6 +412,7 @@ export function TelaIngressos({ site, evento, comprador, pedido, ingressos, emai
           </li>
         ))}
       </ul>
+      {pdf && <a href={pdf} download className={`${BOTAO_SECUNDARIO} mt-4 w-full`}>{ingressos.filter(i => i.codigo && !i.cancelado && !i.usado && !i.transferidoPara).length > 1 ? "Baixar os ingressos em PDF" : "Baixar o ingresso em PDF"}</a>}
       <section aria-label="Reembolso" className="mt-6 rounded-xl border border-black/10 px-4 py-3">
         <p className="text-[0.8125rem] font-normal">Precisa de reembolso?</p>
         {reembolso.estado === "pode" ? (

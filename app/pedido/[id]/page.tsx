@@ -66,6 +66,7 @@ export default async function PaginaDoPedido({ params }: { params: Promise<{ id:
       }))}
       emailDeReembolso={process.env.TICKETERIA_EMAIL_DE_REEMBOLSO || "luan.antunes@jards.com.br"}
       reembolso={reembolso}
+      pdf={!dados.sessao_cancelada && dados.ingressos.some(i => i.codigo && !i.cancelado && !i.usado && !i.transferido_para) ? `/api/ticketeria/pedido/${pedidoId}/pdf` : null}
     />
     </>
   );

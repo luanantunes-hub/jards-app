@@ -31,6 +31,7 @@ export default async function PaginaDoIngressoRecebido({ params }: { params: Pro
       deQuem={r.comprador_nome.split(" ")[0]}
       ingresso={{ codigo: r.ingresso.codigo, nome: r.ingresso.nome, assento: r.ingresso.assento, usado: r.ingresso.usado, cancelado: r.ingresso.cancelado }}
       sessaoCancelada={r.sessao_cancelada}
+      pdf={!r.sessao_cancelada && !r.ingresso.cancelado && !r.ingresso.usado ? `/api/ticketeria/ingresso/${acesso.toLowerCase()}/pdf` : null}
     />
   );
 }
