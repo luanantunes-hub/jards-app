@@ -1,3 +1,5 @@
+import { lerPixels, temPixels } from "@/lib/ticketeria/pixels";
+import { lerPerguntas } from "@/lib/ticketeria/perguntas";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/types";
@@ -28,11 +30,11 @@ export async function vitrineDaSessao(admin: Admin, sessaoId: string, agora: num
   const { data: sessao } = await t.from("ticketeria_sessoes").select("id, evento_id, local_id, sala_id, inicio, cancelada_em").eq("id", sessaoId).maybeSingle();
   if (!sessao) return null;
   const [{ data: evento }, { data: local }] = await Promise.all([
-    t.from("ticketeria_eventos").select("id, loja_id, titulo, descricao, classificacao, situacao, pagina_compra").eq("id", sessao.evento_id).maybeSingle(),
+    t.from("ticketeria_eventos").select("id, loja_id, titulo, descricao, classificacao, situacao, pagina_compra, perguntas").eq("id", sessao.evento_id).maybeSingle(),
     t.from("ticketeria_locais").select("nome, cidade, uf, fuso").eq("id", sessao.local_id).maybeSingle(),
   ]);
   if (!evento || !local) return null;
-  const [site, { data: conta }, { data: lojaDoEvento }] = await Promise.all([siteDaLoja(admin, evento.loja_id), t.from("ticketeria_contas_asaas").select("situacao").eq("loja_id", evento.loja_id).maybeSingle(), t.from("ticketeria_lojas").select("parcelas_max").eq("id", evento.loja_id).maybeSingle()]);
+  const [site, { data: conta }, { data: lojaDoEvento }] = await Promise.all([siteDaLoja(admin, evento.loja_id), t.from("ticketeria_contas_asaas").select("situacao").eq("loja_id", evento.loja_id).maybeSingle(), t.from("ticketeria_lojas").select("parcelas_max, pixels").eq("id", evento.loja_id).maybeSingle()]);
   const estado = estadoDaVenda({ eventoPublicado: evento.situacao === "publicado", canceladaEm: sessao.cancelada_em, inicio: sessao.inicio, contaAprovada: conta?.situacao === "aprovada" }, agora);
   const quando = diaEHoraDoEvento(sessao.inicio, local.fuso);
   const vitrine: VitrineDaSessao = {
@@ -44,6 +46,10 @@ export async function vitrineDaSessao(admin: Admin, sessaoId: string, agora: num
     ingressos: [],
     ...(evento.pagina_compra ? { pagina: lerPaginaDeCompra(evento.pagina_compra) } : {}),
   };
+  const pixels = lerPixels(lojaDoEvento?.pixels);
+  if (temPixels(pixels)) vitrine.rastreio = { loja: evento.loja_id, pixels };
+  const perguntas = lerPerguntas(evento.perguntas);
+  if (perguntas.length > 0) vitrine.perguntas = perguntas;
   if (estado !== "aberta") return vitrine;
 
   const { data: setores } = await t.from("ticketeria_setores").select("id, nome, numerado, lugares").eq("sala_id", sessao.sala_id);

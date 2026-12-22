@@ -1,7 +1,7 @@
 "use client";
 
 import { Ticket } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 
 // A tela do produtor (passo C3 da T5): as vendas da loja. Só desenho: os dados e as ações chegam por props (a página busca no banco e no servidor).
@@ -157,19 +157,22 @@ export function ComprasDeVendas({ compras, filtro, onFiltrar, onAbrir, haMais = 
 
 export type DetalheDaCompra = {
   codigo: string; comprador: string; email: string; evento: string; quando: string; situacao: SituacaoDaCompra; pago_em: string | null;
-  ingressos: { codigo: string; nome: string; assento?: string | null; usado: boolean; cancelado: boolean }[];
+  /** `titular`: o ingresso foi passado a essa pessoa, que é quem entra com ele. */
+  ingressos: { codigo: string; nome: string; assento?: string | null; usado: boolean; cancelado: boolean; titular?: string | null }[];
   total_centavos: number; taxa_centavos: number; custo_do_pix_centavos: number | null; repasse_centavos: number;
   endereco_do_pedido: string;
+  /** As respostas às perguntas na compra, com o texto da pergunta da hora da compra. */
+  respostas?: { pergunta: string; resposta: string }[];
 };
 
 function Linha({ rotulo, valor }: { rotulo: string; valor: string }) {
   return <div className="flex items-baseline justify-between gap-4 py-1.5 text-[0.8125rem]"><dt className="text-black/55">{rotulo}</dt><dd className="tabular-nums text-[#282525]">{valor}</dd></div>;
 }
 
-/** Os detalhes de uma compra, na folha que desce do topo: quem comprou, os ingressos com o código de cada um e de onde vem o valor do repasse. */
+/** Os detalhes de uma compra, na folha da direita: quem comprou, os ingressos com o código de cada um e de onde vem o valor do repasse. */
 export function DetalheDaCompraSheet({ compra, onClose }: { compra: DetalheDaCompra; onClose: () => void }) {
   return (
-    <TopSheet titulo={`Compra ${compra.codigo}`} etiqueta={compra.evento} onClose={onClose} footer={fechar => (
+    <RightSheet titulo={`Compra ${compra.codigo}`} etiqueta={compra.evento} onClose={onClose} footer={fechar => (
       <>
         <a href={compra.endereco_do_pedido} target="_blank" rel="noopener noreferrer" className={`mr-auto ${LINK}`}>Ver a página do pedido</a>
         <button type="button" onClick={fechar} className={CANCELAR}>Fechar</button>
@@ -186,11 +189,21 @@ export function DetalheDaCompraSheet({ compra, onClose }: { compra: DetalheDaCom
             <ul className="divide-y divide-black/[.08] rounded-xl border" style={{ borderColor: BORDA }}>
               {compra.ingressos.map(i => (
                 <li key={i.codigo} className="flex items-center justify-between gap-3 px-3 py-2.5 text-[0.8125rem]">
-                  <span className="min-w-0">{i.nome}{i.assento && <span className="block text-[0.75rem] text-black/50">{i.assento}</span>}</span>
+                  <span className="min-w-0">{i.nome}{i.assento && <span className="block text-[0.75rem] text-black/50">{i.assento}</span>}{i.titular && <span className="block text-[0.75rem] text-black/50">Passado para {i.titular}</span>}</span>
                   <span className="flex items-center gap-2"><span className="font-normal tabular-nums tracking-[.08em]">{i.codigo}</span>{i.cancelado ? <Etiqueta texto="CANCELADO" cor="#6b6767" /> : i.usado ? <Etiqueta texto="USADO" cor="#6b6767" /> : null}</span>
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+        {compra.respostas && compra.respostas.length > 0 && (
+          <div>
+            <p className={`mb-1 ${ROTULO}`}>Respostas</p>
+            <dl className="divide-y divide-black/[.08]">
+              {compra.respostas.map(r => (
+                <div key={r.pergunta} className="py-1.5 text-[0.8125rem]"><dt className="text-black/55">{r.pergunta}</dt><dd className="mt-0.5 text-[#282525]">{r.resposta}</dd></div>
+              ))}
+            </dl>
           </div>
         )}
         <div>
@@ -204,7 +217,7 @@ export function DetalheDaCompraSheet({ compra, onClose }: { compra: DetalheDaCom
           {compra.pago_em && <p className="mt-1 text-[0.6875rem] text-black/45">Pago em {compra.pago_em}.</p>}
         </div>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

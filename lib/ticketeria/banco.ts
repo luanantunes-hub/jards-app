@@ -27,6 +27,7 @@ export type BancoDaTicketeria = {
           created_at: string;
           updated_at: string;
           limite_emails_semana: number;
+          pixels: Json;
         };
         Insert: {
           id?: string;
@@ -40,6 +41,7 @@ export type BancoDaTicketeria = {
           created_at?: string;
           updated_at?: string;
           limite_emails_semana?: number;
+          pixels?: Json;
         };
         Update: {
           id?: string;
@@ -53,6 +55,7 @@ export type BancoDaTicketeria = {
           created_at?: string;
           updated_at?: string;
           limite_emails_semana?: number;
+          pixels?: Json;
         };
         Relationships: [
           {
@@ -430,6 +433,7 @@ export type BancoDaTicketeria = {
       };
       ticketeria_eventos: {
         Row: {
+          perguntas: Json;
           id: string;
           organization_id: string;
           loja_id: string;
@@ -447,6 +451,7 @@ export type BancoDaTicketeria = {
           updated_at: string;
         };
         Insert: {
+          perguntas?: Json;
           id?: string;
           organization_id: string;
           loja_id: string;
@@ -464,6 +469,7 @@ export type BancoDaTicketeria = {
           updated_at?: string;
         };
         Update: {
+          perguntas?: Json;
           id?: string;
           organization_id?: string;
           loja_id?: string;
@@ -1045,8 +1051,39 @@ export type BancoDaTicketeria = {
           },
         ];
       };
+      ticketeria_anonimizacoes: {
+        Row: {
+          id: string;
+          organization_id: string;
+          loja_id: string | null;
+          feito_por: string | null;
+          feito_em: string;
+          pedidos: number;
+          outros: number;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          loja_id?: string | null;
+          feito_por?: string | null;
+          feito_em?: string;
+          pedidos?: number;
+          outros?: number;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          loja_id?: string | null;
+          feito_por?: string | null;
+          feito_em?: string;
+          pedidos?: number;
+          outros?: number;
+        };
+        Relationships: [];
+      };
       ticketeria_pedidos: {
         Row: {
+          respostas: Json | null;
           id: string;
           organization_id: string;
           loja_id: string;
@@ -1076,6 +1113,7 @@ export type BancoDaTicketeria = {
           novidades_versao: string | null;
           novidades_aceitas_em: string | null;
           comprador_whatsapp: string | null;
+          anonimizado_em: string | null;
           cupom_id: string | null;
           cupom_codigo: string | null;
           desconto_centavos: number;
@@ -1086,6 +1124,7 @@ export type BancoDaTicketeria = {
           declarou_acessibilidade: boolean;
         };
         Insert: {
+          respostas?: Json | null;
           id?: string;
           organization_id: string;
           loja_id: string;
@@ -1115,6 +1154,7 @@ export type BancoDaTicketeria = {
           novidades_versao?: string | null;
           novidades_aceitas_em?: string | null;
           comprador_whatsapp?: string | null;
+          anonimizado_em?: string | null;
           cupom_id?: string | null;
           cupom_codigo?: string | null;
           origem_canal?: string | null;
@@ -1125,6 +1165,7 @@ export type BancoDaTicketeria = {
           declarou_acessibilidade?: boolean;
         };
         Update: {
+          respostas?: Json | null;
           id?: string;
           organization_id?: string;
           loja_id?: string;
@@ -1154,6 +1195,7 @@ export type BancoDaTicketeria = {
           novidades_versao?: string | null;
           novidades_aceitas_em?: string | null;
           comprador_whatsapp?: string | null;
+          anonimizado_em?: string | null;
           cupom_id?: string | null;
           cupom_codigo?: string | null;
           origem_canal?: string | null;
@@ -3480,6 +3522,10 @@ export type BancoDaTicketeria = {
       };
       ticketeria_ingressos_emitidos: {
         Row: {
+          titular_nome: string | null;
+          titular_email: string | null;
+          transferido_em: string | null;
+          acesso: string | null;
           id: string;
           organization_id: string;
           pedido_id: string;
@@ -3496,6 +3542,10 @@ export type BancoDaTicketeria = {
           created_at: string;
         };
         Insert: {
+          titular_nome?: string | null;
+          titular_email?: string | null;
+          transferido_em?: string | null;
+          acesso?: string | null;
           id?: string;
           organization_id: string;
           pedido_id: string;
@@ -3512,6 +3562,10 @@ export type BancoDaTicketeria = {
           created_at?: string;
         };
         Update: {
+          titular_nome?: string | null;
+          titular_email?: string | null;
+          transferido_em?: string | null;
+          acesso?: string | null;
           id?: string;
           organization_id?: string;
           pedido_id?: string;
@@ -4006,6 +4060,26 @@ export type BancoDaTicketeria = {
       fn_ticketeria_registrar_novidades: {
         Args: { p_pedido: string; p_versao: string; p_whatsapp: string | null };
         Returns: undefined;
+      };
+      fn_ticketeria_registrar_respostas: {
+        Args: { p_pedido: string; p_respostas: Json };
+        Returns: undefined;
+      };
+      fn_ticketeria_duplicar_evento: {
+        Args: { p_evento: string };
+        Returns: string;
+      };
+      fn_ticketeria_apagar_dados_da_pessoa: {
+        Args: { p_loja: string; p_email: string };
+        Returns: Json;
+      };
+      fn_ticketeria_transferir_ingresso: {
+        Args: { p_pedido: string; p_codigo: string; p_nome: string; p_email: string };
+        Returns: Json;
+      };
+      fn_ticketeria_ingresso_do_titular: {
+        Args: { p_acesso: string };
+        Returns: Json;
       };
       fn_ticketeria_registrar_origem: {
         Args: { p_pedido: string; p_canal: string | null; p_acao: string | null; p_referencia: string | null; p_utm: Json | null };

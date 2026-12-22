@@ -4,7 +4,7 @@ import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { useEffect, useState } from "react";
 import { Send } from "lucide-react";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { MAX_ASSUNTO, MAX_MENSAGEM, acaoDoEnvio, enderecoDeCompraDoEnvio, type CanalDoEnvio, type PessoaDoWhatsapp, type Segmento } from "@/lib/ticketeria/envios";
 import { porcentagem } from "@/lib/ticketeria/eventos-de-email";
 import { whatsappEmTexto } from "@/lib/ticketeria/publico";
@@ -155,7 +155,7 @@ export function NovoEnvioSheet({ segmentos, segmentosWhatsapp = [], canalInicial
     setSegmento((novo === "whatsapp" ? segmentosWhatsapp : segmentos)[0]?.id ?? "");
   }
   return (
-    <TopSheet titulo="Novo envio" onClose={onClose} largura="40rem" footer={fechar => whatsapp ? (
+    <RightSheet titulo="Novo envio" onClose={onClose} largura="40rem" footer={fechar => whatsapp ? (
       <>
         <button type="button" onClick={fechar} disabled={trabalhando} className={CANCELAR}>Cancelar</button>
         <button type="button" onClick={() => onEnviar?.(dados)} disabled={trabalhando || !pronto} className={FINAL}>{trabalhando ? "Preparando…" : total > 0 ? `Preparar envio para ${total.toLocaleString("pt-BR")} ${total === 1 ? "pessoa" : "pessoas"}` : "Preparar envio"}</button>
@@ -194,7 +194,7 @@ export function NovoEnvioSheet({ segmentos, segmentosWhatsapp = [], canalInicial
         <div><label className={ROTULO} htmlFor="envio-mensagem">Mensagem</label><textarea id="envio-mensagem" className={`${AREA} min-h-[9rem]`} value={mensagem} onChange={e => setMensagem(e.target.value)} maxLength={MAX_MENSAGEM} disabled={trabalhando || confirmando} /><p className="mt-1.5 text-[0.75rem] text-black/45">{"{nome}"} vira o primeiro nome da pessoa.</p></div>
         {link && <p className="break-all rounded-xl bg-[#F6F5F8] px-3.5 py-2.5 text-[0.6875rem] leading-relaxed text-black/55">{link}</p>}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 
@@ -202,7 +202,7 @@ export function NovoEnvioSheet({ segmentos, segmentosWhatsapp = [], canalInicial
 export function ListaDoWhatsAppSheet({ assunto, pessoas, erro, onAbrir, onClose }: { assunto: string; pessoas: PessoaDoWhatsapp[]; erro?: string | null; onAbrir?: (p: PessoaDoWhatsapp) => void; onClose: () => void }) {
   const enviadas = pessoas.filter(p => p.enviada).length;
   return (
-    <TopSheet titulo="Envio por WhatsApp" etiqueta={assunto} onClose={onClose} largura="40rem" footer={fechar => <button type="button" onClick={fechar} className={SECUNDARIO} style={{ borderColor: BORDA }}>Fechar</button>}>
+    <RightSheet titulo="Envio por WhatsApp" etiqueta={assunto} onClose={onClose} largura="40rem" footer={fechar => <button type="button" onClick={fechar} className={SECUNDARIO} style={{ borderColor: BORDA }}>Fechar</button>}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         <p className="text-[0.75rem] text-black/55">{enviadas.toLocaleString("pt-BR")} de {pessoas.length.toLocaleString("pt-BR")} {pessoas.length === 1 ? "enviada" : "enviadas"}</p>
@@ -221,7 +221,7 @@ export function ListaDoWhatsAppSheet({ assunto, pessoas, erro, onAbrir, onClose 
           </div>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

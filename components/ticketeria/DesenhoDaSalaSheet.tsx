@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImageIcon, Plus } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { createClient } from "@/lib/supabase/client";
 import type { Json } from "@/lib/supabase/types";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
@@ -172,7 +172,7 @@ export function DesenhoDaSalaSheet({ organizationId, localId, sala, nomeDoLocal,
   const passoDaPista = (dx: number, dy: number) => { if (d && setorDaPista) { const a = d.areas.find(x => x.setor === setorDaPista); if (a) mudar(posicionarPista(d, setorDaPista, a.x + dx, a.y + dy)); } };
 
   return (
-    <TopSheet titulo="Mapa de lugares" etiqueta={`${nomeDoLocal} · ${sala.nome}`} largura="58rem" onClose={onClose}
+    <RightSheet titulo="Mapa de lugares" etiqueta={`${nomeDoLocal} · ${sala.nome}`} largura="58rem" onClose={onClose}
       footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar a sala" onSalvar={() => void gravar(fechar)} onApagar={tinhaPlanta ? () => void gravar(fechar, true) : undefined} rotuloApagar="Tirar o mapa da sala" arquivar />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
@@ -180,7 +180,7 @@ export function DesenhoDaSalaSheet({ organizationId, localId, sala, nomeDoLocal,
         {d && versoes && setores && (
           <>
             <p className="text-[0.8125rem] leading-relaxed text-black/60">Desenhe a sala toda de uma vez: blocos, mesas, camarotes e pistas. Depois escolha o setor de cada bloco (ele ganha a cor do setor). Quem compra vê a sala inteira, e cada setor mantém o seu preço e o seu estoque.</p>
-            <div className="sticky top-0 z-10 rounded-xl border bg-[#fbfbfb] px-4 py-5 shadow-[0_6px_16px_-8px_rgba(13,13,13,.18)]" style={CARTAO}>
+            <div className="sticky top-0 z-10 rounded-xl border bg-white px-4 py-5" style={CARTAO}>
               {d.blocos.length === 0 && d.areas.length === 0 ? (
                 <p className="py-10 text-center text-[0.8125rem] text-black/50">A sala está vazia. Acrescente um modelo ou uma mesa abaixo para começar.</p>
               ) : (
@@ -312,7 +312,7 @@ export function DesenhoDaSalaSheet({ organizationId, localId, sala, nomeDoLocal,
       {biblioteca && <BibliotecaDeImagens organizationId={organizationId} aceitaPdf aoEscolher={url => void escolherFundo(url)} onClose={() => setBiblioteca(false)} />}
       {criandoSetor && typeof document !== "undefined" && createPortal(
         <SetorSheet organizationId={organizationId} localId={localId} salaId={sala.id} nomeDoLocal={`${nomeDoLocal} · ${sala.nome}`} onClose={() => setCriandoSetor(false)} onSaved={() => void recarregarSetores()} />, document.body)}
-    </TopSheet>
+    </RightSheet>
   );
 }
 

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Check } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { Aviso, Rodape } from "@/components/ticketeria/FolhasDosEventos";
@@ -44,7 +44,7 @@ export function ParcelamentoSheet({ lojaId, parcelasMax, onClose, onSaved }: { l
   }
 
   return (
-    <TopSheet titulo="Parcelamento no cartão" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar" onSalvar={() => void salvar(fechar)} />}>
+    <RightSheet titulo="Parcelamento no cartão" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar" onSalvar={() => void salvar(fechar)} />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         <div role="radiogroup" aria-label="Até quantas vezes" className="space-y-1.5">
@@ -68,6 +68,6 @@ export function ParcelamentoSheet({ lojaId, parcelasMax, onClose, onSaved }: { l
         </div>
         <p className="text-[0.75rem] text-black/55">{AVISO_DO_PARCELAMENTO}</p>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

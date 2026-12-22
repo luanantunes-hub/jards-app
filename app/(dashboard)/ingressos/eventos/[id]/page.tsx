@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
-import { CalendarPlus, MapPin, Pencil } from "lucide-react";
+import { CalendarPlus, Copy, MapPin, Pencil } from "lucide-react";
 import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
@@ -23,6 +23,7 @@ import { Aviso, type EventoEditavel, type LocalDaSessao, type SessaoEditavel } f
 import { ProcuraSobrandoAviso, VendaDaSessao, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
 import { ChatDoEvento, fraseDaSessao, type Confirmacao, type FocoDoChat } from "@/components/ticketeria/ChatDoEvento";
 import { PaginaDeCompraDoEvento } from "@/components/ticketeria/PaginaDeCompraDoEvento";
+import { PerguntasDaCompra } from "@/components/ticketeria/PerguntasDaCompra";
 import { PortaDoEvento } from "@/components/ticketeria/PortaDoEvento";
 
 type Evento = EventoEditavel & { situacao: SituacaoDoEvento; loja_id: string; slug: string };
@@ -41,6 +42,9 @@ const BOTAO_CLARO = "inline-flex h-10 items-center rounded-xl border border-blac
 const ROTULO_DA_SESSAO = { agendada: "Por vir", realizada: "Realizada", cancelada: "Cancelada" } as const;
 
 /** O evento (T2): título, situação, publicar ou cancelar, e as sessões com dia, hora e local. Editar é pelo chat, preso ao pé da tela. */
+/** A sessão ainda não começou (fora do desenho da tela, que não pode ler a hora durante a montagem). */
+const aindaVai = (inicio: string) => Date.parse(inicio) > Date.now();
+
 export default function EventoPage() {
   const { id } = useParams<{ id: string }>();
   const organizationId = useOrganizationId();
@@ -108,6 +112,17 @@ export default function EventoPage() {
     recarregar();
   }
 
+  /** Duplicar: uma cópia em rascunho, com os ingressos e os preços, sem sessões nem vendas (fn_ticketeria_duplicar_evento). Abre a cópia. */
+  async function duplicar() {
+    if (!evento) return;
+    setSalvando(true);
+    setErro(null);
+    const { data, error } = await clienteDaTicketeria(createClient()).rpc("fn_ticketeria_duplicar_evento", { p_evento: evento.id });
+    setSalvando(false);
+    if (error || !data) { setErro(error ? mensagemDoErroDoEvento(error) : "Não foi possível duplicar o evento agora. Tente de novo."); return; }
+    router.push(`/ingressos/eventos/${data}`);
+  }
+
   async function cancelarSessao(sessao: Sessao, cancelar: boolean) {
     setErro(null);
     const { error } = await clienteDaTicketeria(createClient()).from("ticketeria_sessoes").update({ cancelada_em: cancelar ? new Date().toISOString() : null }).eq("id", sessao.id);
@@ -138,6 +153,7 @@ export default function EventoPage() {
             {editavel && (
               <div className="flex flex-wrap items-center gap-2">
                 <button type="button" onClick={() => pedirAoChat(DICA_DO_EVENTO)} className={BOTAO_CLARO}><Pencil size={13} aria-hidden="true" className="mr-1.5" /> Editar</button>
+                <button type="button" disabled={salvando} onClick={() => void duplicar()} className={BOTAO_CLARO} title="Uma cópia em rascunho, com os ingressos e os preços, para marcar as datas novas"><Copy size={13} aria-hidden="true" className="mr-1.5" /> Duplicar</button>
                 {evento.situacao === "rascunho"
                   ? <button type="button" disabled={salvando} onClick={() => void mudarSituacao("publicado")} className={BOTAO_ESCURO}>Publicar</button>
                   : <button type="button" disabled={salvando} onClick={() => void mudarSituacao("rascunho")} className={BOTAO_CLARO}>Voltar para rascunho</button>}
@@ -192,11 +208,16 @@ export default function EventoPage() {
           </div>
         )}
         {aba === "porta" && <PortaDoEvento lojaId={evento.loja_id} eventoId={evento.id} versao={versaoDaPagina} editavel={editavel} aoMudar={() => setVersaoDaPagina(v => v + 1)} />}
-        {aba === "compra" && <PaginaDeCompraDoEvento lojaId={evento.loja_id} eventoId={evento.id} versao={versaoDaPagina} editavel={editavel} aoMudar={() => setVersaoDaPagina(v => v + 1)} />}
+        {aba === "compra" && (
+          <>
+            <PaginaDeCompraDoEvento lojaId={evento.loja_id} eventoId={evento.id} versao={versaoDaPagina} editavel={editavel} aoMudar={() => setVersaoDaPagina(v => v + 1)} />
+            <PerguntasDaCompra eventoId={evento.id} editavel={editavel} />
+          </>
+        )}
         {aba === "precificacao" && editavel && (
           <div className="[&>section:first-child]:mt-0">
             <QuadroDePrecificacao lojaId={evento.loja_id} eventoId={evento.id} chave={versaoDoCatalogo} />
-            <PrecoDinamicoDoEvento lojaId={evento.loja_id} eventoId={evento.id} sessoes={sessoes.filter(s => !s.cancelada_em && Date.parse(s.inicio) > Date.now()).map(s => ({ id: s.id, inicio: s.inicio, fuso: locais.find(l => l.id === s.local_id)?.fuso ?? "America/Sao_Paulo" }))} onMudou={() => setVersaoDoCatalogo(v => v + 1)} />
+            <PrecoDinamicoDoEvento lojaId={evento.loja_id} eventoId={evento.id} sessoes={sessoes.filter(s => !s.cancelada_em && aindaVai(s.inicio)).map(s => ({ id: s.id, inicio: s.inicio, fuso: locais.find(l => l.id === s.local_id)?.fuso ?? "America/Sao_Paulo" }))} onMudou={() => setVersaoDoCatalogo(v => v + 1)} />
           </div>
         )}
         {editavel && (

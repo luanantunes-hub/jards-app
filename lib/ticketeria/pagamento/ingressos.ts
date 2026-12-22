@@ -3,8 +3,8 @@
 // vaga do envio manda, e se o envio falha a vaga volta e a próxima tentativa (o reenvio do aviso do provedor, por exemplo) manda. As portas são
 // injetadas: testa-se sem rede e sem banco (tests/ticketeria-ingressos.test.ts).
 
-/** `assento`: "Plateia · Fileira C · lugar 7" quando o ingresso é de um setor numerado. */
-export type IngressoDoPedido = { codigo: string; nome: string; assento?: string | null; preco_centavos: number; usado: boolean; cancelado: boolean };
+/** `assento`: "Plateia · Fileira C · lugar 7" quando o ingresso é de um setor numerado. `transferido_para`: o ingresso foi passado a essa pessoa; aí `codigo` vem nulo (o código é de quem recebeu). */
+export type IngressoDoPedido = { codigo: string | null; nome: string; assento?: string | null; preco_centavos: number; usado: boolean; cancelado: boolean; transferido_para?: string | null };
 
 export type IngressosDoPedido = {
   pedido_id: string; codigo: string; comprador_nome: string; evento: string; inicio: string; fuso: string; local: string;
@@ -43,7 +43,7 @@ export function diaEHoraDoEvento(inicio: string, fuso: string): string {
 export function emailDosIngressos(dados: IngressosDoPedido, endereco: string): { assunto: string; texto: string; html: string } {
   const quando = diaEHoraDoEvento(dados.inicio, dados.fuso);
   const onde = [dados.local, [dados.cidade, dados.uf].filter(Boolean).join("/")].filter(Boolean).join(", ");
-  const validos = dados.ingressos.filter(i => !i.cancelado);
+  const validos = dados.ingressos.filter((i): i is IngressoDoPedido & { codigo: string } => !i.cancelado && !!i.codigo);
   const linhas = validos.map(i => `${i.nome}${i.assento ? ` (${i.assento})` : ""}: ${i.codigo}`);
   const texto = [
     `Olá, ${dados.comprador_nome}! Seu pagamento foi confirmado.`,
@@ -72,7 +72,7 @@ export async function enviarIngressosDoPedido(pedido: string, portas: PortasDoEn
     if (!(await portas.reivindicar(pedido))) return "ja_enviado";
     reivindicou = true;
     const [dados, para] = await Promise.all([portas.ler(pedido), portas.destinatario(pedido)]);
-    if (!dados || dados.ingressos.filter(i => !i.cancelado).length === 0 || !para) {
+    if (!dados || dados.ingressos.filter(i => !i.cancelado && i.codigo).length === 0 || !para) {
       await portas.liberar(pedido);
       return "sem_ingressos";
     }

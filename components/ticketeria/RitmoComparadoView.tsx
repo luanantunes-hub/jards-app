@@ -2,7 +2,7 @@
 
 import { MIN_PARTE_EM_COMUM } from "@/lib/ticketeria/publico-em-comum";
 import { useCallback, useEffect, useState } from "react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 import { SeloDePrecisao } from "@/components/ticketeria/PainelView";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
@@ -157,7 +157,7 @@ export function SemParecido({ ritmo, temHistorico, expectativa, onExpectativa, o
 export function ParecidosSheet({ candidatos, onSalvar, onClose }: { candidatos: Candidato[]; onSalvar?: (escolhas: Record<string, boolean>) => void; onClose: () => void }) {
   const [marcados, setMarcados] = useState<Record<string, boolean>>(() => Object.fromEntries(candidatos.map(c => [c.curva.id, c.usado])));
   return (
-    <TopSheet titulo="Eventos parecidos" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={false} rotulo="Salvar" onSalvar={() => { onSalvar?.(marcados); fechar(); }} />}>
+    <RightSheet titulo="Eventos parecidos" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={false} rotulo="Salvar" onSalvar={() => { onSalvar?.(marcados); fechar(); }} />}>
       <div className="space-y-3">
         <p className="max-w-xl text-[0.75rem] leading-relaxed text-black/50">Marque os eventos que se parecem com este. O Jards sugere pelo local, pelo preço e por quanto o evento vendeu; você sabe do que ele não sabe, como um nome grande. A escolha fica neste navegador.</p>
         {candidatos.length === 0 && <p className="text-[0.8125rem] text-black/45">Ainda não há evento anterior com venda.</p>}
@@ -172,7 +172,7 @@ export function ParecidosSheet({ candidatos, onSalvar, onClose }: { candidatos: 
           ))}
         </ul>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 
@@ -182,7 +182,7 @@ export function ExpectativaSheet({ lugares, valorInicial, onSalvar, onClose }: {
   const [erro, setErro] = useState<string | null>(null);
   const n = Number(texto.replace(",", "."));
   return (
-    <TopSheet titulo="Quanto você espera vender?" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={false} rotulo="Salvar" onApagar={valorInicial !== null ? () => { onSalvar?.(null); fechar(); } : undefined} rotuloApagar="Apagar" onSalvar={() => {
+    <RightSheet titulo="Quanto você espera vender?" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={false} rotulo="Salvar" onApagar={valorInicial !== null ? () => { onSalvar?.(null); fechar(); } : undefined} rotuloApagar="Apagar" onSalvar={() => {
       if (!Number.isInteger(n) || n < 1 || (lugares > 0 && n > lugares)) { setErro(lugares > 0 ? `Digite um número de ingressos entre 1 e ${lugares}.` : "Digite um número de ingressos."); return; }
       onSalvar?.(n); fechar();
     }} />}>
@@ -191,6 +191,6 @@ export function ExpectativaSheet({ lugares, valorInicial, onSalvar, onClose }: {
         {erro && <Aviso texto={erro} />}
         <div><label className={ROTULO} htmlFor="ex-n">Ingressos esperados{lugares > 0 ? ` (a lotação é ${lugares})` : ""}</label><input id="ex-n" inputMode="numeric" className={CAMPO} value={texto} onChange={e => { setTexto(e.target.value); setErro(null); }} placeholder="140" /></div>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

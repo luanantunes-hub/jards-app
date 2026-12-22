@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { MAX_BYTES_DO_ARQUIVO, lerCsv } from "@/lib/ticketeria/historico";
 import { lerPlanilhaDoExcel, type AbaLida } from "@/lib/ticketeria/historico-xlsx";
 import { MAX_CONTATOS_POR_IMPORTACAO, MODELO_DE_CONTATOS, adivinharColunasDeContatos, lerContatos, textoDaDeclaracao, type CorpoDaImportacaoDeContatos, type MapaDeContatos } from "@/lib/ticketeria/contatos-importados";
@@ -81,7 +81,7 @@ export function ImportarContatosSheet({ loja, erro, importando, arquivoInicial =
   const pode = !!lido && total > 0 && !importando;
 
   return (
-    <TopSheet titulo="Importar planilha" onClose={onClose} largura="38rem" footer={fechar => (
+    <RightSheet titulo="Importar planilha" onClose={onClose} largura="38rem" footer={fechar => (
       <>
         <button type="button" onClick={fechar} disabled={importando} className={CANCELAR}>Cancelar</button>
         <button type="button" onClick={() => { if (lido && arquivo) onImportar?.({ arquivo: arquivo.nome, declaro, contatos: lido.contatos }); }} disabled={!pode} className={FINAL}>{importando ? "Importando…" : total > 0 ? `Importar ${numero(total)} ${total === 1 ? "contato" : "contatos"}` : "Importar"}</button>
@@ -149,6 +149,6 @@ export function ImportarContatosSheet({ loja, erro, importando, arquivoInicial =
           </>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

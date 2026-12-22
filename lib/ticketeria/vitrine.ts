@@ -2,6 +2,8 @@
 // nenhum import de servidor: roda no navegador (o total muda a cada clique) e nos testes. A conta espelha fn_ticketeria_reservar: os lotes de um ingresso
 // seguem em sequência; um lote cuja janela ainda não abriu segura os seguintes, o que fechou ou esgotou passa a vez ao próximo.
 
+import type { Pixels } from "@/lib/ticketeria/pixels";
+import type { Pergunta } from "@/lib/ticketeria/perguntas";
 import type { BlocoDaCompra } from "@/lib/ticketeria/pagina-de-compra";
 
 export type LoteDaVitrine = { id: string; ordem: number; preco_centavos: number; quantidade: number; vendas_inicio: string | null; vendas_fim: string | null; ocupados: number };
@@ -64,6 +66,10 @@ export type VitrineDaSessao = {
   ingressos: IngressoDaVitrine[];
   /** Os blocos da página de compra que o produtor montou (lib/ticketeria/pagina-de-compra.ts); ausente = só os ingressos. */
   pagina?: BlocoDaCompra[];
+  /** Os pixels de anúncio da loja (lib/ticketeria/pixels.ts); ausente = nenhum ligado. */
+  rastreio?: { loja: string; pixels: Pixels };
+  /** As perguntas na compra do evento (lib/ticketeria/perguntas.ts); ausente = nenhuma. */
+  perguntas?: Pergunta[];
 };
 
 /** O estado da venda de uma sessão, na ordem em que o comprador precisa saber: não publicado, cancelada, encerrada, sem conta de recebimento, aberta. */

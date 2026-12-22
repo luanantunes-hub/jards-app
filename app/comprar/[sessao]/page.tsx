@@ -4,6 +4,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { CompraDaSessao } from "@/components/ticketeria/CompraDaSessao";
+import { PixelsDaLoja } from "@/components/ticketeria/PixelsDaLoja";
 import { TelaAviso } from "@/components/ticketeria/CompraView";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { cupomDaBusca } from "@/lib/ticketeria/evento-site";
@@ -30,5 +31,10 @@ export default async function ComprarIngressos(entrada: Parametros) {
   if (!vitrine) notFound();
   if (vitrine.estado !== "aberta") return <TelaAviso site={vitrine.site} {...AVISO_DO_ESTADO[vitrine.estado]} />;
   // O cupom do link de divulgação (`?cupom=VERAO`): a compra o confere e aplica sozinha, e mostra o aviso se não vale.
-  return <CompraDaSessao vitrine={vitrine} cupomInicial={cupomDaBusca(await entrada.searchParams)} />;
+  return (
+    <>
+      <CompraDaSessao vitrine={vitrine} cupomInicial={cupomDaBusca(await entrada.searchParams)} />
+      {vitrine.rastreio && <PixelsDaLoja lojaId={vitrine.rastreio.loja} pixels={vitrine.rastreio.pixels} evento={{ tipo: "ver", evento: vitrine.evento.titulo }} />}
+    </>
+  );
 }

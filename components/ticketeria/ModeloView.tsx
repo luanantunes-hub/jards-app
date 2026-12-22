@@ -10,7 +10,7 @@ import { canaisComCurva, linhasDeInvestimento, recomendar } from "@/lib/ticketer
 import { confiancaMostrada, fatoresDaConfianca, oQueAConfiancaPermite } from "@/lib/ticketeria/modelo-confianca";
 import { blocoDeInvestir, blocoDoTamanhoDosCanais } from "@/lib/ticketeria/modelo-painel";
 import { PreviaComExemplo, SeloDePrecisao } from "@/components/ticketeria/PainelView";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { PreviaDoCalendario } from "@/components/ticketeria/CalendarioDeDivulgacaoView";
 import { faltaAtraso } from "@/lib/ticketeria/modelo-calendario";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
@@ -170,7 +170,7 @@ export function CurvaDaCasaSheet({ curva, eventos, rampa, onClose }: { curva: nu
   const ordem = [...curva.keys()].reverse(); // da mais longe para a semana da sessão
   const ultimas = curva[0] + (curva[1] ?? 0);
   return (
-    <TopSheet titulo="Como a sua casa vende até a data" onClose={onClose} largura="48rem" footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55">Fechar</button>}>
+    <RightSheet titulo="Como a sua casa vende até a data" onClose={onClose} largura="48rem" footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55">Fechar</button>}>
       <div className="space-y-3">
         <p className="text-[0.8125rem] text-black/55">A parte das vendas de cada evento em cada semana antes da sessão, na média dos seus {eventos} eventos.</p>
         <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Curva de venda da casa">
@@ -193,7 +193,7 @@ export function CurvaDaCasaSheet({ curva, eventos, rampa, onClose }: { curva: nu
         </div>
         <p className="text-[0.75rem] leading-relaxed text-black/50">Na sua casa, {Math.round(ultimas * 100)}% dos ingressos saem nas duas últimas semanas{ultimas > (rampa[0] + rampa[1]) * 1.15 ? ": bem mais concentrado que a rampa padrão" : ultimas < (rampa[0] + rampa[1]) * 0.85 ? ": mais espalhado que a rampa padrão" : ", perto da rampa padrão"}. É isso que o modelo usa para não dar ao anúncio o mérito de uma venda que viria pela proximidade da data.</p>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

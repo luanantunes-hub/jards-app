@@ -30,6 +30,8 @@ const API_LIMITS: [string, number][] = [
   // A API pública de leitura da Ticketeria (sem login, aberta a outros sites): por IP; o cache da borda segura o grosso.
   ["/api/ticketeria/publico", 120],
   // Pedir e confirmar o reembolso pela página do pedido (sem login): poucas por minuto, por IP; o link é de uso único e o banco limita os pedidos por pedido.
+  // O ingresso passado em PDF (sem login): quem recebeu baixa uma ou duas vezes. O PDF do pedido entra no teto de /api/ticketeria/pedido, logo abaixo.
+  ["/api/ticketeria/ingresso", 20],
   ["/api/ticketeria/pedido", 10],
   ["/api/ticketeria/compra/cupom", 15],
   // O mapa de lugares de uma sessão (sem login): a tela o relê a cada vez que abre.
@@ -210,6 +212,8 @@ export async function proxy(request: NextRequest) {
         // Compra de ingressos e os ingressos de um pedido (sem login): o id da sessão e o do pedido (UUID sorteado) são a prova; o servidor confere tudo.
         pathname.startsWith("/comprar/") ||
         pathname.startsWith("/pedido/") ||
+        // O ingresso passado para outra pessoa (sem login): o acesso (UUID sorteado) do link do e-mail é a prova.
+        pathname.startsWith("/ingresso/") ||
         // Sair da lista de espera pelo link do e-mail (sem login): o token do link, conferido no servidor, é a prova.
         pathname.startsWith("/espera/") ||
         // Sair da lista de novidades do produtor pelo link do e-mail de divulgação (sem login): o token do link, conferido no servidor, é a prova.
@@ -298,6 +302,7 @@ export async function proxy(request: NextRequest) {
     // Compra de ingressos e os ingressos de um pedido (sem login): o id da sessão e o do pedido (UUID sorteado) são a prova; o servidor confere tudo.
     pathname.startsWith("/comprar/") ||
     pathname.startsWith("/pedido/") ||
+    pathname.startsWith("/ingresso/") ||
     pathname.startsWith("/espera/") ||
     pathname.startsWith("/novidades/") ||
     pathname.startsWith("/porta/") ||

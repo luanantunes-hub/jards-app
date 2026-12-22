@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { SecondaryListAction } from "@/components/list/ListPagePrimitives";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 import { PONTOS_DO_ACEITE, REGRA_PADRAO, lerRegraDaTela } from "@/lib/ticketeria/preco-dinamico";
 import { PrecoDinamicoView, horasDe, pctDe } from "@/components/ticketeria/PrecoDinamicoView";
@@ -50,7 +50,7 @@ function AdesaoSheet({ lojaId, eventoId, regra, onClose, onSaved }: { lojaId: st
   }
 
   return (
-    <TopSheet titulo={ligado ? "Preço dinâmico: configurar" : "Aderir ao preço dinâmico"} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo={ligado ? "Salvar" : "Ligar"} onSalvar={() => void gravar(true, fechar)} onApagar={ligado ? () => void gravar(false, fechar) : undefined} rotuloApagar="Desligar" arquivar />}>
+    <RightSheet titulo={ligado ? "Preço dinâmico: configurar" : "Aderir ao preço dinâmico"} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo={ligado ? "Salvar" : "Ligar"} onSalvar={() => void gravar(true, fechar)} onApagar={ligado ? () => void gravar(false, fechar) : undefined} rotuloApagar="Desligar" arquivar />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         <div>
@@ -76,7 +76,7 @@ function AdesaoSheet({ lojaId, eventoId, regra, onClose, onSaved }: { lojaId: st
         </div>
         <label className="flex items-start gap-2 text-[0.8125rem] text-[#282525]"><input type="checkbox" className="mt-0.5 accent-[#1C0E33]" checked={aceito} onChange={e => setAceito(e.target.checked)} disabled={salvando} /> Li os pontos acima e aceito.</label>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
 import { SeloDePrecisao } from "@/components/ticketeria/PainelView";
 import { emCentavos, lerValorEmReais } from "@/lib/producao/dinheiro";
@@ -68,7 +68,7 @@ export function PlanejarDivulgacaoSheet({ sessoes, canais, gastoSemanal, hoje, i
     : `São ${semanas - emCartaz === 1 ? "1 semana" : `${semanas - emCartaz} semanas`} antes da estreia e ${emCartaz === 1 ? "1" : emCartaz} em cartaz.`;
 
   return (
-    <TopSheet titulo="Planejar a divulgação de um evento" onClose={onClose} largura="38rem" footer={fechar => (
+    <RightSheet titulo="Planejar a divulgação de um evento" onClose={onClose} largura="38rem" footer={fechar => (
       <>
         <button type="button" onClick={fechar} className={CANCELAR}>Cancelar</button>
         <button type="button" disabled={!pode} className={CONFIRMAR}
@@ -121,7 +121,7 @@ export function PlanejarDivulgacaoSheet({ sessoes, canais, gastoSemanal, hoje, i
           </>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

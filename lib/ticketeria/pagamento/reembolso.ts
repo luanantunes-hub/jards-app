@@ -36,6 +36,8 @@ export type PedidoParaReembolso = {
   id: string; loja_id: string; codigo: string; comprador_nome: string; comprador_email: string; situacao: string;
   total_centavos: number; taxa_centavos: number; produtor_centavos: number; custo_meio_centavos: number;
   pago_em: string | null; provedor: string | null; provedor_ref: string | null; reembolsado_em: string | null; ingresso_usado: boolean;
+  /** Algum ingresso do pedido foi passado para outra pessoa: o reembolso pedido por quem comprou é recusado (o caso se resolve com quem organiza o evento). */
+  ingresso_transferido?: boolean;
 };
 
 export type DecisaoDeReembolso = { acao: "estornar" } | { acao: "recusar"; situacao: Exclude<SituacaoDoReembolso, "estornado" | "falhou">; motivo: string };
@@ -52,6 +54,7 @@ export function decidirReembolso(entrada: { pedido: PedidoParaReembolso | null; 
   if (!Number.isFinite(chegou) || !Number.isFinite(pago)) return { acao: "recusar", situacao: "nao_elegivel", motivo: "data ilegível" };
   if (chegou - pago > PRAZO_DO_REEMBOLSO_EM_DIAS * 86_400_000) return { acao: "recusar", situacao: "fora_do_prazo", motivo: `pedido de ${Math.floor((chegou - pago) / 86_400_000)} dias depois da compra` };
   if (pedido.ingresso_usado) return { acao: "recusar", situacao: "nao_elegivel", motivo: "algum ingresso já foi usado na entrada" };
+  if (pedido.ingresso_transferido) return { acao: "recusar", situacao: "nao_elegivel", motivo: "algum ingresso foi passado para outra pessoa" };
   if (pedido.provedor !== "asaas" || !pedido.provedor_ref) return { acao: "recusar", situacao: "nao_elegivel", motivo: "o pedido não tem pagamento no Asaas para estornar" };
   if (pedido.total_centavos <= 0) return { acao: "recusar", situacao: "nao_elegivel", motivo: "pedido gratuito: não há o que estornar" };
   return { acao: "estornar" };

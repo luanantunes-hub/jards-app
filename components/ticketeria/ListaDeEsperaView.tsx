@@ -2,7 +2,7 @@
 
 import { Hourglass } from "lucide-react";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 import { Moldura, type EventoParaComprar } from "@/components/ticketeria/CompraView";
 import type { IngressoComEspera, PessoaNaEspera, SessaoComEspera } from "@/lib/ticketeria/espera";
@@ -134,7 +134,7 @@ export function AvisarSheet({ ingresso, sessao, livres, opcoes, quantas, erro, e
   onQuantas?: (valor: string) => void; onClose: () => void; onEnviar?: () => void;
 }) {
   return (
-    <TopSheet titulo="Avisar quem espera" etiqueta={`${ingresso} · ${sessao}`} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!enviando} rotulo="Enviar avisos" onSalvar={() => onEnviar?.()} />}>
+    <RightSheet titulo="Avisar quem espera" etiqueta={`${ingresso} · ${sessao}`} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!enviando} rotulo="Enviar avisos" onSalvar={() => onEnviar?.()} />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         <p className="text-[0.8125rem] text-black/60">Agora {livres === 1 ? "há 1 lugar livre" : `há ${livres} lugares livres`}. O e-mail vai para quem está esperando, na ordem de chegada. Ninguém tem lugar reservado: quem comprar primeiro leva.</p>
@@ -146,6 +146,6 @@ export function AvisarSheet({ ingresso, sessao, livres, opcoes, quantas, erro, e
           <p className="mt-2 text-[0.8125rem] text-[#7259B5] underline underline-offset-2">Comprar ingressos</p>
         </div>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

@@ -1,3 +1,4 @@
+import { lerPerguntas } from "@/lib/ticketeria/perguntas";
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/types";
@@ -147,6 +148,16 @@ export function portasDaCompraDoSupabase(admin: SupabaseClient<Database>, config
     },
     async registrarNovidades(pedido, novidades) {
       const { error } = await ticketeria.rpc("fn_ticketeria_registrar_novidades", { p_pedido: pedido, p_versao: novidades.versao, p_whatsapp: novidades.whatsapp });
+      if (error) throw new Error(error.message);
+    },
+    async perguntasDaSessao(sessao) {
+      const { data: s } = await ticketeria.from("ticketeria_sessoes").select("evento_id").eq("id", sessao).maybeSingle();
+      if (!s) return [];
+      const { data: e } = await ticketeria.from("ticketeria_eventos").select("perguntas").eq("id", s.evento_id).maybeSingle();
+      return lerPerguntas(e?.perguntas);
+    },
+    async registrarRespostas(pedido, respostas) {
+      const { error } = await ticketeria.rpc("fn_ticketeria_registrar_respostas", { p_pedido: pedido, p_respostas: respostas as unknown as Json });
       if (error) throw new Error(error.message);
     },
     async definirMeio(pedido, meio, parcelas) {

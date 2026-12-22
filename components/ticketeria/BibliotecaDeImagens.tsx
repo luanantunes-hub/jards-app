@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Upload } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
@@ -80,7 +80,7 @@ export function BibliotecaDeImagens({ organizationId, aoEscolher, onClose, aceit
   if (!alvo) return null;
 
   return createPortal(
-    <TopSheet
+    <RightSheet
       titulo="Biblioteca de imagens"
       largura="34rem"
       onClose={onClose}
@@ -128,7 +128,7 @@ export function BibliotecaDeImagens({ organizationId, aoEscolher, onClose, aceit
         )}
         <p className="text-[0.6875rem] leading-relaxed text-black/50">Aceita JPG, PNG e WebP, até 15 MB. O Jards reduz para no máximo 2000 pixels de largura, converte para WebP e tira os dados da foto (como o local onde foi tirada). As imagens são públicas: qualquer pessoa com o endereço as vê, como no site.</p>
       </div>
-    </TopSheet>,
+    </RightSheet>,
     alvo,
   );
 }

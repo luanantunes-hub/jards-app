@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, Copy, ExternalLink, Eye, GripVertical, PencilLine, Plus, Trash2, X } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { useDeleteConfirm } from "@/contexts/DeleteConfirmContext";
 import { createClient } from "@/lib/supabase/client";
@@ -84,7 +84,7 @@ export function BlocoSheet({ bloco, tipoInicial, organizationId, espacos, evento
   }
 
   return (
-    <TopSheet
+    <RightSheet
       titulo={`${bloco ? "Editar" : "Novo"} bloco: ${ROTULO_DO_TIPO_DE_BLOCO[tipo]}`}
       onClose={onClose}
       footer={fechar => (
@@ -143,7 +143,7 @@ export function BlocoSheet({ bloco, tipoInicial, organizationId, espacos, evento
           </>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 
@@ -165,7 +165,7 @@ function NovaPaginaSheet({ siteId, organizationId, existentes, onClose, onCreate
   }
 
   return (
-    <TopSheet
+    <RightSheet
       titulo="Nova página"
       onClose={onClose}
       footer={fechar => (
@@ -180,7 +180,7 @@ function NovaPaginaSheet({ siteId, organizationId, existentes, onClose, onCreate
         <div><label className={ROTULO} htmlFor="pg-titulo">Título da página</label><input id="pg-titulo" autoFocus className={CAMPO} value={titulo} onChange={event => setTitulo(event.target.value)} placeholder="Quem somos" maxLength={120} disabled={salvando} /></div>
         <p className="text-[0.75rem] text-black/55">O endereço sai do título (Quem somos fica em /quem-somos).</p>
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

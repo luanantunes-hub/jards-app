@@ -1,5 +1,7 @@
 "use client";
 
+import { conferirRespostas } from "@/lib/ticketeria/perguntas";
+import { avisarPixels } from "@/components/ticketeria/PixelsDaLoja";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { TelaAbrindoPagamento, TelaAviso, TelaDados, TelaEscolherIngressos, TelaPagarPix } from "@/components/ticketeria/CompraView";
@@ -64,6 +66,7 @@ export function CompraDaSessao({ vitrine, cupomInicial = null }: { vitrine: Vitr
   // O aceite de novidades do produtor começa desmarcado; o WhatsApp é opcional e só vale com a caixa marcada.
   const [novidades, setNovidades] = useState(false);
   const [whatsapp, setWhatsapp] = useState("");
+  const [respostas, setRespostas] = useState<Record<string, string>>({});
   const [meio, setMeio] = useState<"pix" | "cartao">("pix");
   const [parcelas, setParcelas] = useState(1);
   const [erro, setErro] = useState<string | null>(null);
@@ -130,10 +133,12 @@ export function CompraDaSessao({ vitrine, cupomInicial = null }: { vitrine: Vitr
 
   const gerarPix = useCallback(async () => {
     setErro(null);
+    const conferidas = conferirRespostas(vitrine.perguntas ?? [], respostas);
+    if (!conferidas.ok) { setErro(conferidas.erro); return; }
     if (!aceito) { setErro("Aceite os Termos de compra para continuar."); return; }
     const leitura = lerCorpoDaCompra({ sessao_id: sessao, itens: Object.entries(quantidades).filter(([, q]) => q > 0).map(([ingresso_id, quantidade]) => ({ ingresso_id, quantidade })), ...valores, termos: VERSAO_DOS_TERMOS_DE_COMPRA, meio, parcelas: meio === "cartao" ? parcelas : 1, cupom: cupom?.codigo ?? null, novidades, whatsapp: novidades ? whatsapp : "",
       lugares: ingressos.filter(i => i.numerado && (quantidades[i.id] ?? 0) > 0).map(i => ({ ingresso_id: i.id, assentos: lugares[i.id] ?? [] })),
-      acessibilidade,
+      acessibilidade, respostas,
       // De qual link de divulgação a pessoa veio (?canal=, ?acao=, utm_* e o site de onde chegou). Só rótulo, lido do endereço no momento da compra; nada fica guardado no navegador.
       origem: origemDaPagina(window.location.search, document.referrer, window.location.hostname) });
     if (!leitura.ok) { setErro(`Confira: ${leitura.problemas.join(", ")}.`); return; }
@@ -166,7 +171,7 @@ export function CompraDaSessao({ vitrine, cupomInicial = null }: { vitrine: Vitr
     } finally {
       setTrabalhando(false);
     }
-  }, [sessao, quantidades, valores, aceito, novidades, whatsapp, meio, parcelas, cupom, lugares, ingressos, acessibilidade, router]);
+  }, [sessao, quantidades, valores, aceito, novidades, whatsapp, meio, parcelas, cupom, lugares, ingressos, acessibilidade, respostas, vitrine.perguntas, router]);
 
   const entrarNaEspera = useCallback(async () => {
     setEsperaErro(null);
@@ -287,11 +292,13 @@ export function CompraDaSessao({ vitrine, cupomInicial = null }: { vitrine: Vitr
   if (passo === "dados") {
     return <TelaDados site={site} evento={evento} resumo={{ linhas, total_centavos: total, desconto: resumoDoDesconto }} valores={valores} erro={erro} trabalhando={trabalhando} aceito={aceito} onAceitar={setAceito} novidades={novidades} onNovidades={setNovidades} whatsapp={whatsapp} onWhatsapp={v => setWhatsapp(mascararWhatsapp(v))} meio={meio} onMeio={setMeio} parcelasMax={parcelasMax} parcelas={parcelas} onParcelas={setParcelas}
       onMudar={(campo, valor) => setValores(v => ({ ...v, [campo]: campo === "documento" ? mascararDocumento(valor) : valor }))}
-      onVoltar={() => { setErro(null); setPasso("escolher"); }} onGerarPix={() => void gerarPix()} />;
+      onVoltar={() => { setErro(null); setPasso("escolher"); }} onGerarPix={() => void gerarPix()}
+      perguntas={vitrine.perguntas} respostas={respostas} onResponder={(id, v) => setRespostas(r => ({ ...r, [id]: v }))} />;
   }
   if (ingressos.length === 0) return <TelaAviso site={site} titulo="Ainda não há ingressos à venda" texto="Volte em breve." />;
   return <TelaEscolherIngressos site={site} evento={evento} ingressos={ingressos} quantidades={quantidades}
-    onMudar={(id, novo) => setQuantidades(q => ({ ...q, [id]: Math.max(0, novo) }))} onContinuar={() => { setErro(null); setPasso("dados"); }}
+    onMudar={(id, novo) => setQuantidades(q => ({ ...q, [id]: Math.max(0, novo) }))}
+    onContinuar={() => { setErro(null); setPasso("dados"); avisarPixels({ tipo: "iniciar", evento: evento.titulo, valorCentavos: total, quantidade: linhas.reduce((n, l) => n + l.quantidade, 0) }); }}
     cupom={cupomParaMostrar} cupomErro={cupomErro} codigoDoCupom={codigoDoCupom} cupomAberto={cupomAberto} aplicandoCupom={aplicandoCupom}
     onCodigoDoCupom={codigo => { setCodigoDoCupom(codigo); setCupomErro(null); }} onAbrirCupom={() => setCupomAberto(true)} onAplicarCupom={() => void aplicarCupom()}
     onRemoverCupom={() => { setCupom(null); setCupomErro(null); }}

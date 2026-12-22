@@ -1,6 +1,6 @@
 "use client";
 
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 import type { CamposDaDataDePico, DataDePico } from "@/lib/ticketeria/modelo-controles";
 
@@ -14,7 +14,7 @@ export function DatasDePicoSheet({ datas, valores, erro, salvando, onMudar, onCl
   onMudar?: (campo: keyof CamposDaDataDePico, valor: string) => void; onClose: () => void; onAdicionar?: () => void; onApagar?: (id: string) => void;
 }) {
   return (
-    <TopSheet titulo="Datas de pico" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!salvando} rotulo="Adicionar data" onSalvar={() => onAdicionar?.()} />}>
+    <RightSheet titulo="Datas de pico" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!salvando} rotulo="Adicionar data" onSalvar={() => onAdicionar?.()} />}>
       <div className="space-y-4">
         <p className="max-w-xl text-[0.75rem] leading-relaxed text-black/50">O modelo já conhece Carnaval, Dia das Mães, Black Friday, Natal e os outros feriados. Acrescente aqui o que só a sua loja tem: a festa da cidade, a semana do teatro. A semana dessa data conta como semana de pico.</p>
         {erro && <Aviso texto={erro} />}
@@ -36,6 +36,6 @@ export function DatasDePicoSheet({ datas, valores, erro, salvando, onMudar, onCl
           </div>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }

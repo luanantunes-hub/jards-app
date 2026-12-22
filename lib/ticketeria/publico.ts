@@ -39,13 +39,16 @@ export type PublicoDaLoja = { contatos: ContatoDoPublico[]; resumo: ResumoDoPubl
 
 const quando = (p: PedidoParaOPublico) => p.pago_em ?? p.created_at;
 
+/** O domínio dos e-mails inventados no lugar do de quem pediu para apagar os dados (fn_ticketeria_apagar_dados_da_pessoa): esses pedidos não voltam ao Público. */
+export const DOMINIO_ANONIMIZADO = "@anonimizado.invalid";
+
 export function montarPublico(e: EntradaDoPublico): PublicoDaLoja {
   const porEmail = new Map<string, ContatoDoPublico & { _whatsappEm: string }>();
   const novo = (p: PedidoParaOPublico) => `${p.comprador_email}`.trim().toLowerCase();
   // Do mais antigo ao mais novo: o dado mais recente vence (nome, evento, número).
   for (const p of [...e.pedidos].sort((a, b) => Date.parse(quando(a)) - Date.parse(quando(b)))) {
     const email = novo(p);
-    if (!email) continue;
+    if (!email || email.endsWith(DOMINIO_ANONIMIZADO)) continue;
     const atual = porEmail.get(email);
     const aceitou = p.novidades_aceitas_em !== null;
     const contato = atual ?? { email, nome: p.comprador_nome, whatsapp: null, veio_de: "compra" as const, evento: "", ingressos: 0, ultima_compra: null, atividade_em: quando(p), novidades: "sem_aceite" as NovidadesDoContato, _whatsappEm: "" };

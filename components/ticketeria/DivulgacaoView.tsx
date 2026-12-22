@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Megaphone } from "lucide-react";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { CANAIS_DE_DIVULGACAO, CANAL_DA_IMPRENSA, ROTULO_SEM_ORIGEM, SEM_ORIGEM, enderecoDeDivulgacao, nomeDaAcaoNoLink, resumirDivulgacao, serieDoGrafico, type AcaoComResultado, type CamposDaAcao, type LinhaDaDivulgacao, type SessaoParaDivulgar } from "@/lib/ticketeria/divulgacao";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { Aviso, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
@@ -97,7 +97,7 @@ export function LinkDeDivulgacaoSheet({ sessoes, origem, sessaoInicial = null, c
   }
 
   return (
-    <TopSheet titulo="Criar link de divulgação" onClose={onClose} footer={fechar => (
+    <RightSheet titulo="Criar link de divulgação" onClose={onClose} footer={fechar => (
       <>
         <button type="button" onClick={fechar} className={CANCELAR}>Cancelar</button>
         <button type="button" onClick={() => void copiar()} disabled={!sessao} className={`${BOTAO_FINAL} inline-flex items-center gap-1.5 disabled:opacity-50`} aria-live="polite">
@@ -127,7 +127,7 @@ export function LinkDeDivulgacaoSheet({ sessoes, origem, sessaoInicial = null, c
           </>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 
@@ -212,7 +212,7 @@ export function AcaoSheet({ editando, valores, erro, salvando, veiculos = [], ev
   const imprensa = valores.canal === CANAL_DA_IMPRENSA;
   const nomeNoLink = imprensa ? null : nomeDaAcaoNoLink(valores.nome);
   return (
-    <TopSheet titulo={editando ? "Editar ação" : "Registrar ação"} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!salvando} rotulo={editando ? "Salvar" : "Registrar ação"} onSalvar={() => onSalvar?.()} onApagar={editando ? onApagar : undefined} rotuloApagar="Apagar" />}>
+    <RightSheet titulo={editando ? "Editar ação" : "Registrar ação"} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!salvando} rotulo={editando ? "Salvar" : "Registrar ação"} onSalvar={() => onSalvar?.()} onApagar={editando ? onApagar : undefined} rotuloApagar="Apagar" />}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         {!imprensa && <div><label className={ROTULO} htmlFor="ac-nome">Nome da ação</label><input id="ac-nome" className={CAMPO} value={valores.nome} onChange={e => onMudar?.("nome", e.target.value)} placeholder="Stories do lote 2" maxLength={80} disabled={salvando} />
@@ -255,7 +255,7 @@ export function AcaoSheet({ editando, valores, erro, salvando, veiculos = [], ev
         <div><label className={ROTULO} htmlFor="ac-gasto">Quanto gastou (opcional)</label><input id="ac-gasto" inputMode="decimal" className={CAMPO} value={valores.gasto} onChange={e => onMudar?.("gasto", e.target.value)} placeholder="150,00" disabled={salvando} /><p className="mt-1.5 text-[0.75rem] text-black/45">Em reais. Deixe em branco se não custou nada, como um e-mail.</p></div>
         </>)}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 

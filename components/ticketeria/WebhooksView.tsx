@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import { Check } from "lucide-react";
-import { TopSheet } from "@/components/ui/TopSheet";
+import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
 import { EVENTOS_DO_WEBHOOK, MAX_WEBHOOKS_POR_LOJA, ROTULO_DO_EVENTO, type EventoDoWebhook } from "@/lib/ticketeria/webhooks-eventos";
 import { AVISO_DO_SEGREDO, AVISO_DOS_DADOS_DO_COMPRADOR, enderecoCurto, eventosEmTexto, frasesDoErroDeRota, lerEntregasDaLista, linhaDoAviso, type EntregaDaLista, type WebhookDaLista } from "@/lib/ticketeria/webhooks-tela";
@@ -148,7 +148,7 @@ export function WebhookSheet({ lojaId, webhook, onClose, onSaved }: { lojaId: st
   const alternar = (e: EventoDoWebhook) => setEventos(atuais => (atuais.includes(e) ? atuais.filter(x => x !== e) : [...atuais, e]));
 
   return (
-    <TopSheet
+    <RightSheet
       titulo={segredo ? segredo.titulo : webhook ? "Editar" : "Novo endereço"}
       onClose={onClose}
       footer={fechar => segredo
@@ -184,7 +184,7 @@ export function WebhookSheet({ lojaId, webhook, onClose, onSaved }: { lojaId: st
           </>
         )}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
 
@@ -206,7 +206,7 @@ export function AvisosSheet({ lojaId, webhook, onClose }: { lojaId: string; webh
     return () => { ativo = false; };
   }, [lojaId, webhook.id]);
   return (
-    <TopSheet titulo="Últimos avisos" onClose={onClose} footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/55 transition hover:text-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Fechar</button>}>
+    <RightSheet titulo="Últimos avisos" onClose={onClose} footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/55 transition hover:text-black/75 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Fechar</button>}>
       <div className="space-y-3">
         <p className="break-all text-[0.75rem] text-black/55">{webhook.url}</p>
         {estado === null && <p className="text-[0.8125rem] text-black/55">Carregando…</p>}
@@ -227,6 +227,6 @@ export function AvisosSheet({ lojaId, webhook, onClose }: { lojaId: string; webh
             </ul>
           ))}
       </div>
-    </TopSheet>
+    </RightSheet>
   );
 }
