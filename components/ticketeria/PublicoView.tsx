@@ -1,6 +1,6 @@
 "use client";
 
-import { UsersRound } from "lucide-react";
+import { UserX, UsersRound } from "lucide-react";
 import { FILTROS_DO_PUBLICO, whatsappEmTexto, type ContatoDoPublico, type FiltroDoPublico, type NovidadesDoContato, type ResumoDoPublico } from "@/lib/ticketeria/publico";
 import { CAMPO } from "@/components/ticketeria/FolhasDosEventos";
 
@@ -34,8 +34,25 @@ function Indicador({ rotulo, valor, apoio }: { rotulo: string; valor: string; ap
 /** "12/11", no fuso de Brasília. */
 const diaEMes = (iso: string) => { try { return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(new Date(iso)); } catch { return iso; } };
 
-export function PublicoDaLoja({ resumo, contatos, filtro, busca, onFiltrar, onBuscar }: {
+/** A confirmação de apagar os dados de uma pessoa, a pedido dela (LGPD). Fica acima da lista, como a de desfazer uma entrada na porta. */
+export function ApagarDadosDaPessoa({ nome, email, trabalhando, erro, onConfirmar, onCancelar }: { nome: string; email: string; trabalhando?: boolean; erro?: string | null; onConfirmar?: () => void; onCancelar?: () => void }) {
+  return (
+    <div role="alertdialog" aria-label={`Apagar os dados de ${nome}`} className="rounded-xl border bg-white px-4 py-4" style={{ borderColor: "#B23B3B47" }}>
+      <p className="text-[1rem] font-normal text-[#282525]">Apagar os dados de {nome}?</p>
+      <p className="mt-1 text-[0.8125rem] leading-relaxed text-black/65">Use quando {email} pedir. O nome, o e-mail, o WhatsApp e as respostas saem das compras, da lista de espera e dos envios, e as vendas continuam nos números sem dizer de quem são. Os ingressos seguem valendo e não dá para desfazer.</p>
+      {erro && <p role="alert" className="mt-2 text-[0.8125rem] text-[#B23B3B]">{erro}</p>}
+      <div className="mt-3 flex items-center justify-end gap-4">
+        <button type="button" onClick={onCancelar} disabled={trabalhando} className="text-[0.875rem] font-normal text-black/35 transition hover:text-black/60 disabled:opacity-50">Cancelar</button>
+        <button type="button" onClick={onConfirmar} disabled={trabalhando} className="h-10 rounded-xl px-4 text-[0.875rem] font-normal text-white transition disabled:opacity-50 bg-[#B23B3B] hover:bg-[#9A3030]">{trabalhando ? "Apagando…" : "Apagar os dados"}</button>
+      </div>
+    </div>
+  );
+}
+
+export function PublicoDaLoja({ resumo, contatos, filtro, busca, onFiltrar, onBuscar, onApagar }: {
   resumo: ResumoDoPublico; contatos: ContatoDoPublico[]; filtro: FiltroDoPublico; busca: string; onFiltrar?: (f: FiltroDoPublico) => void; onBuscar?: (texto: string) => void;
+  /** Apagar os dados da pessoa (a pedido dela): sem isso, a linha não mostra o botão. */
+  onApagar?: (c: ContatoDoPublico) => void;
 }) {
   return (
     <div className="space-y-4">
@@ -61,15 +78,20 @@ export function PublicoDaLoja({ resumo, contatos, filtro, busca, onFiltrar, onBu
           </div>
         ) : (
           <table className="w-full min-w-[46rem] border-collapse">
-            <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Contato</th><th className={CABECALHO}>Veio de</th><th className={`${CABECALHO} text-right`}>Ingressos</th><th className={CABECALHO}>Última compra</th><th className={CABECALHO}><span className="sr-only">Novidades</span></th></tr></thead>
+            <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Contato</th><th className={CABECALHO}>Veio de</th><th className={`${CABECALHO} text-right`}>Ingressos</th><th className={CABECALHO}>Última compra</th><th className={CABECALHO}><span className="sr-only">Novidades</span></th>{onApagar && <th className={CABECALHO}><span className="sr-only">Apagar dados</span></th>}</tr></thead>
             <tbody className="divide-y divide-black/[.08]">
               {contatos.map(c => (
-                <tr key={c.email}>
+                <tr key={c.email} className="group">
                   <td className={CELULA}><p>{c.nome}</p><p className="text-[0.6875rem] text-black/45">{c.email}{c.whatsapp ? ` · ${whatsappEmTexto(c.whatsapp)}` : ""}</p></td>
                   <td className={CELULA}>{c.veio_de === "compra" ? "Compra" : c.veio_de === "espera" ? "Lista de espera" : "Importado"}{c.evento ? ` · ${c.evento}` : ""}</td>
                   <td className={`${CELULA} text-right tabular-nums ${c.ingressos === 0 ? "text-black/30" : ""}`}>{c.ingressos}</td>
                   <td className={`${CELULA} tabular-nums text-black/70`}>{c.ultima_compra ? diaEMes(c.ultima_compra) : "—"}</td>
                   <td className={`${CELULA} text-right`}><Etiqueta {...ETIQUETA[c.novidades]} /></td>
+                  {onApagar && (
+                    <td className="w-10 pr-3 text-right">
+                      <button type="button" onClick={() => onApagar(c)} aria-label={`Apagar os dados de ${c.nome}`} title="Apagar os dados da pessoa" className="inline-flex size-7 items-center justify-center rounded text-black/15 transition hover:bg-black/[.04] hover:text-black/70 focus-visible:text-black/70 focus-visible:outline-2 focus-visible:outline-[#7259B5]"><UserX size={14} aria-hidden="true" /></button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

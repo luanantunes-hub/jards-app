@@ -1051,6 +1051,36 @@ export type BancoDaTicketeria = {
           },
         ];
       };
+      ticketeria_anonimizacoes: {
+        Row: {
+          id: string;
+          organization_id: string;
+          loja_id: string | null;
+          feito_por: string | null;
+          feito_em: string;
+          pedidos: number;
+          outros: number;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          loja_id?: string | null;
+          feito_por?: string | null;
+          feito_em?: string;
+          pedidos?: number;
+          outros?: number;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          loja_id?: string | null;
+          feito_por?: string | null;
+          feito_em?: string;
+          pedidos?: number;
+          outros?: number;
+        };
+        Relationships: [];
+      };
       ticketeria_pedidos: {
         Row: {
           respostas: Json | null;
@@ -1083,6 +1113,7 @@ export type BancoDaTicketeria = {
           novidades_versao: string | null;
           novidades_aceitas_em: string | null;
           comprador_whatsapp: string | null;
+          anonimizado_em: string | null;
           cupom_id: string | null;
           cupom_codigo: string | null;
           desconto_centavos: number;
@@ -1123,6 +1154,7 @@ export type BancoDaTicketeria = {
           novidades_versao?: string | null;
           novidades_aceitas_em?: string | null;
           comprador_whatsapp?: string | null;
+          anonimizado_em?: string | null;
           cupom_id?: string | null;
           cupom_codigo?: string | null;
           origem_canal?: string | null;
@@ -1163,6 +1195,7 @@ export type BancoDaTicketeria = {
           novidades_versao?: string | null;
           novidades_aceitas_em?: string | null;
           comprador_whatsapp?: string | null;
+          anonimizado_em?: string | null;
           cupom_id?: string | null;
           cupom_codigo?: string | null;
           origem_canal?: string | null;
@@ -4035,6 +4068,10 @@ export type BancoDaTicketeria = {
       fn_ticketeria_duplicar_evento: {
         Args: { p_evento: string };
         Returns: string;
+      };
+      fn_ticketeria_apagar_dados_da_pessoa: {
+        Args: { p_loja: string; p_email: string };
+        Returns: Json;
       };
       fn_ticketeria_transferir_ingresso: {
         Args: { p_pedido: string; p_codigo: string; p_nome: string; p_email: string };

@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { ListContent, ListPageHeader, PrimaryListAction, SecondaryListAction } from "@/components/list/ListPagePrimitives";
 import { DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
-import { PublicoDaLoja } from "@/components/ticketeria/PublicoView";
+import { ApagarDadosDaPessoa, PublicoDaLoja } from "@/components/ticketeria/PublicoView";
 import { ImportarContatosSheet } from "@/components/ticketeria/ImportarContatosSheet";
 import { EventosEmComum, type DadosEmComum, type LinhaEmComum } from "@/components/ticketeria/EventosEmComumView";
 import { EmailDaLoja, AtivarEmailSheet, DominioDoEmailSheet, type DadosDoDominio } from "@/components/ticketeria/EmailView";
@@ -16,7 +16,7 @@ import type { ParaQuemFunciona } from "@/lib/ticketeria/envios-controle-servidor
 import type { CorpoDaImportacaoDeContatos } from "@/lib/ticketeria/contatos-importados";
 import { mensagemDoErroDoEnvio, type PessoaDoWhatsapp, type Segmento } from "@/lib/ticketeria/envios";
 import { COTA_PADRAO_DE_EMAILS, MOTIVOS_DO_REMETENTE, PRECO_DO_EMAIL_CENTAVOS, type RemetenteParaATela } from "@/lib/ticketeria/remetente";
-import { filtrarPublico, type FiltroDoPublico, type PublicoDaLoja as DadosDoPublico } from "@/lib/ticketeria/publico";
+import { filtrarPublico, type ContatoDoPublico, type FiltroDoPublico, type PublicoDaLoja as DadosDoPublico } from "@/lib/ticketeria/publico";
 
 const VAZIO: DadosDoPublico = { contatos: [], resumo: { contatos: 0, aceitaram: 0, aceitaram_porcento: 0, com_whatsapp: 0, sairam: 0 } };
 type DadosDosEnvios = { ligado: boolean; email: RemetenteParaATela; segmentos: Segmento[]; segmentos_whatsapp?: Segmento[]; sessoes: SessaoParaEscolher[]; envios: EnvioParaLista[]; para_quem?: ParaQuemFunciona | null; limite_por_semana?: number };
@@ -64,6 +64,9 @@ export default function PublicoPage() {
   const [estado, setEstado] = useState<{ dados: DadosDoPublico | null } | undefined>(undefined);
   const [envios, setEnvios] = useState<DadosDosEnvios>(SEM_ENVIOS);
   const [erro, setErro] = useState<string | null>(null);
+  const [apagar, setApagar] = useState<ContatoDoPublico | null>(null);
+  const [apagando, setApagando] = useState(false);
+  const [erroAoApagar, setErroAoApagar] = useState<string | null>(null);
   const [aba, setAba] = useState<Aba>("contatos");
   const [filtro, setFiltro] = useState<FiltroDoPublico>("todos");
   const [busca, setBusca] = useState("");
@@ -200,6 +203,18 @@ export default function PublicoPage() {
     const timer = setInterval(() => { void verificarDominio(true); }, 30_000);
     return () => clearInterval(timer);
   }, [aguardandoDns, aba, verificarDominio]);
+
+  /** Apaga os dados da pessoa (a pedido dela) e recarrega a lista, que já não a mostra. */
+  async function apagarDados() {
+    if (!lojaId || !apagar) return;
+    setApagando(true); setErroAoApagar(null);
+    const { error } = await clienteDaTicketeria(createClient()).rpc("fn_ticketeria_apagar_dados_da_pessoa", { p_loja: lojaId, p_email: apagar.email });
+    setApagando(false);
+    if (error) { setErroAoApagar(error.message.includes("sem_permissao") ? "Só quem edita a Ticketeria pode apagar os dados de alguém." : "Não foi possível apagar agora. Tente de novo em instantes."); return; }
+    setAvisoDaImportacao(`Os dados de ${apagar.nome} foram apagados.`);
+    setApagar(null);
+    try { setEstado({ dados: await carregarPublico(lojaId) }); } catch { /* a lista fica como estava até recarregar */ }
+  }
 
   async function importarContatos(corpo: CorpoDaImportacaoDeContatos) {
     if (!lojaId) return;
@@ -339,7 +354,10 @@ export default function PublicoPage() {
               : aba === "email"
               ? <EmailDaLoja email={envios.email} ocupado={trabalhandoEmail} aviso={avisoDoEmail} erro={erroDoEmail} onAtivar={() => { setErroDaFolhaDoEmail(null); setAtivarEmail(true); }} onEscolherDominio={() => { setErroDaFolhaDoEmail(null); setDominioEmail(true); }} onVerificar={() => void verificarDominio()} onGerenciar={() => void gerenciarAssinatura()} onTeste={() => void testeDoEmail()} />
               : aba === "contatos"
-              ? <PublicoDaLoja resumo={dados.resumo} contatos={contatos} filtro={filtro} busca={busca} onFiltrar={setFiltro} onBuscar={setBusca} />
+              ? <div className="space-y-4">
+                  {apagar && <ApagarDadosDaPessoa nome={apagar.nome} email={apagar.email} trabalhando={apagando} erro={erroAoApagar} onConfirmar={() => void apagarDados()} onCancelar={() => { setApagar(null); setErroAoApagar(null); }} />}
+                  <PublicoDaLoja resumo={dados.resumo} contatos={contatos} filtro={filtro} busca={busca} onFiltrar={setFiltro} onBuscar={setBusca} onApagar={c => { setErroAoApagar(null); setApagar(c); }} />
+                </div>
               : <div className="space-y-4">
                   <ParaQuemFuncionaView dados={envios.para_quem ?? null} />
                   <EnviosDaLoja envios={envios.envios} onContinuar={id => void abrirListaWhatsapp(id, envios.envios.find(e => e.id === id)?.assunto ?? "")} />
