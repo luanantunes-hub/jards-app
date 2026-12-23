@@ -147,10 +147,10 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
   const pedir = useCallback(async (corpo: Pedido): Promise<Aberto | { erro: string } | { falta: Acompanhamento }> => {
     try {
       const r = await fetch(url, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
-      const j = (await r.json()) as Partial<Aberto> & { erro?: string; fora?: boolean; error?: string; falta?: Acompanhamento; ajuste?: boolean };
+      const j = (await r.json()) as Partial<Aberto> & { erro?: string; fora?: boolean; conversa?: boolean; error?: string; falta?: Acompanhamento; ajuste?: boolean };
       if (j.falta) return { falta: j.falta };
       if (j.painel && j.receita) return { painel: j.painel, receita: j.receita, id: j.id, novo: corpo.pergunta !== undefined && j.novo && !j.ajuste, ajuste: j.ajuste === true };
-      return { erro: j.fora ? "fora" : j.erro ?? "falha" };
+      return { erro: j.fora ? "fora" : j.conversa ? "conversa" : j.erro ?? "falha" };
     } catch { return { erro: "falha" }; }
   }, [url]);
 
@@ -260,7 +260,7 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
     const resultado = await (lembrado ? pedir({ id: lembrado.id, receita: lembrado.receita, periodo: lembrado.periodo, evento: lembrado.evento ?? null }) : pedir({ pergunta: q, aberto: carregado(daVez) ? daVez.receita : undefined })).finally(() => setPerguntando(false));
     if ("falta" in resultado) { setEstado({ texto: "" }); setAcompanhamento({ pergunta: q, a: resultado.falta }); return true; }
     if ("erro" in resultado && avisouTeto({ teto: resultado.erro === "teto" }, q)) { setEstado({ texto: "" }); return true; }
-    if ("erro" in resultado && resultado.erro === "fora" && ehPergunta(q)) { setEstado({ texto: "" }); conversa.perguntar(q); return true; }
+    if ("erro" in resultado && (resultado.erro === "conversa" || resultado.erro === "fora" && ehPergunta(q))) { setEstado({ texto: "" }); conversa.perguntar(q); return true; }
     if ("erro" in resultado) { setEstado({ texto: MENSAGENS[resultado.erro] ?? MENSAGENS.falha, erro: true }); return false; }
     setEstado({ texto: "" });
     // Ajuste do painel da vez ("tira o gráfico de cupom"): muda a visualização da vez, se for das criadas, e não se lembra

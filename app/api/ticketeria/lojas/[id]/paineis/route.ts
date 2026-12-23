@@ -6,6 +6,7 @@
 //   A pergunta tenta primeiro o atalho local (sem custo); sem atalho, vai ao Claude, que só devolve a receita.
 //   Quando o pedido precisa de um dado que os painéis não têm, a resposta é o acompanhamento (`falta`): conectar o Meta ou
 //   o Google Ads, se o dado vem de anúncio e a conexão não existe; pedir à equipe, se o Jards não tem o dado; e perguntas que já dá para fazer.
+//   Estimativa, plano ou opinião (“quantas pessoas viriam num show de jazz?”) volta como `conversa`: a tela passa a pergunta para a conversa em texto.
 // Quem pede precisa EDITAR a Ticketeria da organização (as listas de compras têm nome de comprador). Só leitura.
 
 import { type NextRequest } from "next/server";
@@ -125,6 +126,7 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
     const r = await perguntarAoClaude(a.loja.organization_id, pergunta, dados.eventos, aberto);
     if (r.tipo === "erro") return resposta({ erro: r.motivo });
     if (r.tipo === "fora") return resposta({ fora: true });
+    if (r.tipo === "conversa") return resposta({ conversa: true });
     if (r.tipo === "falta") return resposta({ falta: await acompanhar(admin, a.loja.id, r.fonte, r.oQue, r.alternativas) });
     if (r.tipo === "usar") {
       const pronto = painelPronto(r.id)!;

@@ -10,6 +10,9 @@ const escrever = (v: number, f: "moeda" | "inteiro" | "porcento") => (f === "moe
 const numero = (medida: Medida, comparar = true): Bloco => ({ tipo: "numero", medida, comparar });
 const barras = (medida: Medida, por: Agrupamento, limite = 8): Bloco => ({ tipo: "barras", medida, por, limite });
 
+const DIA_DA_SEMANA = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "America/Sao_Paulo" });
+const medias = (l: { nome: string; sessoes: number; vendidos: number; lugares: number }[]) => l.map(m => `${m.nome} ${Math.round(m.vendidos)} de ${Math.round(m.lugares)} lugares (${m.sessoes} ${m.sessoes === 1 ? "sessão" : "sessões"})`).join("; ");
+
 /** “Ticket médio” é por compra, que pode ter vários ingressos: dito por extenso, para ninguém ler como preço do ingresso. */
 const rotuloClaro = (r: string) => r.replace(/^Ticket médio/, "Valor médio por compra (ticket médio)");
 
@@ -33,10 +36,19 @@ export function sessoesPassadas(d: DadosDosPaineis) {
     entraram.set(s, (entraram.get(s) ?? 0) + (it.id ? d.entradas?.[it.id] ?? 0 : 0));
   }
   const soma = (l: typeof passadas, m: (s: (typeof passadas)[number]) => number) => l.reduce((t, s) => t + m(s), 0);
+  // Quantos ingressos uma sessão costuma vender, por evento e por dia da semana: a base para estimar um show que ainda não existe.
+  const media = (chave: (s: (typeof passadas)[number]) => string) => {
+    const grupos = new Map<string, typeof passadas>();
+    for (const s of passadas) { const k = chave(s); grupos.set(k, [...(grupos.get(k) ?? []), s]); }
+    return [...grupos].map(([nome, l]) => ({ nome, sessoes: l.length, vendidos: soma(l, s => vendidos.get(s.id) ?? 0) / l.length, lugares: soma(l, s => d.lugaresDaSala[s.sala_id]) / l.length })).sort((x, y) => y.sessoes - x.sessoes || y.vendidos - x.vendidos).slice(0, 10);
+  };
+  const porSessao = passadas.map(s => vendidos.get(s.id) ?? 0);
   const comPorta = passadas.filter(s => (entraram.get(s.id) ?? 0) > 0);
   return {
     sessoes: passadas.length, lugares: soma(passadas, s => d.lugaresDaSala[s.sala_id]), vendidos: soma(passadas, s => vendidos.get(s.id) ?? 0),
     comPorta: comPorta.length, vendidosComPorta: soma(comPorta, s => vendidos.get(s.id) ?? 0), entraram: soma(comPorta, s => entraram.get(s.id) ?? 0),
+    menor: porSessao.length ? Math.min(...porSessao) : 0, maior: porSessao.length ? Math.max(...porSessao) : 0,
+    porEvento: media(s => d.tituloDoEvento[s.evento_id] ?? "Evento"), porDia: media(s => DIA_DA_SEMANA.format(new Date(s.inicio))),
   };
 }
 
@@ -52,7 +64,7 @@ export function resumoDaCasa(d: DadosDosPaineis): string {
   const f = d.marketing?.fontes;
   return [
     pagas ? `Amostra: ${pagas} compras pagas em toda a história da casa; ${p.sessoes} sessões realizadas no último ano.${ingressosPagos[1] ? ` Preço médio por ingresso: ${reais(ingressosPagos[0] / ingressosPagos[1])}.` : ""}` : "A casa ainda não tem nenhuma compra paga: não há número dela para comparar.",
-    p.sessoes ? `Sessões realizadas (último ano)\n- Lotação média: ${pct(p.vendidos, p.lugares)} (${p.vendidos} de ${p.lugares} lugares)${p.comPorta && p.vendidosComPorta ? `\n- Faltaram: ${pct(p.vendidosComPorta - p.entraram, p.vendidosComPorta)} dos ingressos, nas ${p.comPorta} sessões com leitura na porta` : "\n- Comparecimento: sem leitura na porta, não dá para saber"}` : "",
+    p.sessoes ? `Sessões realizadas (último ano)\n- Lotação média: ${pct(p.vendidos, p.lugares)} (${p.vendidos} de ${p.lugares} lugares)\n- Ingressos por sessão: média ${Math.round(p.vendidos / p.sessoes)}, a menor ${p.menor}, a maior ${p.maior}\n- Média por sessão, em cada evento: ${medias(p.porEvento)}\n- Média por sessão, em cada dia da semana: ${medias(p.porDia)}${p.comPorta && p.vendidosComPorta ? `\n- Faltaram: ${pct(p.vendidosComPorta - p.entraram, p.vendidosComPorta)} dos ingressos, nas ${p.comPorta} sessões com leitura na porta` : "\n- Comparecimento: sem leitura na porta, não dá para saber"}` : "",
     pagas ? trecho("Hoje", "hoje", [numero("vendido", false), numero("ingressos", false)]) : "",
     pagas ? trecho("Últimos 30 dias", "30d", [numero("vendido"), numero("ingressos"), numero("ticket_medio"), numero("pedidos")]) : "",
     pagas ? trecho("Últimos 90 dias", "90d", [numero("vendido"), numero("ingressos"), numero("ticket_medio"), numero("compradores"), numero("novos", false), numero("voltaram", false), numero("cancelado"),

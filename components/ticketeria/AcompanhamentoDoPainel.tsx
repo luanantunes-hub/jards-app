@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useState } from "react";
 import { Check, RefreshCw, X } from "lucide-react";
+import { conversarSobre } from "@/lib/ticketeria/conversa";
 
 // O acompanhamento do campo do Início quando o pedido esbarra num dado que os painéis não têm (padrão "Follow up" do shapeof.ai):
 // o porquê primeiro, depois no máximo três saídas — a que resolve (conectar o Meta ou o Google Ads; ou pedir à equipe), e perguntas
 // que os dados de hoje já respondem, perto do que a pessoa queria — e um botão que troca as sugestões, sem gastar a IA.
+// Dado que o Jards não tem nunca é o fim da linha: a primeira saída é conversar sobre a pergunta (Luan, 23/12/2026).
 // "Pedir à equipe" abre o chamado na hora, sem formulário: vai para o suporte (suporte_mensagens, /admin/suporte e o e-mail da equipe)
 // com a frase da pessoa e o que faltou.
 
@@ -23,7 +25,8 @@ export function AcompanhamentoDoPainel({ pergunta, a, perguntar, fechar }: { per
   const [vez, setVez] = useState(0);
   const [pedido, setPedido] = useState<{ estado: "parado" | "enviando" | "enviado" } | { estado: "erro"; texto: string }>({ estado: "parado" });
   const resolve = a.conectar.length > 0 || a.pedir;
-  const quantas = resolve ? POR_VEZ : POR_VEZ + 1;
+  const quantas = a.pedir ? POR_VEZ - 1 : resolve ? POR_VEZ : POR_VEZ + 1;
+  const conversar = conversarSobre(pergunta);
   const vistas = a.alternativas.length > quantas ? Array.from({ length: quantas }, (_, i) => a.alternativas[(vez * quantas + i) % a.alternativas.length]) : a.alternativas;
 
   const pedirAEquipe = async () => {
@@ -58,10 +61,11 @@ export function AcompanhamentoDoPainel({ pergunta, a, perguntar, fechar }: { per
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {a.conectar.map(p => <Link key={p} href="/ingressos/divulgacao?aba=conexoes" className={PRINCIPAL}>Conectar o {NOME[p]}</Link>)}
+        {a.pedir && <button type="button" onClick={() => perguntar(conversar.frase)} className={PRINCIPAL}>{conversar.rotulo}</button>}
         {a.pedir && (
           pedido.estado === "enviado"
             ? <span className={`${CHIP} bg-[#2E8932]/10 text-[#2E8932]`}><Check size={14} aria-hidden="true" />Pedido enviado</span>
-            : <button type="button" onClick={() => void pedirAEquipe()} disabled={pedido.estado === "enviando"} className={`${PRINCIPAL} disabled:opacity-60`}>{pedido.estado === "enviando" ? "Enviando…" : "Pedir à equipe"}</button>
+            : <button type="button" onClick={() => void pedirAEquipe()} disabled={pedido.estado === "enviando"} className={`${SUGESTAO} disabled:opacity-60`}>{pedido.estado === "enviando" ? "Enviando…" : "Pedir à equipe"}</button>
         )}
         {vistas.map(q => <button key={q} type="button" onClick={() => perguntar(q)} className={SUGESTAO}>{q}</button>)}
         {a.alternativas.length > quantas && (

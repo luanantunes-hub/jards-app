@@ -1,7 +1,7 @@
 import { normalizar } from "@/lib/ticketeria/paineis";
 
 // A conversa do chat da Ticketeria (Luan, 23/12/2026): dúvida técnica (“o que é ponto de equilíbrio?”), leitura dos números da casa (“por que as vendas caíram?”)
-// e comparação com o mercado (“minha lotação está boa?”). Aqui, sem servidor: o que é conversa e não painel nem comando, e como a resposta é lida para a tela.
+// comparação com o mercado (“minha lotação está boa?”) e estimativa do que ainda não existe (“quanto venderia um show de jazz?”). Aqui, sem servidor: o que é conversa e não painel nem comando, e como a resposta é lida para a tela.
 // Quem responde é lib/ticketeria/conversa-ia.ts; o cartão é components/ticketeria/ConversaDoChat.tsx.
 
 export type Fonte = { n: number; titulo: string; url: string };
@@ -20,6 +20,8 @@ const semTitulos = (f: string, titulos: readonly string[]) => titulos.map(t => l
 const DE_FORA = /\bbench?\s?mark\w*|\bmercado\b(?!\s+(?:pago|livre|municipal|central|publico|novo|velho|modelo))|\b(?:media|padrao|referencia|numeros|dados|tendencias?)\s+(?:do|da|de|dos|das|no|na)\s+(?:setor|mercado|brasil|pais|teatros?|casas?|eventos|shows?|segmento|area)\b|\b(?:no|do|o) setor(?: cultural| de eventos| de shows| de teatro)\b|\bconcorr\w+|\b(?:outr[oa]s|demais)\s+(?:casas?|teatros?|produtor\w*|produtoras?|espacos culturais|ticketeiras?|bilheterias)\b|\b(?:sympla|eventim|ticketmaster|ingresse|eventbrite|ingresso\.com|bileto|fever|shotgun)\b/;
 const EXPLICAR = /^(?:me\s+)?(?:expli\w+|ensin\w+|defin\w+)\b|^(?:o\s+)?que\s+(?:e|sao|significa\w*|quer dizer)\b|^(?:como\s+(?:funciona\w*|calcul\w+|se calcula|faco|fazer|posso|devo|melhor\w+|aument\w+|reduz\w+|diminu\w+|vend\w+ mais|precific\w+|defin\w+|negoci\w+|evit\w+|divulg\w+))\b|^(?:por\s?que|pq|porque)\b|^(?:qual|quais)\s+(?:e\s+|sao\s+)?(?:a|as|o|os)?\s*(?:diferencas?|vantage\w+|riscos?|lei|leis|regras?|melhor(?:es)?|formulas?|estrategias?)\b/;
 const OPINAR = /\bvale a pena\b|^(?:devo|deveria|sera que|e melhor|compensa)\b|\b(?:esta|estao|ta|e|sao|foi)\s+(?:bom|boa|bons|boas|ruim|ruins|normal|normais|car[oa]s?|barat[oa]s?|alt[oa]s?|baix[oa]s?|acima|abaixo)\b|\bo que (?:voce|vc) (?:acha|faria|recomenda|sugere)\b|\b(?:me\s+)?(?:recomend\w+|aconselh\w+)\b|\b(?:lei|legislacao|imposto|issqn|iss|ecad|nota fiscal|alvara|meia[- ]entrada (?:e|por) lei|codigo do consumidor|procon|lgpd)\b.*\?$/;
+/** Imaginar o que ainda não existe: estimar a demanda, o público ou o preço de um show novo. Nenhum painel responde; a conversa estima. (“Previsão de vendas”, sozinha, abre as vendas do evento.) */
+const IMAGINAR = /\bdemanda\b|\bprevis(?:ao|oes)\b(?!\s*(?:de vendas?)?[?.!\s]*$)|\b(?:prever|preveja|preve)\b|\b(?:estimativas?|estim(?:e|ar|a))\b|\bsimul(?:e|ar|a|acao|acoes)\b|\bviabilidade\b|\be se (?:eu|a gente|nos)\b|\bainda nao (?:existe|existem|criei|marquei|anunciei|lancei|fiz)\b|\b(?:venderia|viria|lotaria|encheria|esgotaria|renderia|arrecadaria|faturaria|cobraria|caberia)m?\b|\bquanto (?:eu )?(?:devo |posso |deveria |da para )?cobrar\b|\bpreco ideal\b/;
 /** Começa mandando mexer na tela ou num cadastro: comando, mesmo que cite uma palavra de conversa. */
 const COMANDO = /^(?:por favor\s+)?(?:ponh\w*|poe|por(?!\s*que\b)|bot\w*|coloc\w*|tir[ae]\w*|remov\w*|lev[ae]\w*|mand[ae]\w*|reenvi\w*|desfa[zc]\w*|volt[ae]\w*|cri[ae]\w*|abr[aei]\w*|renome\w*|arquiv\w*|cancel[ae]\w*|apag\w*|paus[ae]\w*|mud[ae]\w*|troqu?[ae]\w*|filtr\w*|reembols[ae]\w*|novo|nova)\b/;
 
@@ -27,7 +29,7 @@ const COMANDO = /^(?:por favor\s+)?(?:ponh\w*|poe|por(?!\s*que\b)|bot\w*|coloc\w
 export function pareceConversa(frase: string, titulos: readonly string[] = []): boolean {
   const f = semTitulos(limpa(frase), titulos);
   if (!f || COMANDO.test(f)) return false;
-  return DE_FORA.test(f) || EXPLICAR.test(f) || OPINAR.test(f);
+  return DE_FORA.test(f) || EXPLICAR.test(f) || OPINAR.test(f) || IMAGINAR.test(f);
 }
 
 /** Com a conversa aberta, “e no Rio?”, “mas isso é por sessão?”: continua o assunto em vez de virar pedido à tela. */

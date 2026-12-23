@@ -31,7 +31,7 @@ const BlocoZ = z.object({
 // A API aceita no máximo 16 campos que podem ser nulos num formato de resposta: só os de lista fechada (enum) ficam nulos; texto vazio,
 // lista vazia, falso e limite 0 querem dizer "nada" (18/12/2026: com 19, toda pergunta que ia para a IA falhava com erro 400).
 const RespostaZ = z.object({
-  acao: z.enum(["usar", "novo", "falta", "fora"]),
+  acao: z.enum(["usar", "novo", "conversa", "falta", "fora"]),
   ajuste: z.boolean(),
   usar: z.string(),
   periodo: z.enum(chaves<Periodo>(PERIODOS)).nullable(),
@@ -48,6 +48,8 @@ export type ResultadoDaIa =
   | { tipo: "usar"; id: string; periodo?: Periodo; evento?: string }
   | { tipo: "novo"; receita: Receita; ajuste: boolean }
   | { tipo: "fora" }
+  /** Pede estimativa, plano, opinião ou explicação: quem responde é a conversa (conversa-ia.ts), em texto. */
+  | { tipo: "conversa" }
   | { tipo: "falta"; oQue: string; fonte: FonteQueFalta; alternativas: string[] }
   | { tipo: "erro"; motivo: "desligada" | "ocupada" | "nao_entendi" | "falha" | "teto" };
 
@@ -56,7 +58,8 @@ const SISTEMA = [
   "Responda só o JSON pedido.",
   "- acao \"usar\": a pergunta é atendida por um painel pronto; ponha o id em usar (e periodo/evento se a pergunta disser).",
   "- acao \"novo\": monte titulo (curto, até 40 letras, sem ponto final), periodo, evento (o id, ou null) e de 1 a 6 blocos.",
-  "- acao \"falta\": a pergunta precisa de um dado que não está nas medidas nem nos agrupamentos abaixo (ex.: idade, gênero ou cidade de quem compra, curtidas e seguidores das redes, concorrentes). Não invente um painel parecido: diga em falta_o_que o que falta (curto, minúsculo, ex.: \"a idade de quem compra\"), em falta_fonte de onde viria (meta ou google_ads para anúncios dessas redes, anuncios para anúncios sem rede dita, nenhuma para o resto) e em alternativas até 3 perguntas curtas, sem ponto final, que os dados de hoje respondem e que chegam perto do que a pessoa queria.",
+  "- acao \"conversa\": a pergunta não se responde com um gráfico do que já foi vendido, e sim com raciocínio em texto: estimar, prever ou simular (demanda, público, preço ou receita de um show ou evento que ainda não existe ou não está à venda), planejar, decidir, pedir opinião, ideia, explicação ou comparação com o mercado. Ex.: \"quantas pessoas viriam num show de jazz\", \"previsão de demanda de um show novo\", \"dá para fazer duas sessões no sábado\", \"quanto cobrar por um festival\". Previsão nunca é \"falta\".",
+  "- acao \"falta\": a pergunta quer ver um dado que já teria de estar guardado e que não está nas medidas nem nos agrupamentos abaixo (ex.: idade, gênero ou cidade de quem compra, curtidas e seguidores das redes, concorrentes). Não invente um painel parecido: diga em falta_o_que o que falta (curto, minúsculo, ex.: \"a idade de quem compra\"), em falta_fonte de onde viria (meta ou google_ads para anúncios dessas redes, anuncios para anúncios sem rede dita, nenhuma para o resto) e em alternativas até 3 perguntas curtas, sem ponto final, que os dados de hoje respondem e que chegam perto do que a pessoa queria.",
   "- Com um painel aberto, a pergunta pode ser um ajuste dele (tirar, pôr ou trocar um bloco, mudar o desenho, a ordem, o período, o evento ou o título; ex.: \"tira o gráfico de cupom\", \"põe a lotação no começo\", \"troca a rosca por barras\"). Aí acao = novo, ajuste = true e a receita inteira volta com o resto igual (mesmo título, salvo se a pessoa pedir outro). Pergunta sobre outro assunto não é ajuste: ajuste = false.",
   "- acao \"fora\": a pergunta não é sobre vendas, compras, sessões, porta, público ou divulgação.",
   "Blocos (campos que não se aplicam ficam null). O bloco principal é o grafico, montado como Lego:",
@@ -78,6 +81,7 @@ const SISTEMA = [
 
 function interpretar(r: Resposta, idsDosEventos: string[]): ResultadoDaIa | string {
   if (r.acao === "fora") return { tipo: "fora" };
+  if (r.acao === "conversa") return { tipo: "conversa" };
   if (r.acao === "falta") {
     const alternativas = (r.alternativas ?? []).map(a => a.trim().replace(/[.?!]+$/, "").slice(0, 80)).filter(Boolean).slice(0, 3);
     return { tipo: "falta", oQue: (r.falta_o_que ?? "").trim().replace(/\.$/, "").slice(0, 80) || "esse dado", fonte: r.falta_fonte ?? "nenhuma", alternativas };

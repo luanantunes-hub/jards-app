@@ -13,11 +13,27 @@ test("pergunta técnica, de mercado ou de porquê é conversa", () => {
   ]) assert.equal(pareceConversa(f), true, f);
 });
 
+test("imaginar um show que ainda não existe é conversa, não dado que falta", () => {
+  for (const f of [
+    "a previsão de demanda para um show que ainda não existe", "Previsão de demanda para um show que ainda não existe", "qual a demanda de um show de jazz?", "quanto venderia um show do Djavan aqui?", "quantas pessoas viriam num festival de samba?",
+    "e se eu fizer duas sessões no sábado?", "simule um show de rock para 300 pessoas", "estime o público de uma peça infantil", "quanto cobrar num show de MPB?", "qual o preço ideal para um festival?", "um show novo lotaria o teatro?",
+  ]) assert.equal(pareceConversa(f), true, f);
+});
+
+test("dado que o Jards não tem abre com a saída de conversar", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const ler = (f: string) => readFile(f, "utf8");
+  assert.match(await ler("components/ticketeria/AcompanhamentoDoPainel.tsx"), /a\.pedir && <button[^\n]*conversar\.frase/);
+  assert.match(await ler("app/api/ticketeria/lojas/[id]/paineis/route.ts"), /r\.tipo === "conversa"\) return resposta\(\{ conversa: true \}\)/);
+  assert.match(await ler("components/ticketeria/PaineisView.tsx"), /resultado\.erro === "conversa"[^\n]*conversa\.perguntar\(q\)/);
+  assert.match(await ler("lib/ticketeria/conversa-ia.ts"), /Sempre dê uma estimativa/);
+});
+
 test("painel e comando continuam na tela", () => {
   for (const f of [
     "Vendas por canal no mês", "Quanto falta para esgotar Macbeth", "quanto vendi esta semana?", "Como está Hamlet?", "Pix e cartão mês a mês", "A que horas compram em cada dia da semana", "Compradores novos e os que voltaram",
     "Gasto com divulgação por semana", "Tire as sessões", "Ponha as compras no topo", "por as vendas no topo", "Traga os reembolsos para cá", "Reenvie os ingressos da Ana", "a compra da Ana Souza", "20% para estudante até sexta, 50 usos",
-    "Novo evento: Hamlet no sábado às 20h", "Crie Hamlet no Teatro Guaíra dia 20", "pode criar", "sim", "não", "desfazer", "Só os ativos", "crie o cupom MERCADO10", "vendas no Mercado Pago", "qual a minha lotação?", "sessões no Mercado Municipal", "quem mais compra",
+    "Novo evento: Hamlet no sábado às 20h", "Crie Hamlet no Teatro Guaíra dia 20", "pode criar", "sim", "não", "desfazer", "Só os ativos", "crie o cupom MERCADO10", "vendas no Mercado Pago", "qual a minha lotação?", "sessões no Mercado Municipal", "quem mais compra", "previsão de vendas", "previsão", "Previsão de vendas?",
   ]) assert.equal(pareceConversa(f), false, f);
   assert.equal(pareceConversa("vendas de O Mercado de Veneza", ["O Mercado de Veneza"]), false);
   assert.equal(pareceConversa("vendas do mercado", ["O"]), true);
@@ -62,6 +78,9 @@ test("o resumo da casa tem só totais, e diz quando a amostra é vazia", () => {
   assert.match(r, /Valor médio por compra \(ticket médio\): R\$\s90,00/);
   assert.match(r, /Lotação média: 2% \(2 de 100 lugares\)/);
   assert.match(r, /Faltaram: 50%/);
+  assert.match(r, /Ingressos por sessão: média 2, a menor 2, a maior 2/);
+  assert.match(r, /em cada evento: Hamlet 2 de 100 lugares \(1 sessão\)/);
+  assert.match(r, /em cada dia da semana: quinta-feira 2 de 100/);
   assert.equal(sessoesPassadas(dados()).sessoes, 1);
   assert.match(resumoDaCasa(dados(true)), /ainda não tem nenhuma compra paga/);
 });
