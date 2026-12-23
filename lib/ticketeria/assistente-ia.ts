@@ -94,7 +94,7 @@ export async function entenderComClaude(frase: string, eventos: readonly EventoD
   try {
     const resposta = await new Anthropic().messages.parse({
       model: "claude-haiku-5-5",
-      max_tokens: 400,
+      max_tokens: 1500,
       system: SISTEMA,
       messages: [{ role: "user", content: contexto }],
       output_config: { effort: "low", format: zodOutputFormat(RespostaZ) },
@@ -152,7 +152,7 @@ export async function extrairEventoComClaude(texto: string, espacos: readonly Es
   try {
     const resposta = await new Anthropic().messages.parse({
       model: "claude-haiku-5-5",
-      max_tokens: 500,
+      max_tokens: 1500,
       system: SISTEMA_DO_EVENTO,
       messages: [{ role: "user", content: contexto }],
       output_config: { effort: "low", format: zodOutputFormat(EventoZ) },

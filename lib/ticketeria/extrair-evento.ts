@@ -366,8 +366,8 @@ export type ComandoDoRascunho = "criar" | "descartar" | null;
 /** "Pode criar", "cria", "confirma", "ok": grava. "Descarta", "cancela", "esquece": desiste. Outra coisa: emenda. */
 export function comandoDoRascunho(frase: string): ComandoDoRascunho {
   const f = normalizar(frase).trim().replace(/[.!]+$/, "");
-  if (/^(?:pode\s+)?(?:cri[ae]r?|confirm[ae]r?|confirmo|grav[ae]r?|salv[ae]r?|aplic[ae]r?|aplico)(?:\s+(?:o\s+)?(?:evento|as mudancas|tudo))?(?:\s+(?:ai|agora|ja))?$|^(?:ok|isso|sim|pronto|fechado|beleza|perfeito)$/.test(f)) return "criar";
-  if (/^(?:descart[ae]r?|cancel[ae]r?|esquec[ae]r?|deix[ae]\s+pra\s+la|desist[oa]|apag[ae]r?)(?:\s+(?:o\s+)?(?:evento|rascunho))?$/.test(f)) return "descartar";
+  if (/^(?:pode\s+)?(?:cri[ae]r?|confirm[ae]r?|confirmo|grav[ae]r?|salv[ae]r?|aplic[ae]r?|aplico)(?:\s+(?:o\s+)?(?:evento|cupom|as mudancas|tudo))?(?:\s+(?:ai|agora|ja))?$|^(?:ok|isso|sim|pronto|fechado|beleza|perfeito)$/.test(f)) return "criar";
+  if (/^(?:descart[ae]r?|cancel[ae]r?|esquec[ae]r?|deix[ae]\s+pra\s+la|desist[oa]|apag[ae]r?)(?:\s+(?:o\s+)?(?:evento|cupom|rascunho))?$/.test(f)) return "descartar";
   return null;
 }
 
