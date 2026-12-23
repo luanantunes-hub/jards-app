@@ -46,7 +46,7 @@ export function AssinaturaDaTicketeria({ destacar, retorno }: { destacar: boolea
       .then(json => { if (ativo) { setSituacao(json); setCarregando(false); } });
     return () => { ativo = false; };
   }, [organizationId]);
-  // Os tokens de IA do mês e a troca de plano; se não der para ler, o cartão segue sem essa parte.
+  // Os tokens de IA e a troca de plano; se não der para ler, o cartão segue sem essa parte.
   useEffect(() => {
     if (!organizationId || !situacao?.visivel) return;
     let ativo = true;
@@ -129,12 +129,20 @@ export function AssinaturaDaTicketeria({ destacar, retorno }: { destacar: boolea
         )}
         {plano && (
           <div className="grid gap-2">
-            <p id="tokens-de-ia" className="flex flex-wrap justify-between gap-x-3 text-[0.75rem] text-black/55"><span>Tokens de IA de {plano.mes}</span><span>{plano.usado}% usados{plano.usado === 100 ? `, voltam em ${plano.volta}` : ""}</span></p>
-            <div role="progressbar" aria-labelledby="tokens-de-ia" aria-valuenow={plano.usado} aria-valuemin={0} aria-valuemax={100} className="h-1.5 overflow-hidden rounded-full bg-black/[.07]">
-              <div className="h-full rounded-full" style={{ width: `${plano.usado}%`, background: plano.usado >= 80 ? "#B07A14" : "#7259B5" }} />
+            <p className="text-[0.75rem] font-medium text-black/70">Tokens de IA</p>
+            <div className="mb-1 grid gap-x-6 gap-y-3 sm:grid-cols-3">
+              {plano.limites.map(l => (
+                <div key={l.qual} className="grid content-start gap-1.5">
+                  <p id={`tokens-${l.qual}`} className="flex justify-between gap-x-3 text-[0.75rem] text-black/55"><span>{l.nome}</span><span className="tabular-nums">{l.usado}%</span></p>
+                  <div role="progressbar" aria-labelledby={`tokens-${l.qual}`} aria-valuenow={l.usado} aria-valuemin={0} aria-valuemax={100} className="h-1.5 overflow-hidden rounded-full bg-black/[.07]">
+                    <div className="h-full rounded-full" style={{ width: `${l.usado}%`, background: l.usado >= 80 ? "#B07A14" : "#7259B5" }} />
+                  </div>
+                  <p className="text-[0.6875rem] text-black/45">{l.volta ? `Zera ${l.volta}` : "Começa na próxima pergunta"}</p>
+                </div>
+              ))}
             </div>
             {plano.plano === "mais" ? <p className="text-[0.75rem] text-black/45">Para voltar ao plano de {reais(situacao.preco)}, fale com a gente.</p>
-              : plano.subir === "trocar" && organizationId && <SubirDePlano situacao={plano} organizacao={organizationId} aoSubir={() => { setVez(v => v + 1); void recarregar(); }} />}
+              : plano.acabou === "mes" && plano.subir === "trocar" && organizationId && <SubirDePlano situacao={plano} organizacao={organizationId} aoSubir={() => { setVez(v => v + 1); void recarregar(); }} />}
           </div>
         )}
         {!situacao.admin ? (

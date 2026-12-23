@@ -18,7 +18,7 @@ export async function ajustarPagina(lojaId: string, eventoId: string, frase: str
   try {
     const r = await fetch(`/api/ticketeria/lojas/${lojaId}/${caminho}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento_id: eventoId, frase }) });
     const corpo = (await r.json().catch(() => ({}))) as { blocos?: unknown; antes?: unknown; resposta?: string; aviso?: string; fora?: boolean; teto?: boolean };
-    if (avisouTeto(corpo, frase)) return { aviso: "Os tokens de IA do mês acabaram" };
+    if (avisouTeto(corpo, frase)) return { aviso: "Os tokens de IA acabaram" };
     if (corpo.aviso) return { aviso: corpo.aviso, fora: corpo.fora };
     if (!r.ok || !Array.isArray(corpo.blocos)) return { aviso: MENSAGEM_DE_FALHA };
     return { blocos: corpo.blocos, antes: Array.isArray(corpo.antes) ? corpo.antes : [], resposta: corpo.resposta ?? "Página ajustada" };

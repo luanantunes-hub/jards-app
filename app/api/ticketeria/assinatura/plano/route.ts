@@ -1,6 +1,6 @@
-// O plano da Ticketeria e o teto de IA do mês (Luan, 23/12/2026). O cartão do chat e Meu plano leem daqui.
+// O plano da Ticketeria e os limites de IA (6 horas, semana e mês) (Luan, 23/12/2026). O cartão do chat e Meu plano leem daqui.
 //
-// GET:  quanto da IA do mês já foi, qual o plano, e, para quem paga, quanto a troca para o de R$ 160 cobra AGORA.
+// GET:  quanto da IA já foi em cada limite, qual deles acabou, qual o plano, e, para quem paga, quanto a troca para o de R$ 160 cobra AGORA.
 // POST: faz a troca e cobra na hora, no cartão da assinatura; se o cartão recusar, nada muda. Quem está nos 30 dias de teste encerra o teste e paga o mês cheio:
 //       sem isso, o teste levaria de graça a IA do plano maior.
 // Só troca quem paga a assinatura: o cartão cobrado é o dessa pessoa. Quem não tem assinatura (cortesia) assina o de R$ 160 pelo checkout (/api/ticketeria/assinatura).
@@ -10,9 +10,9 @@ import Stripe from "stripe";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { novoStripe, PRECOS_MODULO } from "@/lib/stripe";
-import { gastoDoMes } from "@/lib/ticketeria/gasto-da-ia";
+import { gastosDaCasa } from "@/lib/ticketeria/gasto-da-ia";
 import { assinaturaDaCasa, type AssinaturaDaCasa } from "@/lib/ticketeria/plano-da-casa";
-import { PLANOS, datasDoTeto, porcentagemUsada } from "@/lib/ticketeria/teto-da-ia";
+import { PLANOS, situacaoDosLimites } from "@/lib/ticketeria/teto-da-ia";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const responder = (corpo: object, status = 200) => NextResponse.json(corpo, { status, headers: { "cache-control": "no-store" } });
@@ -39,9 +39,9 @@ export async function GET(req: NextRequest) {
   if (quem instanceof NextResponse) return quem;
   const aVenda = Boolean(novoStripe() && PRECOS_MODULO.ticketeriaMais);
   try {
-    const [gasto, casa] = await Promise.all([gastoDoMes(organizacao), assinaturaDaCasa(organizacao)]);
+    const [gastos, casa] = await Promise.all([gastosDaCasa(organizacao), assinaturaDaCasa(organizacao)]);
     const plano = casa?.plano === "mais" && casa.assinatura.status === "active" ? "mais" : "base";
-    const base = { plano, usado: porcentagemUsada(gasto, PLANOS[plano].teto), ...datasDoTeto(), preco: PLANOS[plano].preco, precoMais: PLANOS.mais.preco, aVenda };
+    const base = { plano, ...situacaoDosLimites(gastos, plano), preco: PLANOS[plano].preco, precoMais: PLANOS.mais.preco, aVenda };
     // Sem assinatura, quem administra assina pelo checkout.
     if (!casa) return responder({ ...base, subir: aVenda && quem.admin ? "assinar" : null });
     const pode = aVenda && podeTrocar(casa) && casa.quemPaga === quem.id;

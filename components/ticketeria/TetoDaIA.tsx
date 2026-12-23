@@ -2,16 +2,17 @@
 
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
-import { datasDoTeto } from "@/lib/ticketeria/teto-da-ia";
+import type { Limite, QualLimite } from "@/lib/ticketeria/teto-da-ia";
 
-// Os tokens de IA do mês acabaram (Luan, 23/12/2026): em cima do chat, um cartão diz quando voltam e oferece o plano de R$ 160 ali mesmo, sem janela. Qualquer
+// Os tokens de IA acabaram, da janela de 6 horas, da semana ou do mês (Luan, 23/12/2026): em cima do chat, um cartão diz qual foi, quando voltam. Só no fim do mês oferece o plano
+// de R$ 160, ali mesmo: na janela e na semana basta esperar. Qualquer
 // chat da Ticketeria avisa por aqui; a tela aberta mostra o cartão.
 
 let aviso: { frase: string } | null = null;
 const ouvintes = new Set<() => void>();
 const mudar = (novo: typeof aviso) => { if (novo !== aviso) { aviso = novo; ouvintes.forEach(o => o()); } };
 export const fecharTeto = () => mudar(null);
-/** Se a resposta do servidor diz que o teto do mês chegou, abre o cartão e devolve true: a tela não faz mais nada com a frase. */
+/** Se a resposta do servidor diz que um limite chegou, abre o cartão e devolve true: a tela não faz mais nada com a frase. */
 export function avisouTeto(resposta: { teto?: boolean }, frase: string): boolean {
   if (!resposta.teto) return false;
   mudar({ frase });
@@ -24,7 +25,7 @@ export function useTeto() {
   return useSyncExternalStore(assinar, () => aviso, () => null);
 }
 
-export type SituacaoDoPlano = { plano: "base" | "mais"; usado: number; mes: string; volta: string; preco: number; precoMais: number; aVenda: boolean; subir: "trocar" | "assinar" | null; valorAgora?: number; emTeste?: boolean };
+export type SituacaoDoPlano = { plano: "base" | "mais"; limites: Limite[]; acabou: QualLimite | null; preco: number; precoMais: number; aVenda: boolean; subir: "trocar" | "assinar" | null; valorAgora?: number; emTeste?: boolean };
 const reais = (v: number) => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", minimumFractionDigits: Number.isInteger(v) ? 0 : 2 });
 const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
 const CHEIO = `min-h-9 rounded bg-[#1C0E33] px-3.5 py-1.5 text-[0.8125rem] text-white transition hover:bg-[#2D1A53] active:scale-[.98] disabled:opacity-50 motion-reduce:active:scale-100 ${FOCO}`;
@@ -84,13 +85,17 @@ export function CartaoDoTeto({ frase, aoRepetir, className }: { frase: string; a
     fetch(`/api/ticketeria/assinatura/plano?organization_id=${organizacao}`).then(async (r): Promise<SituacaoDoPlano | "falha"> => (r.ok ? await r.json() : "falha")).catch(() => "falha" as const).then(s => { if (vivo) setSituacao(s); });
     return () => { vivo = false; };
   }, [organizacao]);
-  const { mes, volta } = datasDoTeto();
   const s = situacao === "falha" ? null : situacao;
+  const limite = s?.limites.find(l => l.qual === s.acabou);
+  const noMes = s?.acabou === "mes";
+  // Entre a pergunta e o cartão a conta pode ter voltado (outra resposta custou menos que o separado, ou a janela virou).
+  const voltou = subiu || (s && !s.acabou);
+  const titulo = limite ? `Você usou todos os tokens de IA ${limite.qual === "janela" ? "destas 6 horas" : limite.qual === "semana" ? "desta semana" : `de ${limite.nome.toLowerCase()}`}` : "Os tokens de IA acabaram por agora";
   return (
-    <section aria-label="Tokens de IA do mês" className={`painel-entra bg-white px-4 py-4 text-left sm:px-5 ${className}`}>
-      {subiu ? (
+    <section aria-label="Tokens de IA" className={`painel-entra bg-white px-4 py-4 text-left sm:px-5 ${className}`}>
+      {voltou ? (
         <div role="status" className="grid gap-3">
-          <p className="m-0 text-[0.9375rem] font-medium text-[#282525]">Plano trocado, a IA já voltou</p>
+          <p className="m-0 text-[0.9375rem] font-medium text-[#282525]">{subiu ? "Plano trocado, a IA já voltou" : "Os tokens de IA já voltaram"}</p>
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => { fecharTeto(); aoRepetir(frase); }} className={CHEIO}>Responder à minha pergunta</button>
             <button type="button" onClick={fecharTeto} className={TEXTO}>Fechar</button>
@@ -99,16 +104,16 @@ export function CartaoDoTeto({ frase, aoRepetir, className }: { frase: string; a
       ) : (
         <div className="grid gap-3">
           <div role="alert" className="grid gap-1">
-            <p className="m-0 text-[0.9375rem] font-medium text-[#282525]">Você usou todos os tokens de IA de {mes}</p>
+            <p className="m-0 text-[0.9375rem] font-medium text-[#282525]">{titulo}</p>
             <p className="m-0 max-w-[44rem] text-[0.8125rem] leading-relaxed text-black/60">
-              Eles voltam em {volta}. Vendas, painéis e tudo que não usa IA continuam funcionando.
-              {s?.plano === "base" && (s.subir ? ` Para continuar agora, passe para o plano de ${reais(s.precoMais)}, com mais tokens no mês.`
+              {limite ? `Eles voltam ${limite.volta}. ` : situacao === "falha" ? "Em Meu plano dá para ver quando voltam. " : ""}Vendas, painéis e tudo que não usa IA continuam funcionando.
+              {noMes && s?.plano === "base" && (s.subir ? ` Para continuar agora, passe para o plano de ${reais(s.precoMais)}, com mais tokens.`
                 : s.aVenda ? ` Para continuar agora, peça a quem paga a assinatura para passar para o plano de ${reais(s.precoMais)}.` : "")}
             </p>
           </div>
           {organizacao && situacao === null && <div aria-busy="true" className="h-9 w-56 animate-pulse rounded bg-black/[.05] motion-reduce:animate-none" />}
           <div className="grid justify-items-start gap-1">
-            {s && organizacao && s.plano === "base" && <SubirDePlano situacao={s} organizacao={organizacao} aoSubir={() => setSubiu(true)} />}
+            {noMes && s && organizacao && s.plano === "base" && <SubirDePlano situacao={s} organizacao={organizacao} aoSubir={() => setSubiu(true)} />}
             <button type="button" onClick={fecharTeto} className={TEXTO}>Fechar</button>
           </div>
         </div>

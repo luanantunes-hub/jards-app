@@ -3161,6 +3161,12 @@ export type BancoDaTicketeria = {
         };
         Relationships: [];
       };
+      ticketeria_ia_janelas: {
+        Row: { organization_id: string; janela_inicio: string | null; janela_gasto: number; semana: string | null; semana_gasto: number; updated_at: string };
+        Insert: { organization_id: string; janela_inicio?: string | null; janela_gasto?: number; semana?: string | null; semana_gasto?: number; updated_at?: string };
+        Update: { organization_id?: string; janela_inicio?: string | null; janela_gasto?: number; semana?: string | null; semana_gasto?: number; updated_at?: string };
+        Relationships: [];
+      };
       ticketeria_ia_gastos: {
         Row: { organization_id: string; mes: string; gasto_reais: number; chamadas: number; updated_at: string };
         Insert: { organization_id: string; mes: string; gasto_reais?: number; chamadas?: number; updated_at?: string };
@@ -3670,6 +3676,14 @@ export type BancoDaTicketeria = {
     };
     Functions: {
       // O teto de IA do mês (lib/ticketeria/gasto-da-ia.ts). Só o servidor chama.
+      fn_ticketeria_ia_abrir: {
+        Args: { p_organization_id: string; p_mes: string; p_semana: string; p_horas: number; p_valor: number; p_limite_janela: number; p_limite_semana: number; p_limite_mes: number };
+        Returns: { acabou: "janela" | "semana" | "mes" | null; janela?: string };
+      };
+      fn_ticketeria_ia_fechar: {
+        Args: { p_organization_id: string; p_mes: string; p_semana: string; p_janela: string; p_diferenca: number };
+        Returns: undefined;
+      };
       fn_ticketeria_ia_reservar: {
         Args: { p_organization_id: string; p_mes: string; p_valor: number; p_limite: number };
         Returns: boolean;
