@@ -266,11 +266,11 @@ export function impedimentoDoReenvio(c: CompraNoCartao): string | null {
 
 // ─── A resposta da IA ───────────────────────────────────────────────────────
 
-export type RespostaDaIADosPedidos = { acao: "abrir" | "reenviar" | "reembolsar" | "recorte" | "fora"; busca: string | null; evento: string | null; sessao: string | null; situacao: SituacaoDoRecorte; de: string | null; ate: string | null; nao_da: string | null };
+export type RespostaDaIADosPedidos = { /** Só com acao "montar". */ ordem?: string[]; trazer?: string; acao: "abrir" | "reenviar" | "reembolsar" | "recorte" | "montar" | "fora"; busca: string | null; evento: string | null; sessao: string | null; situacao: SituacaoDoRecorte; de: string | null; ate: string | null; nao_da: string | null };
 
 /** O pedido lido pela IA, conferido contra o que existe. Uma ação sem compra dita vale para a aberta, e sempre passa pela confirmação. */
 export function daIADosPedidos(r: RespostaDaIADosPedidos, ctx: ContextoDosPedidos): EntendidoNosPedidos | null {
-  if (r.acao === "fora") return null;
+  if (r.acao === "fora" || r.acao === "montar") return null;
   const dia = (d: string | null) => (d && existe(d) && d <= ctx.hoje ? d : null);
   const busca = r.busca?.trim().slice(0, 80) || null;
   const de = dia(r.de), ate = dia(r.ate) ?? (de ? ctx.hoje : null);

@@ -1,0 +1,329 @@
+// A tela que se monta e desmonta pelo chat (Luan, 23/12/2026: "inteiro desmontável e montável como um lego (…) massa de modelar com palitos dentro").
+// Cada tela tem as suas PEÇAS. A peça FIXA é o palito: muda de lugar, nunca sai (sem a lista de compras, Pedidos não acha nem devolve nada). O resto é massa:
+// sai, volta, troca de ordem, e as peças de dados do Início (lib/ticketeria/paineis.ts, uma Receita) entram em qualquer tela. A montagem é de cada pessoa em cada
+// loja (tabela ticketeria_montagens); nula = a tela de sempre. Só lógica, sem banco nem tela, e sem nada de uma tela só: a próxima só declara as peças dela.
+// Testes: tests/ticketeria-montagem.test.ts.
+
+import { normalizar } from "@/lib/ticketeria/assistente";
+import { PERIODOS, validarReceita, type Agrupamento, type Bloco, type Medida, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
+
+export type Peca = {
+  id: string; /** Como aparece na frase da tela, com artigo: "as sessões". */ nome: string; /** Como a pessoa a chama, sem acento. */ chamam: readonly string[]; /** O que ela mostra, para a IA. */ mostra: string;
+  /** O palito: a frase que explica por que não sai. */ fixa?: string; /** As colunas que podem sair. */ colunas?: readonly { id: string; nome: string; chamam: readonly string[] }[];
+};
+export type Tela = { id: string; pecas: readonly Peca[] };
+export type ItemDaMontagem = { peca: string; /** Colunas tiradas. */ sem?: string[] } | { /** "d1", "d2"… */ id: string; dado: Receita };
+export type Montagem = ItemDaMontagem[];
+
+export const TELA_DE_PEDIDOS: Tela = {
+  id: "pedidos",
+  pecas: [
+    { id: "resumo", nome: "o resumo", mostra: "os totais: vendido, seu repasse, liberado para saque e retido", chamam: ["resumo das vendas", "resumo", "numeros", "totais", "indicadores"] },
+    { id: "sessoes", nome: "as sessões", mostra: "uma linha por sessão: vendidos, receita e situação", chamam: ["vendas por sessao", "por sessao", "sessoes", "sessao"] },
+    { id: "reembolsos", nome: "os reembolsos", mostra: "os pedidos de reembolso e se deram certo", chamam: ["pedidos de reembolso", "reembolsos", "reembolso", "estornos", "devolucoes"] },
+    {
+      id: "compras", nome: "a lista de compras", mostra: "cada compra: comprador, sessão, ingressos e valor", chamam: ["lista de compras", "lista de pedidos", "compras", "pedidos", "lista"], fixa: "A lista de compras não sai: é por ela que se acha, reenvia e devolve uma compra. Dá para mudar de lugar.",
+      colunas: [{ id: "sessao", nome: "Sessão", chamam: ["sessao", "sessoes", "evento"] }, { id: "ingressos", nome: "Ingressos", chamam: ["ingressos", "quantidade"] }, { id: "valor", nome: "Valor", chamam: ["valor", "valores", "preco"] }],
+    },
+  ],
+};
+export const TELAS: Record<string, Tela> = { [TELA_DE_PEDIDOS.id]: TELA_DE_PEDIDOS };
+
+export const MAX_DADOS = 6, MAX_BLOCOS_DO_DADO = 4;
+export const montagemPadrao = (tela: Tela): Montagem => tela.pecas.map(p => ({ peca: p.id }));
+export const idDoItem = (i: ItemDaMontagem) => ("peca" in i ? i.peca : i.id);
+export const nomeDoDado = (r: Receita) => `${r.titulo} · ${PERIODOS[r.periodo]}`;
+export const nomeDoItem = (tela: Tela, i: ItemDaMontagem) => ("peca" in i ? tela.pecas.find(p => p.id === i.peca)?.nome ?? "o bloco" : `“${i.dado.titulo}”`);
+export const ehPadrao = (tela: Tela, m: Montagem) => JSON.stringify(m) === JSON.stringify(montagemPadrao(tela));
+const daTela = (tela: Tela, id: string) => tela.pecas.find(p => p.id === id);
+const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
+
+/**
+ * Uma montagem vinda de fora (do banco, do navegador, da IA), conferida: peça desconhecida ou repetida fica de fora, e o palito que faltar volta. Nada válido = a
+ * tela de sempre. `eventos`: os da loja; um dado de um evento que não é dela não entra (null = quem chama já conferiu).
+ */
+export function lerMontagem(tela: Tela, bruto: unknown, eventos: readonly string[] | null = null): Montagem {
+  if (!Array.isArray(bruto)) return montagemPadrao(tela);
+  const m: Montagem = [];
+  for (const b of bruto.slice(0, 40)) {
+    if (!b || typeof b !== "object") continue;
+    const o = b as { peca?: unknown; sem?: unknown; id?: unknown; dado?: unknown };
+    if (typeof o.peca === "string") {
+      const p = daTela(tela, o.peca);
+      if (!p || m.some(x => idDoItem(x) === p.id)) continue;
+      const sem = (p.colunas ?? []).map(c => c.id).filter(c => Array.isArray(o.sem) && o.sem.includes(c));
+      m.push(sem.length ? { peca: p.id, sem } : { peca: p.id });
+    } else if (o.dado && typeof o.dado === "object" && m.filter(x => "dado" in x).length < MAX_DADOS) {
+      const evento = (o.dado as { evento?: unknown }).evento;
+      if (typeof evento === "string" && eventos && !eventos.includes(evento)) continue;
+      const dado = validarReceita(o.dado, typeof evento === "string" ? [evento] : []);
+      if (dado) m.push({ id: proximoId(m, typeof o.id === "string" && /^d\d{1,3}$/.test(o.id) ? o.id : null), dado: { ...dado, blocos: dado.blocos.slice(0, MAX_BLOCOS_DO_DADO) } });
+    }
+  }
+  if (m.length === 0) return montagemPadrao(tela);
+  for (const p of tela.pecas) if (p.fixa && !m.some(x => idDoItem(x) === p.id)) m.push({ peca: p.id });
+  return m;
+}
+
+function proximoId(m: Montagem, querido: string | null): string {
+  const usados = new Set(m.map(idDoItem));
+  if (querido && !usados.has(querido)) return querido;
+  for (let n = 1; ; n++) if (!usados.has(`d${n}`)) return `d${n}`;
+}
+
+export type Lugar = { onde: "topo" | "fim" | "sobe" | "desce" } | { onde: "antes" | "depois"; de: string };
+
+/** O item levado para um lugar (entra, se ainda não estava). O mesmo array, quando nada muda. */
+export function levar(m: Montagem, item: ItemDaMontagem, lugar: Lugar): Montagem {
+  const id = idDoItem(item), estava = m.findIndex(x => idDoItem(x) === id), resto = m.filter(x => idDoItem(x) !== id);
+  let para = resto.length;
+  if (lugar.onde === "topo") para = 0;
+  else if (lugar.onde === "sobe") para = Math.max(0, (estava < 0 ? resto.length : estava) - 1);
+  else if (lugar.onde === "desce") para = Math.min(resto.length, estava < 0 ? resto.length : estava + 1);
+  else if ("de" in lugar) { const i = resto.findIndex(x => idDoItem(x) === lugar.de); if (i >= 0) para = lugar.onde === "antes" ? i : i + 1; }
+  if (para === estava) return m;
+  return [...resto.slice(0, para), item, ...resto.slice(para)];
+}
+
+/** Um dado do Início entrando na tela; null quando já há dados demais. Sem lugar dito, entra no topo: é o que a pessoa acabou de pedir para ver. */
+export function porDado(m: Montagem, dado: Receita, lugar: Lugar | null): Montagem | null {
+  const igual = m.find(x => "dado" in x && JSON.stringify(x.dado) === JSON.stringify(dado));
+  if (igual) return levar(m, igual, lugar ?? { onde: "topo" });
+  if (m.filter(x => "dado" in x).length >= MAX_DADOS) return null;
+  return levar(m, { id: proximoId(m, null), dado }, lugar ?? { onde: "topo" });
+}
+
+/** De um painel pronto do Início, a peça que cabe numa tela: o primeiro gráfico (ou, só com números, eles). */
+export function pecaDoPainel(r: Receita, inteiro: boolean): Receita {
+  const grafico = r.blocos.find(b => b.tipo !== "numero" && !(b.tipo === "grafico" && b.visual === "numero"));
+  return { ...r, blocos: inteiro || !grafico ? r.blocos.slice(0, MAX_BLOCOS_DO_DADO) : [grafico] };
+}
+
+// ─── A frase ────────────────────────────────────────────────────────────────
+
+export type PerguntaDaMontagem = { pergunta: string; opcoes: { rotulo: string; frase: string }[] };
+export type Montado =
+  | { tipo: "montagem"; montagem: Montagem; texto: string; /** O que ficou à vista: a tela rola até lá. */ foco: string | null }
+  /** Um dado que este leitor não sabe montar: quem chama pergunta aos painéis (a IA do Início) e põe no lugar dito. */
+  | { tipo: "trazer"; pergunta: string; lugar: Lugar | null }
+  | { tipo: "ir"; peca: string } | { tipo: "desfazer" } | ({ tipo: "duvida" } & PerguntaDaMontagem);
+
+const TIRAR = /\b(?:tir[aeo]\w*|retir\w*|remov\w*|escond\w*|ocult\w*|some|suma|sumir?\s+com|apag\w*|delet\w*|exclu\w*)\b|^sem\b|\bnao\s+(?:quero|preciso)(?:\s+(?:mais|ver|de))*\b/;
+const POR = /\b(?:poe|poem|ponha|(?:^|(?<=quero\s))por(?=\s+[ao]s?\s)|coloc\w*|coloqu\w*|bot[ae]r?|adicion\w*|acrescent\w*|inclu\w*|traz\w*|trag\w*|volt[ae]r?(?:\s+com)?|quero|exib\w*)\b/;
+const MOVER = /\b(?:sub[aei]\w*|sobe|desc\w*|desca|mov\w*|lev[aeo]\w*|pass[ae]r?|jog\w*|arrast\w*|mud\w*|deix[ae]r?|fic[ao]r?|fique)\b/;
+const VER = /\b(?:mostr\w*|ver|veja|cade|onde)\b/;
+const VERBO = `(?:${[TIRAR, POR, MOVER].map(r => r.source.replace(/\^sem\\b\||\\b/g, "")).join("|")}|troc\\w*|troqu\\w*|invert\\w*)`;
+const TOPO = /\b(?:(?:bem\s+|la\s+)?(?:n[oa]|pr[oa]|para\s+[oa]|ao|em|para|pra)\s+)?(?:topo|comeco|inicio|primeir[oa](?:\s+lugar)?|alto|cima(?:\s+de\s+tudo)?)\b/;
+const FIM = /\b(?:(?:bem\s+|la\s+)?(?:n[oa]|pr[oa]|para\s+[oa]|ao|em|por|para|pra)\s+)?(?:fim|final|ultim[oa](?:\s+lugar)?|rodape|baixo|embaixo)\b/;
+const ANTES = /\b(?:antes|acima|(?:em|por)\s+cima)\s+d[aeo]s?\s+(.+)$/, DEPOIS = /\b(?:depois|abaixo|embaixo|(?:em|por)\s+baixo|apos)\s+(?:d[aeo]s?\s+)?(.+)$/;
+const MIUDAS = new Set(("o a os as um uma de do da dos das no na nos nas em e com pra pro pras pros para por ao aos me eu meu minha se so somente apenas ai la ali aqui ca daqui dali desta desse dessa deste nesta neste nessa nesse esta este essa esse tela pagina bloco blocos peca pecas parte "
+  + "secao tabela quadro mais tambem agora favor porfavor quero queria pode poderia ver mostrar mostra mostre lugar sempre logo bem tudo fora").split(" "));
+
+const PERIODO_DO_DADO: [RegExp, Periodo][] = [
+  [/\b(?:d[eo]\s+|n[eo]\s+)?hoje\b/, "hoje"], [/\b(?:[nd]?(?:est|ess)a\s+|da\s+|na\s+|(?:n?[oa]s\s+|d[oa]s\s+)?ultim[oa]s?\s+)?(?:semana|(?:7|sete)\s+dias)\b/, "7d"],
+  [/\b(?:[nd]?(?:est|ess)e\s+|do\s+|no\s+|(?:n?os\s+|dos\s+)?ultimos?\s+)?(?:mes|(?:30|trinta)\s+dias)\b/, "30d"], [/\b(?:do\s+|no\s+|(?:n?os\s+|dos\s+)?ultimos\s+)?(?:trimestre|(?:3|tres)\s+meses|(?:90|noventa)\s+dias)\b/, "90d"],
+  [/\bdesde\s+(?:o\s+)?(?:sempre|comeco|inicio)\b|\bde\s+todo\s+o\s+(?:tempo|periodo)\b/, "tudo"],
+];
+const MEDIDA_DO_DADO: [RegExp, Medida, string][] = [
+  [/\bticket\s+medio\b/, "ticket_medio", "Ticket médio"], [/\bcompradores\s+novos\b/, "novos", "Compradores novos"], [/\bcompradores\b/, "compradores", "Compradores"],
+  [/\bingressos(?:\s+vendidos)?\b/, "ingressos", "Ingressos"], [/\b(?:vendas|vendido|faturamento|receita)\b/, "vendido", "Vendas"], [/\b(?:compras|pedidos)\b/, "pedidos", "Compras"],
+];
+const CORTE_DO_DADO: [RegExp, Agrupamento, string][] = [
+  [/\bpor\s+dia\s+da\s+semana\b/, "dia_da_semana", "por dia da semana"], [/\bpor\s+(?:tipo(?:\s+de\s+ingresso)?|meia\s+e\s+inteira)\b/, "tipo_ingresso", "por tipo de ingresso"], [/\bpor\s+(?:forma\s+de\s+)?pagamento\b|\bpor\s+pix\s+e\s+cartao\b/, "pagamento", "por pagamento"],
+  [/\bpor\s+eventos?\b/, "evento", "por evento"], [/\bpor\s+cana(?:l|is)\b/, "canal", "por canal"], [/\bpor\s+cupo(?:m|ns)\b/, "cupom", "por cupom"], [/\bpor\s+(?:hora|horario)s?\b/, "hora", "por hora"],
+  [/\bpor\s+dia\b/, "dia", "por dia"], [/\bpor\s+semana\b/, "semana", "por semana"], [/\bpor\s+mes\b/, "mes", "por mês"],
+];
+const PALAVRA_DE_DADO = /\b(?:grafico|graficos|painel|ranking|evolucao|comparacao|comparativo|numero|rosca|barras|linha)\b/;
+const DATA_SOLTA = /\b(?:ontem|anteontem|amanha|passad[oa]|\d{1,2}\/\d{1,2})\b/;
+
+/** "vendas da semana", "ingressos por canal", "gráfico de compras por hora": a peça montada aqui, sem IA, só se a frase inteira couber. */
+function lerDado(t: string): { receita: Receita | null; ehDado: boolean } {
+  let resto = ` ${t} `;
+  const tirar = (re: RegExp) => { const m = resto.match(re); if (m) resto = resto.replace(m[0], " "); return m; };
+  const corte = CORTE_DO_DADO.find(([re]) => tirar(re));
+  const periodo = PERIODO_DO_DADO.find(([re]) => tirar(re))?.[1];
+  const medida = MEDIDA_DO_DADO.find(([re]) => tirar(re));
+  const grafico = tirar(PALAVRA_DE_DADO);
+  const ehDado = Boolean(grafico || (medida && (corte || periodo)));
+  if (!medida || !ehDado || (grafico && !/grafico/.test(grafico[0])) || sobras(resto).length) return { receita: null, ehDado };
+  const [, qual, nome] = medida;
+  const p = periodo ?? "30d", por = corte?.[1];
+  const bloco: Bloco = por === "hora" || por === "dia_da_semana" || (por && por !== "dia" && por !== "semana" && por !== "mes") ? { tipo: "barras", medida: qual, por, limite: por === "hora" ? 24 : 8 } : { tipo: "linha", medida: qual, escala: (por as "dia" | "semana" | "mes" | undefined) ?? (p === "hoje" ? "hora" : p === "tudo" ? "mes" : p === "90d" ? "semana" : "dia") };
+  return { receita: validarReceita({ titulo: corte ? `${nome} ${corte[2]}` : nome, periodo: p, evento: null, blocos: [bloco] }), ehDado };
+}
+
+const sobras = (t: string) => (t.match(/[\p{L}\p{N}]+/gu) ?? []).filter(p => !MIUDAS.has(p));
+
+/** As peças que o trecho cita (as da tela e os dados que estão nela) e o que sobrou dele. */
+function lerPecas(t: string, tela: Tela, m: Montagem): { ids: string[]; resto: string } {
+  let resto = ` ${t} `;
+  const achadas: { id: string; em: number }[] = [];
+  const nomes = [...m.flatMap(i => ("dado" in i ? [{ id: i.id, nome: normalizar(i.dado.titulo).trim() }] : [])), ...tela.pecas.flatMap(p => p.chamam.map(nome => ({ id: p.id, nome })))].sort((a, b) => b.nome.length - a.nome.length);
+  for (const { id, nome } of nomes) {
+    const i = resto.search(new RegExp(`(?<![\\p{L}\\p{N}])${nome.replace(/[^\p{L}\p{N}\s]/gu, ".")}(?![\\p{L}\\p{N}])`, "u"));
+    if (i < 0) continue;
+    resto = resto.slice(0, i) + " ".repeat(nome.length) + resto.slice(i + nome.length);
+    if (!achadas.some(a => a.id === id)) achadas.push({ id, em: i });
+  }
+  return { ids: achadas.sort((a, b) => a.em - b.em).map(a => a.id), resto };
+}
+
+/** "o gráfico", "o gráfico de vendas": entre os dados que estão na tela. */
+function lerDadoDaTela(t: string, m: Montagem): { id: string; titulo: string }[] {
+  if (!/\bgraficos?\b/.test(t)) return [];
+  const palavras = sobras(t.replace(/\bgraficos?\b/, " ").replace(/\b(?:vendas|faturamento)\b/, "vendas"));
+  return m.flatMap(i => ("dado" in i && palavras.every(p => normalizar(nomeDoDado(i.dado)).includes(p)) ? [{ id: i.id, titulo: i.dado.titulo }] : []));
+}
+
+const itemNovo = (m: Montagem, id: string): ItemDaMontagem => m.find(x => idDoItem(x) === id) ?? { peca: id };
+const lista = (nomes: string[]) => (nomes.length < 2 ? nomes[0] ?? "" : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`);
+
+/** Uma ordem só ("tira as sessões"); null se não é de montar ou não foi entendida inteira. */
+function umaOrdem(p: string, tela: Tela, m: Montagem): Montado | null {
+  const nome = (id: string) => nomeDoItem(tela, itemNovo(m, id));
+  const feito = (montagem: Montagem, texto: string, foco: string | null): Montado => ({ tipo: "montagem", montagem, texto: maiuscula(texto), foco });
+
+  // ─── Colunas: "tira a coluna de valor", "volta a coluna sessão" ───
+  if (/\bcolunas?\b/.test(p)) {
+    const dona = tela.pecas.find(x => x.colunas);
+    const tirar = TIRAR.test(p);
+    if (!dona?.colunas || (!tirar && !POR.test(p) && !VER.test(p))) return null;
+    let resto = p.replace(/\bcolunas?\b/, " ").replace(tirar ? TIRAR : POR.test(p) ? POR : VER, " ");
+    const ids = dona.colunas.filter(c => c.chamam.some(n => { const re = new RegExp(`\\b${n}\\b`); const tem = re.test(resto); if (tem) resto = resto.replace(re, " "); return tem; })).map(c => c.id);
+    if (!ids.length || sobras(resto).length) return { tipo: "duvida", pergunta: `As colunas que saem e voltam são ${lista(dona.colunas.map(c => c.nome))}. As outras ficam, para identificar a compra.`, opcoes: dona.colunas.map(c => ({ rotulo: `${tirar ? "Tirar" : "Mostrar"} ${c.nome}`, frase: `${tirar ? "tire" : "volte"} a coluna ${c.nome}` })) };
+    const nomes = lista(dona.colunas.filter(c => ids.includes(c.id)).map(c => c.nome));
+    return feito(m.map(i => {
+      if (!("peca" in i) || i.peca !== dona.id) return i;
+      const sem = dona.colunas!.map(c => c.id).filter(c => (ids.includes(c) ? tirar : i.sem?.includes(c)));
+      return sem.length ? { peca: i.peca, sem } : { peca: i.peca };
+    }), `coluna ${nomes} ${tirar ? "saiu" : "voltou"}`, dona.id);
+  }
+
+  // ─── Trocar duas de lugar ───
+  if (/\b(?:troc\w*|troqu\w*|invert\w*)\b/.test(p)) {
+    const { ids, resto } = lerPecas(p.replace(/\b(?:troc\w*|troqu\w*|invert\w*)\b/, " "), tela, m);
+    if (ids.length !== 2 || sobras(resto.replace(/\b(?:pel[oa]s?|ordem|posicao)\b/g, " ")).length) return null;
+    const [a, b] = ids.map(id => m.findIndex(x => idDoItem(x) === id));
+    if (a < 0 || b < 0) return { tipo: "duvida", pergunta: `${maiuscula(nome(ids[a < 0 ? 0 : 1]))} não está na tela.`, opcoes: [{ rotulo: "Pôr na tela", frase: `ponha ${nome(ids[a < 0 ? 0 : 1])}` }] };
+    return feito(m.map((x, i) => (i === a ? m[b] : i === b ? m[a] : x)), `${nome(ids[0])} e ${nome(ids[1])} trocaram de lugar`, ids[0]);
+  }
+
+  // ─── "Deixa só as compras e o resumo" ───
+  const so = /\b(?:so|somente|apenas)\b/.test(p) && (MOVER.test(p) || POR.test(p) || VER.test(p));
+  if (so) {
+    const { ids, resto } = lerPecas(p.replace(MOVER, " ").replace(POR, " ").replace(VER, " "), tela, m);
+    if (ids.length === 0 || sobras(resto).length || (VER.test(p) && !MOVER.test(p) && ids.every(id => daTela(tela, id)?.fixa))) return null;
+    const ficam = tela.pecas.filter(x => x.fixa && !ids.includes(x.id)).map(x => x.id);
+    return feito([...ids, ...ficam].map(id => itemNovo(m, id)), `na tela, só ${lista([...ids, ...ficam].map(nome))}`, ids[0]);
+  }
+
+  const tirando = TIRAR.test(p);
+  let t = p, lugar: Lugar | null = null;
+  if (tirando) t = t.replace(TIRAR, " ");
+  else {
+    for (const [re, onde] of [[ANTES, "antes"], [DEPOIS, "depois"]] as const) {
+      const r = t.match(re);
+      if (!r) continue;
+      const alvo = lerPecas(r[1], tela, m);
+      if (alvo.ids.length !== 1 || sobras(alvo.resto).length) continue;
+      if (!m.some(x => idDoItem(x) === alvo.ids[0])) return { tipo: "duvida", pergunta: `${maiuscula(nome(alvo.ids[0]))} não está na tela. Onde ponho?`, opcoes: [{ rotulo: "No topo", frase: `${t.replace(r[0], "").trim()} no topo` }, { rotulo: "No fim", frase: `${t.replace(r[0], "").trim()} no fim` }] };
+      lugar = { onde, de: alvo.ids[0] }; t = t.replace(r[0], " ");
+      break;
+    }
+    if (!lugar) for (const [re, onde] of [[TOPO, "topo"], [FIM, "fim"]] as const) if (re.test(t)) {
+      // "Sobe" e "desce" com "para cima" e "para baixo" andam um lugar; com "topo" ou "fim", vão até lá.
+      const umPasso = /\b(?:cima|baixo)\b/.test(t.match(re)![0]) && !/tudo|embaixo/.test(t.match(re)![0]) && !POR.test(t);
+      lugar = { onde: umPasso ? (onde === "topo" ? "sobe" : "desce") : onde }; t = t.replace(re, " ");
+      break;
+    }
+    if (!lugar && /\b(?:sub[aei]\w*|sobe)\b/.test(t)) lugar = { onde: "sobe" };
+    if (!lugar && /\bdesc\w*\b/.test(t)) lugar = { onde: "desce" };
+  }
+  const pondo = !tirando && POR.test(t), movendo = !tirando && MOVER.test(t), vendo = !tirando && !pondo && !movendo && VER.test(t);
+  if (!tirando && !pondo && !movendo && !vendo && !lugar) return null;
+  t = t.replace(POR, " ").replace(MOVER, " ");
+
+  // O período de um dado que já está na tela: "muda o gráfico para 30 dias".
+  const daqui = lerDadoDaTela(t.replace(PERIODO_DO_DADO.find(([re]) => !tirando && movendo && re.test(t))?.[0] ?? /$^/, " "), m);
+  if (daqui.length && (tirando || movendo)) {
+    if (daqui.length > 1) return { tipo: "duvida", pergunta: "Qual gráfico?", opcoes: daqui.slice(0, 5).map(d => ({ rotulo: d.titulo, frase: p.replace(/\b(?:o\s+|os\s+)?graficos?\b/, normalizar(d.titulo).trim()) })) };
+    const item = m.find(x => idDoItem(x) === daqui[0].id)!;
+    if (tirando) return feito(m.filter(x => x !== item), `“${daqui[0].titulo}” saiu da tela`, null);
+    const periodo = PERIODO_DO_DADO.find(([re]) => re.test(t))?.[1];
+    if (periodo && "dado" in item) return feito(m.map(x => (x === item ? { ...item, dado: { ...item.dado, periodo } } : x)), `“${daqui[0].titulo}”: ${PERIODOS[periodo].toLowerCase()}`, item.id);
+    if (lugar) return feito(levar(m, item, lugar), `“${daqui[0].titulo}” mudou de lugar`, daqui[0].id);
+  }
+
+  const { ids, resto } = lerPecas(t, tela, m);
+  if (ids.length && !sobras(resto.replace(VER, " ")).length) {
+    if (tirando) {
+      const palito = ids.map(id => daTela(tela, id)).find(x => x?.fixa);
+      if (palito) return { tipo: "duvida", pergunta: palito.fixa!, opcoes: m.length < 2 ? [] : [
+        idDoItem(m[0]) === palito.id ? { rotulo: "Levar para o fim", frase: `leve ${palito.nome} para o fim` } : { rotulo: "Levar para o topo", frase: `leve ${palito.nome} para o topo` }, { rotulo: "Deixar só ela", frase: `deixe só ${palito.nome}` },
+      ] };
+      const estavam = ids.filter(id => m.some(x => idDoItem(x) === id));
+      if (!estavam.length) return { tipo: "duvida", pergunta: `${maiuscula(lista(ids.map(nome)))} já não ${ids.length > 1 || /^[ao]s /.test(nome(ids[0])) ? "estão" : "está"} na tela.`, opcoes: [] };
+      const saem = lista(estavam.map(nome));
+      return feito(m.filter(x => !estavam.includes(idDoItem(x))), `${saem} ${estavam.length > 1 || /^[ao]s /.test(saem) ? "saíram" : "saiu"} da tela`, null);
+    }
+    const faltam = ids.filter(id => !m.some(x => idDoItem(x) === id));
+    // "Mostre os reembolsos": se já estão na tela, é só ir até lá. A lista fixa quem trata é o leitor da tela.
+    if (!lugar && !faltam.length) return ids.length > 1 || daTela(tela, ids[0])?.fixa ? null : { tipo: "ir", peca: ids[0] };
+    let nova = m;
+    // Vários para o mesmo lugar entram na ordem em que foram ditos.
+    const ordem = lugar?.onde === "topo" || lugar?.onde === "depois" ? [...ids].reverse() : ids;
+    for (const id of ordem) nova = levar(nova, itemNovo(m, id), lugar ?? lugarDeSempre(tela, nova, id));
+    const nomes = lista(ids.map(nome)), varios = ids.length > 1 || /^[ao]s /.test(nomes);
+    if (nova === m) return { tipo: "duvida", pergunta: `${maiuscula(nomes)} já ${varios ? "estão" : "está"} nesse lugar.`, opcoes: [] };
+    return feito(nova, faltam.length ? `${nomes} ${varios ? "voltaram" : "voltou"} para a tela` : `${nomes} ${varios ? "mudaram" : "mudou"} de lugar`, ids[0]);
+  }
+
+  if (!pondo) return null;
+  const { receita, ehDado } = lerDado(t);
+  if (!ehDado && !/\b(?:aqui|ca|nesta\s+tela|na\s+tela)\b/.test(p)) return null;
+  if (DATA_SOLTA.test(t)) return { tipo: "duvida", pergunta: "Os gráficos mostram hoje, 7, 30 ou 90 dias. Qual período?", opcoes: ["de hoje", "dos ultimos 7 dias", "dos ultimos 30 dias"].map(q => ({ rotulo: maiuscula(q.replace("ultimos", "últimos").replace(/^d(?:e|os) /, "")), frase: `${p.replace(new RegExp(`(?:\\bd[aeo]\\s+)?(?:semana\\s+|mes\\s+)?${DATA_SOLTA.source}`), "").trim()} ${q}` })) };
+  if (!receita) return { tipo: "trazer", pergunta: t.replace(/\b(?:para|pra)\s+(?:ca|aqui)\b|\b(?:aqui|nesta\s+tela|na\s+tela)\b/g, " ").replace(/\s+/g, " ").trim(), lugar };
+  const nova = porDado(m, receita, lugar);
+  if (!nova) return cheia;
+  return feito(nova, `“${receita.titulo}” entrou na tela`, idDoItem(nova.find(x => "dado" in x && JSON.stringify(x.dado) === JSON.stringify(receita))!));
+}
+
+export const cheia: Montado = { tipo: "duvida", pergunta: `A tela já tem ${MAX_DADOS} gráficos. Tire um para pôr outro.`, opcoes: [{ rotulo: "Tirar um gráfico", frase: "tire o gráfico" }] };
+
+/** Onde uma peça que tinha saído volta: depois da última das que vinham antes dela na tela de sempre. */
+function lugarDeSempre(tela: Tela, m: Montagem, id: string): Lugar {
+  const antes = tela.pecas.slice(0, tela.pecas.findIndex(p => p.id === id)).reverse().find(p => m.some(x => idDoItem(x) === p.id));
+  return antes ? { onde: "depois", de: antes.id } : { onde: "topo" };
+}
+
+/** O que a frase pede da montagem da tela; null quando não é disso (aí segue para o leitor da tela, e depois para a IA). Várias ordens valem todas ou nenhuma. */
+export function entenderMontagem(frase: string, tela: Tela, m: Montagem): Montado | null {
+  const f = normalizar(frase.normalize("NFC")).replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "");
+  if (!f) return null;
+  if (/^(?:desfa[zc]\w*|volt[ae]r?\s+atras)(?:\s+isso)?$/.test(f)) return { tipo: "desfazer" };
+  if (/\b(?:volt|restaur|deix|arrum|reset)\w*\b.*\b(?:original|padrao|como\s+(?:era|estava|antes)|de\s+fabrica)\b|^(?:desfa[zc]\w*\s+tudo|tela\s+(?:original|padrao))$/.test(f)) {
+    return ehPadrao(tela, m) ? { tipo: "duvida", pergunta: "A tela já está como veio.", opcoes: [] } : { tipo: "montagem", montagem: montagemPadrao(tela), texto: "A tela voltou ao original", foco: null };
+  }
+  const partes = f.split(new RegExp(`\\s*(?:[,;]\\s*(?:e\\s+)?|\\s+e\\s+(?:depois\\s+)?)(?=${VERBO}(?![\\p{L}\\p{N}]))`, "u"));
+  if (partes.length === 1) return umaOrdem(f, tela, m);
+  let atual = m, foco: string | null = null;
+  const textos: string[] = [];
+  for (const parte of partes) {
+    const r = umaOrdem(parte.trim(), tela, atual);
+    if (r?.tipo === "duvida") return r;
+    if (r?.tipo !== "montagem") return null;
+    atual = r.montagem; textos.push(r.texto); foco = r.foco ?? foco;
+  }
+  return { tipo: "montagem", montagem: atual, texto: textos.join(". "), foco };
+}
+
+// ─── A resposta da IA ───────────────────────────────────────────────────────
+
+/** A ordem que a IA devolveu (ids das peças e dos dados da tela), conferida: o que não existe fica de fora, e o palito nunca some. */
+export function daIADaMontagem(tela: Tela, m: Montagem, ordem: readonly string[]): Montado | null {
+  const ids = [...new Set(ordem)].filter(id => daTela(tela, id) || m.some(x => idDoItem(x) === id));
+  if (!ids.length) return null;
+  const nova = lerMontagem(tela, ids.map(id => itemNovo(m, id)));
+  if (JSON.stringify(nova) === JSON.stringify(m)) return null;
+  return { tipo: "montagem", montagem: nova, texto: `Na tela: ${lista(nova.map(i => nomeDoItem(tela, i)))}`, foco: idDoItem(nova[0]) };
+}

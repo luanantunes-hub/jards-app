@@ -9,9 +9,11 @@ import { temRecorte } from "@/lib/ticketeria/chat-dos-pedidos";
 import { ListPageHeader } from "@/components/list/ListPagePrimitives";
 import { PedidosPeloChat, type AcoesDosPedidos, type PaginaDeCompras } from "@/components/ticketeria/PedidosPeloChat";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
+import type { Receita } from "@/lib/ticketeria/paineis";
+import type { PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import type { VendasDaLoja } from "@/lib/ticketeria/vendas";
 
-type Estado = { lojaId: string; vendas: VendasDaLoja & { ha_mais?: boolean }; abrir: PaginaDeCompras["compras"][number] | null };
+type Estado = { lojaId: string; pessoa: string; vendas: VendasDaLoja & { ha_mais?: boolean }; abrir: PaginaDeCompras["compras"][number] | null };
 
 /**
  * Os pedidos da loja: o que entrou, o que já pode sacar, as sessões e as compras, com o chat para achar, recortar, reenviar ingressos e pedir reembolso. Lê da rota do
@@ -33,7 +35,8 @@ export default function VendasPage() {
     if (!organizationId) return;
     let ativo = true;
     void (async () => {
-      const { data: loja, error } = await clienteDaTicketeria(createClient()).from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle();
+      const supabase = createClient();
+      const [{ data: loja, error }, { data: sessao }] = await Promise.all([clienteDaTicketeria(supabase).from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle(), supabase.auth.getSession()]);
       if (!ativo) return;
       if (error) { setErro("Não foi possível carregar os pedidos. Recarregue a página."); return; }
       if (!loja) { setSemLoja(true); return; }
@@ -46,7 +49,7 @@ export default function VendasPage() {
           const r = await fetch(`/api/ticketeria/lojas/${loja.id}/vendas/compras?id=${encodeURIComponent(id)}`, { cache: "no-store" });
           if (r.ok) abrir = ((await r.json()) as PaginaDeCompras).compras[0] ?? null;
         }
-        if (ativo) { setErro(null); setEstado({ lojaId: loja.id, vendas, abrir }); }
+        if (ativo) { setErro(null); setEstado({ lojaId: loja.id, pessoa: sessao.session?.user.id ?? "", vendas, abrir }); }
       } catch {
         if (ativo) setErro("Não foi possível carregar os pedidos. Só quem edita a Ticketeria vê esta página.");
       }
@@ -96,10 +99,30 @@ export default function VendasPage() {
         await lerVendas(lojaId).then(vendas => setEstado(e => (e ? { ...e, vendas } : e))).catch(() => undefined);
         return resultado;
       },
-      async perguntarAIA(frase, recorte, aberta) {
+      async perguntarAIA(frase, recorte, aberta, montagem) {
         try {
-          const r = await fetch(`${base}/vendas/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ frase, recorte: { ...recorte, busca: null }, aberta }) });
+          const r = await fetch(`${base}/vendas/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ frase, recorte: { ...recorte, busca: null }, aberta, montagem }) });
           return r.ok ? await r.json() : { aviso: "Não deu agora. Tente de novo." };
+        } catch {
+          return { aviso: "Sem conexão. Tente de novo." };
+        }
+      },
+      async calcular(receitas) {
+        try {
+          const r = await fetch(`${base}/paineis`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lista: receitas.map(receita => ({ receita })) }) });
+          return r.ok ? ((await r.json()) as { paineis: ({ painel: PainelCalculado } | null)[] }).paineis.map(p => p?.painel ?? null) : null;
+        } catch {
+          return null;
+        }
+      },
+      async perguntarPainel(pergunta) {
+        try {
+          const r = await fetch(`${base}/paineis`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pergunta }) });
+          const d = (await r.json().catch(() => ({}))) as { receita?: Receita; id?: string; painel?: PainelCalculado; falta?: { motivo: string; alternativas: string[] }; erro?: string };
+          // O período e o evento ditos na pergunta valem mais do que os do painel pronto.
+          if (r.ok && d.receita && d.painel) return { receita: { ...d.receita, periodo: d.painel.periodo, evento: d.painel.evento?.id ?? null }, pronto: Boolean(d.id) };
+          if (d.falta) return { aviso: d.falta.motivo, alternativas: d.falta.alternativas };
+          return { aviso: r.status === 429 || d.erro === "ocupada" ? "Muitos pedidos seguidos. Espere um minuto." : d.erro === "desligada" ? "A IA está desligada. Dá para trazer vendas, ingressos ou compras, por dia, evento ou canal." : "Não consegui montar esse dado. Diga o que medir e o período." };
         } catch {
           return { aviso: "Sem conexão. Tente de novo." };
         }
@@ -113,7 +136,7 @@ export default function VendasPage() {
       {erro ? <p role="alert" className="mx-4 mt-4 rounded border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B] md:mx-8" style={{ borderColor: "#B23B3B47" }}>{erro}</p>
         : semLoja ? <p className="mx-4 mt-5 rounded border bg-white px-4 py-16 text-center text-[0.875rem] text-black/55 md:mx-8" style={{ borderColor: "rgba(13,13,13,.08)" }}>Nenhuma venda ainda</p>
         : !estado ? <div aria-busy="true" className="grid flex-1 place-items-center py-16"><PolvoCarregando tamanho={72} rotulo="Carregando os pedidos" /></div>
-        : <PedidosPeloChat vendas={estado.vendas} haMais={Boolean(estado.vendas.ha_mais)} hoje={hojeEmBrasilia()} enderecoDoPedido={id => `${window.location.origin}/pedido/${id}`} abrirCompra={estado.abrir} acoes={acoes} />}
+        : <PedidosPeloChat lojaId={estado.lojaId} pessoa={estado.pessoa} vendas={estado.vendas} haMais={Boolean(estado.vendas.ha_mais)} hoje={hojeEmBrasilia()} enderecoDoPedido={id => `${window.location.origin}/pedido/${id}`} abrirCompra={estado.abrir} acoes={acoes} />}
     </div>
   );
 }

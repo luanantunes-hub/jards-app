@@ -68,7 +68,7 @@ const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("p
 
 export function ResumoDeVendas({ resumo }: { resumo: ResumoDasVendas }) {
   return (
-    <section aria-label="Resumo das vendas" id="pedidos-resumo" className="rounded-xl border bg-white px-5 py-5" style={{ borderColor: BORDA }}>
+    <section aria-label="Resumo das vendas" className="rounded-xl border bg-white px-5 py-5" style={{ borderColor: BORDA }}>
       <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
         <Indicador rotulo="Vendido" valor={resumo.vendido_centavos} apoio={`${plural(resumo.ingressos, "ingresso", "ingressos")} em ${plural(resumo.compras, "compra", "compras")}`} />
         <Indicador rotulo="Seu repasse" valor={resumo.repasse_centavos} apoio="Já descontadas a taxa do Jards e o custo do Pix" />
@@ -114,9 +114,9 @@ export type FiltroDasCompras = SituacaoDoRecorte;
 export type SomaDasCompras = { compras: number; valor_centavos: number; cortada: boolean };
 const FILTROS: [FiltroDasCompras, string][] = [["todas", "Todas"], ["pagas", "Pagas"], ["aguardando", "Aguardando"]];
 
-export function ComprasDeVendas({ compras, filtro, onFiltrar, onAbrir, haMais = false, onVerMais, carregando = false, marcada, recorte, soma }: { /** A compra aberta no cartão. */ marcada?: string | null; /** O que o chat recortou, em palavras, e o total disso. */ recorte?: string | null; soma?: SomaDasCompras | null; compras: CompraDaLista[]; filtro: FiltroDasCompras; onFiltrar?: (f: FiltroDasCompras) => void; onAbrir?: (id: string) => void; /** Há mais compras além das mostradas (a lista vem de página em página). */ haMais?: boolean; onVerMais?: () => void; /** Buscando: a lista fica esmaecida (troca de filtro) ou o botão trabalha (ver mais). */ carregando?: boolean }) {
+export function ComprasDeVendas({ compras, filtro, onFiltrar, onAbrir, haMais = false, onVerMais, carregando = false, marcada, recorte, soma, sem = [] }: { /** Colunas que a pessoa tirou (sessao, ingressos, valor). */ sem?: readonly string[]; /** A compra aberta no cartão. */ marcada?: string | null; /** O que o chat recortou, em palavras, e o total disso. */ recorte?: string | null; soma?: SomaDasCompras | null; compras: CompraDaLista[]; filtro: FiltroDasCompras; onFiltrar?: (f: FiltroDasCompras) => void; onAbrir?: (id: string) => void; /** Há mais compras além das mostradas (a lista vem de página em página). */ haMais?: boolean; onVerMais?: () => void; /** Buscando: a lista fica esmaecida (troca de filtro) ou o botão trabalha (ver mais). */ carregando?: boolean }) {
   return (
-    <section aria-label="Compras" id="pedidos-compras" className="scroll-mt-4">
+    <section aria-label="Compras">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         {recorte ? (
           <h2 className="min-w-0 text-[0.8125rem] text-[#282525] [overflow-wrap:anywhere]">{recorte}{soma && !carregando && <span className="text-black/55 tabular-nums"> · {soma.cortada ? "mais de " : ""}{plural(soma.compras, "compra", "compras")}, {formatarMoeda(soma.valor_centavos)}</span>}</h2>
@@ -131,16 +131,16 @@ export function ComprasDeVendas({ compras, filtro, onFiltrar, onAbrir, haMais = 
         {compras.length === 0 ? (
           <ListEmptyState title={carregando ? "Buscando…" : "Nenhuma compra aqui"} />
         ) : (
-          <table className={`w-full min-w-[46rem] border-collapse transition-opacity ${carregando ? "opacity-60" : ""}`} aria-busy={carregando}>
-            <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Compra</th><th className={CABECALHO}>Comprador</th><th className={CABECALHO}>Sessão</th><th className={`${CABECALHO} text-right`}>Ingressos</th><th className={`${CABECALHO} text-right`}>Valor</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
+          <table className={`w-full ${sem.length >= 2 ? "min-w-[30rem]" : "min-w-[46rem]"} border-collapse transition-opacity ${carregando ? "opacity-60" : ""}`} aria-busy={carregando}>
+            <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Compra</th><th className={CABECALHO}>Comprador</th>{!sem.includes("sessao") && <th className={CABECALHO}>Sessão</th>}{!sem.includes("ingressos") && <th className={`${CABECALHO} text-right`}>Ingressos</th>}{!sem.includes("valor") && <th className={`${CABECALHO} text-right`}>Valor</th>}<th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
             <tbody className="divide-y divide-black/[.08]">
               {compras.map(c => (
                 <tr key={c.id} aria-current={c.id === marcada || undefined} className={`transition ${c.id === marcada ? "bg-[#7259B5]/[.06]" : "hover:bg-black/[.02]"}`}>
                   <td className={CELULA}><button type="button" onClick={() => onAbrir?.(c.id)} className="rounded-xl font-normal tabular-nums tracking-[.04em] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">{c.codigo}</button><p className="text-[0.6875rem] text-black/45">{c.pago_em ?? "Ainda não pago"}</p></td>
                   <td className={CELULA}><p>{c.comprador}</p><p className="text-[0.6875rem] text-black/45">{c.email}</p></td>
-                  <td className={CELULA}><p>{c.evento}</p><p className="text-[0.6875rem] text-black/45">{c.quando}</p></td>
-                  <td className={`${CELULA} text-right tabular-nums`}>{c.quantidade}</td>
-                  <td className={`${CELULA} text-right tabular-nums`}>{formatarMoeda(c.valor_centavos)}</td>
+                  {!sem.includes("sessao") && <td className={CELULA}><p>{c.evento}</p><p className="text-[0.6875rem] text-black/45">{c.quando}</p></td>}
+                  {!sem.includes("ingressos") && <td className={`${CELULA} text-right tabular-nums`}>{c.quantidade}</td>}
+                  {!sem.includes("valor") && <td className={`${CELULA} text-right tabular-nums`}>{formatarMoeda(c.valor_centavos)}</td>}
                   <td className={`${CELULA} text-right`}><Etiqueta {...ETIQUETA_DA_COMPRA[c.situacao]} /></td>
                 </tr>
               ))}
@@ -221,7 +221,7 @@ const FRASE_DO_REEMBOLSO: Record<SituacaoDoReembolso, string> = {
 /** Os pedidos de reembolso por e-mail dos pedidos desta loja: o que foi devolvido e o que não foi, com o motivo. O que falhou pode ser tentado de novo (dentro do prazo de 7 dias da compra). */
 export function ReembolsosDeVendas({ reembolsos, onTentarDeNovo, tentando }: { reembolsos: ReembolsoDaLista[]; onTentarDeNovo?: (id: string) => void; tentando?: string | null }) {
   return (
-    <section aria-label="Reembolsos" id="pedidos-reembolsos" className="scroll-mt-4">
+    <section aria-label="Reembolsos">
       <h2 className={`mb-2 ${ROTULO}`}>Reembolsos</h2>
       <ListTableSurface>
         <table className="w-full min-w-[40rem] border-collapse">
@@ -243,17 +243,5 @@ export function ReembolsosDeVendas({ reembolsos, onTentarDeNovo, tentando }: { r
         </table>
       </ListTableSurface>
     </section>
-  );
-}
-
-/** A página inteira, sem o cabeçalho (que é da página): resumo, sessões e compras. Com um recorte do chat, só as compras dele. */
-export function VendasView({ resumo, sessoes, compras, filtro, onFiltrar, onAbrir, reembolsos = [], onTentarDeNovo, tentando, haMais, onVerMais, carregando, marcada, recorte, soma }: { resumo: ResumoDasVendas; sessoes: SessaoDeVendas[]; compras: CompraDaLista[]; filtro: FiltroDasCompras; onFiltrar?: (f: FiltroDasCompras) => void; onAbrir?: (id: string) => void; reembolsos?: ReembolsoDaLista[]; onTentarDeNovo?: (id: string) => void; tentando?: string | null; haMais?: boolean; onVerMais?: () => void; carregando?: boolean; marcada?: string | null; recorte?: string | null; soma?: SomaDasCompras | null }) {
-  return (
-    <div className="space-y-6">
-      {!recorte && <ResumoDeVendas resumo={resumo} />}
-      {!recorte && sessoes.length > 0 && <SessoesDeVendas sessoes={sessoes} />}
-      {!recorte && reembolsos.length > 0 && <ReembolsosDeVendas reembolsos={reembolsos} onTentarDeNovo={onTentarDeNovo} tentando={tentando} />}
-      <ComprasDeVendas compras={compras} filtro={filtro} onFiltrar={onFiltrar} onAbrir={onAbrir} haMais={haMais} onVerMais={onVerMais} carregando={carregando} marcada={marcada} recorte={recorte} soma={soma} />
-    </div>
   );
 }

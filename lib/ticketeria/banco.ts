@@ -3161,6 +3161,12 @@ export type BancoDaTicketeria = {
         };
         Relationships: [];
       };
+      ticketeria_montagens: {
+        Row: { loja_id: string; user_id: string; tela: string; organization_id: string; montagem: Json; updated_at: string };
+        Insert: { loja_id: string; user_id: string; tela: string; organization_id: string; montagem: Json; updated_at?: string };
+        Update: { loja_id?: string; user_id?: string; tela?: string; organization_id?: string; montagem?: Json; updated_at?: string };
+        Relationships: [];
+      };
       ticketeria_visualizacoes: {
         Row: {
           id: string;

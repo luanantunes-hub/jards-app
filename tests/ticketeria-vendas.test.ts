@@ -3,7 +3,9 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { diaCurtoEHora, montarCompras, montarResumoDasVendas, montarVendas, repasseDoPedido, situacaoDaSessao, type EntradaDasVendas, type LinhaDePedido, type TotaisDasVendas } from "../lib/ticketeria/vendas";
-import { ComprasDeVendas, IngressosDaCompra, ReembolsosDeVendas, ResumoDeVendas, SessoesDeVendas, VendasView, camposDaCompra } from "../components/ticketeria/VendasView";
+import { ComprasDeVendas, IngressosDaCompra, ReembolsosDeVendas, ResumoDeVendas, SessoesDeVendas, camposDaCompra } from "../components/ticketeria/VendasView";
+import { TelaMontavel } from "../components/ticketeria/TelaMontavel";
+import { TELA_DE_PEDIDOS, entenderMontagem, montagemPadrao, type Montagem } from "../lib/ticketeria/montagem";
 
 const AGORA = Date.parse("2026-11-19T15:00:00.000Z");
 const pedido = (id: string, sessao: string, situacao: string, total: number, taxa: number, custo: number, real: number | null, criado: string, pago: string | null = null): LinhaDePedido => ({
@@ -117,9 +119,10 @@ test("as telas: resumo com os quatro valores, sessões, compras com filtro e o c
   const detalhe = { ...v.compras[1].detalhe, endereco_do_pedido: "https://jards.com.br/pedido/x" };
   const cartao = html(createElement(IngressosDaCompra, { compra: detalhe })) + camposDaCompra(detalhe).map(c => `${c.rotulo}: ${c.texto}`).join("|");
   for (const t of ["Hamlet", "AAAAAAAAA2", "USADO", "R$ 150,00", "Taxa do Jards: R$ 3,75", "Custo do pagamento: R$ 0,99", "Seu repasse: R$ 145,26", "Ver a página do pedido"]) assert.ok(cartao.includes(t), `cartão sem: ${t}`);
-  const recortada = html(createElement(VendasView, { resumo: v.resumo, sessoes: v.sessoes, compras: v.compras, filtro: "todas", recorte: "Hamlet · 22/12", soma: { compras: 2, valor_centavos: 21000, cortada: false } }));
-  assert.ok(recortada.includes("Hamlet · 22/12") && recortada.includes("2 compras, R$ 210,00") && !recortada.includes("Seu repasse"), "com um recorte do chat, só as compras dele e o total");
-  assert.match(html(createElement(VendasView, { resumo: v.resumo, sessoes: [], compras: [], filtro: "todas" })), /Nenhuma compra aqui/);
+  const recortada = html(createElement(ComprasDeVendas, { compras: v.compras, filtro: "todas", recorte: "Hamlet · 22/12", soma: { compras: 2, valor_centavos: 21000, cortada: false } }));
+  assert.ok(recortada.includes("Hamlet · 22/12") && recortada.includes("2 compras, R$ 210,00"), "o recorte do chat, com o total");
+  const semColunas = html(createElement(ComprasDeVendas, { compras: v.compras, filtro: "todas", sem: ["sessao", "valor"] }));
+  assert.ok(!/>Sessão</.test(semColunas) && !/>Valor</.test(semColunas) && />Ingressos</.test(semColunas) && semColunas.includes("COD1XXXX"), "as colunas tiradas somem; o código fica");
 });
 
 test("os reembolsos: só os de pedidos da loja, os mais recentes primeiro, com a situação que a tela entende", () => {
@@ -153,8 +156,18 @@ test("a seção Reembolsos: situação e frase de cada um; só o que falhou ganh
   assert.match(html(createElement(ReembolsosDeVendas, { reembolsos: lista, onTentarDeNovo: () => {}, tentando: "r1" })), /Tentando…/);
   assert.doesNotMatch(html(createElement(ReembolsosDeVendas, { reembolsos: lista })), /Tentar de novo/, "sem ação, sem botão");
   const v = montarVendas(entrada);
-  assert.doesNotMatch(html(createElement(VendasView, { resumo: v.resumo, sessoes: v.sessoes, compras: v.compras, filtro: "todas" })), /Reembolsos/, "sem reembolsos, a seção não aparece");
-  assert.match(html(createElement(VendasView, { resumo: v.resumo, sessoes: v.sessoes, compras: v.compras, filtro: "todas", reembolsos: lista })), /Reembolsos/);
+  const tela = (montagem: Montagem, comReembolsos = true) => html(createElement(TelaMontavel, { tela: TELA_DE_PEDIDOS, montagem, dados: {}, onTrocar: () => {}, partes: {
+    resumo: createElement(ResumoDeVendas, { resumo: v.resumo }), sessoes: createElement(SessoesDeVendas, { sessoes: v.sessoes }), reembolsos: comReembolsos && createElement(ReembolsosDeVendas, { reembolsos: lista }), compras: createElement(ComprasDeVendas, { compras: v.compras, filtro: "todas" }),
+  } }));
+  assert.doesNotMatch(tela(montagemPadrao(TELA_DE_PEDIDOS), false), /aria-label="Reembolsos"/, "sem reembolsos, a peça não aparece");
+  const montada = (frase: string) => { const r = entenderMontagem(frase, TELA_DE_PEDIDOS, montagemPadrao(TELA_DE_PEDIDOS)); assert.ok(r?.tipo === "montagem"); return tela(r.montagem); };
+  const inteira = tela(montagemPadrao(TELA_DE_PEDIDOS));
+  assert.ok(inteira.indexOf('aria-label="Resumo das vendas"') < inteira.indexOf('aria-label="Compras"') && /aria-label="Tirar as sessões da tela"/.test(inteira));
+  assert.doesNotMatch(inteira, /Tirar a lista de compras/, "o palito se arrasta, mas não tem ×");
+  assert.match(inteira, /Arrastar a lista de compras/);
+  assert.doesNotMatch(montada("tira as sessões"), /Vendas por sessão/);
+  const topo = montada("põe os reembolsos no topo");
+  assert.ok(topo.indexOf('aria-label="Reembolsos"') < topo.indexOf('aria-label="Resumo das vendas"'));
 });
 
 test("o lugar nas vendas: o detalhe da compra traz o lugar de cada ingresso de setor numerado e o cartão o mostra", () => {
