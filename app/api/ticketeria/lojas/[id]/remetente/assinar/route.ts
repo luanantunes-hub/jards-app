@@ -1,5 +1,5 @@
 // POST /api/ticketeria/lojas/{id}/remetente/assinar: abre o checkout do Stripe da assinatura do e-mail (R$ 32,90 por mês, no cartão). Só quem ADMINISTRA a organização assina (é cobrança).
-//   → 200 { url }   o endereço do checkout; ao pagar, o Stripe volta para a aba E-mail com ?assinatura=ok&session_id=… e o aviso do Stripe (ou a confirmação) ativa a assinatura
+//   → 200 { url }   o endereço do checkout; ao pagar, o Stripe volta para o Público, no bloco E-mail da casa, com ?assinatura=ok&session_id=… e o aviso do Stripe (ou a confirmação) ativa a assinatura
 //   → 403 so_administrador | 409 ja_assinado | 503 cobranca_nao_configurada | 502 falha_ao_abrir_o_pagamento
 // A assinatura é da loja, mas o cliente no Stripe é o da pessoa que paga (o mesmo do plano e do portal), então o portal de cobrança mostra tudo junto.
 

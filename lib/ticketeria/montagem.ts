@@ -11,17 +11,18 @@ export type Peca = {
   id: string; /** Como aparece na frase da tela, com artigo: "as sessões". */ nome: string; /** Como a pessoa a chama, sem acento. */ chamam: readonly string[]; /** O que ela mostra, para a IA. */ mostra: string;
   /** Veio de outra tela: não está na tela de sempre, entra quando a pessoa pede, no alto. */ visita?: true;
   /** O conteúdo próprio da tela: muda de lugar só pelo chat, sem alça. */ semAlca?: true;
-  /** O palito: a frase que explica por que não sai. */ fixa?: string; /** As colunas que podem sair. */ colunas?: readonly { id: string; nome: string; chamam: readonly string[] }[];
+  /** O palito: a frase que explica por que não sai. */ fixa?: string; /** As colunas que podem sair. */ colunas?: readonly { id: string; nome: string; chamam: readonly string[] }[]; /** Por que as outras colunas ficam. */ ficam?: string;
 };
 export type Tela = {
   id: string; /** "no Início", "em Marketing". */ em: string; /** Como a pessoa chama a tela, sem acento. */ chamam: readonly string[]; pecas: readonly Peca[];
+  /** O que só dá para fazer nela, quando uma peça não vai para outra tela. */ soAqui?: string;
   /** A tela tem outro leitor (os painéis do Início): aqui só passa o que é claramente das peças. */ convive?: true;
 };
 export type ItemDaMontagem = { peca: string; /** Colunas tiradas. */ sem?: string[] } | { /** "d1", "d2"… */ id: string; dado: Receita };
 export type Montagem = ItemDaMontagem[];
 
 export const TELA_DE_PEDIDOS: Tela = {
-  id: "pedidos", em: "em Pedidos", chamam: ["pedidos"],
+  id: "pedidos", em: "em Pedidos", chamam: ["pedidos"], soAqui: "onde dá para abrir, reenviar e devolver",
   pecas: [
     { id: "resumo", nome: "o resumo", mostra: "os totais: vendido, seu repasse, liberado para saque e retido", chamam: ["resumo das vendas", "resumo", "numeros", "totais", "indicadores"] },
     { id: "sessoes", nome: "as sessões", mostra: "uma linha por sessão: vendidos, receita e situação", chamam: ["vendas por sessao", "por sessao", "sessoes", "sessao"] },
@@ -42,7 +43,24 @@ export const TELA_DE_DIVULGACAO: Tela = {
   id: "divulgacao", em: "em Marketing", chamam: ["divulgacao", "marketing", "campanhas"],
   pecas: [...VISITAS, { id: "conteudo", nome: "o conteúdo de Marketing", chamam: ["conteudo de marketing", "conteudo", "divulgacao", "marketing", "abas"], mostra: "as abas da divulgação", semAlca: true, fixa: "O conteúdo de Marketing não sai: é nele que ficam os links, as ações e as conexões. Dá para mudar de lugar." }],
 };
-export const TELAS: Record<string, Tela> = Object.fromEntries([TELA_DE_PEDIDOS, TELA_DO_INICIO, TELA_DE_DIVULGACAO].map(t => [t.id, t]));
+/** No Público, "os números" são os dos contatos; os das vendas pedem o nome inteiro. */
+const NOMES_NO_PUBLICO: Record<string, readonly string[]> = { resumo: ["resumo das vendas", "resumo de vendas", "numeros das vendas", "totais das vendas", "resumo de pedidos"] };
+export const TELA_DO_PUBLICO: Tela = {
+  id: "publico", em: "em Público", chamam: ["publico"], soAqui: "onde estão os contatos e a confirmação de cada envio",
+  pecas: [
+    ...VISITAS.map(p => ({ ...p, ...(NOMES_NO_PUBLICO[p.id] ? { nome: "o resumo das vendas", chamam: NOMES_NO_PUBLICO[p.id] } : {}) })),
+    { id: "numeros", nome: "os números", mostra: "quantos contatos, quantos aceitaram novidades, com WhatsApp e quem saiu da lista", chamam: ["numeros do publico", "resumo do publico", "numeros", "indicadores", "totais", "resumo"] },
+    {
+      id: "contatos", nome: "a lista de contatos", mostra: "cada pessoa: de onde veio, ingressos, última compra e se aceitou novidades", chamam: ["lista de contatos", "lista de pessoas", "contatos", "pessoas", "lista"], fixa: "A lista de contatos não sai: é por ela que se vê quem aceitou receber e se apagam os dados de quem pede. Dá para mudar de lugar.",
+      colunas: [{ id: "veio_de", nome: "Veio de", chamam: ["veio de", "origem", "de onde veio", "evento"] }, { id: "ingressos", nome: "Ingressos", chamam: ["ingressos", "quantidade"] }, { id: "ultima", nome: "Última compra", chamam: ["ultima compra", "ultima", "data"] }], ficam: "para saber quem é e se aceitou receber",
+    },
+    { id: "envios", nome: "os envios", mostra: "cada envio por e-mail ou WhatsApp e o que vendeu, com o limite por semana", chamam: ["lista de envios", "historico de envios", "envios", "e-mails enviados", "emails enviados", "limite por semana"] },
+    { id: "em_comum", nome: "os eventos em comum", mostra: "que eventos dividem o mesmo público", chamam: ["eventos em comum", "publico em comum", "em comum", "eventos parecidos"] },
+    { id: "funciona", nome: "o resultado dos e-mails", mostra: "para quem o e-mail traz ingressos a mais", chamam: ["para quem o e-mail funciona", "para quem funciona", "resultado dos e-mails", "resultado dos emails", "resultado dos envios"] },
+    { id: "email", nome: "o e-mail da casa", mostra: "a assinatura, o domínio de envio e o consumo do mês", chamam: ["e-mail da casa", "email da casa", "configuracao do e-mail", "configuracao do email", "consumo do e-mail", "consumo do mes"] },
+  ],
+};
+export const TELAS: Record<string, Tela> = Object.fromEntries([TELA_DE_PEDIDOS, TELA_DO_INICIO, TELA_DE_DIVULGACAO, TELA_DO_PUBLICO].map(t => [t.id, t]));
 
 export const MAX_DADOS = 6, MAX_BLOCOS_DO_DADO = 4;
 export const montagemPadrao = (tela: Tela): Montagem => tela.pecas.filter(p => !p.visita).map(p => ({ peca: p.id }));
@@ -225,7 +243,7 @@ function umaOrdem(p: string, tela: Tela, m: Montagem): Montado | null {
     if (!dona?.colunas || (!tirar && !POR.test(p) && !VER.test(p))) return null;
     let resto = p.replace(/\bcolunas?\b/, " ").replace(tirar ? TIRAR : POR.test(p) ? POR : VER, " ");
     const ids = dona.colunas.filter(c => c.chamam.some(n => { const re = new RegExp(`\\b${n}\\b`); const tem = re.test(resto); if (tem) resto = resto.replace(re, " "); return tem; })).map(c => c.id);
-    if (!ids.length || sobras(resto).length) return { tipo: "duvida", pergunta: `As colunas que saem e voltam são ${lista(dona.colunas.map(c => c.nome))}. As outras ficam, para identificar a compra.`, opcoes: dona.colunas.map(c => ({ rotulo: `${tirar ? "Tirar" : "Mostrar"} ${c.nome}`, frase: `${tirar ? "tire" : "volte"} a coluna ${c.nome}` })) };
+    if (!ids.length || sobras(resto).length) return { tipo: "duvida", pergunta: `As colunas que saem e voltam são ${lista(dona.colunas.map(c => c.nome))}. As outras ficam, ${dona.ficam ?? "para identificar a compra"}.`, opcoes: dona.colunas.map(c => ({ rotulo: `${tirar ? "Tirar" : "Mostrar"} ${c.nome}`, frase: `${tirar ? "tire" : "volte"} a coluna ${c.nome}` })) };
     const nomes = lista(dona.colunas.filter(c => ids.includes(c.id)).map(c => c.nome));
     return feito(m.map(i => {
       if (!("peca" in i) || i.peca !== dona.id) return i;
@@ -354,7 +372,7 @@ function lerDestino(f: string, tela: Tela, m: Montagem): Montado | null {
     if (destino.id === "inicio" && !alvo[1] && !alvo[2] && !manda) return { tipo: "duvida", pergunta: "No topo desta tela ou na tela Início?", opcoes: [{ rotulo: "No topo daqui", frase: `ponha ${nomes} no topo` }, { rotulo: "Na tela Início", frase: `ponha ${nomes} na tela inicial` }] };
     const dados = ids.flatMap(id => m.flatMap(i => ("dado" in i && i.id === id ? [i.dado] : [])));
     const pecas = ids.filter(id => daTela(tela, id)), ficam = pecas.filter(id => !daTela(destino, id));
-    if (ficam.length) return { tipo: "duvida", pergunta: `${maiuscula(nomeDoItem(tela, { peca: ficam[0] }))} fica só ${tela.em}, onde dá para abrir, reenviar e devolver.`, opcoes: VISITAS.map(p => ({ rotulo: `Levar ${p.nome}`, frase: `mande ${p.nome} para a tela ${destino.chamam[destino.id === "inicio" ? 1 : 0]}` })) };
+    if (ficam.length) return { tipo: "duvida", pergunta: `${maiuscula(nomeDoItem(tela, { peca: ficam[0] }))} ${/^[ao]s /.test(nomeDoItem(tela, { peca: ficam[0] })) ? "ficam" : "fica"} só ${tela.em}${tela.soAqui ? `, ${tela.soAqui}` : ""}.`, opcoes: tela.pecas.filter(p => !p.fixa && daTela(destino, p.id)).map(p => ({ rotulo: `Levar ${p.nome}`, frase: `mande ${p.nome} para a tela ${destino.chamam[destino.id === "inicio" ? 1 : 0]}` })) };
     return { tipo: "levar", tela: destino, pecas, dados, nomes, lugar: alvo[1] ? { onde: /fim|final/.test(alvo[1]) ? "fim" : "topo" } : null };
   }
   return null;

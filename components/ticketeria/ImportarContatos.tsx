@@ -1,20 +1,19 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Dropdown } from "@/components/ui/Dropdown";
-import { RightSheet } from "@/components/ui/RightSheet";
+import { FraseComLacunas, type Lacuna } from "@/components/ticketeria/FraseComLacunas";
+import { AJUDAR, DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import { MAX_BYTES_DO_ARQUIVO, lerCsv } from "@/lib/ticketeria/historico";
 import { lerPlanilhaDoExcel, type AbaLida } from "@/lib/ticketeria/historico-xlsx";
 import { MAX_CONTATOS_POR_IMPORTACAO, MODELO_DE_CONTATOS, adivinharColunasDeContatos, lerContatos, textoDaDeclaracao, type CorpoDaImportacaoDeContatos, type MapaDeContatos } from "@/lib/ticketeria/contatos-importados";
 import { lerTextoDoArquivo } from "@/components/ticketeria/HistoricoView";
 import { Aviso, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
 
-// A folha de importar contatos para o Público: o arquivo (CSV ou Excel), onde está cada coisa, a prévia e a declaração de que as pessoas aceitaram receber novidades. O arquivo é lido aqui,
+// Importar contatos para o Público, na própria página: solta-se o arquivo (CSV ou Excel), o Jards diz numa frase onde achou cada coisa, mostra os três primeiros como amostra e pede a
+// declaração de que as pessoas aceitaram receber novidades. Só então entram todos. O arquivo é lido aqui,
 // no navegador; só os contatos já conferidos são enviados. Só desenho: os dados e as ações chegam por props.
 
 const BORDA = "rgba(13,13,13,.08)";
-const CANCELAR = "rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
-const FINAL = "rounded-xl acao-principal px-4 py-2.5 text-[0.75rem] font-normal text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-[.98] disabled:opacity-50";
 const NENHUMA = "-1";
 const EXCEL = /\.(xlsx|xls)$/i;
 const numero = (n: number) => n.toLocaleString("pt-BR");
@@ -32,13 +31,14 @@ function escolherAbaDeContatos(abas: AbaLida[]): number {
   return melhor;
 }
 
-export function ImportarContatosSheet({ loja, erro, importando, arquivoInicial = null, declaroInicial = false, onClose, onImportar }: {
+export function ImportarContatos({ loja, erro, importando, arquivoInicial = null, declaroInicial = false, onClose, onImportar }: {
   loja: string; erro?: string | null; importando?: boolean; arquivoInicial?: ArquivoDeContatos | null; declaroInicial?: boolean; onClose: () => void; onImportar?: (corpo: CorpoDaImportacaoDeContatos) => void;
 }) {
   const [arquivo, setArquivo] = useState<ArquivoDeContatos | null>(arquivoInicial);
   const [mapa, setMapa] = useState<MapaDeContatos>(arquivoInicial ? adivinharColunasDeContatos(arquivoInicial.cabecalho) : { nome: null, email: null, whatsapp: null });
   const [declaro, setDeclaro] = useState(declaroInicial);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [sobre, setSobre] = useState(false);
 
   async function escolher(f: File | undefined) {
     setAviso(null);
@@ -70,29 +70,25 @@ export function ImportarContatosSheet({ loja, erro, importando, arquivoInicial =
   }
 
   const lido = useMemo(() => (arquivo && mapa.email !== null ? lerContatos(arquivo.linhas, mapa) : null), [arquivo, mapa]);
-  const colunas = arquivo ? [{ value: NENHUMA, label: "Não tem" }, ...arquivo.cabecalho.map((c, i) => ({ value: String(i), label: c || `Coluna ${i + 1}` }))] : [];
-  const campo = (rotulo: string, chave: keyof MapaDeContatos, obrigatorio: boolean) => (
-    <>
-      <span className="text-[0.8125rem] text-black/70">{rotulo}{obrigatorio ? "" : " (opcional)"}</span>
-      <Dropdown ariaLabel={rotulo} value={mapa[chave] === null ? NENHUMA : String(mapa[chave])} onChange={v => setMapa(m => ({ ...m, [chave]: v === NENHUMA ? null : Number(v) }))} options={obrigatorio ? colunas.slice(1) : colunas} placeholder="Escolher a coluna" disabled={importando} />
-    </>
-  );
+  const colunas = arquivo ? arquivo.cabecalho.map((c, i) => ({ value: String(i), label: c || `Coluna ${i + 1}` })) : [];
+  const lacuna = (chave: keyof MapaDeContatos, rotulo: string, obrigatoria = false): Lacuna => ({ chave, rotulo, valor: mapa[chave] === null ? (obrigatoria ? "" : NENHUMA) : String(mapa[chave]), opcoes: obrigatoria ? colunas : [...colunas, { value: NENHUMA, label: "não tem" }], vazio: "escolher a coluna" });
   const total = lido?.contatos.length ?? 0;
   const pode = !!lido && total > 0 && !importando;
 
   return (
-    <RightSheet titulo="Importar planilha" onClose={onClose} largura="38rem" footer={fechar => (
+    <NaPagina titulo="Importar planilha" aoFechar={onClose} ocupado={importando} pe={arquivo && (
       <>
-        <button type="button" onClick={fechar} disabled={importando} className={CANCELAR}>Cancelar</button>
-        <button type="button" onClick={() => { if (lido && arquivo) onImportar?.({ arquivo: arquivo.nome, declaro, contatos: lido.contatos }); }} disabled={!pode} className={FINAL}>{importando ? "Importando…" : total > 0 ? `Importar ${numero(total)} ${total === 1 ? "contato" : "contatos"}` : "Importar"}</button>
+        <button type="button" onClick={onClose} disabled={importando} className={DESISTIR}>Cancelar</button>
+        <button type="button" onClick={() => { if (lido && arquivo) onImportar?.({ arquivo: arquivo.nome, declaro, contatos: lido.contatos }); }} disabled={!pode} className={FAZER}>{importando ? "Importando…" : total > 0 ? `Importar ${numero(total)} ${total === 1 ? "contato" : "contatos"}` : "Importar"}</button>
       </>
     )}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         {aviso && <Aviso texto={aviso} />}
-        <div className="rounded-xl border border-dashed bg-[#FBFAFD] px-4 py-4 text-center" style={{ borderColor: "rgba(13,13,13,.18)" }}>
-          {arquivo ? <p className="text-[0.8125rem] text-black/60"><span className="text-[#282525]">{arquivo.nome}</span> · {arquivo.abas ? "Excel" : "CSV"} · {numero(arquivo.linhas.length)} {arquivo.linhas.length === 1 ? "linha" : "linhas"}{arquivo.truncado ? " (só as primeiras)" : ""}</p> : <p className="text-[0.8125rem] text-black/60">Nome, e-mail e, se tiver, WhatsApp.</p>}
-          <label className="mt-2 inline-block cursor-pointer rounded-xl border bg-white px-3.5 py-2 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#7259B5]" style={{ borderColor: BORDA }}>
+        <div onDragOver={e => { e.preventDefault(); if (!importando) setSobre(true); }} onDragLeave={() => setSobre(false)} onDrop={e => { e.preventDefault(); setSobre(false); if (!importando) void escolher(e.dataTransfer.files[0]); }}
+          className={`rounded-xl border border-dashed px-4 text-center transition ${arquivo ? "py-3" : "py-8"} ${sobre ? "border-[#7259B5] bg-[#7259B5]/[.08]" : "border-black/20 bg-white"}`}>
+          {arquivo ? <p className="text-[0.8125rem] text-black/60"><span className="text-[#282525]">{arquivo.nome}</span> · {arquivo.abas ? "Excel" : "CSV"} · {numero(arquivo.linhas.length)} {arquivo.linhas.length === 1 ? "linha" : "linhas"}{arquivo.truncado ? " (só as primeiras)" : ""}</p> : <p className="text-[0.8125rem] text-black/60">Solte a planilha aqui, com nome, e-mail e, se tiver, WhatsApp</p>}
+          <label className={`mt-2 inline-flex cursor-pointer items-center focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-[#7259B5] ${AJUDAR}`}>
             {arquivo ? "Trocar arquivo" : "Escolher arquivo"}
             <input type="file" accept=".csv,.txt,.xlsx,.xls,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" className="sr-only" disabled={importando} onChange={e => { void escolher(e.target.files?.[0]); e.target.value = ""; }} />
           </label>
@@ -112,17 +108,13 @@ export function ImportarContatosSheet({ loja, erro, importando, arquivoInicial =
                 </div>
               </div>
             )}
-            <div>
-              <span className={ROTULO}>Onde está cada coisa</span>
-              <div className="grid items-center gap-x-4 gap-y-2 sm:grid-cols-[1fr_1.3fr]">
-                {campo("E-mail", "email", true)}
-                {campo("Nome", "nome", false)}
-                {campo("WhatsApp", "whatsapp", false)}
-              </div>
-            </div>
+            <FraseComLacunas travada={importando} aoMudar={(chave, v) => setMapa(m => ({ ...m, [chave]: v === NENHUMA ? null : Number(v) }))}
+              partes={["O e-mail está em ", lacuna("email", "Coluna do e-mail", true), ", o nome em ", lacuna("nome", "Coluna do nome"), " e o WhatsApp em ", lacuna("whatsapp", "Coluna do WhatsApp"), "."]} />
             {lido && total > 0 && (
               <div>
-                <table className="w-full border-collapse text-[0.75rem]">
+                <span className={ROTULO}>{total > 3 ? "Os 3 primeiros vão entrar assim" : "Vai entrar assim"}</span>
+                <div className="overflow-x-auto rounded-xl border bg-white px-4" style={{ borderColor: BORDA }}>
+                <table className="w-full min-w-[26rem] border-collapse text-[0.8125rem]">
                   <thead><tr>{["Nome", "E-mail", "WhatsApp"].map(h => <th key={h} className="py-1.5 pr-3 text-left text-[0.5625rem] font-normal uppercase tracking-[.08em] text-black/35">{h}</th>)}</tr></thead>
                   <tbody className="divide-y divide-black/[.08]">
                     {lido.contatos.slice(0, 3).map(c => (
@@ -130,6 +122,7 @@ export function ImportarContatosSheet({ loja, erro, importando, arquivoInicial =
                     ))}
                   </tbody>
                 </table>
+                </div>
                 <p className="mt-2 text-[0.75rem] text-black/50">
                   {numero(total)} {total === 1 ? "contato para importar" : "contatos para importar"}.
                   {lido.repetidos > 0 ? ` ${numero(lido.repetidos)} ${lido.repetidos === 1 ? "repetido" : "repetidos"} na planilha.` : ""}
@@ -141,7 +134,7 @@ export function ImportarContatosSheet({ loja, erro, importando, arquivoInicial =
             )}
             {lido && total === 0 && <p className="text-[0.75rem] text-[#B23B3B]" role="alert">Nenhuma linha deu para ler com essa coluna de e-mail. Confira qual coluna tem os e-mails.</p>}
             {!lido && <p className="text-[0.75rem] text-[#B23B3B]" role="alert">Escolha qual coluna tem os e-mails.</p>}
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3.5 text-[0.8125rem] leading-snug" style={{ borderColor: BORDA }}>
+            <label className="flex cursor-pointer items-start gap-3 rounded-xl border bg-white px-4 py-3.5 text-[0.8125rem] leading-snug" style={{ borderColor: BORDA }}>
               <input type="checkbox" checked={declaro} onChange={e => setDeclaro(e.target.checked)} disabled={importando} className="mt-0.5 h-5 w-5 shrink-0 accent-[#282525]" />
               <span>{textoDaDeclaracao(loja)}</span>
             </label>
@@ -149,6 +142,6 @@ export function ImportarContatosSheet({ loja, erro, importando, arquivoInicial =
           </>
         )}
       </div>
-    </RightSheet>
+    </NaPagina>
   );
 }

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ApagarDadosDaPessoa, PublicoDaLoja } from "../components/ticketeria/PublicoView";
+import { ApagarDadosDaPessoa, ContatosDoPublico } from "../components/ticketeria/PublicoView";
 import { DOMINIO_ANONIMIZADO, montarPublico, type EntradaDoPublico } from "../lib/ticketeria/publico";
 
 // Apagar os dados de quem comprou, a pedido dela (LGPD). O banco troca nome e e-mail por inventados; o Público não mostra mais a pessoa.
@@ -24,10 +24,10 @@ test("apagar dados: o pedido anonimizado não volta ao Público nem aos envios",
 
 test("apagar dados: o botão só aparece quando a tela oferece a ação, e a confirmação diz o que fica", () => {
   const entrada: EntradaDoPublico = { pedidos: [ped("p2", "carlos@email.com", "Carlos")], quantidadePorPedido: { p2: 1 }, espera: [], eventoDaSessao: { s1: "Hamlet" }, saidas: [] };
-  const { contatos, resumo } = montarPublico(entrada);
-  const props = { resumo, contatos, filtro: "todos" as const, busca: "" };
-  assert.match(renderToStaticMarkup(createElement(PublicoDaLoja, { ...props, onApagar: () => {} })), /aria-label="Apagar os dados de Carlos"/);
-  assert.doesNotMatch(renderToStaticMarkup(createElement(PublicoDaLoja, props)), /Apagar os dados/);
+  const { contatos } = montarPublico(entrada);
+  const props = { vazio: false, contatos, filtro: "todos" as const, busca: "" };
+  assert.match(renderToStaticMarkup(createElement(ContatosDoPublico, { ...props, onApagar: () => {} })), /aria-label="Apagar os dados de Carlos"/);
+  assert.doesNotMatch(renderToStaticMarkup(createElement(ContatosDoPublico, props)), /Apagar os dados/);
   const confirmacao = renderToStaticMarkup(createElement(ApagarDadosDaPessoa, { nome: "Carlos", email: "carlos@email.com" }));
   assert.match(confirmacao, /role="alertdialog"/);
   assert.match(confirmacao, /Apagar os dados de Carlos\?/);

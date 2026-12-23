@@ -134,3 +134,18 @@ test("Marketing recebe blocos e gráficos; o conteúdo dela é o palito", () => 
   assert.ok(r?.tipo === "duvida" && /não sai/.test(r.pergunta));
   assert.equal(ids(lerMontagem(D, [{ peca: "sessoes" }, { peca: "compras" }])), "sessoes conteudo", "a lista de compras não entra em outra tela");
 });
+
+test("o Público se monta: tirar, mudar de lugar, colunas, e o que segura a tela não sai", async () => {
+  const { TELA_DO_PUBLICO: U } = await import("../lib/ticketeria/montagem");
+  const PU = montagemPadrao(U), faz = (frase: string) => { const r = entenderMontagem(frase, U, PU); assert.ok(r?.tipo === "montagem", `${frase}: ${JSON.stringify(r)}`); return ids(r.montagem); };
+  assert.equal(ids(PU), "numeros contatos envios em_comum funciona email");
+  assert.equal(faz("tire os eventos em comum"), "numeros contatos envios funciona email");
+  assert.equal(faz("esconda os números"), "contatos envios em_comum funciona email", "os números daqui, não os das vendas");
+  assert.equal(faz("ponha os envios no topo"), "envios numeros contatos em_comum funciona email");
+  assert.deepEqual(faz("ponha o resumo das vendas").split(" ").sort(), [...ids(PU).split(" "), "resumo"].sort());
+  const semColuna = entenderMontagem("tire a coluna veio de", U, PU);
+  assert.ok(semColuna?.tipo === "montagem" && semColuna.montagem.some(i => "peca" in i && i.peca === "contatos" && i.sem?.includes("veio_de")), JSON.stringify(semColuna));
+  const fixa = entenderMontagem("tire a lista de contatos", U, PU);
+  assert.ok(fixa && fixa.tipo !== "montagem" && /não sai/.test(JSON.stringify(fixa)), JSON.stringify(fixa));
+  assert.ok(lerMontagem(U, [{ peca: "envios" }], []).some(i => idDoItem(i) === "contatos"), "mesmo de uma montagem guardada sem ela, a lista volta");
+});

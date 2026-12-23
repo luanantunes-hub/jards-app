@@ -2,12 +2,12 @@
 
 import { useState } from "react";
 import { Check, Copy, Mail } from "lucide-react";
-import { RightSheet } from "@/components/ui/RightSheet";
+import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import { PRECO_DO_EMAIL_CENTAVOS, textoParaQuemCuidaDoSite, type RegistroDeDns, type RemetenteParaATela } from "@/lib/ticketeria/remetente";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { Aviso, CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
 
-// A aba E-mail do Público: ativar o e-mail (assinatura no cartão), escolher o domínio do produtor, adicionar os registros de DNS e acompanhar o consumo do mês. Só desenho: os dados e as ações chegam por props.
+// O bloco E-mail da casa, do Público: ativar o e-mail (assinatura no cartão), escolher o domínio do produtor, adicionar os registros de DNS e acompanhar o consumo do mês. Só desenho: os dados e as ações chegam por props.
 
 const BORDA = "rgba(13,13,13,.08)";
 // `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
@@ -35,7 +35,7 @@ const SITUACAO_DO_REGISTRO: Record<string, { texto: string; cor: string }> = {
 
 const Etiqueta = ({ texto, cor }: { texto: string; cor: string }) => <span className="rounded-xl border px-2 py-0.5 text-[0.625rem] font-normal uppercase tracking-[.06em]" style={{ color: cor, borderColor: `${cor}59` }}>{texto}</span>;
 
-/** O que o produtor vê na aba E-mail, de acordo com onde ele está: sem assinatura, sem domínio, aguardando o DNS, ou funcionando. */
+/** O que o produtor vê no bloco E-mail da casa, de acordo com onde ele está: sem assinatura, sem domínio, aguardando o DNS, ou funcionando. */
 export function EmailDaLoja({ email, ocupado, aviso, erro, onAtivar, onEscolherDominio, onVerificar, onGerenciar, onTeste }: {
   email: RemetenteParaATela; ocupado?: boolean; aviso?: string | null; erro?: string | null;
   onAtivar?: () => void; onEscolherDominio?: () => void; onVerificar?: () => void; onGerenciar?: () => void; onTeste?: () => void;
@@ -46,7 +46,7 @@ export function EmailDaLoja({ email, ocupado, aviso, erro, onAtivar, onEscolherD
       {erro && <Aviso texto={erro} />}
       {aviso && <p role="status" className="rounded-xl border bg-white px-3 py-2 text-[0.75rem] text-[#2E8932]" style={{ borderColor: "#2E893247" }}>{aviso}</p>}
       {!assinou
-        ? <Oferta email={email} onAtivar={onAtivar} />
+        ? <Oferta email={email} ocupado={ocupado} onAtivar={onAtivar} />
         : (
           <>
             {email.assinatura === "inadimplente" && <Aviso texto="Não conseguimos cobrar o cartão da assinatura. Os envios ficam pausados até o pagamento ser regularizado." />}
@@ -60,7 +60,8 @@ export function EmailDaLoja({ email, ocupado, aviso, erro, onAtivar, onEscolherD
   );
 }
 
-function Oferta({ email, onAtivar }: { email: RemetenteParaATela; onAtivar?: () => void }) {
+/** O que está sendo contratado, quanto custa e por quê, com o botão que abre o pagamento: é aqui que a pessoa confere. */
+function Oferta({ email, ocupado, onAtivar }: { email: RemetenteParaATela; ocupado?: boolean; onAtivar?: () => void }) {
   return (
     <div className="rounded-xl border bg-white px-6 py-8" style={{ borderColor: BORDA }}>
       <Mail size={24} className="mb-3 text-[#7259B5]" aria-hidden="true" />
@@ -74,9 +75,10 @@ function Oferta({ email, onAtivar }: { email: RemetenteParaATela; onAtivar?: () 
       </ul>
       {email.assinatura === "pendente" && <p className="mt-4 text-[0.75rem] text-[#B7791F]">Seu pagamento ainda não foi confirmado. Se você já pagou, aguarde um instante e recarregue a página.</p>}
       {email.assinatura === "cancelada" && <p className="mt-4 text-[0.75rem] text-black/55">Sua assinatura foi cancelada. Você pode ativar de novo quando quiser.</p>}
-      <div className="mt-5 flex items-center gap-4">
-        <p className="text-[0.8125rem] text-[#282525]"><span className="text-[1.25rem] font-medium">{preco}</span> por mês</p>
-        <button type="button" onClick={onAtivar} className={CTA}>Ativar e-mail</button>
+      <p className="mt-4 max-w-[38rem] text-[0.75rem] leading-relaxed text-black/55">O valor cobre o provedor de e-mail: o domínio verificado, o envio e o acompanhamento de aberturas e cliques. Você cancela quando quiser, e o que já foi enviado continua no histórico.</p>
+      <div className="mt-4 flex flex-wrap items-center gap-4">
+        <p className="text-[0.8125rem] text-[#282525]"><span className="text-[1.25rem] font-medium">{preco}</span> por mês, no cartão</p>
+        <button type="button" onClick={onAtivar} disabled={ocupado} className={CTA}>{ocupado ? "Abrindo o pagamento…" : "Ativar e ir para o pagamento"}</button>
       </div>
     </div>
   );
@@ -186,45 +188,24 @@ function Consumo({ email, onGerenciar }: { email: RemetenteParaATela; onGerencia
   );
 }
 
-/** Antes do pagamento: o que está sendo contratado e quanto custa, com a explicação do valor. */
-export function AtivarEmailSheet({ cota, trabalhando, erro, onContinuar, onClose }: { cota: number; trabalhando?: boolean; erro?: string | null; onContinuar?: () => void; onClose: () => void }) {
-  return (
-    <RightSheet titulo="Ativar o e-mail da Ticketeria" onClose={onClose} footer={fechar => (
-      <>
-        <button type="button" onClick={fechar} disabled={trabalhando} className={CANCELAR}>Cancelar</button>
-        <button type="button" onClick={onContinuar} disabled={trabalhando} className={FINAL}>{trabalhando ? "Abrindo o pagamento…" : "Continuar para o pagamento"}</button>
-      </>
-    )}>
-      <div className="space-y-4">
-        {erro && <Aviso texto={erro} />}
-        <div className="rounded-xl border bg-[#FBFAFD] px-4 py-3.5" style={{ borderColor: BORDA }}>
-          <p className="text-[0.8125rem] text-[#282525]">E-mail do seu domínio</p>
-          <p className="text-[0.75rem] text-black/50">Até {numero(cota)} e-mails por mês</p>
-          <p className="mt-2 text-[1.125rem] text-[#282525]">{preco} <span className="text-[0.8125rem] text-black/45">por mês, no cartão</span></p>
-        </div>
-        <p className="text-[0.75rem] text-black/55">Esse valor cobre o custo do provedor de e-mail: o domínio verificado, o envio e o acompanhamento de aberturas e cliques. Você cancela quando quiser, e o que já foi enviado continua no histórico.</p>
-      </div>
-    </RightSheet>
-  );
-}
-
 export type DadosDoDominio = { dominio: string; endereco_local: string; nome_exibicao: string; responder_para: string };
 
 /** O domínio de envio: o domínio, o começo do endereço, o nome que aparece e o e-mail das respostas. */
-export function DominioDoEmailSheet({ inicial, trabalhando, erro, onSalvar, onClose }: { inicial: DadosDoDominio; trabalhando?: boolean; erro?: string | null; onSalvar?: (d: DadosDoDominio) => void; onClose: () => void }) {
+export function DominioDoEmail({ inicial, trabalhando, erro, onSalvar, onClose }: { inicial: DadosDoDominio; trabalhando?: boolean; erro?: string | null; onSalvar?: (d: DadosDoDominio) => void; onClose: () => void }) {
   const [d, setD] = useState(inicial);
   const mudar = (campo: keyof DadosDoDominio) => (e: React.ChangeEvent<HTMLInputElement>) => setD(x => ({ ...x, [campo]: e.target.value }));
   const dominioLimpo = d.dominio.trim().toLowerCase().replace(/^[a-z]+:\/\//, "").replace(/\/.*$/, "").replace(/^www\./, "");
   const pode = !trabalhando && dominioLimpo.includes(".") && d.nome_exibicao.trim() !== "";
   return (
-    <RightSheet titulo="Seu domínio de envio" onClose={onClose} largura="34rem" footer={fechar => (
+    <NaPagina titulo="Seu domínio de envio" aoFechar={onClose} ocupado={trabalhando} pe={(
       <>
-        <button type="button" onClick={fechar} disabled={trabalhando} className={CANCELAR}>Cancelar</button>
-        <button type="button" onClick={() => onSalvar?.(d)} disabled={!pode} className={FINAL}>{trabalhando ? "Continuando…" : "Continuar"}</button>
+        <button type="button" onClick={onClose} disabled={trabalhando} className={DESISTIR}>Cancelar</button>
+        <button type="button" onClick={() => onSalvar?.(d)} disabled={!pode} className={FAZER}>{trabalhando ? "Continuando…" : "Continuar"}</button>
       </>
     )}>
-      <div className="space-y-4">
-        {erro && <Aviso texto={erro} />}
+      <p className="mb-4 text-[1.0625rem] leading-relaxed text-[#282525] [overflow-wrap:anywhere]">Quem recebe vai ver <span className="font-medium">{d.nome_exibicao.trim() || "o nome da sua casa"}</span> &lt;{d.endereco_local.trim() || "ingressos"}@{dominioLimpo || "novidades.seusite.com.br"}&gt;{d.responder_para.trim() ? `, e as respostas chegam em ${d.responder_para.trim()}` : ""}</p>
+      <div className="grid gap-4 md:grid-cols-2">
+        {erro && <div className="md:col-span-2"><Aviso texto={erro} /></div>}
         <div>
           <label className={ROTULO} htmlFor="email-dominio">Domínio</label>
           <input id="email-dominio" className={CAMPO} value={d.dominio} onChange={mudar("dominio")} placeholder="novidades.seusite.com.br" autoComplete="off" inputMode="url" disabled={trabalhando} />
@@ -246,7 +227,7 @@ export function DominioDoEmailSheet({ inicial, trabalhando, erro, onSalvar, onCl
           <input id="email-respostas" className={CAMPO} type="email" value={d.responder_para} onChange={mudar("responder_para")} placeholder="contato@seusite.com.br" autoComplete="off" disabled={trabalhando} />
         </div>
       </div>
-    </RightSheet>
+    </NaPagina>
   );
 }
 

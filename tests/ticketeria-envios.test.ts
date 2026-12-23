@@ -132,22 +132,31 @@ test("as vendas de cada envio: as compras pagas que voltaram pela ação", () =>
     { "vagas-20-11": { ingressos: 3, vendido_centavos: 18000 }, "outra-20-11": { ingressos: 1, vendido_centavos: 500 } });
 });
 
-test("a tela: a lista de envios e a folha de um novo envio", async () => {
+test("a tela: a lista de envios e um novo envio na própria página, com o plano antes de sair", async () => {
   const { createElement } = await import("react");
   const { renderToStaticMarkup } = await import("react-dom/server");
-  const { EnviosDaLoja, NovoEnvioSheet } = await import("../components/ticketeria/EnviosView");
+  const { EnviosDaLoja, NovoEnvio } = await import("../components/ticketeria/EnviosView");
+  const { rascunhoNovo } = await import("../lib/ticketeria/chat-do-publico");
   const lista = renderToStaticMarkup(createElement(EnviosDaLoja, { envios: [{ id: "1", assunto: "Últimas vagas", canal: "email", quando: "2026-11-14T13:00:00Z", destinatarios: 312, enviados: 310, falhas: 2, situacao: "enviado", ingressos: 38, vendido_centavos: 205200 }] }));
   for (const t of ["Últimas vagas", "14/11 às 10:00", "310", "2 não saíram", "38", "R$"]) assert.ok(lista.includes(t), t);
   assert.ok(renderToStaticMarkup(createElement(EnviosDaLoja, { envios: [] })).includes("Nenhum envio ainda"));
-  const base = { segmentos: [{ id: SEGMENTO_TODOS, rotulo: "Todos que aceitaram novidades", total: 842 }], sessoes: [{ id: SESSAO, evento: "Hamlet", quando: "06/12 às 20:00" }], origem: "https://jards.com.br", onClose() {} };
-  const folha = renderToStaticMarkup(createElement(NovoEnvioSheet, { ...base, ligado: true }));
-  for (const t of ["Novo envio", "Para quem", "Todos que aceitaram novidades (842)", "Hamlet · 06/12 às 20:00", "Enviar teste para mim", "Enviar para 842 pessoas"]) assert.ok(folha.includes(t), t);
+  const opcoes = { segmentos: [{ id: SEGMENTO_TODOS, rotulo: "Todos que aceitaram novidades", total: 842 }], segmentosWhatsapp: [], sessoes: [{ id: SESSAO, evento: "Hamlet", quando: "06/12 às 20:00" }] };
+  const rascunho = { ...rascunhoNovo(opcoes), assunto: "Últimas vagas", mensagem: "Oi, {nome}! Vem?" };
+  const base = { opcoes, rascunho, onMudar() {}, confirmando: false, onConfirmando() {}, loja: "Cia", origem: "https://jards.com.br", onClose() {} };
+  const folha = renderToStaticMarkup(createElement(NovoEnvio, { ...base, ligado: true }));
+  for (const t of ["Novo envio", "Para quem", "todos que aceitaram novidades (842)", "Hamlet · 06/12 às 20:00", "Enviar teste para mim", "Enviar para 842 pessoas"]) assert.ok(folha.includes(t), t);
   assert.ok(!folha.includes("não está ligado"), "ligado: sem aviso");
-  const desligado = renderToStaticMarkup(createElement(NovoEnvioSheet, { ...base, ligado: false }));
+  const desligado = renderToStaticMarkup(createElement(NovoEnvio, { ...base, ligado: false }));
   assert.ok(desligado.includes("O envio de e-mail ainda não está ligado"));
   assert.match(desligado, /<button[^>]*disabled=""[^>]*>Enviar para 842 pessoas<\/button>/, "desligado: não envia");
-  const semGente = renderToStaticMarkup(createElement(NovoEnvioSheet, { ...base, segmentos: [], ligado: true }));
-  assert.ok(semGente.includes("Ninguém aceitou receber novidades ainda"));
+  const plano = renderToStaticMarkup(createElement(NovoEnvio, { ...base, ligado: true, confirmando: true }));
+  for (const t of ["842 pessoas", "Últimas vagas", "não dá para trazer os e-mails de volta", "Confirmar o envio para 842 pessoas", "Voltar"]) assert.ok(plano.includes(t), t);
+  const semTexto = renderToStaticMarkup(createElement(NovoEnvio, { ...base, rascunho: rascunhoNovo(opcoes), ligado: true }));
+  assert.ok(semTexto.includes("Falta escrever o assunto e a mensagem"));
+  assert.match(semTexto, /<button[^>]*disabled=""[^>]*>Enviar para 842 pessoas<\/button>/, "só com o Oi, {nome}! não envia");
+  const vazias = { ...opcoes, segmentos: [] };
+  const semGente = renderToStaticMarkup(createElement(NovoEnvio, { ...base, opcoes: vazias, rascunho: rascunhoNovo(vazias), ligado: true }));
+  assert.ok(semGente.includes("Ninguém aceitou receber novidades por esse canal ainda"));
 });
 
 test("as mensagens de erro do envio e a página de privacidade", async () => {

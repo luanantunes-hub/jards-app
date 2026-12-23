@@ -3,8 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ImportarContatosSheet } from "../components/ticketeria/ImportarContatosSheet";
-import { PublicoDaLoja } from "../components/ticketeria/PublicoView";
+import { ImportarContatos } from "../components/ticketeria/ImportarContatos";
+import { ContatosDoPublico } from "../components/ticketeria/PublicoView";
 import { MAX_CONTATOS_POR_IMPORTACAO, VERSAO_DA_DECLARACAO, adivinharColunasDeContatos, lerContatos, lerCorpoDaImportacaoDeContatos, nomeDoContato, textoDaDeclaracao } from "../lib/ticketeria/contatos-importados";
 import { SEGMENTO_TODOS, destinatariosDoSegmento, segmentosDoPublico, type EntradaParaEnvio } from "../lib/ticketeria/envios";
 import { filtrarPublico, montarPublico, recebeNovidades } from "../lib/ticketeria/publico";
@@ -95,22 +95,22 @@ test("os envios: o declarado entra em 'todos que aceitaram'; quem não declarou,
   assert.equal(segmentosDoPublico(entrada)[0].total, 3);
 });
 
-test("a folha de importar: o arquivo, as colunas, a prévia e a declaração (desmarcada de início)", () => {
+test("importar na página: o arquivo, a frase com as colunas, a amostra e a declaração (desmarcada de início)", () => {
   const arquivo = { nome: "contatos.csv", cabecalho: ["Nome", "E-mail", "WhatsApp"], linhas: [["Rita", "rita@x.com", "(15) 99712-4410"], ["Rita", "rita@x.com", ""], ["Torto", "torto", ""]], truncado: false };
-  const h = renderToStaticMarkup(createElement(ImportarContatosSheet, { loja: "Cia Atores de Mar", arquivoInicial: arquivo, onClose() {} }));
-  for (const t of ["Importar planilha", "contatos.csv", "Onde está cada coisa", "rita@x.com", "+5515997124410", "1 contato para importar", "1 repetido na planilha", "1 linha ficou de fora", "Declaro que estas pessoas aceitaram receber novidades e ofertas de Cia Atores de Mar", "Sem a declaração, as pessoas entram no Público, mas não recebem nenhum envio", "Importar 1 contato"]) assert.ok(h.includes(t), t);
+  const h = renderToStaticMarkup(createElement(ImportarContatos, { loja: "Cia Atores de Mar", arquivoInicial: arquivo, onClose() {} }));
+  for (const t of ["Importar planilha", "contatos.csv", "O e-mail está em ", "Coluna do e-mail: E-mail", "rita@x.com", "+5515997124410", "1 contato para importar", "1 repetido na planilha", "1 linha ficou de fora", "Declaro que estas pessoas aceitaram receber novidades e ofertas de Cia Atores de Mar", "Sem a declaração, as pessoas entram no Público, mas não recebem nenhum envio", "Importar 1 contato"]) assert.ok(h.includes(t), t);
   assert.doesNotMatch(h, /type="checkbox"[^>]*checked/, "a declaração começa desmarcada");
-  const marcada = renderToStaticMarkup(createElement(ImportarContatosSheet, { loja: "Cia", arquivoInicial: arquivo, declaroInicial: true, onClose() {} }));
+  const marcada = renderToStaticMarkup(createElement(ImportarContatos, { loja: "Cia", arquivoInicial: arquivo, declaroInicial: true, onClose() {} }));
   assert.match(marcada, /type="checkbox"[^>]*checked/);
   assert.ok(!marcada.includes("Sem a declaração"), "marcada: sem o aviso");
-  const vazio = renderToStaticMarkup(createElement(ImportarContatosSheet, { loja: "Cia", onClose() {} }));
+  const vazio = renderToStaticMarkup(createElement(ImportarContatos, { loja: "Cia", onClose() {} }));
   assert.ok(vazio.includes("Escolher arquivo") && vazio.includes("Baixar o modelo"));
   assert.ok(!vazio.includes("Declaro"), "sem arquivo, sem declaração");
 });
 
 test("a tela do Público: origem Importado e a etiqueta de declarado; a rota só para quem edita e a migration só do servidor", async () => {
-  const { contatos, resumo } = montarPublico(entrada);
-  const h = renderToStaticMarkup(createElement(PublicoDaLoja, { resumo, contatos, filtro: "todos", busca: "" }));
+  const { contatos } = montarPublico(entrada);
+  const h = renderToStaticMarkup(createElement(ContatosDoPublico, { vazio: false, contatos, filtro: "todos", busca: "" }));
   for (const t of ["Importado · lista.xlsx", "DECLARADO POR VOCÊ", "SEM ACEITE", "SAIU DA LISTA", "Importados"]) assert.ok(h.includes(t), t);
   const rota = await readFile("app/api/ticketeria/lojas/[id]/publico/importar/route.ts", "utf8");
   assert.match(rota, /autorizarLoja/);

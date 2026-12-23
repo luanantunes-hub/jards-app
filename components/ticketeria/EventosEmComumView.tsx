@@ -2,7 +2,7 @@
 
 import { Dropdown } from "@/components/ui/Dropdown";
 
-// A aba "Eventos em comum" do Público: os eventos que dividem público com um evento (quem comprou os dois), o alerta de datas próximas que dividem a venda e o envio "quem foi a este e
+// O bloco "Eventos em comum" do Público: os eventos que dividem público com um evento (quem comprou os dois), o alerta de datas próximas que dividem a venda e o envio "quem foi a este e
 // não comprou aquele". O que é parecido vem do público da casa, não de rótulo de gênero. Só desenho: os dados e as ações chegam por props.
 
 const BORDA = "rgba(13,13,13,.08)";
@@ -25,8 +25,8 @@ export function EventosEmComum({ dados, carregando, onEscolher, onEnviar }: { da
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-white px-4 py-2.5" style={{ borderColor: BORDA }}>
-        <div className="flex items-center gap-2 text-[0.8125rem] text-black/55"><span>Evento:</span>
-          <div className="min-w-[16rem]"><Dropdown ariaLabel="Evento" value={dados.escolhido} onChange={onEscolher} options={dados.eventos.map(e => ({ value: e.id, label: e.titulo }))} /></div>
+        <div className="flex min-w-0 flex-1 items-center gap-2 text-[0.8125rem] text-black/55"><span>Evento:</span>
+          <div className="w-full min-w-0 sm:w-64"><Dropdown ariaLabel="Evento" value={dados.escolhido} onChange={onEscolher} options={dados.eventos.map(e => ({ value: e.id, label: e.titulo }))} /></div>
         </div>
         <span className="text-[0.75rem] text-black/45">{numero(dados.compradores)} {dados.compradores === 1 ? "comprador" : "compradores"}</span>
       </div>
