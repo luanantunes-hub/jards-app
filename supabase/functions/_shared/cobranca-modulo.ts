@@ -18,10 +18,12 @@ export const PRECO_VAGA_MENSAL = 19.9;
 export const VAGAS_EXTRAS_MAX = 50;
 /** A mensalidade da ticketeria (só para exibir) e os dias de teste que o Stripe dá antes da primeira cobrança. */
 export const PRECO_TICKETERIA_MENSAL = 92.8;
+/** O plano de cima da ticketeria (23/12/2026): o mesmo módulo, com mais IA no mês. */
+export const PRECO_TICKETERIA_MAIS_MENSAL = 160;
 export const TESTE_TICKETERIA_DIAS = 30;
 
 /** `modulo` e `vaga` são os preços da prestação; `ticketeria`, o da mensalidade da ticketeria (vazio enquanto não configurado). */
-export type PrecosDoModulo = { modulo: string; vaga: string; ticketeria?: string };
+export type PrecosDoModulo = { modulo: string; vaga: string; ticketeria?: string; /** O plano de R$ 160 da ticketeria. */ ticketeriaMais?: string };
 
 type ItemDaAssinatura = {
   id: string;
@@ -62,6 +64,7 @@ export function moduloDaAssinatura(assinatura: AssinaturaStripe, precos: PrecosD
   if (marcado === MODULO_PRESTACAO || marcado === MODULO_TICKETERIA) return marcado;
   const precosDaAssinatura = assinatura.items.data.map(precoDoItem);
   if (precos.ticketeria && precosDaAssinatura.includes(precos.ticketeria)) return MODULO_TICKETERIA;
+  if (precos.ticketeriaMais && precosDaAssinatura.includes(precos.ticketeriaMais)) return MODULO_TICKETERIA;
   if (precos.modulo && precosDaAssinatura.includes(precos.modulo)) return MODULO_PRESTACAO;
   return null;
 }

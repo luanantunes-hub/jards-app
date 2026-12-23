@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { abrirGasto } from "@/lib/ticketeria/gasto-da-ia";
 import type { EventoDaConversa, Turno } from "@/lib/ticketeria/conversa";
 
 // A conversa do chat da Ticketeria: responde em texto, com os números da casa e, quando a pergunta é sobre o mercado, com uma busca na internet que devolve a fonte.
@@ -50,7 +51,7 @@ function enderecoDaFonte(url: string): string | null {
   try { const u = new URL(url); return u.protocol === "https:" || u.protocol === "http:" ? u.toString() : null; } catch { return null; }
 }
 
-type Pedido = { pergunta: string; turnos: Turno[]; resumo: string; taxas: string; hoje: string; tela?: string; sinal?: AbortSignal };
+type Pedido = { organizacao: string; pergunta: string; turnos: Turno[]; resumo: string; taxas: string; hoje: string; tela?: string; sinal?: AbortSignal };
 
 /** A resposta chega aos pedaços: o que está sendo pesquisado, o texto, e cada fonte na primeira vez em que é citada. */
 export async function* conversar(p: Pedido): AsyncGenerator<EventoDaConversa> {
@@ -62,8 +63,10 @@ export async function* conversar(p: Pedido): AsyncGenerator<EventoDaConversa> {
   ];
   const fontes = new Map<string, number>();
   let comBusca = true, escreveu = false, retomadas = 0;
+  const gasto = await abrirGasto(p.organizacao, "conversa");
+  if (typeof gasto === "string") { yield { t: "erro", motivo: gasto }; return; }
 
-  for (;;) {
+  try { for (;;) {
     try {
       const fluxo = cliente.beta.messages.stream({
         model: MODELO, max_tokens: 6000, system: [{ type: "text", text: SISTEMA, cache_control: { type: "ephemeral" } }], messages: mensagens,
@@ -92,11 +95,13 @@ export async function* conversar(p: Pedido): AsyncGenerator<EventoDaConversa> {
         }
       }
       const final = await fluxo.finalMessage();
+      gasto.somar(final.model, final.usage);
       console.info(`[ticketeria] conversa (${final.model}): ${final.usage.input_tokens} novos + ${final.usage.cache_creation_input_tokens ?? 0} guardados + ${final.usage.cache_read_input_tokens ?? 0} relidos + ${final.usage.output_tokens} de resposta, ${final.usage.server_tool_use?.web_search_requests ?? 0} buscas, ${final.stop_reason}`);
       if (final.stop_reason === "pause_turn" && retomadas++ < MAX_RETOMADAS) { mensagens.push({ role: "assistant", content: final.content as Anthropic.Beta.BetaContentBlockParam[] }); continue; }
       yield final.stop_reason === "refusal" || !escreveu ? { t: "erro", motivo: "falha" } : { t: "fim" };
       return;
     } catch (erro) {
+      gasto.falhou(erro);
       if (p.sinal?.aborted) return;
       // Busca desligada na conta da Anthropic: responde sem ela, em vez de não responder.
       if (erro instanceof Anthropic.BadRequestError && comBusca && !escreveu && /web.?search/i.test(erro.message)) { console.error("[ticketeria] conversa sem busca:", erro.message); comBusca = false; continue; }
@@ -105,5 +110,5 @@ export async function* conversar(p: Pedido): AsyncGenerator<EventoDaConversa> {
       yield { t: "erro", motivo: erro instanceof Anthropic.AuthenticationError ? "desligada" : erro instanceof Anthropic.RateLimitError ? "ocupada" : "falha" };
       return;
     }
-  }
+  } } finally { await gasto.fechar(); }
 }

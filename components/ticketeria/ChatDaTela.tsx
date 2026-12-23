@@ -1,5 +1,6 @@
 "use client";
 
+import { TetoDaIA, fecharTeto } from "@/components/ticketeria/TetoDaIA";
 import { useState, type ReactNode } from "react";
 import { AssistentePequeno } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { ConversaDoChat } from "@/components/ticketeria/ConversaDoChat";
@@ -25,6 +26,7 @@ export function ChatDaTela({ pedir, dica, etiqueta = null, aoLimpar, acao, duvid
 }) {
   const conversa = useConversa(sobre.lojaId, sobre.tela);
   async function falar(frase: string): Promise<{ aviso?: string }> {
+    fecharTeto();
     if (conversa.tentar(frase, sobre.titulos, sobre.respondendo)) { aoFecharDuvida(); aoMudarMarca(null); return {}; }
     conversa.fechar();
     const { conversar, ...r } = await pedir(frase);
@@ -44,6 +46,7 @@ export function ChatDaTela({ pedir, dica, etiqueta = null, aoLimpar, acao, duvid
       <div className="w-full max-w-[68rem]">
         {children}
         <ConversaDoChat conversa={conversa} aoSeguir={q => { if (pedePainel(q)) void falar(q); else conversa.perguntar(q); focarChat(); }} apertada={Boolean(children)} />
+        <TetoDaIA aoRepetir={frase => { void falar(frase); focarChat(); }} />
         {duvida && <DuvidaDoChat duvida={duvida} aoFechar={aoFecharDuvida} aoResponder={frase => { void falar(frase); focarChat(); }} />}
         {marca && (
           <p role="status" aria-live="polite" className="painel-entra mb-2 flex items-center gap-1 text-[0.75rem]">

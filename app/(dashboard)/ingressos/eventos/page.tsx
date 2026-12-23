@@ -1,5 +1,6 @@
 "use client";
 
+import { TetoDaIA, avisouTeto, fecharTeto } from "@/components/ticketeria/TetoDaIA";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
@@ -134,6 +135,7 @@ function Programacao() {
   const pedir = (pergunta: string): Promise<RespostaDaProgramacao> => {
     const hoje = hojeEmBrasilia();
     setDuvida(null);
+    fecharTeto();
     if (conversa.tentar(pergunta, [], rascunho !== null)) return Promise.resolve({});
     conversa.fechar();
     if (rascunho) {
@@ -154,6 +156,7 @@ function Programacao() {
     }
     setEspacoNovo(false);
     return pedirAProgramacao(lojaId!, { pergunta, tela, foco: tela === "espacos" ? focoDoEspaco?.id ?? null : null }).then(r => {
+      if (avisouTeto(r, pergunta)) return {};
       if (r.aviso && /^não entendi/i.test(r.aviso) && ehPergunta(pergunta)) { conversa.perguntar(pergunta); return {}; }
       if (r.aviso) { setDuvida(duvidaDoChat(pergunta, r.aviso, tela)); return {}; }
       if (!r.rascunho) return r;
@@ -224,6 +227,7 @@ function Programacao() {
                 onCriar={() => void confirmar()} onDescartar={descartar} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />
             )}
             <ConversaDoChat conversa={conversa} apertada={rascunho !== null && tela === "eventos"} aoSeguir={frase => { if (pedePainel(frase)) void pedir(frase).then(responder); else conversa.perguntar(frase); focarChat(); }} />
+            <TetoDaIA aoRepetir={frase => { void pedir(frase).then(responder); focarChat(); }} />
             {duvida && <DuvidaDoChat duvida={duvida} aoFechar={() => setDuvida(null)} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />}
             {podeEditar && lojaId && (
               <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)

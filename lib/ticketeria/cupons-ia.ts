@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { abrirGasto } from "@/lib/ticketeria/gasto-da-ia";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
 import { daIA, descontoCurto, type ContextoDosCupons, type Entendido } from "@/lib/ticketeria/chat-dos-cupons";
@@ -42,9 +43,9 @@ const SISTEMA = [
   "- nao_da: o que a frase pede e nenhum campo acima faz, copiado da frase, sem explicar (\"compras acima de 3 ingressos\"). O cupom não faz: vários cupons de uma vez, quantidade mínima de ingressos, limite por pessoa, só uma sessão ou um dia, somar com outro cupom, começar numa data futura, mudar o código ou o evento de um cupom que já existe. Data que você não sabe (\"até a estreia\") também vai aqui.",
 ].join("\n");
 
-export type ResultadoDosCupons = { tipo: "ok"; entendido: Entendido } | { tipo: "fora" } | { tipo: "erro"; motivo: "desligada" | "ocupada" | "falha" };
+export type ResultadoDosCupons = { tipo: "ok"; entendido: Entendido } | { tipo: "fora" } | { tipo: "erro"; motivo: "desligada" | "ocupada" | "falha" | "teto" };
 
-export async function entenderCuponsComClaude(frase: string, ctx: ContextoDosCupons): Promise<ResultadoDosCupons> {
+export async function entenderCuponsComClaude(organizacao: string, frase: string, ctx: ContextoDosCupons): Promise<ResultadoDosCupons> {
   if (!process.env.ANTHROPIC_API_KEY) return { tipo: "erro", motivo: "desligada" };
   const semana = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(new Date(`${ctx.hoje}T12:00:00Z`));
   const evento = (id: string | null) => ctx.eventos.find(e => e.id === id)?.titulo ?? "sem evento";
@@ -59,6 +60,8 @@ export async function entenderCuponsComClaude(frase: string, ctx: ContextoDosCup
     ...(aberto ? [`Cupom aberto: ${aberto.id} = ${aberto.codigo}.`] : []),
     `Pedido: ${frase}`,
   ].join("\n");
+  const gasto = await abrirGasto(organizacao, "leitura");
+  if (typeof gasto === "string") return { tipo: "erro", motivo: gasto };
   try {
     const resposta = await new Anthropic().messages.parse({
       model: "claude-haiku-5-5",
@@ -67,14 +70,18 @@ export async function entenderCuponsComClaude(frase: string, ctx: ContextoDosCup
       messages: [{ role: "user", content: contexto }],
       output_config: { effort: "low", format: zodOutputFormat(CupomZ) },
     });
+    gasto.somar(resposta.model, resposta.usage);
     console.info(`[ticketeria] chat de cupons por IA: ${resposta.usage.input_tokens} + ${resposta.usage.output_tokens} tokens`);
     const lido = resposta.stop_reason === "refusal" ? null : resposta.parsed_output;
     const entendido = lido ? daIA(lido, ctx) : null;
     return entendido ? { tipo: "ok", entendido } : { tipo: "fora" };
   } catch (erro) {
+    gasto.falhou(erro);
     if (erro instanceof Anthropic.RateLimitError) return { tipo: "erro", motivo: "ocupada" };
     if (erro instanceof Anthropic.AuthenticationError) { console.error("[ticketeria] chave da Anthropic recusada"); return { tipo: "erro", motivo: "desligada" }; }
     console.error("[ticketeria] chat de cupons por IA:", erro instanceof Error ? erro.message : erro);
     return { tipo: "erro", motivo: "falha" };
+  } finally {
+    await gasto.fechar();
   }
 }

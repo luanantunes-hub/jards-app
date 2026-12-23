@@ -1,5 +1,6 @@
 "use client";
 
+import { avisouTeto } from "@/components/ticketeria/TetoDaIA";
 import { useEffect, useRef, useState } from "react";
 import { CartaoDeConferencia } from "@/components/ticketeria/CartaoDeConferencia";
 import { ehPergunta } from "@/lib/ticketeria/conversa";
@@ -27,7 +28,7 @@ export type AcoesDosPedidos = AcoesDaMontagem & {
   reenviar: (compra: string) => Promise<Feito>;
   /** Manda o link de confirmação a quem comprou; não devolve dinheiro. */ abrirReembolso: (compra: string) => Promise<Feito>;
   /** Refaz um estorno que falhou, já confirmado por quem comprou. */ tentarDeNovo: (reembolso: string) => Promise<Feito>;
-  perguntarAIA: (frase: string, recorte: RecorteDosPedidos, aberta: boolean, montagem: Montagem) => Promise<{ entendido?: EntendidoNosPedidos; montar?: { ordem: string[]; trazer: string; nao_da: string }; fora?: boolean; desligada?: boolean; aviso?: string }>;
+  perguntarAIA: (frase: string, recorte: RecorteDosPedidos, aberta: boolean, montagem: Montagem) => Promise<{ entendido?: EntendidoNosPedidos; montar?: { ordem: string[]; trazer: string; nao_da: string }; fora?: boolean; teto?: boolean; desligada?: boolean; aviso?: string }>;
 };
 type Passo = "reenviar" | "reembolsar" | "tentar";
 
@@ -170,6 +171,7 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
     let aviso: string | null = null;
     if (!local && !semIA.current) {
       const r = await acoes.perguntarAIA(frase, recorte, compra !== null, montagem);
+      if (avisouTeto(r, frase)) return {};
       if (r.montar && await tela.montarPelaIA(r.montar, frase)) return {};
       if (r.desligada) semIA.current = true;
       entendido = r.entendido ?? null;

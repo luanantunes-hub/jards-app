@@ -1,5 +1,6 @@
 "use client";
 
+import { avisouTeto } from "@/components/ticketeria/TetoDaIA";
 import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { PrimaryListAction } from "@/components/list/ListPagePrimitives";
@@ -19,7 +20,7 @@ import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 export type AcoesDosCupons = {
   criar: (r: RascunhoDoCupom, codigo: string) => Promise<{ id: string } | { erro: string }>;
   /** Devolve o erro, ou null se gravou. */ mudar: (id: string, muda: MudancaNoCupom) => Promise<string | null>;
-  perguntarAIA: (frase: string, rascunho: RascunhoDoCupom | null, foco: string | null) => Promise<{ entendido?: Entendido; fora?: boolean; desligada?: boolean; aviso?: string }>;
+  perguntarAIA: (frase: string, rascunho: RascunhoDoCupom | null, foco: string | null) => Promise<{ entendido?: Entendido; fora?: boolean; teto?: boolean; desligada?: boolean; aviso?: string }>;
 };
 
 const SEM_RECORTE: RecorteDosCupons = { situacao: null, evento: null };
@@ -119,6 +120,7 @@ export function CuponsPeloChat({ lojaId, dados, usos, situacaoDe, hoje, podeEdit
     let aviso: string | null = null;
     if (!semIA.current && (!local || ("sobra" in local && local.sobra))) {
       const r = await acoes.perguntarAIA(frase, rascunho, ctx.foco);
+      if (avisouTeto(r, frase)) return {};
       if (r.desligada) semIA.current = true;
       if (r.entendido) entendido = juntar(local, r.entendido, ctx);
       aviso = r.aviso ?? null;

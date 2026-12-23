@@ -1,5 +1,6 @@
 "use client";
 
+import { TetoDaIA } from "@/components/ticketeria/TetoDaIA";
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
@@ -83,6 +84,7 @@ export default function VenderPage() {
           <VenderView loja={loja?.escolhas ?? TUDO} onAbrir={caixa => void abrir(caixa)} destaque={destaque} />
           <div className="sticky bottom-0 z-20 -mx-4 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:-mx-8 md:px-8">
             <ConversaDoChat conversa={conversa} aoSeguir={frase => { if (pedePainel(frase)) void pedir(frase).then(responder); else conversa.perguntar(frase); focarChat(); }} />
+            <TetoDaIA aoRepetir={frase => { void pedir(frase).then(responder); focarChat(); }} />
             {duvida && <DuvidaDoChat duvida={duvida} aoFechar={limpar} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />}
             <AssistentePequeno pedir={pedir} dica={DICA_DE_VENDAS} etiqueta={null} aoLimpar={limpar} aoResponder={responder} className="w-full" />
           </div>

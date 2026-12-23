@@ -1,5 +1,6 @@
 "use client";
 
+import { CartaoDoTeto, avisouTeto, fecharTeto, useTeto } from "@/components/ticketeria/TetoDaIA";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
@@ -240,11 +241,12 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
 
   // Dúvida técnica, mercado, “por que caiu?”: a resposta em texto abre embaixo do campo. O resto continua virando painel.
   const conversa = useConversa(lojaId, "Início");
+  const teto = useTeto();
   const titulosDosEventos = useMemo(() => inicio?.eventos.map(e => e.titulo) ?? [], [inicio]);
   const perguntar = useCallback(async (texto: string) => {
     const q = texto.trim();
     if (!q || perguntando) return false;
-    setAcompanhamento(null); setDuvida(null);
+    setAcompanhamento(null); setDuvida(null); fecharTeto();
     if (conversa.tentar(q, titulosDosEventos, Boolean(eventoNovo.bloco))) { setEstado({ texto: "" }); return true; }
     conversa.fechar();
     const desfazer = estado.desfazer;
@@ -257,6 +259,7 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
     const daVez = aberta.current ? calculados[aberta.current] : undefined;
     const resultado = await (lembrado ? pedir({ id: lembrado.id, receita: lembrado.receita, periodo: lembrado.periodo, evento: lembrado.evento ?? null }) : pedir({ pergunta: q, aberto: carregado(daVez) ? daVez.receita : undefined })).finally(() => setPerguntando(false));
     if ("falta" in resultado) { setEstado({ texto: "" }); setAcompanhamento({ pergunta: q, a: resultado.falta }); return true; }
+    if ("erro" in resultado && avisouTeto({ teto: resultado.erro === "teto" }, q)) { setEstado({ texto: "" }); return true; }
     if ("erro" in resultado && resultado.erro === "fora" && ehPergunta(q)) { setEstado({ texto: "" }); conversa.perguntar(q); return true; }
     if ("erro" in resultado) { setEstado({ texto: MENSAGENS[resultado.erro] ?? MENSAGENS.falha, erro: true }); return false; }
     setEstado({ texto: "" });
@@ -339,7 +342,7 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
   return (
     <div className="pb-28">
       <Topo capa={inicio ? inicio.capa ?? null : undefined} nome={inicio?.nome ?? null} exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })}
-        acompanhamento={conversa.turnos.length > 0 && !eventoNovo.bloco && <ConversaDoChat conversa={conversa} className="mx-auto w-full max-w-[52rem] overflow-hidden rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5" aoSeguir={q => { if (pedePainel(q)) void perguntar(q); else conversa.perguntar(q); }} /> || eventoNovo.bloco || duvida && <div className="mx-auto max-w-[52rem] text-left"><DuvidaDoChat duvida={duvida} aoResponder={q => void perguntar(q)} aoFechar={() => setDuvida(null)} /></div> || acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
+        acompanhamento={teto && <CartaoDoTeto key={teto.frase} frase={teto.frase} aoRepetir={q => void perguntar(q)} className="mx-auto w-full max-w-[52rem] rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5 sm:!px-6" /> || conversa.turnos.length > 0 && !eventoNovo.bloco && <ConversaDoChat conversa={conversa} className="mx-auto w-full max-w-[52rem] overflow-hidden rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5" aoSeguir={q => { if (pedePainel(q)) void perguntar(q); else conversa.perguntar(q); }} /> || eventoNovo.bloco || duvida && <div className="mx-auto max-w-[52rem] text-left"><DuvidaDoChat duvida={duvida} aoResponder={q => void perguntar(q)} aoFechar={() => setDuvida(null)} /></div> || acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
       {inicio && inicio.conta_situacao !== "aprovada" && (
         <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}

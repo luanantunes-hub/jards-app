@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
       const texto = typeof corpo.extrair === "string" ? corpo.extrair.trim().slice(0, 600) : "";
       if (!texto) return resposta({ error: "sem_texto" }, 400);
       if (isRateLimited(`assistente-ia:${a.user.id}`, 20)) return resposta({ extraido: null });
-      return resposta({ extraido: await extrairEventoComClaude(texto, espacos, partesNoFuso(new Date().toISOString(), FUSO).dia) });
+      return resposta({ extraido: await extrairEventoComClaude(a.loja.organization_id, texto, espacos, partesNoFuso(new Date().toISOString(), FUSO).dia) });
     }
 
     const pergunta = typeof corpo.pergunta === "string" ? corpo.pergunta.trim().slice(0, MAX_PERGUNTA) : "";
@@ -89,9 +89,10 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
 
     if (!pedido) {
       if (isRateLimited(`assistente-ia:${a.user.id}`, 20)) return temAlgo ? comoRascunho() : resposta({ aviso: "Muitos pedidos seguidos. Espere um minuto." });
-      const r = await entenderComClaude(pergunta, eventos, espacos, hoje, aberta, foco);
+      const r = await entenderComClaude(a.loja.organization_id, pergunta, eventos, espacos, hoje, aberta, foco);
       if (r.tipo !== "ok") {
         if (temAlgo) return comoRascunho();
+        if (r.tipo === "erro" && r.motivo === "teto") return resposta({ teto: true });
         return resposta({ aviso: r.tipo === "fora" ? "Não entendi." : r.motivo === "desligada" ? "Não entendi." : "Não deu agora." });
       }
       pedido = r.pedido;

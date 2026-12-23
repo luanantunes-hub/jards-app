@@ -25,9 +25,10 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
   const eventos = ev.data ?? [];
   const { data: linhas } = eventos.length ? await a.ticketeria.from("ticketeria_sessoes").select("id, evento_id, local_id, inicio").in("evento_id", eventos.map(e => e.id)).order("inicio", { ascending: false }).limit(80) : { data: [] };
   const sessoes = sessoesDosPedidos((linhas ?? []).map(s => ({ id: s.id, evento_id: s.evento_id, quando: diaEHoraDoEvento(s.inicio, lo.data?.find(l => l.id === s.local_id)?.fuso ?? "America/Sao_Paulo") })));
-  const r = await entenderPedidosComClaude(frase, { eventos, sessoes, recorte: lerRecorteRecebido(corpo.recorte) ?? SEM_RECORTE, hoje: hojeEmBrasilia(), aberta: corpo.aberta === true, confirmando: false, espera: null }, lerMontagem(TELA_DE_PEDIDOS, corpo.montagem, eventos.map(e => e.id)));
+  const r = await entenderPedidosComClaude(a.loja.organization_id, frase, { eventos, sessoes, recorte: lerRecorteRecebido(corpo.recorte) ?? SEM_RECORTE, hoje: hojeEmBrasilia(), aberta: corpo.aberta === true, confirmando: false, espera: null }, lerMontagem(TELA_DE_PEDIDOS, corpo.montagem, eventos.map(e => e.id)));
   if (r.tipo === "ok") return resposta({ entendido: r.entendido });
   if (r.tipo === "montar") return resposta({ montar: { ordem: r.ordem, trazer: r.trazer, nao_da: r.nao_da } });
   if (r.tipo === "fora") return resposta({ fora: true });
+  if (r.motivo === "teto") return resposta({ teto: true });
   return resposta(r.motivo === "desligada" ? { desligada: true } : { aviso: "Não deu agora. Tente de novo." });
 }

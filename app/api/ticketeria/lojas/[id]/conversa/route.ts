@@ -56,7 +56,7 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
     async start(saida) {
       const mandar = (e: EventoDaConversa) => saida.enqueue(linhas.encode(`${JSON.stringify(e)}\n`));
       try {
-        for await (const e of conversar({ pergunta, turnos: lerTurnos(corpo?.turnos), resumo, taxas, hoje, tela: texto(corpo?.tela, 40), sinal: parar.signal })) mandar(e);
+        for await (const e of conversar({ organizacao: a.loja.organization_id, pergunta, turnos: lerTurnos(corpo?.turnos), resumo, taxas, hoje, tela: texto(corpo?.tela, 40), sinal: parar.signal })) mandar(e);
       } catch (erro) {
         if (!parar.signal.aborted) { console.error("[ticketeria] conversa:", erro instanceof Error ? erro.message : erro); mandar({ t: "erro", motivo: "falha" }); }
       }

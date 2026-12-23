@@ -8,7 +8,7 @@ export type Fonte = { n: number; titulo: string; url: string };
 /** O que a rota manda, uma linha de JSON por vez. `limpa`: o que veio antes era só o aviso de que ia pesquisar. */
 export type EventoDaConversa =
   | { t: "procura"; q: string } | { t: "limpa" } | { t: "texto"; v: string } | { t: "fonte"; fonte: Fonte } | { t: "fim" }
-  | { t: "erro"; motivo: "desligada" | "ocupada" | "falha" };
+  | { t: "erro"; motivo: "desligada" | "ocupada" | "falha" | "teto" };
 export type Turno = { pergunta: string; resposta: string };
 export const MAX_PERGUNTA = 300;
 export const MAX_TURNOS = 6;

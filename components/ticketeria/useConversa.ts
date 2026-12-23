@@ -1,5 +1,6 @@
 "use client";
 
+import { avisouTeto } from "@/components/ticketeria/TetoDaIA";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { MAX_PERGUNTA, MAX_TURNOS, continuaConversa, pareceConversa, separarSeguir, type EventoDaConversa, type Fonte } from "@/lib/ticketeria/conversa";
 
@@ -61,7 +62,11 @@ export function useConversa(lojaId: string | null, tela: string): Conversa {
             else if (e.t === "limpa") texto = "";
             else if (e.t === "procura") procura = e.q;
             else if (e.t === "fonte") fontes.push(e.fonte);
-            else if (e.t === "erro") { acabou = true; falhar(e.motivo); }
+            else if (e.t === "erro") {
+              // Sem tokens: a pergunta sai da conversa e vai para o cartão do teto, que a refaz depois da troca de plano.
+              if (e.motivo === "teto") { if (!controle.signal.aborted) { gravar(atuais.current.filter(t => t.id !== id)); avisouTeto({ teto: true }, pergunta); } return; }
+              acabou = true; falhar(e.motivo);
+            }
             else acabou = true;
           }
           if (controle.signal.aborted) return;

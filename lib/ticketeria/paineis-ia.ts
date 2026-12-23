@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { abrirGasto } from "@/lib/ticketeria/gasto-da-ia";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
 import { AGRUPAMENTOS, CATALOGO, ESCALAS, MEDIDAS, PERIODOS, SITUACOES, VISUAIS, painelPronto, validarReceita, type Agrupamento, type FonteQueFalta, type Medida, type Periodo, type Receita, type Visual } from "@/lib/ticketeria/paineis";
@@ -48,7 +49,7 @@ export type ResultadoDaIa =
   | { tipo: "novo"; receita: Receita; ajuste: boolean }
   | { tipo: "fora" }
   | { tipo: "falta"; oQue: string; fonte: FonteQueFalta; alternativas: string[] }
-  | { tipo: "erro"; motivo: "desligada" | "ocupada" | "nao_entendi" | "falha" };
+  | { tipo: "erro"; motivo: "desligada" | "ocupada" | "nao_entendi" | "falha" | "teto" };
 
 const SISTEMA = [
   "Você transforma a pergunta de quem vende ingressos num painel. Nunca responde em texto: escolhe um painel pronto ou monta um novo com o vocabulário abaixo.",
@@ -94,7 +95,7 @@ function interpretar(r: Resposta, idsDosEventos: string[]): ResultadoDaIa | stri
   return { tipo: "novo", receita, ajuste: r.ajuste === true };
 }
 
-export async function perguntarAoClaude(pergunta: string, eventos: { id: string; titulo: string }[], aberto: Receita | null): Promise<ResultadoDaIa> {
+export async function perguntarAoClaude(organizacao: string, pergunta: string, eventos: { id: string; titulo: string }[], aberto: Receita | null): Promise<ResultadoDaIa> {
   if (!process.env.ANTHROPIC_API_KEY) return { tipo: "erro", motivo: "desligada" };
   const cliente = new Anthropic();
   const contexto = [
@@ -105,27 +106,35 @@ export async function perguntarAoClaude(pergunta: string, eventos: { id: string;
   const ids = eventos.map(e => e.id);
   const mensagens: Anthropic.MessageParam[] = [{ role: "user", content: contexto }];
 
-  for (const modelo of [MODELO_RAPIDO, MODELO_RESERVA]) {
-    try {
-      const resposta = await cliente.messages.parse({
-        model: modelo,
-        max_tokens: 2000,
-        system: SISTEMA,
-        messages: mensagens,
-        output_config: { effort: "low", format: zodOutputFormat(RespostaZ) },
-      });
-      console.info(`[ticketeria] painel por IA (${modelo}): ${resposta.usage.input_tokens} + ${resposta.usage.output_tokens} tokens`);
-      const r = resposta.stop_reason === "refusal" ? null : resposta.parsed_output;
-      const resultado = r ? interpretar(r, ids) : "A resposta não veio no formato pedido.";
-      if (typeof resultado !== "string") return resultado;
-      // A segunda tentativa vê a primeira e o que estava errado.
-      mensagens.push({ role: "assistant", content: JSON.stringify(r ?? {}) }, { role: "user", content: `${resultado} Responda de novo.` });
-    } catch (erro) {
-      if (erro instanceof Anthropic.RateLimitError) return { tipo: "erro", motivo: "ocupada" };
-      if (erro instanceof Anthropic.AuthenticationError) { console.error("[ticketeria] chave da Anthropic recusada"); return { tipo: "erro", motivo: "desligada" }; }
-      console.error("[ticketeria] painel por IA:", erro instanceof Error ? erro.message : erro);
-      return { tipo: "erro", motivo: "falha" };
+  const gasto = await abrirGasto(organizacao, "leitura");
+  if (typeof gasto === "string") return { tipo: "erro", motivo: gasto };
+  try {
+    for (const modelo of [MODELO_RAPIDO, MODELO_RESERVA]) {
+      try {
+        const resposta = await cliente.messages.parse({
+          model: modelo,
+          max_tokens: 2000,
+          system: SISTEMA,
+          messages: mensagens,
+          output_config: { effort: "low", format: zodOutputFormat(RespostaZ) },
+        });
+        gasto.somar(resposta.model, resposta.usage);
+        console.info(`[ticketeria] painel por IA (${modelo}): ${resposta.usage.input_tokens} + ${resposta.usage.output_tokens} tokens`);
+        const r = resposta.stop_reason === "refusal" ? null : resposta.parsed_output;
+        const resultado = r ? interpretar(r, ids) : "A resposta não veio no formato pedido.";
+        if (typeof resultado !== "string") return resultado;
+        // A segunda tentativa vê a primeira e o que estava errado.
+        mensagens.push({ role: "assistant", content: JSON.stringify(r ?? {}) }, { role: "user", content: `${resultado} Responda de novo.` });
+      } catch (erro) {
+        gasto.falhou(erro);
+        if (erro instanceof Anthropic.RateLimitError) return { tipo: "erro", motivo: "ocupada" };
+        if (erro instanceof Anthropic.AuthenticationError) { console.error("[ticketeria] chave da Anthropic recusada"); return { tipo: "erro", motivo: "desligada" }; }
+        console.error("[ticketeria] painel por IA:", erro instanceof Error ? erro.message : erro);
+        return { tipo: "erro", motivo: "falha" };
+      }
     }
+  } finally {
+    await gasto.fechar();
   }
   return { tipo: "erro", motivo: "nao_entendi" };
 }

@@ -122,7 +122,7 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
     }
     if (isRateLimited(`paineis-ia:${a.user.id}`, 15)) return resposta({ erro: "ocupada" });
     const aberto = corpo.aberto !== undefined ? validarReceita(corpo.aberto, ids) : null;
-    const r = await perguntarAoClaude(pergunta, dados.eventos, aberto);
+    const r = await perguntarAoClaude(a.loja.organization_id, pergunta, dados.eventos, aberto);
     if (r.tipo === "erro") return resposta({ erro: r.motivo });
     if (r.tipo === "fora") return resposta({ fora: true });
     if (r.tipo === "falta") return resposta({ falta: await acompanhar(admin, a.loja.id, r.fonte, r.oQue, r.alternativas) });

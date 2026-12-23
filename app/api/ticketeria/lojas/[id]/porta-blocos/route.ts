@@ -48,11 +48,11 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
   if (!evento) return resposta({ error: "evento_nao_encontrado" }, 404);
   const { data: ingressos } = await a.admin.from("ticketeria_ingressos").select("nome").eq("evento_id", evento.id).eq("arquivado", false).limit(40);
   const antes = lerPortaBlocos(evento.porta_blocos);
-  const r = await ajustarPortaComClaude(frase, antes, {
+  const r = await ajustarPortaComClaude(a.loja.organization_id, frase, antes, {
     titulo: evento.titulo, classificacao: evento.classificacao ? ROTULO_DA_CLASSIFICACAO[evento.classificacao] ?? null : null,
     ingressos: [...new Set((ingressos ?? []).map(i => i.nome))],
   });
-  if (r.tipo === "erro") return resposta({ aviso: MENSAGEM[r.motivo] });
+  if (r.tipo === "erro") return resposta(r.motivo === "teto" ? { teto: true } : { aviso: MENSAGEM[r.motivo] });
   if (r.tipo === "fora") return resposta({ fora: true, aviso: "Isso não é da porta. Ex.: lembra a equipe de pedir o documento da meia" });
   if (!(await gravar(a, evento.id, r.blocos))) return resposta({ error: "falha_ao_gravar" }, 500);
   return resposta({ blocos: r.blocos, antes, resposta: r.resposta });

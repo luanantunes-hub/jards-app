@@ -3161,6 +3161,12 @@ export type BancoDaTicketeria = {
         };
         Relationships: [];
       };
+      ticketeria_ia_gastos: {
+        Row: { organization_id: string; mes: string; gasto_reais: number; chamadas: number; updated_at: string };
+        Insert: { organization_id: string; mes: string; gasto_reais?: number; chamadas?: number; updated_at?: string };
+        Update: { organization_id?: string; mes?: string; gasto_reais?: number; chamadas?: number; updated_at?: string };
+        Relationships: [];
+      };
       ticketeria_montagens: {
         Row: { loja_id: string; user_id: string; tela: string; organization_id: string; montagem: Json; updated_at: string };
         Insert: { loja_id: string; user_id: string; tela: string; organization_id: string; montagem: Json; updated_at?: string };
@@ -3663,6 +3669,15 @@ export type BancoDaTicketeria = {
       [_ in never]: never;
     };
     Functions: {
+      // O teto de IA do mês (lib/ticketeria/gasto-da-ia.ts). Só o servidor chama.
+      fn_ticketeria_ia_reservar: {
+        Args: { p_organization_id: string; p_mes: string; p_valor: number; p_limite: number };
+        Returns: boolean;
+      };
+      fn_ticketeria_ia_acertar: {
+        Args: { p_organization_id: string; p_mes: string; p_diferenca: number };
+        Returns: undefined;
+      };
       auth_ticketeria_pode: {
         Args: { p_org: string; p_acao: "ler" | "editar" };
         Returns: boolean;

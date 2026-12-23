@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { abrirGasto } from "@/lib/ticketeria/gasto-da-ia";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
 import { validarIntencao, type EventoDoAssistente } from "@/lib/ticketeria/assistente";
@@ -58,7 +59,7 @@ const SISTEMA = [
   "- fora: qualquer outra coisa.",
 ].join("\n");
 
-export type ResultadoDoAssistente = { tipo: "ok"; pedido: Pedido } | { tipo: "fora" } | { tipo: "erro"; motivo: "desligada" | "ocupada" | "falha" };
+export type ResultadoDoAssistente = { tipo: "ok"; pedido: Pedido } | { tipo: "fora" } | { tipo: "erro"; motivo: "desligada" | "ocupada" | "falha" | "teto" };
 
 /** O pedido validado: a resposta da IA vira o mesmo formato do atalho local, conferido contra os eventos e espaços da loja. */
 function paraPedido(r: z.infer<typeof RespostaZ>, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string, aberta: Tela): Pedido | null {
@@ -80,7 +81,7 @@ function paraPedido(r: z.infer<typeof RespostaZ>, eventos: readonly EventoDoAssi
   return null;
 }
 
-export async function entenderComClaude(frase: string, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string, aberta: Tela = "eventos", foco: string | null = null): Promise<ResultadoDoAssistente> {
+export async function entenderComClaude(organizacao: string, frase: string, eventos: readonly EventoDoAssistente[], espacos: readonly EspacoDoAssistente[], hoje: string, aberta: Tela = "eventos", foco: string | null = null): Promise<ResultadoDoAssistente> {
   if (!process.env.ANTHROPIC_API_KEY) return { tipo: "erro", motivo: "desligada" };
   const semana = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(new Date(`${hoje}T12:00:00Z`));
   const contexto = [
@@ -91,6 +92,8 @@ export async function entenderComClaude(frase: string, eventos: readonly EventoD
     ...(foco ? [`Espaço em foco: ${foco}.`] : []),
     `Pedido: ${frase}`,
   ].join("\n");
+  const gasto = await abrirGasto(organizacao, "leitura");
+  if (typeof gasto === "string") return { tipo: "erro", motivo: gasto };
   try {
     const resposta = await new Anthropic().messages.parse({
       model: "claude-haiku-5-5",
@@ -99,16 +102,20 @@ export async function entenderComClaude(frase: string, eventos: readonly EventoD
       messages: [{ role: "user", content: contexto }],
       output_config: { effort: "low", format: zodOutputFormat(RespostaZ) },
     });
+    gasto.somar(resposta.model, resposta.usage);
     console.info(`[ticketeria] chat da programação por IA: ${resposta.usage.input_tokens} + ${resposta.usage.output_tokens} tokens`);
     const r = resposta.stop_reason === "refusal" ? null : resposta.parsed_output;
     if (!r || r.acao === "fora") return { tipo: "fora" };
     const pedido = paraPedido(r, eventos, espacos, hoje, aberta);
     return pedido ? { tipo: "ok", pedido } : { tipo: "fora" };
   } catch (erro) {
+    gasto.falhou(erro);
     if (erro instanceof Anthropic.RateLimitError) return { tipo: "erro", motivo: "ocupada" };
     if (erro instanceof Anthropic.AuthenticationError) { console.error("[ticketeria] chave da Anthropic recusada"); return { tipo: "erro", motivo: "desligada" }; }
     console.error("[ticketeria] chat da programação por IA:", erro instanceof Error ? erro.message : erro);
     return { tipo: "erro", motivo: "falha" };
+  } finally {
+    await gasto.fechar();
   }
 }
 
@@ -146,9 +153,11 @@ const SISTEMA_DO_EVENTO = [
 export type EventoDaIA = EventoExtraido;
 
 /** O evento descrito, pela IA; null quando ela está desligada ou não deu. Os campos são conferidos aqui. */
-export async function extrairEventoComClaude(texto: string, espacos: readonly EspacoDoAssistente[], hoje: string): Promise<EventoDaIA | null> {
+export async function extrairEventoComClaude(organizacao: string, texto: string, espacos: readonly EspacoDoAssistente[], hoje: string): Promise<EventoDaIA | null> {
   if (!process.env.ANTHROPIC_API_KEY) return null;
   const contexto = [`Hoje: ${hoje}.`, `Espaços: ${espacos.filter(e => !e.arquivado).map(e => `${e.id} = ${e.titulo}`).join("; ") || "nenhum"}.`, `Descrição: ${texto}`].join("\n");
+  const gasto = await abrirGasto(organizacao, "leitura");
+  if (typeof gasto === "string") return null;
   try {
     const resposta = await new Anthropic().messages.parse({
       model: "claude-haiku-5-5",
@@ -157,6 +166,7 @@ export async function extrairEventoComClaude(texto: string, espacos: readonly Es
       messages: [{ role: "user", content: contexto }],
       output_config: { effort: "low", format: zodOutputFormat(EventoZ) },
     });
+    gasto.somar(resposta.model, resposta.usage);
     console.info(`[ticketeria] evento novo por IA: ${resposta.usage.input_tokens} + ${resposta.usage.output_tokens} tokens`);
     const r = resposta.stop_reason === "refusal" ? null : resposta.parsed_output;
     if (!r) return null;
@@ -185,7 +195,10 @@ export async function extrairEventoComClaude(texto: string, espacos: readonly Es
       meia: r.meia,
     };
   } catch (erro) {
+    gasto.falhou(erro);
     console.error("[ticketeria] evento novo por IA:", erro instanceof Error ? erro.message : erro);
     return null;
+  } finally {
+    await gasto.fechar();
   }
 }

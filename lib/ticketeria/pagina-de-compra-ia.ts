@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { abrirGasto } from "@/lib/ticketeria/gasto-da-ia";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
 import { MAX_BLOCOS_DA_COMPRA, TIPOS_DA_COMPRA, lerPaginaDeCompra, type BlocoDaCompra } from "@/lib/ticketeria/pagina-de-compra";
@@ -48,7 +49,7 @@ export type EventoDaPagina = { titulo: string; descricao: string | null; classif
 export type ResultadoDaPaginaIA =
   | { tipo: "ok"; blocos: BlocoDaCompra[]; resposta: string }
   | { tipo: "fora" }
-  | { tipo: "erro"; motivo: "desligada" | "ocupada" | "falha" };
+  | { tipo: "erro"; motivo: "desligada" | "ocupada" | "falha" | "teto" };
 
 function paraJson(blocos: readonly BlocoDaCompra[]) {
   return blocos.map(b => (b.tipo === "video" ? { tipo: "video", url: b.provedor === "youtube" ? `https://www.youtube.com/watch?v=${b.id}` : `https://vimeo.com/${b.id}` } : b));
@@ -60,7 +61,7 @@ function limpar(bloco: z.infer<typeof BlocoZ>): Record<string, unknown> {
   return saida;
 }
 
-export async function ajustarPaginaComClaude(frase: string, atual: readonly BlocoDaCompra[], evento: EventoDaPagina): Promise<ResultadoDaPaginaIA> {
+export async function ajustarPaginaComClaude(organizacao: string, frase: string, atual: readonly BlocoDaCompra[], evento: EventoDaPagina): Promise<ResultadoDaPaginaIA> {
   if (!process.env.ANTHROPIC_API_KEY) return { tipo: "erro", motivo: "desligada" };
   const contexto = [
     `Evento: ${evento.titulo}.`,
@@ -73,30 +74,38 @@ export async function ajustarPaginaComClaude(frase: string, atual: readonly Bloc
   ].filter(Boolean).join("\n");
   const cliente = new Anthropic();
   let erroAnterior = "";
-  for (const model of ["claude-haiku-5-5", "claude-sonnet-5-5"] as const) {
-    try {
-      const r = await cliente.messages.parse({
-        model,
-        max_tokens: 2500,
-        system: SISTEMA,
-        messages: [{ role: "user", content: erroAnterior ? `${contexto}\n\nA tentativa anterior não serviu: ${erroAnterior}` : contexto }],
-        output_config: { effort: "low", format: zodOutputFormat(RespostaZ) },
-      });
-      console.info(`[ticketeria] página de compra por IA (${model}): ${r.usage.input_tokens} + ${r.usage.output_tokens} tokens`);
-      const saida = r.stop_reason === "refusal" ? null : r.parsed_output;
-      if (!saida) { erroAnterior = "resposta vazia"; continue; }
-      if (saida.acao === "fora") return { tipo: "fora" };
-      const crus = saida.blocos.map(limpar);
-      const blocos = lerPaginaDeCompra(crus);
-      const perdidos = crus.length - blocos.length + (crus.some(b => b.tipo === "ingressos") ? 0 : 1);
-      if (perdidos > 0 && model === "claude-haiku-5-5") { erroAnterior = `${perdidos} bloco(s) inválido(s) (endereço não https, vídeo fora do YouTube/Vimeo ou campo vazio)`; continue; }
-      return { tipo: "ok", blocos, resposta: saida.resposta.trim().replace(/\.$/, "") || "Página ajustada" };
-    } catch (erro) {
-      if (erro instanceof Anthropic.RateLimitError) return { tipo: "erro", motivo: "ocupada" };
-      if (erro instanceof Anthropic.AuthenticationError) { console.error("[ticketeria] chave da Anthropic recusada"); return { tipo: "erro", motivo: "desligada" }; }
-      console.error("[ticketeria] página de compra por IA:", erro instanceof Error ? erro.message : erro);
-      erroAnterior = "falha";
+  const gasto = await abrirGasto(organizacao, "leitura");
+  if (typeof gasto === "string") return { tipo: "erro", motivo: gasto };
+  try {
+    for (const model of ["claude-haiku-5-5", "claude-sonnet-5-5"] as const) {
+      try {
+        const r = await cliente.messages.parse({
+          model,
+          max_tokens: 2500,
+          system: SISTEMA,
+          messages: [{ role: "user", content: erroAnterior ? `${contexto}\n\nA tentativa anterior não serviu: ${erroAnterior}` : contexto }],
+          output_config: { effort: "low", format: zodOutputFormat(RespostaZ) },
+        });
+        gasto.somar(r.model, r.usage);
+        console.info(`[ticketeria] página de compra por IA (${model}): ${r.usage.input_tokens} + ${r.usage.output_tokens} tokens`);
+        const saida = r.stop_reason === "refusal" ? null : r.parsed_output;
+        if (!saida) { erroAnterior = "resposta vazia"; continue; }
+        if (saida.acao === "fora") return { tipo: "fora" };
+        const crus = saida.blocos.map(limpar);
+        const blocos = lerPaginaDeCompra(crus);
+        const perdidos = crus.length - blocos.length + (crus.some(b => b.tipo === "ingressos") ? 0 : 1);
+        if (perdidos > 0 && model === "claude-haiku-5-5") { erroAnterior = `${perdidos} bloco(s) inválido(s) (endereço não https, vídeo fora do YouTube/Vimeo ou campo vazio)`; continue; }
+        return { tipo: "ok", blocos, resposta: saida.resposta.trim().replace(/\.$/, "") || "Página ajustada" };
+      } catch (erro) {
+        gasto.falhou(erro);
+        if (erro instanceof Anthropic.RateLimitError) return { tipo: "erro", motivo: "ocupada" };
+        if (erro instanceof Anthropic.AuthenticationError) { console.error("[ticketeria] chave da Anthropic recusada"); return { tipo: "erro", motivo: "desligada" }; }
+        console.error("[ticketeria] página de compra por IA:", erro instanceof Error ? erro.message : erro);
+        erroAnterior = "falha";
+      }
     }
+  } finally {
+    await gasto.fechar();
   }
   return { tipo: "erro", motivo: "falha" };
 }

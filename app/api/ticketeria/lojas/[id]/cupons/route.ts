@@ -22,8 +22,9 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
   if (!dados) return resposta({ aviso: "Não deu agora. Tente de novo." });
   const { cupons, eventos, ingressos } = dados;
   const foco = typeof corpo.foco === "string" && cupons.some(c => c.id === corpo.foco) ? corpo.foco : null;
-  const r = await entenderCuponsComClaude(frase, { cupons, eventos, ingressos, foco, rascunho: lerRascunhoRecebido(corpo.rascunho, { eventos, ingressos }), hoje: hojeEmBrasilia() });
+  const r = await entenderCuponsComClaude(a.loja.organization_id, frase, { cupons, eventos, ingressos, foco, rascunho: lerRascunhoRecebido(corpo.rascunho, { eventos, ingressos }), hoje: hojeEmBrasilia() });
   if (r.tipo === "ok") return resposta({ entendido: r.entendido });
   if (r.tipo === "fora") return resposta({ fora: true });
+  if (r.motivo === "teto") return resposta({ teto: true });
   return resposta(r.motivo === "desligada" ? { desligada: true } : { aviso: "Não deu agora. Tente de novo." });
 }

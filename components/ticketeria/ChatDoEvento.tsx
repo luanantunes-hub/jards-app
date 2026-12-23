@@ -1,5 +1,6 @@
 "use client";
 
+import { TetoDaIA, fecharTeto } from "@/components/ticketeria/TetoDaIA";
 import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -189,6 +190,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
   }
 
   async function pedir(frase: string): Promise<{ aviso?: string }> {
+    fecharTeto();
     // Com a confirmação na tela, "sim" confirma e "não" desiste.
     if (confirmar) {
       const f = normalizar(frase).trim();
@@ -301,6 +303,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
             ))}
           </div>
         )}
+        <TetoDaIA aoRepetir={frase => void pedir(frase).then(r => { if (r.aviso) setMarca({ texto: r.aviso }); })} className="mb-2 rounded border border-black/10 sm:max-w-2xl" />
         <AssistentePequeno pedir={pedir} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimparFoco} aoResponder={() => undefined} className="sm:max-w-2xl" />
       </div>
     </div>
