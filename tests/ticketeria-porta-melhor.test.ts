@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BuscaDaPorta, DesfazerEntrada, LinkDaEquipeSheet, RelatorioDaPorta } from "../components/ticketeria/PortaExtrasView";
+import { BuscaDaPorta, DesfazerEntrada, LinksDaEquipe, RelatorioDaPorta } from "../components/ticketeria/PortaExtrasView";
 import { PortaView } from "../components/ticketeria/PortaView";
 import { celulaDoCsv, csvDaLista, frasesDoDesfazer, relatorioDaSessao, resultadoDaBusca, resultadoDoDesfazer } from "../lib/ticketeria/porta";
 
@@ -100,10 +100,10 @@ test("o relatório na tela: números, não vieram, por ingresso, por horário e 
   assert.ok(html(createElement(RelatorioDaPorta, { sessao: "S", relatorio, baixando: true })).includes("Preparando…"));
 });
 
-test("o link da equipe (etapa B, já desenhado): sem links, com link ligado e desligado", () => {
-  const vazio = html(createElement(LinkDaEquipeSheet, { sessao: "Hamlet", links: [], onClose: () => {} }));
-  assert.ok(vazio.includes("Link da equipe") && vazio.includes("Nenhum link ainda.") && vazio.includes("+ Novo link") && vazio.includes("sem login"));
-  const com = html(createElement(LinkDaEquipeSheet, { sessao: "Hamlet", copiado: "l1", onClose: () => {}, links: [
+test("os links da equipe, na página: sem links, com link ligado e desligado", () => {
+  const vazio = html(createElement(LinksDaEquipe, { sessao: "Hamlet", links: [], onClose: () => {} }));
+  assert.ok(vazio.includes("Links da equipe") && vazio.includes("Nenhum link ainda.") && vazio.includes("+ Novo link") && vazio.includes("sem login"));
+  const com = html(createElement(LinksDaEquipe, { sessao: "Hamlet", copiado: "l1", onClose: () => {}, links: [
     { id: "l1", rotulo: "Porta principal", endereco: "https://jards.com.br/porta/abc", valido_ate: "dom., 30/11 às 20:00", ativo: true },
     { id: "l2", rotulo: "Camarote", endereco: "https://jards.com.br/porta/def", valido_ate: "dom., 30/11 às 20:00", ativo: false },
   ] }));

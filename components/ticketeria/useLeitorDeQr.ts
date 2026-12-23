@@ -2,8 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-// O leitor de QR Code do navegador (BarcodeDetector: Chrome no Android e em parte dos computadores), para a porta da equipe. Sem ele, só o código digitado.
-// (A tela da Porta de quem edita tem o mesmo código escrito dentro dela; a troca por este gancho fica para quando a Porta puder ser testada com a câmera.)
+// O leitor de QR Code do navegador (BarcodeDetector: Chrome no Android e em parte dos computadores), para o Controle de entrada e para a porta da equipe. Sem ele, só o código digitado.
 
 type Detector = { detect(imagem: CanvasImageSource): Promise<{ rawValue: string }[]> };
 const criarDetector = (): Detector | null => {

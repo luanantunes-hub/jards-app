@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CadastroDaContaSheet, CartaoDaConta, TrocaDaContaSheet } from "../components/ticketeria/ContaDeRecebimento";
+import { CadastroDaConta, CartaoDaConta, TrocaDaConta } from "../components/ticketeria/ContaDeRecebimento";
 
 // As telas de Recebimentos desenhadas no servidor (sem navegador): nenhuma quebra ao montar, e o que o dono aprovou em 19/11/2026 está lá.
 
@@ -24,8 +24,8 @@ test("o cartão da conta: em análise, ativa e com atenção, cada um com a sua 
   assert.doesNotMatch(ok + analise + atencao, /Alterar conta/, "sem permissão de editar, não há botão de alterar a conta de saques");
 });
 
-test("a folha de cadastro monta com os campos aprovados e o aviso dos saques", () => {
-  const html = renderToStaticMarkup(createElement(CadastroDaContaSheet, { organizationId: "org", nomeDaOrganizacao: "Org", onClose: () => {}, onSaved: () => {} }));
+test("o cadastro monta na página, com os campos aprovados e o aviso dos saques", () => {
+  const html = renderToStaticMarkup(createElement(CadastroDaConta, { organizationId: "org", nomeDaOrganizacao: "Org", onClose: () => {}, onSaved: () => {} }));
   for (const texto of ["Cadastrar conta", "Nome ou razão social", "CPF ou CNPJ", "Tipo de empresa", "E-mail", "Celular", "Faturamento mensal", "Endereço", "CEP", "Bairro", "Número", "Conta para saques", "Banco", "Agência", "Conta", "Dígito", "Os saques só saem para esta conta.", "Mais detalhes", "Cancelar"]) {
     assert.ok(html.includes(texto), `falta: ${texto}`);
   }
@@ -63,9 +63,9 @@ test("troca esperando o código: quem pediu pode digitar o código", () => {
   assert.match(html(false), /Cancelar troca/);
 });
 
-test("a folha da troca: primeiro a conta nova e o envio do código; depois o código", () => {
-  const passo1 = renderToStaticMarkup(createElement(TrocaDaContaSheet, { lojaId: "l", retomar: false, onClose: () => {}, onDone: () => {} }));
+test("a troca, na página: primeiro a conta nova e o envio do código; depois o código", () => {
+  const passo1 = renderToStaticMarkup(createElement(TrocaDaConta, { lojaId: "l", retomar: false, onClose: () => {}, onDone: () => {} }));
   for (const texto of ["Alterar conta para saques", "Banco", "Agência", "Conta", "Dígito", "Enviamos um código para o seu e-mail", "24 horas", "Enviar código", "Cancelar"]) assert.ok(passo1.includes(texto), `falta: ${texto}`);
-  const passo2 = renderToStaticMarkup(createElement(TrocaDaContaSheet, { lojaId: "l", retomar: true, onClose: () => {}, onDone: () => {} }));
+  const passo2 = renderToStaticMarkup(createElement(TrocaDaConta, { lojaId: "l", retomar: true, onClose: () => {}, onDone: () => {} }));
   for (const texto of ["Digite o código", "Código de 6 números", "Ele vale por 15 minutos", "Confirmar troca", "Pedir outro código"]) assert.ok(passo2.includes(texto), `falta: ${texto}`);
 });

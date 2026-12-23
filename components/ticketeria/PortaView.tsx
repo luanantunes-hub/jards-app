@@ -130,7 +130,7 @@ export function PortaView({ sessoes, sessaoId, onSessao, entraram, lugares, codi
                   <form className={semCamera ? "" : "mt-4"} onSubmit={e => { e.preventDefault(); onConferir?.(); }}>
                     <label htmlFor="porta-codigo" className={`mb-1.5 block ${ROTULO}`}>{semCamera ? "Código do ingresso" : "Ou digite o código"}</label>
                     <div className="flex gap-2">
-                      <input id="porta-codigo" className={CAMPO} value={codigo} onChange={e => onCodigo?.(e.target.value)} placeholder="Código do ingresso" autoComplete="off" autoCapitalize="characters" maxLength={14} disabled={conferindo} />
+                      <input id="porta-codigo" className={CAMPO} value={codigo} onChange={e => onCodigo?.(e.target.value)} placeholder="10 caracteres" autoComplete="off" autoCapitalize="characters" maxLength={14} disabled={conferindo} />
                       <button type="submit" disabled={conferindo || codigo.trim().length === 0} className="h-12 shrink-0 rounded-xl border border-black/15 bg-white px-5 text-[0.875rem] font-normal text-[#282525] transition hover:bg-black/[.04] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Conferir</button>
                     </div>
                   </form>

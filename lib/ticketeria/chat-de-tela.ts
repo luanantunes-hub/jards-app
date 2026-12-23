@@ -1,0 +1,132 @@
+// O que os leitores de frase das telas menores da Ticketeria têm em comum (Recebimentos, Bilheteria, Lista de espera e Controle de entrada): limpar a frase, achar um
+// nome no meio dela e a lista do que cada tela sabe fazer. A frase passa primeiro pelo leitor da tela; o que ele não entende vai para a IA (tela-ia.ts), que só pode
+// REESCREVER o pedido numa das formas de `COMANDOS`: a forma volta ao mesmo leitor, então a IA nunca faz nada que a pessoa não faria escrevendo. Só lógica.
+// Testes: tests/ticketeria-chat-das-telas.test.ts.
+
+import { normalizar } from "@/lib/ticketeria/assistente";
+
+export type OpcaoDoChat = { rotulo: string; frase: string };
+/** O que todo leitor pode devolver além dos pedidos da tela. `resposta`: a tela sabe responder, sem IA. */
+export type ComumDoChat = { tipo: "sim" } | { tipo: "fechar" } | { tipo: "duvida"; pergunta: string; opcoes: OpcaoDoChat[] };
+
+export const limparFrase = (t: string) => normalizar(t.normalize("NFC")).replace(/[“”"']/g, " ").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").trim();
+/** A mesma limpeza, com os acentos e as maiúsculas de quem escreveu: as posições batem com as de `limparFrase`. */
+export const fraseComoVeio = (t: string) => t.normalize("NFC").replace(/[“”"']/g, " ").replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "").trim();
+export const escaparTexto = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const POR_EXTENSO: Record<string, number> = { um: 1, uma: 1, dois: 2, duas: 2, tres: 3, quatro: 4, cinco: 5, seis: 6, sete: 7, oito: 8, nove: 9, dez: 10, doze: 12, quinze: 15, vinte: 20 };
+export const NUMERO = `(?:\\d{1,3}|${Object.keys(POR_EXTENSO).join("|")})`;
+export const lerNumero = (t: string) => POR_EXTENSO[t] ?? Number(t);
+export const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
+export const juntarNomes = (nomes: readonly string[]) => (nomes.length < 2 ? nomes[0] ?? "" : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`);
+
+const SIM = /^(?:sim|isso|isso mesmo|ok|okay|certo|confirm(?:o|a|e|ar|ado)|pode(?: ser| ir)?|vai|manda ver)$/;
+const NAO = /^(?:nao|cancel\w*|desist\w*|fech\w*|deix\w* (?:pra|para) la|volt(?:e|a|ar)|espera|calma|ainda nao)(?:\s+(?:isso|o cadastro|o aviso|os avisos|o envio|a janela|o formulario))?$/;
+export const ehSim = (f: string) => SIM.test(f);
+export const ehNao = (f: string) => NAO.test(f);
+
+const palavras = (t: string) => limparFrase(t).split(/[^\p{L}\p{N}@.]+/u).filter(Boolean);
+/** Quem a busca pode querer dizer: o nome exato, ou todos os que têm todas as palavras dela (o começo de uma palavra vale a partir de 3 letras). */
+export function acharPorNome<T>(itens: readonly T[], busca: string, textos: (i: T) => readonly (string | null)[]): T[] {
+  const b = palavras(busca).filter(p => !/^(?:d[aeo]s?|[ao]s?|e)$/.test(p));
+  if (!b.length) return [];
+  const exatos = itens.filter(i => textos(i).some(t => t && limparFrase(t) === limparFrase(busca)));
+  if (exatos.length) return exatos;
+  return itens.filter(i => { const tem = textos(i).flatMap(t => (t ? palavras(t) : [])); return b.every(p => tem.some(t => t === p || (p.length >= 3 && t.startsWith(p)))); });
+}
+
+/** Um nome da lista citado na frase: o mais comprido, com ou sem o artigo do começo. */
+export function citadoNaFrase(f: string, nomes: readonly string[]): string | null {
+  for (const nome of [...new Set(nomes)].sort((a, b) => b.length - a.length)) {
+    const inteiro = limparFrase(nome);
+    for (const n of [inteiro, inteiro.replace(/^(?:o|a|os|as|um|uma)\s+/, "")]) if (n.length >= 3 && new RegExp(`(?<![\\p{L}\\p{N}])${escaparTexto(n)}(?![\\p{L}\\p{N}])`, "u").test(f)) return nome;
+  }
+  return null;
+}
+
+// ─── Achar a sessão pelo que a frase diz ────────────────────────────────────
+
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const SEMANA = ["dom", "seg", "ter", "qua", "qui", "sex", "sab"];
+export type Tracos = { dia?: number; mes?: number; semana?: number; hora?: number; minuto?: number };
+/** O dia e a hora que um texto traz: “dom., 29 nov. · 20h”, “sáb 29/11 às 20:00”, “a sessão de sexta”, “amanhã às 21h30”. `hoje`: "2026-11-28". */
+export function lerTracos(texto: string, hoje?: string): Tracos {
+  const f = limparFrase(texto), t: Tracos = {};
+  const numero = /\b(\d{1,2})\/(\d{1,2})\b/.exec(f), porMes = new RegExp(`\\b(\\d{1,2})\\s*(?:de\\s+)?(${MESES.join("|")})[a-z]*\\b`).exec(f), soDia = /\bdia\s+(\d{1,2})\b/.exec(f);
+  if (numero) { t.dia = Number(numero[1]); t.mes = Number(numero[2]); }
+  else if (porMes) { t.dia = Number(porMes[1]); t.mes = MESES.indexOf(porMes[2]) + 1; }
+  else if (soDia) t.dia = Number(soDia[1]);
+  const semana = new RegExp(`\\b(${SEMANA.join("|")})(?:\\.|\\b|inga|ingo|unda|ca|rta|nta|ta|ado)(?:-feira|\\s+feira)?(?![a-z])`).exec(f);
+  if (semana) t.semana = SEMANA.indexOf(semana[1]);
+  const relativo = /\b(hoje|amanha)\b/.exec(f);
+  if (relativo && hoje && !t.dia) { const d = new Date(`${hoje}T12:00:00Z`); if (relativo[1] === "amanha") d.setUTCDate(d.getUTCDate() + 1); t.dia = d.getUTCDate(); t.mes = d.getUTCMonth() + 1; }
+  const hora = /\b([01]?\d|2[0-3])(?:h|:)([0-5]\d)?\b/.exec(f) ?? /\bdas\s+([01]?\d|2[0-3])\b(?!\s*(?:primeir|pesso))/.exec(f);
+  if (hora) { t.hora = Number(hora[1]); t.minuto = Number(hora[2] ?? 0); }
+  return t;
+}
+/** Tudo o que a frase diz do dia e da hora bate com a sessão; o que a sessão não traz não conta. */
+export const bateComTracos = (pedido: Tracos, sessao: Tracos) => (Object.keys(pedido) as (keyof Tracos)[]).every(k => sessao[k] === undefined || sessao[k] === pedido[k]);
+export const temTracos = (t: Tracos) => Object.keys(t).length > 0;
+
+// ─── O que cada tela sabe fazer, para a IA ──────────────────────────────────
+
+export type ComandosDaTela = { /** O que é a tela. */ sobre: string; formas: readonly { forma: string; quando: string }[]; /** O que ela não faz, para a IA dizer em vez de inventar. */ naoFaz: string };
+export const COMANDOS: Record<string, ComandosDaTela> = {
+  recebimentos: {
+    sobre: "Recebimentos: a conta bancária que recebe o valor das vendas de ingressos e o parcelamento no cartão.",
+    formas: [
+      { forma: "parcele em até N vezes", quando: "mudar em até quantas vezes o comprador divide no cartão, N de 1 a 6; 1 é só à vista" },
+      { forma: "cadastrar a conta", quando: "cadastrar pela primeira vez quem recebe o dinheiro" },
+      { forma: "trocar a conta", quando: "mudar o banco ou a conta para onde vão os saques" },
+      { forma: "cancelar a troca", quando: "desistir de uma troca de conta em andamento" },
+      { forma: "digitar o código", quando: "confirmar a troca com o código que chegou por e-mail" },
+      { forma: "quando o dinheiro cai", quando: "saber quando o valor das vendas é liberado" },
+      { forma: "quanto tenho a receber", quando: "ver quanto vendeu, quanto é da casa, o que está liberado e o que está retido" },
+    ],
+    naoFaz: "sacar ou transferir dinheiro, mudar taxas, antecipar parcelas, emitir nota fiscal, ter duas contas ao mesmo tempo",
+  },
+  bilheteria: {
+    sobre: "Bilheteria: as pessoas que vendem ingressos na porta do evento, com o acesso de cada uma.",
+    formas: [
+      { forma: "cadastre NOME, E-MAIL", quando: "dar acesso a alguém novo; com mais de uma pessoa, separe por ponto e vírgula: cadastre NOME, E-MAIL; NOME, E-MAIL. Sem o e-mail na frase, escreva só o nome" },
+      { forma: "desligue o acesso de NOME", quando: "a pessoa não pode mais entrar (saiu da equipe, foi demitida, pediu as contas)" },
+      { forma: "ligue o acesso de NOME", quando: "a pessoa volta a poder entrar" },
+      { forma: "troque o nome de NOME para NOVO NOME", quando: "corrigir o nome de alguém" },
+      { forma: "copie o endereço", quando: "o link por onde a equipe entra para vender" },
+      { forma: "procure NOME", quando: "achar alguém na lista" },
+    ],
+    naoFaz: "trocar o e-mail de alguém, apagar uma pessoa, reenviar o convite, mudar a senha de alguém, dar outras permissões, marcar horário de acesso",
+  },
+  espera: {
+    sobre: "Lista de espera: quem pediu para ser avisado quando voltarem lugares de um ingresso esgotado.",
+    formas: [
+      { forma: "avise quem espera EVENTO", quando: "mandar o e-mail de que voltaram lugares; pode juntar o ingresso e o dia: avise quem espera EVENTO INGRESSO DD/MM" },
+      { forma: "avise as N primeiras de EVENTO", quando: "o mesmo, só para as N primeiras pessoas da fila" },
+      { forma: "avise todas de EVENTO", quando: "o mesmo, para a fila inteira" },
+      { forma: "mostre só EVENTO", quando: "ver a fila de um evento" },
+      { forma: "procure NOME", quando: "achar uma pessoa na fila" },
+      { forma: "mostre todas", quando: "tirar o filtro" },
+      { forma: "quantas pessoas esperam", quando: "o tamanho da fila" },
+    ],
+    naoFaz: "mudar o texto do e-mail, tirar alguém da fila, passar alguém na frente, reservar lugar, marcar dia para avisar, avisar por WhatsApp",
+  },
+  porta: {
+    sobre: "Controle de entrada: a equipe confere os ingressos na porta do evento, pelo celular.",
+    formas: [
+      { forma: "dê entrada para NOME", quando: "a pessoa chegou sem o ingresso à mão, ou se quer achar o ingresso pelo nome de quem comprou" },
+      { forma: "desfaça a entrada de NOME", quando: "a entrada foi marcada por engano" },
+      { forma: "quantos entraram", quando: "quantos já entraram ou faltam entrar" },
+      { forma: "mude para a sessão EVENTO DD/MM HHh", quando: "conferir outra sessão, como está na lista" },
+      { forma: "abra a câmera", quando: "ler o QR Code" },
+      { forma: "crie um link para a equipe", quando: "alguém vai ajudar a conferir na porta (um segurança, um amigo) e precisa de acesso, sem login; não vale para quem faltou" },
+      { forma: "mostre os links da equipe", quando: "ver ou copiar os links que já existem" },
+      { forma: "desligue o link NOME DO LINK", quando: "tirar o acesso de quem está com um link" },
+      { forma: "abra o relatório", quando: "o balanço da sessão: por ingresso, por horário, quem não veio" },
+      { forma: "ajuste a porta: PEDIDO", quando: "qualquer regra ou recado que a equipe da porta deve lembrar, mesmo dito como um fato (“quem é idoso mostra o documento”, “ninguém entra com garrafa hoje”), e mudar o que ela vê na tela: avisos, lembretes por tipo de ingresso, lista do que conferir antes de abrir, a lista das últimas entradas, a ordem deles. Copie o pedido da pessoa" },
+    ],
+    naoFaz: "vender ingresso, reembolsar, deixar entrar sem ingresso, trocar o ingresso de sessão, contar quem saiu",
+  },
+};
+/** O que a IA pode devolver: a frase reescrita, a tela montada, ou nada. */
+export type RespostaDaTela = { comando?: string; nao_da?: string; montar?: { ordem: string[]; trazer: string; nao_da: string }; fora?: boolean; teto?: boolean; desligada?: boolean; aviso?: string };
+/** Os nomes que a IA precisa conhecer (eventos, sessões); nunca de pessoas. */
+export const lerNomes = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string" && x.trim() !== "").slice(0, 40).map(x => x.trim().slice(0, 120)) : []);

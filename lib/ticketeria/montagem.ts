@@ -60,7 +60,37 @@ export const TELA_DO_PUBLICO: Tela = {
     { id: "email", nome: "o e-mail da casa", mostra: "a assinatura, o domínio de envio e o consumo do mês", chamam: ["e-mail da casa", "email da casa", "configuracao do e-mail", "configuracao do email", "consumo do e-mail", "consumo do mes"] },
   ],
 };
-export const TELAS: Record<string, Tela> = Object.fromEntries([TELA_DE_PEDIDOS, TELA_DO_INICIO, TELA_DE_DIVULGACAO, TELA_DO_PUBLICO].map(t => [t.id, t]));
+/** As telas de quem recebe, de quem vende na porta e de quem espera: a peça principal é fixa; as de Pedidos vêm por pedido. */
+export const TELA_DE_RECEBIMENTOS: Tela = {
+  id: "recebimentos", em: "em Recebimentos", chamam: ["recebimentos", "recebimento"], soAqui: "onde estão a conta e a confirmação de cada troca",
+  pecas: [
+    ...VISITAS,
+    { id: "conta", nome: "a conta de recebimento", mostra: "quem recebe, a conta para saques, quando o dinheiro é liberado e a troca em andamento", chamam: ["conta de recebimento", "conta para saques", "conta de saques", "conta bancaria", "conta", "liberacao"], fixa: "A conta de recebimento não sai: é nela que se vê para onde vai o dinheiro das vendas. Dá para mudar de lugar." },
+    { id: "parcelamento", nome: "o parcelamento", mostra: "em até quantas vezes o comprador divide no cartão", chamam: ["parcelamento no cartao", "parcelamento do cartao", "parcelamento", "parcelas"] },
+  ],
+};
+export const TELA_DA_BILHETERIA: Tela = {
+  id: "bilheteria", em: "na Bilheteria", chamam: ["bilheteria"], soAqui: "onde se liga e desliga o acesso de cada pessoa",
+  pecas: [
+    ...VISITAS,
+    { id: "endereco", nome: "o endereço da bilheteria", mostra: "por onde a equipe entra para vender, com o botão de copiar", chamam: ["endereco da bilheteria", "link da bilheteria", "endereco", "link"] },
+    {
+      id: "equipe", nome: "a lista de quem vende", mostra: "cada pessoa que vende na porta, desde quando e se o acesso está ligado", chamam: ["lista de quem vende", "quem vende", "lista de vendedores", "vendedores", "vendedoras", "bilheteiras", "bilheteiros", "equipe", "pessoas", "lista"], fixa: "A lista de quem vende não sai: é por ela que se desliga o acesso de alguém. Dá para mudar de lugar.",
+      colunas: [{ id: "email", nome: "E-mail", chamam: ["e-mail", "email", "e-mails", "emails"] }, { id: "desde", nome: "Desde", chamam: ["desde", "desde quando", "cadastrada em", "data"] }], ficam: "para saber quem é e se o acesso está ligado",
+    },
+  ],
+};
+export const TELA_DA_ESPERA: Tela = {
+  id: "espera", em: "na Lista de espera", chamam: ["lista de espera", "espera"], soAqui: "onde está a confirmação de cada aviso",
+  pecas: [
+    ...VISITAS,
+    {
+      id: "fila", nome: "a fila", mostra: "quem espera cada ingresso esgotado, na ordem de chegada, e quantos lugares voltaram", chamam: ["fila de espera", "fila", "filas", "pessoas", "lista"], fixa: "A fila não sai: é por ela que se avisa quem está esperando. Dá para mudar de lugar.",
+      colunas: [{ id: "email", nome: "E-mail", chamam: ["e-mail", "email", "e-mails", "emails"] }, { id: "quer", nome: "Quer", chamam: ["quer", "quantidade", "ingressos"] }, { id: "entrou", nome: "Entrou em", chamam: ["entrou em", "entrada", "data"] }], ficam: "para saber quem é e se já foi avisado",
+    },
+  ],
+};
+export const TELAS: Record<string, Tela> = Object.fromEntries([TELA_DE_PEDIDOS, TELA_DO_INICIO, TELA_DE_DIVULGACAO, TELA_DO_PUBLICO, TELA_DE_RECEBIMENTOS, TELA_DA_BILHETERIA, TELA_DA_ESPERA].map(t => [t.id, t]));
 
 export const MAX_DADOS = 6, MAX_BLOCOS_DO_DADO = 4;
 export const montagemPadrao = (tela: Tela): Montagem => tela.pecas.filter(p => !p.visita).map(p => ({ peca: p.id }));

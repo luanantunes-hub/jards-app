@@ -1,9 +1,10 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { Hourglass } from "lucide-react";
-import { Dropdown } from "@/components/ui/Dropdown";
-import { RightSheet } from "@/components/ui/RightSheet";
-import { Aviso, Rodape } from "@/components/ticketeria/FolhasDosEventos";
+import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
+import { FraseComLacunas } from "@/components/ticketeria/FraseComLacunas";
+import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import { Moldura, type EventoParaComprar } from "@/components/ticketeria/CompraView";
 import type { IngressoComEspera, PessoaNaEspera, SessaoComEspera } from "@/lib/ticketeria/espera";
 
@@ -77,14 +78,18 @@ export type { IngressoComEspera, PessoaNaEspera, SessaoComEspera };
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 /** As sessões com gente esperando, por ingresso: quem é, quantos quer, quando entrou, e o botão de avisar quando há lugar. */
-export function EsperaDaLoja({ sessoes, onAvisar }: { sessoes: SessaoComEspera[]; onAvisar?: (sessao: string, ingresso: string) => void }) {
+export function EsperaDaLoja({ sessoes, vazio = sessoes.length === 0, sem = [], aberto, avisar, onAvisar }: {
+  sessoes: readonly SessaoComEspera[]; /** Ninguém na lista (e não só fora do filtro). */ vazio?: boolean; sem?: readonly string[]; onAvisar?: (sessao: string, ingresso: string) => void;
+  /** O ingresso com o aviso aberto, e o aviso, que aparece ali mesmo. */ aberto?: { sessao: string; ingresso: string } | null; avisar?: ReactNode;
+}) {
+  const tem = (coluna: string) => !sem.includes(coluna);
   if (sessoes.length === 0) {
     return (
       <div className="rounded-xl border bg-white" style={{ borderColor: BORDA }}>
-        <div className="flex flex-col items-center px-4 py-20 text-center">
+        <div className="flex flex-col items-center px-4 py-16 text-center">
           <Hourglass size={28} className="mb-3 text-black/15" aria-hidden="true" />
-          <p className="text-[0.875rem] font-medium text-black/55">Ninguém na lista de espera</p>
-          <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/35">Quando um ingresso esgotar, o comprador vê &ldquo;Avise-me se voltar&rdquo; e entra aqui. Você avisa quando voltarem lugares.</p>
+          <p className="text-[0.875rem] font-medium text-black/55">{vazio ? "Ninguém na lista de espera" : "Ninguém aqui"}</p>
+          {vazio && <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/35">Quando um ingresso esgotar, o comprador vê &ldquo;Avise-me se voltar&rdquo; e entra aqui. Você avisa quando voltarem lugares.</p>}
         </div>
       </div>
     );
@@ -106,13 +111,14 @@ export function EsperaDaLoja({ sessoes, onAvisar }: { sessoes: SessaoComEspera[]
                   </div>
                   <button type="button" disabled={i.livres === 0 || esperando.length === 0} onClick={() => onAvisar?.(s.id, i.id)} className="inline-flex h-9 items-center rounded-xl border border-black/[.12] bg-white px-3.5 text-[0.75rem] font-normal text-[#282525] transition enabled:hover:bg-black/[.04] disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Avisar quem espera</button>
                 </div>
+                {aberto?.sessao === s.id && aberto.ingresso === i.id && avisar && <div className="px-3 py-3 sm:px-4">{avisar}</div>}
                 <div className="overflow-x-auto">
-                  <table className="w-full min-w-[40rem] border-collapse">
-                    <thead><tr className="border-y" style={{ borderColor: BORDA }}><th className={CABECALHO}>Nome</th><th className={CABECALHO}>E-mail</th><th className={`${CABECALHO} text-right`}>Quer</th><th className={CABECALHO}>Entrou em</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
+                  <table className={`w-full border-collapse ${sem.length > 1 ? "" : sem.length ? "min-w-[32rem]" : "min-w-[40rem]"}`}>
+                    <thead><tr className="border-y" style={{ borderColor: BORDA }}><th className={CABECALHO}>Nome</th>{tem("email") && <th className={CABECALHO}>E-mail</th>}{tem("quer") && <th className={`${CABECALHO} text-right`}>Quer</th>}{tem("entrou") && <th className={CABECALHO}>Entrou em</th>}<th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
                     <tbody className="divide-y divide-black/[.08]">
                       {i.pessoas.map(p => (
                         <tr key={p.id}>
-                          <td className={CELULA}>{p.nome}</td><td className={`${CELULA} text-black/70`}>{p.email}</td><td className={`${CELULA} text-right tabular-nums`}>{p.quantidade}</td><td className={`${CELULA} tabular-nums text-black/70`}>{p.entrou}</td>
+                          <td className={CELULA}>{p.nome}</td>{tem("email") && <td className={`${CELULA} text-black/70`}>{p.email}</td>}{tem("quer") && <td className={`${CELULA} text-right tabular-nums`}>{p.quantidade}</td>}{tem("entrou") && <td className={`${CELULA} tabular-nums text-black/70`}>{p.entrou}</td>}
                           <td className={`${CELULA} text-right`}><span className="inline-flex rounded-xl border bg-white px-2 py-1 text-[0.625rem] font-normal" style={p.avisado_em ? { borderColor: "#6b676747", color: "#6b6767" } : { borderColor: "#B07A1447", color: "#B07A14" }}>{p.avisado_em ? `AVISADO ${p.avisado_em}` : "ESPERANDO"}</span></td>
                         </tr>
                       ))}
@@ -128,24 +134,27 @@ export function EsperaDaLoja({ sessoes, onAvisar }: { sessoes: SessaoComEspera[]
   );
 }
 
-/** A folha de avisar: escolhe quantas pessoas, na ordem de chegada, e mostra o e-mail que vai. */
-export function AvisarSheet({ ingresso, sessao, livres, opcoes, quantas, erro, enviando, onQuantas, onClose, onEnviar }: {
+/** O aviso, ali mesmo na fila: a frase do que vai acontecer, com as pessoas para trocar, e o e-mail que elas recebem. Só o botão (ou o sim no chat) manda. */
+export function AvisarQuemEspera({ ingresso, sessao, livres, opcoes, quantas, erro, enviando, onQuantas, onClose, onEnviar }: {
   ingresso: string; sessao: string; livres: number; opcoes: { value: string; label: string }[]; quantas: string; erro?: string | null; enviando?: boolean;
   onQuantas?: (valor: string) => void; onClose: () => void; onEnviar?: () => void;
 }) {
+  const evento = sessao.split(" · ")[0], rotulo = opcoes.find(o => o.value === quantas)?.label ?? "";
+  // A frase começa em minúscula no meio, mas o nome de quem está só na fila continua nome.
+  const noMeio = opcoes.map(o => ({ ...o, label: /^(?:A primeira|As \d|Todas)/.test(o.label) ? o.label.charAt(0).toLowerCase() + o.label.slice(1) : o.label }));
   return (
-    <RightSheet titulo="Avisar quem espera" etiqueta={`${ingresso} · ${sessao}`} onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!enviando} rotulo="Enviar avisos" onSalvar={() => onEnviar?.()} />}>
+    <NaPagina titulo="Avisar quem espera" aoFechar={onClose} ocupado={enviando} pe={<><button type="button" onClick={onClose} disabled={enviando} className={DESISTIR}>Cancelar</button><button type="button" onClick={onEnviar} disabled={enviando || !rotulo} className={FAZER}>{enviando ? "Enviando…" : quantas === "1" ? "Enviar o aviso" : `Enviar ${quantas} avisos`}</button></>}>
       <div className="space-y-4">
-        {erro && <Aviso texto={erro} />}
-        <p className="text-[0.8125rem] text-black/60">Agora {livres === 1 ? "há 1 lugar livre" : `há ${livres} lugares livres`}. O e-mail vai para quem está esperando, na ordem de chegada. Ninguém tem lugar reservado: quem comprar primeiro leva.</p>
-        <div><span className="mb-1.5 block text-[0.6875rem] font-normal text-black/55">Quem avisar</span><Dropdown ariaLabel="Quem avisar" value={quantas} onChange={v => onQuantas?.(v)} options={opcoes} disabled={enviando} /></div>
-        <div className="rounded-xl border bg-black/[.02] px-4 py-3" style={{ borderColor: BORDA }}>
+        <FraseComLacunas partes={["Avisar ", { chave: "quantas", rotulo: "Quem avisar", valor: quantas, opcoes: noMeio, vazio: "quem" }, ` que ${livres === 1 ? "voltou 1 lugar" : `voltaram ${livres} lugares`} de ${ingresso} para ${sessao}`]} aoMudar={(_, v) => onQuantas?.(v)} travada={enviando} className="text-[1rem] sm:text-[1.0625rem]" />
+        <p className="text-[0.8125rem] text-black/60">Segue a ordem de chegada. Ninguém tem lugar reservado: quem comprar primeiro leva.</p>
+        <div className="max-w-[38rem] rounded-xl border bg-white px-4 py-3" style={{ borderColor: BORDA }}>
           <p className="text-[0.6875rem] font-normal uppercase tracking-[.08em] text-black/40">O e-mail</p>
-          <p className="mt-2 text-[0.8125rem] font-normal text-[#282525]">Voltaram ingressos para {sessao.split(" · ")[0]}</p>
+          <p className="mt-2 text-[0.8125rem] font-normal text-[#282525]">Voltaram ingressos para {evento}</p>
           <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-black/65">Você pediu para ser avisado: voltaram lugares de {ingresso}. Os ingressos não ficam reservados, então garanta o seu pelo link abaixo. Para sair da lista, use o link no fim deste e-mail.</p>
           <p className="mt-2 text-[0.8125rem] text-[#7259B5] underline underline-offset-2">Comprar ingressos</p>
         </div>
+        {erro && <Aviso texto={erro} />}
       </div>
-    </RightSheet>
+    </NaPagina>
   );
 }

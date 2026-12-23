@@ -1,8 +1,8 @@
 "use client";
 
 import { Copy, Download, Link2, Search } from "lucide-react";
-import { RightSheet } from "@/components/ui/RightSheet";
 import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
+import { AJUDAR, NaPagina } from "@/components/ticketeria/NaPagina";
 
 // A porta melhor: buscar o ingresso pelo nome de quem comprou, o relatório da sessão e o link da equipe da porta. Só desenho: os dados e as ações chegam por props.
 
@@ -133,16 +133,16 @@ export function RelatorioDaPorta({ sessao, relatorio, onBaixar, baixando }: { se
 
 export type LinkDaEquipe = { id: string; rotulo: string; endereco: string; valido_ate: string; ativo: boolean };
 
-/** A folha do link da equipe: quem confere na porta abre o link no celular, sem login, e só vê esta sessão. */
-export function LinkDaEquipeSheet({ sessao, links, erro, trabalhando, copiado, onCriar, onCopiar, onRevogar, onClose }: {
-  sessao: string; links: LinkDaEquipe[]; erro?: string | null; trabalhando?: boolean; copiado?: string | null; onCriar?: () => void; onCopiar?: (id: string) => void; onRevogar?: (id: string) => void; onClose: () => void;
+/** Os links da equipe, na própria página: quem confere na porta abre o link no celular, sem login, e só vê esta sessão. */
+export function LinksDaEquipe({ sessao, links, carregando, erro, trabalhando, copiado, onCriar, onCopiar, onRevogar, onClose }: {
+  sessao: string; links: LinkDaEquipe[]; carregando?: boolean; erro?: string | null; trabalhando?: boolean; copiado?: string | null; onCriar?: () => void; onCopiar?: (id: string) => void; onRevogar?: (id: string) => void; onClose: () => void;
 }) {
   return (
-    <RightSheet titulo="Link da equipe" etiqueta={sessao} onClose={onClose} footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-3 py-2 text-[0.8125rem] text-black/45 transition hover:text-black/60">Fechar</button>}>
+    <NaPagina titulo="Links da equipe" etiqueta={sessao} aoFechar={onClose} pe={<button type="button" onClick={onCriar} disabled={trabalhando} className={AJUDAR}>{trabalhando ? "Criando…" : "+ Novo link"}</button>}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         <p className="text-[0.8125rem] leading-relaxed text-black/60">Mande o link para quem vai conferir os ingressos na porta. Abre no celular, <strong className="font-normal text-[#282525]">sem login</strong>, e só serve para esta sessão: ler o QR Code, buscar pelo nome e dar entrada. O link vale até o dia seguinte à sessão e você pode desligá-lo quando quiser.</p>
-        {links.length === 0 ? <p className="rounded-xl border px-4 py-4 text-[0.8125rem] text-black/45" style={{ borderColor: BORDA }}>Nenhum link ainda.</p> : (
+        {links.length === 0 ? <p aria-busy={carregando || undefined} className="rounded-xl border px-4 py-4 text-[0.8125rem] text-black/45" style={{ borderColor: BORDA }}>{carregando ? "Carregando…" : "Nenhum link ainda."}</p> : (
           <ul className="divide-y divide-black/[.08] overflow-hidden rounded-xl border bg-white" style={{ borderColor: BORDA }}>
             {links.map(l => (
               <li key={l.id} className={`px-4 py-3 ${l.ativo ? "" : "opacity-50"}`}>
@@ -159,8 +159,7 @@ export function LinkDaEquipeSheet({ sessao, links, erro, trabalhando, copiado, o
             ))}
           </ul>
         )}
-        <button type="button" onClick={onCriar} disabled={trabalhando} className="inline-flex h-10 items-center rounded-xl border border-black/[.12] bg-white px-4 text-[0.8125rem] font-normal text-[#282525] transition hover:bg-black/[.04] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">{trabalhando ? "Criando…" : "+ Novo link"}</button>
       </div>
-    </RightSheet>
+    </NaPagina>
   );
 }

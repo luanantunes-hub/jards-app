@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TelaEscolherIngressos } from "../components/ticketeria/CompraView";
-import { AvisarSheet, EsperaDaLoja, TelaListaDeEspera, TelaNaListaDeEspera } from "../components/ticketeria/ListaDeEsperaView";
+import { AvisarQuemEspera, EsperaDaLoja, TelaListaDeEspera, TelaNaListaDeEspera } from "../components/ticketeria/ListaDeEsperaView";
 import { SairDaEspera } from "../components/ticketeria/SairDaEspera";
 import { comIdioma } from "./_helpers/com-idioma";
 import { diaDoAviso, emailDoAviso, lerCorpoDaEspera, mensagemDoErroDaEspera, mensagemDoErroDeAvisar, opcoesDeAviso, quandoDaSessao, quandoEntrou, quantasAvisarPorPadrao } from "../lib/ticketeria/espera";
@@ -159,7 +159,7 @@ test("a página de sair da lista: a pergunta, com o botão", () => {
   assert.ok(html(comIdioma(createElement(SairDaEspera, { token: "0d780000-0000-4000-8000-0000000000aa" }), "de")).includes("Von der Warteliste abmelden?"));
 });
 
-test("a tela do produtor: a lista por ingresso, o vazio e a folha de avisar", () => {
+test("a tela do produtor: a lista por ingresso, o vazio e o aviso ali mesmo", () => {
   const vazio = html(createElement(EsperaDaLoja, { sessoes: [] }));
   assert.ok(vazio.includes("Ninguém na lista de espera"));
   const pessoa = (id: string, nome: string, avisado_em: string | null) => ({ id, nome, email: `${id}@x.co`, quantidade: 2, entrou: "18/11 · 21:04", avisado_em });
@@ -170,6 +170,10 @@ test("a tela do produtor: a lista por ingresso, o vazio e a folha de avisar", ()
   const lista = html(createElement(EsperaDaLoja, { sessoes, onAvisar: () => {} }));
   for (const t of ["Hamlet", "dom., 29 nov. · 20h · Teatro", "1 pessoa esperando", "2 ingressos", "3 lugares livres agora", "esgotado", "ESPERANDO", "AVISADO 19/11", "Marina", "p1@x.co"]) assert.ok(lista.includes(t), `falta: ${t}`);
   assert.equal((lista.match(/disabled=""/g) ?? []).length, 1, "só o ingresso esgotado tem o botão de avisar desligado");
-  const sheet = html(createElement(AvisarSheet, { ingresso: "Inteira", sessao: "Hamlet · dom., 29 nov. · 20h", livres: 3, opcoes: [{ value: "1", label: "A primeira pessoa (Marina, 2 ingressos)" }], quantas: "1", onClose: () => {} }));
-  for (const t of ["Avisar quem espera", "3 lugares livres", "Voltaram ingressos para Hamlet", "Enviar avisos", "A primeira pessoa"]) assert.ok(sheet.includes(t), `falta: ${t}`);
+  const aviso = createElement(AvisarQuemEspera, { ingresso: "Inteira", sessao: "Hamlet · dom., 29 nov. · 20h", livres: 3, opcoes: [{ value: "1", label: "A primeira pessoa (Marina, 2 ingressos)" }, { value: "2", label: "Todas as 2 esperando (4 ingressos)" }], quantas: "2", onClose: () => {} });
+  const h = html(aviso);
+  for (const t of ["Avisar quem espera", "voltaram 3 lugares", "Voltaram ingressos para Hamlet", "Enviar 2 avisos", "todas as 2 esperando", "quem comprar primeiro leva"]) assert.ok(h.includes(t), `falta: ${t}`);
+  const dentro = html(createElement(EsperaDaLoja, { sessoes, aberto: { sessao: "s1", ingresso: "i1" }, avisar: aviso, onAvisar: () => {} }));
+  assert.ok(dentro.indexOf("Enviar 2 avisos") > dentro.indexOf("Inteira") && dentro.indexOf("Enviar 2 avisos") < dentro.indexOf("Camarote"), "abre no ingresso avisado");
+  assert.doesNotMatch(html(createElement(EsperaDaLoja, { sessoes, sem: ["email"] })), /p1@x\.co|E-mail/);
 });

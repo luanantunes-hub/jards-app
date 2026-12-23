@@ -4,7 +4,7 @@ import test from "node:test";
 import { createElement, type FunctionComponent } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BilheteriaShell } from "../components/ticketeria/BilheteriaShell";
-import { BilheteiroSheet, BilheteirosDaLoja } from "../components/ticketeria/BilheteirosView";
+import { BilheteirosDaLoja, CadastroDeBilheteiros } from "../components/ticketeria/BilheteirosView";
 import { destinoDaNovaSenha, frasesDaEntrada, lerAlteracaoDeBilheteiro, lerBilheteiros, lerListaDeBilheteiros, lerNovoBilheteiro, mensagemDoErroDoCadastro, mensagemDoLogin, motivoDaEntrada } from "../lib/ticketeria/bilheteria";
 
 const MIGRATION = "supabase/migrations/20261120062929_ticketeria_bilheteiros.sql";
@@ -103,18 +103,17 @@ test("a lista do produtor: vazia explica o que a bilheteira faz; cheia mostra no
   assert.match(cheia, /20\/11\/2026/);
 });
 
-test("a folha: novo pede nome e e-mail; editar trava o e-mail e oferece ligar ou desligar", () => {
-  const novo = html(createElement(BilheteiroSheet, { editando: false, valores: { nome: "", email: "" }, onClose: () => {} }));
-  assert.match(novo, /Nova bilheteira/);
-  assert.match(novo, /Cadastrar/);
-  assert.match(novo, /recebe um e-mail para criar a senha/);
-  assert.doesNotMatch(novo, /Desligar acesso|Ligar acesso/);
-  const edita = html(createElement(BilheteiroSheet, { editando: true, valores: { nome: "Marina", email: "m@x.co" }, ativo: true, onClose: () => {}, onAlternar: () => {} }));
-  assert.match(edita, /Editar bilheteira/);
-  assert.match(edita, /Desligar acesso/);
-  assert.match(edita, /id="bl-email"[^>]*disabled/);
-  const desligada = html(createElement(BilheteiroSheet, { editando: true, valores: { nome: "Marina", email: "m@x.co" }, ativo: false, onClose: () => {}, onAlternar: () => {} }));
-  assert.match(desligada, /Ligar acesso/);
+test("cadastrar, na página: uma ou mais pessoas, com nome e e-mail; o acesso e o nome mudam na linha", () => {
+  const nova = html(createElement(CadastroDeBilheteiros, { pessoas: [{ nome: "Ana", email: "a@x.co" }], onClose: () => {} }));
+  for (const t of ["Nova bilheteira", "Cadastrar", "recebe um e-mail para criar a senha", "Mais uma pessoa", 'value="a@x.co"']) assert.ok(nova.includes(t), `falta: ${t}`);
+  assert.doesNotMatch(nova, /Tirar/, "com uma pessoa só, não há o que tirar");
+  const duas = html(createElement(CadastroDeBilheteiros, { pessoas: [{ nome: "Ana", email: "" }, { nome: "", email: "" }], erro: "Confira o e-mail.", onClose: () => {} }));
+  assert.ok(duas.includes("Cadastrar as 2") && duas.includes("Tirar a pessoa 2") && duas.includes("Confira o e-mail."));
+  const lista = [{ id: "b1", nome: "Marina", email: "m@x.co", ativo: true, criadoEm: "" }, { id: "b2", nome: "Carlos", email: null, ativo: false, criadoEm: "" }];
+  const edita = html(createElement(BilheteirosDaLoja, { bilheteiros: lista, onAcesso: () => {}, onRenomear: () => {} }));
+  for (const t of ["Desligar o acesso de Marina", "Ligar o acesso de Carlos", "Trocar o nome de Marina"]) assert.ok(edita.includes(t), `falta: ${t}`);
+  assert.doesNotMatch(html(createElement(BilheteirosDaLoja, { bilheteiros: lista })), /<button/, "quem só lê não muda nada");
+  assert.doesNotMatch(html(createElement(BilheteirosDaLoja, { bilheteiros: lista, sem: ["email", "desde"] })), /E-mail|Desde|m@x\.co/, "as colunas saem pelo chat");
 });
 
 test("as rotas do cadastro: conferem quem edita a Ticketeria e a pessoa é sempre da loja da rota", async () => {

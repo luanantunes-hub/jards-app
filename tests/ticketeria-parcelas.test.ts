@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CartaoDoParcelamento, ParcelamentoSheet } from "../components/ticketeria/ParcelamentoDoCartao";
+import { CartaoDoParcelamento } from "../components/ticketeria/ParcelamentoDoCartao";
 import { AVISO_DO_PARCELAMENTO, ESCOLHAS_DE_PARCELAS, frasesDoParcelamento, mensagemDoErroDoParcelamento, parcelasDaLoja, rotuloDaEscolha } from "../lib/ticketeria/parcelas";
 
 // O parcelamento no cartão como o produtor o escolhe (tela aprovada pelo dono em 20/11/2026).
@@ -24,15 +24,11 @@ test("as frases: à vista convida a parcelar; parcelado diz até quantas vezes e
   assert.match(mensagemDoErroDoParcelamento({ message: "x" }), /Tente de novo/);
 });
 
-test("o cartão: 'Mudar' só aparece para quem edita", () => {
-  const html = (podeEditar: boolean) => renderToStaticMarkup(createElement(CartaoDoParcelamento, { parcelasMax: 3, podeEditar, onMudar: () => {} }));
-  assert.ok(html(true).includes("Parcelamento no cartão") && html(true).includes("Mudar") && html(true).includes("até 3x"));
-  assert.equal(html(false).includes("Mudar"), false);
-});
-
-test("a folha: as seis escolhas, a atual marcada, e o aviso do custo e dos meses", () => {
-  const html = renderToStaticMarkup(createElement(ParcelamentoSheet, { lojaId: "l1", parcelasMax: 3, onClose: () => {}, onSaved: () => {} }));
-  for (const t of ["Só à vista", "Até 2x", "Até 3x", "Até 4x", "Até 5x", "Até 6x", "Salvar", "Cancelar"]) assert.ok(html.includes(t), t);
-  assert.equal((html.match(/aria-checked="true"/g) ?? []).length, 1, "uma só marcada");
-  assert.match(html, /mês a mês/);
+test("o cartão: as seis escolhas no lugar, a atual marcada, com o aviso do custo e dos meses; quem só lê vê só a frase", () => {
+  const html = (podeEditar: boolean) => renderToStaticMarkup(createElement(CartaoDoParcelamento, { parcelasMax: 3, podeEditar, onEscolher: () => {} }));
+  const edita = html(true);
+  for (const t of ["Parcelamento no cartão", "Só à vista", "Até 2x", "Até 3x", "Até 4x", "Até 5x", "Até 6x"]) assert.ok(edita.includes(t), t);
+  assert.equal((edita.match(/aria-pressed="true"/g) ?? []).length, 1, "uma só marcada");
+  assert.match(edita, /mês a mês/);
+  assert.ok(html(false).includes("até 3x") && !html(false).includes("<button"));
 });
