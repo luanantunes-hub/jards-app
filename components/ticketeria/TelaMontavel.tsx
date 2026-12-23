@@ -18,7 +18,8 @@ export const chaveDoDado = (r: Receita) => JSON.stringify(r);
  * Uma tela que se monta e desmonta (as regras: lib/ticketeria/montagem.ts): as peças da tela e os dados trazidos do Início, na ordem da pessoa. O chat é o jeito
  * principal; no espaço entre as peças, a alça arrasta e o × tira. A peça fixa se arrasta, mas não tem ×. `partes`: o desenho de cada peça; null = não há o que mostrar.
  */
-export function TelaMontavel({ tela, montagem, partes, dados, onTrocar }: {
+export function TelaMontavel({ tela, montagem, partes, dados, onTrocar, classeDaPeca = "" }: {
+  /** Só nas peças com alça: a largura delas, quando o conteúdo da tela cuida da própria. */ classeDaPeca?: string;
   tela: Tela; montagem: Montagem; partes: Record<string, ReactNode>; /** Os painéis calculados, pela receita; null = não carregou. */ dados: Record<string, PainelCalculado | null>;
   onTrocar: (m: Montagem, texto: string) => void;
 }) {
@@ -36,11 +37,12 @@ export function TelaMontavel({ tela, montagem, partes, dados, onTrocar }: {
       <SortableContext items={visiveis.map(idDoItem)} strategy={verticalListSortingStrategy}>
         <div className="flex flex-col gap-8">
           {visiveis.map(i => {
-            const id = idDoItem(i), nome = nomeDoItem(tela, i), fixa = "peca" in i && tela.pecas.some(p => p.id === i.peca && p.fixa);
+            const id = idDoItem(i), nome = nomeDoItem(tela, i), peca = "peca" in i ? tela.pecas.find(p => p.id === i.peca) : undefined;
+            if ("peca" in i && peca?.semAlca) return <div key={id} id={idNaTela(tela, id)} className="min-w-0 scroll-mt-8">{partes[i.peca]}</div>;
             return (
-              <div key={id} id={idNaTela(tela, id)} className="min-w-0 scroll-mt-8">
+              <div key={id} id={idNaTela(tela, id)} className={`min-w-0 scroll-mt-10 ${classeDaPeca}`}>
                 <Arrastavel id={id} rotulo={nome} de="da tela" className="min-w-0 rounded-xl bg-white" canto="right-0 -top-8"
-                  tirar={fixa ? undefined : () => onTrocar(montagem.filter(x => x !== i), `${maiuscula(nome)} ${/^[ao]s /.test(nome) ? "saíram" : "saiu"} da tela`)}>
+                  tirar={peca?.fixa ? undefined : () => onTrocar(montagem.filter(x => x !== i), `${maiuscula(nome)} ${/^[ao]s /.test(nome) ? "saíram" : "saiu"} da tela`)}>
                   {"peca" in i ? partes[i.peca] : <DadoDaTela receita={i.dado} painel={dados[chaveDoDado(i.dado)]} />}
                 </Arrastavel>
               </div>

@@ -9,6 +9,13 @@ import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordi
 import { normalizar, painelPronto, PERIODOS, reordenarBlocos, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 import type { BlocoCalculado, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { Arrastavel, Bloco, Numero, blocoLargo } from "@/components/ticketeria/BlocosDoPainel";
+import { DuvidaDoChat } from "@/components/ticketeria/DuvidaDoChat";
+import { usePecasDePedidos } from "@/components/ticketeria/PecasDePedidos";
+import { TelaMontavel } from "@/components/ticketeria/TelaMontavel";
+import { useTelaPeloChat } from "@/components/ticketeria/useTelaPeloChat";
+import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
+import { TELA_DO_INICIO, montagemPadrao, temPecaDePedidos } from "@/lib/ticketeria/montagem";
+import { acoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 import { AcompanhamentoDoPainel, type Acompanhamento } from "@/components/ticketeria/AcompanhamentoDoPainel";
 import { AVISOS_DA_CONTA } from "@/components/ticketeria/InicioView";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
@@ -96,7 +103,7 @@ type Calculado = (Aberto & { chave: string; falhou?: false }) | { chave: string;
 const chaveDe = (i: { id: string; receita?: Receita }) => (i.receita ? `${i.id}|${JSON.stringify(i.receita)}` : i.id);
 const carregado = (c: Calculado | undefined): c is Aberto & { chave: string } => Boolean(c && !c.falhou);
 
-export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }) {
+export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: string; pessoa: string }) {
   const [inicio, setInicio] = useState<Inicio | null>(null);
   // Todas as visualizações da lista, uma embaixo da outra (pedido do dono, 18/12/2026): o Início não abre um painel só.
   const [calculados, setCalculados] = useState<Record<string, Calculado>>({});
@@ -105,6 +112,11 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
   const [perguntando, setPerguntando] = useState(false);
   // O acompanhamento em cima/embaixo do campo quando o pedido esbarra num dado que falta (conectar, pedir à equipe, sugestões).
   const [acompanhamento, setAcompanhamento] = useState<{ pergunta: string; a: Acompanhamento } | null>(null);
+  // Os blocos de Pedidos que a pessoa trouxe para cá, em volta dos painéis (lib/ticketeria/montagem.ts).
+  const [duvida, setDuvida] = useState<Duvida | null>(null);
+  const acoesDaTela = useMemo(() => acoesDaMontagem(lojaId, orgId), [lojaId, orgId]);
+  const tela = useTelaPeloChat({ tela: TELA_DO_INICIO, lojaId, pessoa, acoes: acoesDaTela, avisarDuvida: setDuvida, avisarMarca: m => setEstado(m ? { texto: m.texto, ...(m.volta ? { desfazer: () => { setEstado({ texto: "" }); void m.volta!.fazer(); } } : {}) } : { texto: "" }) });
+  const pecas = usePecasDePedidos(lojaId, temPecaDePedidos(tela.montagem));
   const visualizacoes = useVisualizacoes(orgId);
   const ativas = useMemo(() => visualizacoesAtivas(visualizacoes), [visualizacoes]);
   // O mesmo chat que lê (painéis) também cria: a frase que pede um evento abre o rascunho dele, para conferir e criar.
@@ -226,7 +238,9 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
   const perguntar = useCallback(async (texto: string) => {
     const q = texto.trim();
     if (!q || perguntando) return false;
-    setAcompanhamento(null);
+    setAcompanhamento(null); setDuvida(null);
+    const desfazer = estado.desfazer;
+    if (await tela.pedir(q, desfazer ? { texto: estado.texto, volta: { rotulo: "Desfazer", fazer: async () => { desfazer(); return null; } } } : null, () => setEstado({ texto: "" }))) return true;
     if (eventoNovo.tratar(q)) { setEstado({ texto: "" }); return true; }
     setEstado({ texto: "Montando…" });
     setPerguntando(true);
@@ -263,7 +277,7 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
     if (!id) { setEstado({ texto: MENSAGENS.nao_guardou, erro: true }); return true; }
     mostrar(id, calculado);
     return true;
-  }, [calculados, eventoNovo, mostrar, perguntando, orgId, pedir, visualizacoes]);
+  }, [calculados, estado, eventoNovo, mostrar, perguntando, orgId, pedir, tela, visualizacoes]);
 
   /** Arrastar ou tirar um bloco: a tela muda na hora (sem recalcular) e a visualização guarda a nova ordem. Tirar pode ser desfeito. */
   const editar = useCallback(async (vid: string, ordem: number[], aviso?: string) => {
@@ -310,22 +324,26 @@ export function PaineisView({ lojaId, orgId }: { lojaId: string; orgId: string }
 
   const exemplos = [
     ...(inicio?.eventos[0] ? [`Como está ${inicio.eventos[0].titulo}?`] : []),
-    "Vendas por canal no mês", "Pix e cartão mês a mês", "A que horas compram em cada dia da semana", "Compradores novos e os que voltaram", "Gasto com divulgação por semana", "Novo evento: Hamlet no sábado às 20h, R$ 50 com meia", "Comparecimento por sessão", "Aberturas dos e-mails de divulgação", "Pix parados", "Quem mais compra", "Meia e inteira",
+    "Vendas por canal no mês", "Traga os reembolsos para cá", "Pix e cartão mês a mês", "A que horas compram em cada dia da semana", "Compradores novos e os que voltaram", "Gasto com divulgação por semana", "Novo evento: Hamlet no sábado às 20h, R$ 50 com meia", "Comparecimento por sessão", "Aberturas dos e-mails de divulgação", "Pix parados", "Quem mais compra", "Meia e inteira",
   ];
 
   return (
     <div className="pb-28">
       <Topo capa={inicio ? inicio.capa ?? null : undefined} nome={inicio?.nome ?? null} exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })}
-        acompanhamento={eventoNovo.bloco || acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
+        acompanhamento={eventoNovo.bloco || duvida && <div className="mx-auto max-w-[52rem] text-left"><DuvidaDoChat duvida={duvida} aoResponder={q => void perguntar(q)} aoFechar={() => setDuvida(null)} /></div> || acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
       {inicio && inicio.conta_situacao !== "aprovada" && (
         <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
-      {inicio && visualizacoes.carregado
-        ? ativas.map(i => (
-          <SecaoDoPainel key={i.id} vid={i.id} titulo={i.titulo} calculado={calculados[i.id]} eventos={inicio.eventos} ocupado={Boolean(ocupados[i.id])}
-            filtrar={(p, e) => void filtrar(i.id, p, e)} editar={(ordem, aviso) => void editar(i.id, ordem, aviso)} arquivar={() => arquivar(i.id)} />
-        ))
-        : !estado.erro && <PainelCarregando />}
+      <TelaMontavel tela={TELA_DO_INICIO} montagem={tela.pronta ? tela.montagem : montagemPadrao(TELA_DO_INICIO)} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} classeDaPeca="mx-auto w-full max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)] first:pt-12"
+        partes={{
+          ...pecas,
+          paineis: inicio && visualizacoes.carregado
+            ? ativas.map(i => (
+              <SecaoDoPainel key={i.id} vid={i.id} titulo={i.titulo} calculado={calculados[i.id]} eventos={inicio.eventos} ocupado={Boolean(ocupados[i.id])}
+                filtrar={(p, e) => void filtrar(i.id, p, e)} editar={(ordem, aviso) => void editar(i.id, ordem, aviso)} arquivar={() => arquivar(i.id)} />
+            ))
+            : !estado.erro && <PainelCarregando />,
+        }} />
     </div>
   );
 }

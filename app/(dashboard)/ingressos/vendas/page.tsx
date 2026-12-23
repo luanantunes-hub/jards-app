@@ -9,8 +9,7 @@ import { temRecorte } from "@/lib/ticketeria/chat-dos-pedidos";
 import { ListPageHeader } from "@/components/list/ListPagePrimitives";
 import { PedidosPeloChat, type AcoesDosPedidos, type PaginaDeCompras } from "@/components/ticketeria/PedidosPeloChat";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
-import type { Receita } from "@/lib/ticketeria/paineis";
-import type { PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
+import { acoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 import type { VendasDaLoja } from "@/lib/ticketeria/vendas";
 
 type Estado = { lojaId: string; pessoa: string; vendas: VendasDaLoja & { ha_mais?: boolean }; abrir: PaginaDeCompras["compras"][number] | null };
@@ -71,6 +70,7 @@ export default function VendasPage() {
       }
     };
     return {
+      ...acoesDaMontagem(lojaId, organizationId ?? ""),
       async buscar(recorte, pagina) {
         try {
           const endereco = `${base}/vendas/compras`;
@@ -107,28 +107,8 @@ export default function VendasPage() {
           return { aviso: "Sem conexão. Tente de novo." };
         }
       },
-      async calcular(receitas) {
-        try {
-          const r = await fetch(`${base}/paineis`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ lista: receitas.map(receita => ({ receita })) }) });
-          return r.ok ? ((await r.json()) as { paineis: ({ painel: PainelCalculado } | null)[] }).paineis.map(p => p?.painel ?? null) : null;
-        } catch {
-          return null;
-        }
-      },
-      async perguntarPainel(pergunta) {
-        try {
-          const r = await fetch(`${base}/paineis`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pergunta }) });
-          const d = (await r.json().catch(() => ({}))) as { receita?: Receita; id?: string; painel?: PainelCalculado; falta?: { motivo: string; alternativas: string[] }; erro?: string };
-          // O período e o evento ditos na pergunta valem mais do que os do painel pronto.
-          if (r.ok && d.receita && d.painel) return { receita: { ...d.receita, periodo: d.painel.periodo, evento: d.painel.evento?.id ?? null }, pronto: Boolean(d.id) };
-          if (d.falta) return { aviso: d.falta.motivo, alternativas: d.falta.alternativas };
-          return { aviso: r.status === 429 || d.erro === "ocupada" ? "Muitos pedidos seguidos. Espere um minuto." : d.erro === "desligada" ? "A IA está desligada. Dá para trazer vendas, ingressos ou compras, por dia, evento ou canal." : "Não consegui montar esse dado. Diga o que medir e o período." };
-        } catch {
-          return { aviso: "Sem conexão. Tente de novo." };
-        }
-      },
     };
-  }, [lojaId, lerVendas]);
+  }, [lojaId, organizationId, lerVendas]);
 
   return (
     <div className="flex min-h-full flex-col">

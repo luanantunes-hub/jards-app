@@ -68,6 +68,12 @@ export async function guardarVisualizacao(receita: Receita): Promise<string | nu
   } catch { return null; }
 }
 
+/** O mesmo, de uma tela que pode ainda não ter lido a lista (levar um gráfico de Pedidos ou de Marketing para o Início). */
+export async function guardarVisualizacaoEm(orgId: string, receita: Receita): Promise<string | null> {
+  await carregar(orgId);
+  return guardarVisualizacao(receita);
+}
+
 /** Troca a receita de uma criada (blocos arrastados, tirados ou ajustados pelo chat): na hora na tela; volta atrás se o banco recusar. */
 export async function atualizarVisualizacao(vid: string, receita: Receita): Promise<boolean> {
   if (!estado.lojaId || !vid.startsWith("seu:")) return false;

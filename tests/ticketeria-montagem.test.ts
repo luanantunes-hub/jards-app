@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MAX_DADOS, TELA_DE_PEDIDOS as T, daIADaMontagem, ehPadrao, entenderMontagem, idDoItem, lerMontagem, montagemPadrao, pecaDoPainel, porDado, type Montagem } from "../lib/ticketeria/montagem";
+import { MAX_DADOS, TELA_DE_DIVULGACAO as D, TELA_DE_PEDIDOS as T, TELA_DO_INICIO as I, levarPara, daIADaMontagem, ehPadrao, entenderMontagem, idDoItem, lerMontagem, montagemPadrao, pecaDoPainel, porDado, type Montagem } from "../lib/ticketeria/montagem";
 import { painelPronto, type Receita } from "../lib/ticketeria/paineis";
 
 const P = montagemPadrao(T);
@@ -81,4 +81,56 @@ test("uma montagem vinda de fora só passa conferida", () => {
   assert.equal(ids(lerMontagem(T, [{ peca: "compras" }, { id: "d1", dado: { ...vendas, evento: "de-outra-loja" } }], ["meu"])), "compras", "dado de evento de outra loja não entra");
   assert.deepEqual(lerMontagem(T, [{ peca: "compras", sem: ["valor", "codigo"] }]), [{ peca: "compras", sem: ["valor"] }]);
   assert.equal(pecaDoPainel(painelPronto("vendas")!.receita, false).blocos.length, 1);
+});
+
+test("levar um bloco de Pedidos para o Início ou para Marketing: ele fica também em Pedidos", () => {
+  const leva = (frase: string, m: Montagem = P) => { const r = e(frase, m); assert.ok(r?.tipo === "levar", `${frase}: ${JSON.stringify(r)}`); return r; };
+  for (const [frase, tela, pecas] of [["mande os reembolsos para o Início", "inicio", "reembolsos"], ["leve as sessões para a divulgação", "divulgacao", "sessoes"], ["ponha o resumo e as sessões no marketing", "divulgacao", "resumo sessoes"], ["põe os reembolsos na tela inicial", "inicio", "reembolsos"], ["copie o resumo para a página de campanhas", "divulgacao", "resumo"], ["queria os reembolsos também lá no marketing", "divulgacao", "reembolsos"]]) {
+    const r = leva(frase); assert.equal(`${r.tela.id}: ${r.pecas.join(" ")}`, `${tela}: ${pecas}`, frase);
+    assert.equal(ids(levarPara(r.tela, montagemPadrao(r.tela), r.pecas, r.dados, r.lugar)!), `${pecas} ${tela === "inicio" ? "paineis" : "conteudo"}`, frase);
+  }
+  const fim = leva("ponha os reembolsos no fim do marketing");
+  assert.equal(ids(levarPara(D, montagemPadrao(D), fim.pecas, [], fim.lugar)!), "conteudo reembolsos");
+  assert.deepEqual(leva("leve o gráfico para o marketing", COM).dados, [vendas]);
+  const juntos = leva("leve o gráfico e as sessões para o marketing", COM);
+  assert.ok(juntos.pecas.join() === "sessoes" && juntos.dados.length === 1);
+  assert.equal(ids(muda("tira o gráfico e as sessões", COM)), "resumo reembolsos compras");
+  const doisGraficos: Montagem = [{ id: "d2", dado: canal }, ...COM];
+  const qual = e("leve o gráfico para o marketing", doisGraficos);
+  assert.ok(qual?.tipo === "duvida" && qual.opcoes.length === 2, JSON.stringify(qual));
+  if (qual?.tipo === "duvida") for (const [n, o] of qual.opcoes.entries()) assert.deepEqual(leva(o.frase, doisGraficos).dados, [n ? vendas : canal], o.frase);
+  const la = levarPara(I, montagemPadrao(I), ["sessoes"], [], null)!;
+  assert.equal(levarPara(I, la, ["sessoes"], [], null), la, "já estava lá: nada muda");
+  // "No início" pode ser o alto daqui: pergunta, e as duas respostas funcionam.
+  const r = e("ponha os reembolsos no início");
+  assert.ok(r?.tipo === "duvida" && r.opcoes.length === 2);
+  if (r?.tipo === "duvida") { assert.equal(ids(muda(r.opcoes[0].frase)), "reembolsos resumo sessoes compras"); assert.equal(leva(r.opcoes[1].frase).tela.id, "inicio"); }
+  const compras = e("leve a lista de compras para o marketing");
+  assert.ok(compras?.tipo === "duvida" && /fica só em Pedidos/.test(compras.pergunta));
+  if (compras?.tipo === "duvida") for (const o of compras.opcoes) assert.equal(e(o.frase)?.tipo, "levar", o.frase);
+  for (const frase of ["mande os ingressos da Ana para o marketing", "mande os ingressos para a Ana", "quanto vendi no início do mês?", "compras do início do mês"]) assert.notEqual(e(frase)?.tipo, "levar", frase);
+});
+
+test("o Início convive com os painéis: só mexe nos blocos de Pedidos quando a frase é claramente deles", () => {
+  const i = (frase: string, m: Montagem = montagemPadrao(I)) => entenderMontagem(frase, I, m);
+  const com = (frase: string, m?: Montagem) => { const r = i(frase, m); assert.ok(r?.tipo === "montagem", `${frase}: ${JSON.stringify(r)}`); return r.montagem; };
+  assert.equal(ids(com("traga os reembolsos para cá")), "reembolsos paineis");
+  assert.equal(ids(com("ponha o resumo de pedidos aqui")), "resumo paineis");
+  assert.equal(ids(com("quero as sessões dos pedidos")), "sessoes paineis");
+  const m = com("traga os reembolsos para cá");
+  assert.equal(ids(com("ponha os reembolsos depois dos painéis", m)), "paineis reembolsos");
+  assert.equal(ids(com("tira os reembolsos", m)), "paineis");
+  assert.ok(ehPadrao(I, com("volta ao original", m)));
+  for (const frase of ["vendas por sessão", "tira as sessões", "mostre os reembolsos do mês", "Vendas por canal no mês", "tira o gráfico de cupom", "põe um gráfico de vendas por canal", "Como está Macbeth?", "volta ao original", "Novo evento: Hamlet no sábado às 20h, R$ 50 com meia", "traga as vendas da semana para cá", "resumo da semana"]) assert.equal(i(frase), null, `${frase}: ${JSON.stringify(i(frase))}`);
+});
+
+test("Marketing recebe blocos e gráficos; o conteúdo dela é o palito", () => {
+  const d = (frase: string, m: Montagem = montagemPadrao(D)) => entenderMontagem(frase, D, m);
+  const com = (frase: string, m?: Montagem) => { const r = d(frase, m); assert.ok(r?.tipo === "montagem", `${frase}: ${JSON.stringify(r)}`); return r.montagem; };
+  assert.equal(ids(com("traga as sessões")), "sessoes conteudo");
+  assert.equal(ids(com("ponha ingressos por canal no topo")), "d1 conteudo");
+  assert.equal(ids(com("deixa só os reembolsos")), "reembolsos conteudo");
+  const r = d("tira o conteúdo de marketing");
+  assert.ok(r?.tipo === "duvida" && /não sai/.test(r.pergunta));
+  assert.equal(ids(lerMontagem(D, [{ peca: "sessoes" }, { peca: "compras" }])), "sessoes conteudo", "a lista de compras não entra em outra tela");
 });

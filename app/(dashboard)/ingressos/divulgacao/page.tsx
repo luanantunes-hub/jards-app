@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link2 } from "lucide-react";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
@@ -12,6 +12,8 @@ import { AchadosDaImprensaView, ImprensaDaLojaView, PicoSemExplicacaoAviso, Veic
 import { HistoricoDaLoja, ImportarPlanilhaSheet } from "@/components/ticketeria/HistoricoView";
 import { DatasDePicoSheet } from "@/components/ticketeria/DatasDePicoSheet";
 import { SimularOrcamentoSheet } from "@/components/ticketeria/SimularOrcamentoSheet";
+import { MarketingPeloChat } from "@/components/ticketeria/MarketingPeloChat";
+import { acoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 import { AvisosDeEsgotamento } from "@/components/ticketeria/EsgotamentoView";
 import type { EventoEsgotado, EventoQuaseEsgotado } from "@/lib/ticketeria/esgotamento";
 import { CampanhasDaLoja, type CampanhaDaTela, type EventoDaTela } from "@/components/ticketeria/CampanhasView";
@@ -48,12 +50,14 @@ const SEM_CONEXAO: Record<ProvedorDoCartao, EstadoDeMidia> = { meta: { disponive
 /** Divulgação: de onde vieram as vendas, o link de divulgação de cada sessão e as ações (com gasto) cruzadas com as vendas por dia. Lê da rota do servidor, que confere quem edita a Ticketeria. */
 export default function DivulgacaoPage() {
   const organizationId = useOrganizationId();
-  const [estado, setEstado] = useState<{ lojaId: string | null; dados: DadosDaDivulgacao | null } | undefined>(undefined);
+  const [estado, setEstado] = useState<{ lojaId: string | null; pessoa?: string; dados: DadosDaDivulgacao | null } | undefined>(undefined);
   const [erro, setErro] = useState<string | null>(null);
   const [aba, setAba] = useState<Aba>("origem");
   const [sessaoId, setSessaoId] = useState<string | null>(null);
   const [criando, setCriando] = useState(false);
   const [versao, setVersao] = useState(0);
+  const lojaDaTela = estado?.lojaId ?? "";
+  const acoesDaTela = useMemo(() => acoesDaMontagem(lojaDaTela, organizationId ?? ""), [lojaDaTela, organizationId]);
   // A folha de ação: `null` fechada; `{ id: null }` registrando; `{ id }` editando.
   const [acao, setAcao] = useState<{ id: string | null; valores: CamposDaAcao } | null>(null);
   const [acaoErro, setAcaoErro] = useState<string | null>(null);
@@ -98,7 +102,8 @@ export default function DivulgacaoPage() {
     if (!organizationId) return;
     let ativo = true;
     void (async () => {
-      const { data: loja, error } = await clienteDaTicketeria(createClient()).from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle();
+      const supabase = createClient();
+      const [{ data: loja, error }, { data: sessao }] = await Promise.all([clienteDaTicketeria(supabase).from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle(), supabase.auth.getSession()]);
       if (!ativo) return;
       if (error) { setErro("Não foi possível carregar a divulgação. Recarregue a página."); setEstado({ lojaId: null, dados: null }); return; }
       if (!loja) { setEstado({ lojaId: null, dados: { linhas: [], sessoes: [], acoes: [], por_dia: {}, hoje: new Date().toISOString().slice(0, 10) } }); return; }
@@ -108,7 +113,7 @@ export default function DivulgacaoPage() {
         const dados = (await resposta.json()) as DadosDaDivulgacao;
         const c = await fetch(`/api/ticketeria/lojas/${loja.id}/conexoes`, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null) as Partial<Record<ProvedorDoCartao, EstadoDeMidia>> | null;
         const h = await fetch(`/api/ticketeria/lojas/${loja.id}/historico`, { cache: "no-store" }).then(r => (r.ok ? r.json() : null)).catch(() => null) as { importacoes: ImportacaoDaLista[]; semanas: Record<TipoDeHistorico, number> } | null;
-        if (ativo) { setErro(null); setEstado({ lojaId: loja.id, dados }); if (h) setHistorico(h); if (c) setConexoes({ meta: c.meta ?? SEM_CONEXAO.meta, google_ads: c.google_ads ?? SEM_CONEXAO.google_ads, ga4: c.ga4 ?? SEM_CONEXAO.ga4 }); }
+        if (ativo) { setErro(null); setEstado({ lojaId: loja.id, pessoa: sessao.session?.user.id ?? "", dados }); if (h) setHistorico(h); if (c) setConexoes({ meta: c.meta ?? SEM_CONEXAO.meta, google_ads: c.google_ads ?? SEM_CONEXAO.google_ads, ga4: c.ga4 ?? SEM_CONEXAO.ga4 }); }
       } catch {
         if (ativo) { setErro("Não foi possível carregar a divulgação. Só quem edita a Ticketeria vê esta página."); setEstado({ lojaId: loja.id, dados: null }); }
       }
@@ -368,64 +373,65 @@ export default function DivulgacaoPage() {
       {dados && <PrimaryListAction onClick={() => setCriando(true)}><Link2 size={13} aria-hidden="true" /> Criar link de divulgação</PrimaryListAction>}
     </>
   );
+  const conteudo = dados && (
+      <div className="space-y-4">
+        <div className="flex flex-wrap gap-2" role="group" aria-label="O que ver">
+          {ABAS.map(a => (
+            <button key={a.valor} type="button" onClick={() => setAba(a.valor)} aria-pressed={aba === a.valor}
+              className={`rounded-xl border px-3.5 py-1.5 text-[0.8125rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${aba === a.valor ? "border-[#7259B5] bg-[#F5F2FB] font-normal text-[#1C0E33]" : "bg-white text-black/60 hover:bg-black/[.03]"}`}
+              style={aba === a.valor ? undefined : { borderColor: "rgba(13,13,13,.08)" }}>{a.rotulo}</button>
+          ))}
+        </div>
+        {aba === "origem"
+          ? <DivulgacaoDaLoja linhas={dados.linhas} sessoes={dados.sessoes} sessaoId={sessaoId} onSessao={setSessaoId} onCriarLink={() => setCriando(true)} />
+          : aba === "modelo"
+          ? (prontidaoErro ? <p role="alert" className="rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>Não foi possível conferir os dados do modelo agora. Recarregue a página.</p>
+            : prontidao ? (
+              <div className="space-y-4">
+                <CabecalhoDoPainel
+                  resumo={[prontidao.resumo ? `${prontidao.resumo.eventos} ${prontidao.resumo.eventos === 1 ? "evento" : "eventos"}` : null, resultadoDoModelo ? `${resultadoDoModelo.execucao.semanas} semanas` : prontidao.semanas > 0 ? `${prontidao.semanas} semanas` : null].filter(Boolean).join(" · ") || "primeiros dados"}
+                  frase={resultadoDoModelo && blocoDoTamanhoDosCanais(resultadoDoModelo.execucao.semanas, confiancaMostrada(resultadoDoModelo.execucao.confianca, prontidao.resumo?.sessoes ?? null)).aberto ? "O modelo já estima o tamanho de cada canal, com margem larga." : "Já dá para ver o que é medido, e cada integração que você faz deixa o resto mais preciso."} />
+                <PrimeirosDados semConta={!!previsaoPorComparacao} ritmo={prontidao.ritmo ?? null} origem={resumirDivulgacao(dados.linhas, null).canais.map(c => ({ rotulo: c.rotulo, ingressos: c.ingressos }))} />
+                {ritmo && (previsaoPorComparacao
+                  ? <RitmoComparado ritmo={ritmo} previsao={previsaoPorComparacao} candidatos={candidatos} porPublico={(comparacao?.compradores ?? 0) >= MIN_COMPRADORES_PARA_COMPARAR} onAjustar={() => setFolhaParecidos(true)} />
+                  : <SemParecido ritmo={ritmo} temHistorico={(comparacao?.curvas.length ?? 0) > 0} expectativa={expectativa} onExpectativa={() => setFolhaExpectativa(true)} onImportar={() => { setAba("historico"); setErroDeImportar(null); setFolhaDeImportar(true); }} />)}
+                {plano && resultadoDoModelo && podePlanejar && <CalendarioDeDivulgacao plano={plano} canais={resultadoDoModelo.canais} semanasDoModelo={resultadoDoModelo.execucao.semanas} bocaABoca={bocaQuePesa(resultadoDoModelo.execucao.base.partes)} onAjustar={() => setPlanejando(true)} onFechar={() => setPlano(null)} />}
+                {resultadoDoModelo && <ResultadoDoModelo onPlanejar={podePlanejar ? () => setPlanejando(true) : undefined} resultado={resultadoDoModelo} gastoSemanal={gastoSemanal} sessoes={prontidao.resumo?.sessoes ?? null} eventos={prontidao.resumo?.eventos ?? null} onImportar={() => { setAba("historico"); setErroDeImportar(null); setFolhaDeImportar(true); }} />}
+                {!resultadoDoModelo && (
+                  <div className="space-y-3">
+                    <h3 className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">O que abre com mais dados (prévia com exemplo)</h3>
+                    <PreviaComExemplo tipo="canais" motivo={blocoDoTamanhoDosCanais(prontidao.semanas, "baixa").motivo ?? ""} acao="Conectar o Meta e o Google Ads" onAcao={() => setAba("conexoes")} />
+                    <PreviaComExemplo tipo="investir" motivo={blocoDeInvestir("baixa", prontidao.semanas, false).motivo ?? ""} acao="Importar vendas anteriores encurta isso." onAcao={() => { setAba("historico"); setErroDeImportar(null); setFolhaDeImportar(true); }} />
+                    <PreviaDoCalendario motivo={blocoDeInvestir("baixa", prontidao.semanas, false).motivo ?? ""} acao="Importar vendas anteriores encurta isso." onAcao={() => { setAba("historico"); setErroDeImportar(null); setFolhaDeImportar(true); }} />
+                  </div>
+                )}
+                {resultadoDoModelo && prontidao.pronto && <ControlesDoModelo controles={prontidao.controles} partes={resultadoDoModelo.execucao.base.partes} permanente={!!prontidao.resumo?.permanente} semanas={prontidao.semanas} marcacoesDeImprensa={prontidao.resumo?.imprensa ?? 0} onImprensa={abrirImprensa} onDatas={() => setFolhaDeDatas({ valores: { dia: "", nome: "" }, erro: null })} onConexoes={() => setAba("conexoes")} onCurva={() => setVerCurva(true)} />}
+                {(!resultadoDoModelo || !prontidao.pronto) && <ModeloDaLoja onCurva={() => setVerCurva(true)} onImprensa={abrirImprensa} prontidao={prontidao} onImportar={() => { setAba("historico"); setErroDeImportar(null); setFolhaDeImportar(true); }} onConexoes={() => setAba("conexoes")} onDatas={() => setFolhaDeDatas({ valores: { dia: "", nome: "" }, erro: null })} />}
+                {(!resultadoDoModelo || !prontidao.pronto || resultadoDoModelo.execucao.confianca !== "boa") && <PlanoBDoModelo acoes={dados.acoes} canais={prontidao.canais} hoje={dados.hoje} proximaSessao={proximaSessao} onRegistrar={valores => { setAcaoErro(null); setAcao({ id: null, valores }); }} />}
+              </div>)
+            : <p className="text-[0.8125rem] text-black/40" aria-live="polite">Conferindo os dados…</p>)
+          : aba === "historico"
+          ? <HistoricoDaLoja importacoes={historico.importacoes} semanas={historico.semanas} desfazendo={desfazendo} onDesfazer={id => void desfazerImportacao(id)} onImportar={() => { setErroDeImportar(null); setFolhaDeImportar(true); }} />
+          : aba === "conexoes"
+          ? <div className="space-y-6"><ConexoesDaLoja estados={conexoes} aviso={avisoMidia} ocupado={ocupadoMidia} onConectar={conectar} onEscolherConta={p => void abrirEscolha(p)} onLer={p => void ler(p)} onDesconectar={p => void desconectar(p)} />{campanhas && <CampanhasDaLoja campanhas={campanhas.campanhas} eventos={campanhas.eventos} salvando={salvandoCampanhas} erro={erroDasCampanhas} aviso={avisoDasCampanhas} onSalvar={salvarCampanhas} />}</div>
+          : <div className="space-y-4">
+              {imprensa?.pico && <PicoSemExplicacaoAviso pico={imprensa.pico}
+                onRegistrar={() => { const p = imprensa.pico; if (p) { setAcaoErro(null); setAcao({ id: null, valores: { nome: "", canal: CANAL_DA_IMPRENSA, inicio: p.dia, fim: p.dia, gasto: "", veiculo: "", eventoId: p.eventoId } }); } }}
+                onDescartar={() => { const p = imprensa.pico; if (p && estado?.lojaId) void fetch(`/api/ticketeria/lojas/${estado.lojaId}/imprensa/pico`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ evento_id: p.eventoId, dia: p.dia }) }).then(() => setVersao(v => v + 1)); }} />}
+              {achados && <AchadosDaImprensaView aConfirmar={achados.aConfirmar} registrados={achados.registrados} hoje={dados.hoje} ocupado={achadoOcupado} onDecidir={(id, x) => void decidirAchado(id, x)} />}
+              {esgotamento && <AvisosDeEsgotamento esgotados={esgotamento.esgotados} quase={esgotamento.quase} />}<AcoesDaLoja acoes={imprensa ? dados.acoes.filter(x => x.canal !== CANAL_DA_IMPRENSA) : dados.acoes} por_dia={dados.por_dia} hoje={dados.hoje} onRegistrar={() => abrirNova(dados.hoje)}
+              onAbrir={id => abrirAcao(id)} />
+              {imprensa && <ImprensaDaLojaView imprensa={imprensa} onAbrir={id => abrirAcao(id)} />}
+              {veiculos && <VeiculosAcompanhadosView veiculos={veiculos.veiculos} sugestoes={veiculos.sugestoes} onAcompanhar={acompanharSite} onParar={id => void pararDeAcompanhar(id)} />}</div>}
+      </div>
+  );
   return (
-    <>
+    <div className="flex min-h-full flex-col">
       <ListPageHeader title="Marketing" actions={dados ? acoes : undefined} />
-      <ListContent>
-        {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
-        {dados && (
-          <div className="space-y-4">
-            <div className="flex gap-2" role="group" aria-label="O que ver">
-              {ABAS.map(a => (
-                <button key={a.valor} type="button" onClick={() => setAba(a.valor)} aria-pressed={aba === a.valor}
-                  className={`rounded-xl border px-3.5 py-1.5 text-[0.8125rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${aba === a.valor ? "border-[#7259B5] bg-[#F5F2FB] font-normal text-[#1C0E33]" : "bg-white text-black/60 hover:bg-black/[.03]"}`}
-                  style={aba === a.valor ? undefined : { borderColor: "rgba(13,13,13,.08)" }}>{a.rotulo}</button>
-              ))}
-            </div>
-            {aba === "origem"
-              ? <DivulgacaoDaLoja linhas={dados.linhas} sessoes={dados.sessoes} sessaoId={sessaoId} onSessao={setSessaoId} onCriarLink={() => setCriando(true)} />
-              : aba === "modelo"
-              ? (prontidaoErro ? <p role="alert" className="rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>Não foi possível conferir os dados do modelo agora. Recarregue a página.</p>
-                : prontidao ? (
-                  <div className="space-y-4">
-                    <CabecalhoDoPainel
-                      resumo={[prontidao.resumo ? `${prontidao.resumo.eventos} ${prontidao.resumo.eventos === 1 ? "evento" : "eventos"}` : null, resultadoDoModelo ? `${resultadoDoModelo.execucao.semanas} semanas` : prontidao.semanas > 0 ? `${prontidao.semanas} semanas` : null].filter(Boolean).join(" · ") || "primeiros dados"}
-                      frase={resultadoDoModelo && blocoDoTamanhoDosCanais(resultadoDoModelo.execucao.semanas, confiancaMostrada(resultadoDoModelo.execucao.confianca, prontidao.resumo?.sessoes ?? null)).aberto ? "O modelo já estima o tamanho de cada canal, com margem larga." : "Já dá para ver o que é medido, e cada integração que você faz deixa o resto mais preciso."} />
-                    <PrimeirosDados semConta={!!previsaoPorComparacao} ritmo={prontidao.ritmo ?? null} origem={resumirDivulgacao(dados.linhas, null).canais.map(c => ({ rotulo: c.rotulo, ingressos: c.ingressos }))} />
-                    {ritmo && (previsaoPorComparacao
-                      ? <RitmoComparado ritmo={ritmo} previsao={previsaoPorComparacao} candidatos={candidatos} porPublico={(comparacao?.compradores ?? 0) >= MIN_COMPRADORES_PARA_COMPARAR} onAjustar={() => setFolhaParecidos(true)} />
-                      : <SemParecido ritmo={ritmo} temHistorico={(comparacao?.curvas.length ?? 0) > 0} expectativa={expectativa} onExpectativa={() => setFolhaExpectativa(true)} onImportar={() => { setAba("historico"); setErroDeImportar(null); setFolhaDeImportar(true); }} />)}
-                    {plano && resultadoDoModelo && podePlanejar && <CalendarioDeDivulgacao plano={plano} canais={resultadoDoModelo.canais} semanasDoModelo={resultadoDoModelo.execucao.semanas} bocaABoca={bocaQuePesa(resultadoDoModelo.execucao.base.partes)} onAjustar={() => setPlanejando(true)} onFechar={() => setPlano(null)} />}
-                    {resultadoDoModelo && <ResultadoDoModelo onPlanejar={podePlanejar ? () => setPlanejando(true) : undefined} resultado={resultadoDoModelo} gastoSemanal={gastoSemanal} sessoes={prontidao.resumo?.sessoes ?? null} eventos={prontidao.resumo?.eventos ?? null} onImportar={() => { setAba("historico"); setErroDeImportar(null); setFolhaDeImportar(true); }} />}
-                    {!resultadoDoModelo && (
-                      <div className="space-y-3">
-                        <h3 className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">O que abre com mais dados (prévia com exemplo)</h3>
-                        <PreviaComExemplo tipo="canais" motivo={blocoDoTamanhoDosCanais(prontidao.semanas, "baixa").motivo ?? ""} acao="Conectar o Meta e o Google Ads" onAcao={() => setAba("conexoes")} />
-                        <PreviaComExemplo tipo="investir" motivo={blocoDeInvestir("baixa", prontidao.semanas, false).motivo ?? ""} acao="Importar vendas anteriores encurta isso." onAcao={() => { setAba("historico"); setErroDeImportar(null); setFolhaDeImportar(true); }} />
-                        <PreviaDoCalendario motivo={blocoDeInvestir("baixa", prontidao.semanas, false).motivo ?? ""} acao="Importar vendas anteriores encurta isso." onAcao={() => { setAba("historico"); setErroDeImportar(null); setFolhaDeImportar(true); }} />
-                      </div>
-                    )}
-                    {resultadoDoModelo && prontidao.pronto && <ControlesDoModelo controles={prontidao.controles} partes={resultadoDoModelo.execucao.base.partes} permanente={!!prontidao.resumo?.permanente} semanas={prontidao.semanas} marcacoesDeImprensa={prontidao.resumo?.imprensa ?? 0} onImprensa={abrirImprensa} onDatas={() => setFolhaDeDatas({ valores: { dia: "", nome: "" }, erro: null })} onConexoes={() => setAba("conexoes")} onCurva={() => setVerCurva(true)} />}
-                    {(!resultadoDoModelo || !prontidao.pronto) && <ModeloDaLoja onCurva={() => setVerCurva(true)} onImprensa={abrirImprensa} prontidao={prontidao} onImportar={() => { setAba("historico"); setErroDeImportar(null); setFolhaDeImportar(true); }} onConexoes={() => setAba("conexoes")} onDatas={() => setFolhaDeDatas({ valores: { dia: "", nome: "" }, erro: null })} />}
-                    {(!resultadoDoModelo || !prontidao.pronto || resultadoDoModelo.execucao.confianca !== "boa") && <PlanoBDoModelo acoes={dados.acoes} canais={prontidao.canais} hoje={dados.hoje} proximaSessao={proximaSessao} onRegistrar={valores => { setAcaoErro(null); setAcao({ id: null, valores }); }} />}
-                  </div>)
-                : <p className="text-[0.8125rem] text-black/40" aria-live="polite">Conferindo os dados…</p>)
-              : aba === "historico"
-              ? <HistoricoDaLoja importacoes={historico.importacoes} semanas={historico.semanas} desfazendo={desfazendo} onDesfazer={id => void desfazerImportacao(id)} onImportar={() => { setErroDeImportar(null); setFolhaDeImportar(true); }} />
-              : aba === "conexoes"
-              ? <div className="space-y-6"><ConexoesDaLoja estados={conexoes} aviso={avisoMidia} ocupado={ocupadoMidia} onConectar={conectar} onEscolherConta={p => void abrirEscolha(p)} onLer={p => void ler(p)} onDesconectar={p => void desconectar(p)} />{campanhas && <CampanhasDaLoja campanhas={campanhas.campanhas} eventos={campanhas.eventos} salvando={salvandoCampanhas} erro={erroDasCampanhas} aviso={avisoDasCampanhas} onSalvar={salvarCampanhas} />}</div>
-              : <div className="space-y-4">
-                  {imprensa?.pico && <PicoSemExplicacaoAviso pico={imprensa.pico}
-                    onRegistrar={() => { const p = imprensa.pico; if (p) { setAcaoErro(null); setAcao({ id: null, valores: { nome: "", canal: CANAL_DA_IMPRENSA, inicio: p.dia, fim: p.dia, gasto: "", veiculo: "", eventoId: p.eventoId } }); } }}
-                    onDescartar={() => { const p = imprensa.pico; if (p && estado?.lojaId) void fetch(`/api/ticketeria/lojas/${estado.lojaId}/imprensa/pico`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ evento_id: p.eventoId, dia: p.dia }) }).then(() => setVersao(v => v + 1)); }} />}
-                  {achados && <AchadosDaImprensaView aConfirmar={achados.aConfirmar} registrados={achados.registrados} hoje={dados.hoje} ocupado={achadoOcupado} onDecidir={(id, x) => void decidirAchado(id, x)} />}
-                  {esgotamento && <AvisosDeEsgotamento esgotados={esgotamento.esgotados} quase={esgotamento.quase} />}<AcoesDaLoja acoes={imprensa ? dados.acoes.filter(x => x.canal !== CANAL_DA_IMPRENSA) : dados.acoes} por_dia={dados.por_dia} hoje={dados.hoje} onRegistrar={() => abrirNova(dados.hoje)}
-                  onAbrir={id => abrirAcao(id)} />
-                  {imprensa && <ImprensaDaLojaView imprensa={imprensa} onAbrir={id => abrirAcao(id)} />}
-                  {veiculos && <VeiculosAcompanhadosView veiculos={veiculos.veiculos} sugestoes={veiculos.sugestoes} onAcompanhar={acompanharSite} onParar={id => void pararDeAcompanhar(id)} />}</div>}
-          </div>
-        )}
-      </ListContent>
+      {erro && <div className="px-4 pt-5 md:px-8"><p role="alert" className="rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p></div>}
+      {estado.lojaId && dados
+        ? <MarketingPeloChat lojaId={estado.lojaId} pessoa={estado.pessoa ?? ""} acoes={acoesDaTela} conteudo={conteudo} onAba={a => { const alvo = ABAS.find(x => x.valor === a); if (alvo) setAba(alvo.valor); }} onCriarLink={() => setCriando(true)} />
+        : <ListContent>{conteudo}</ListContent>}
       {criando && dados && <LinkDeDivulgacaoSheet sessoes={dados.sessoes} origem={window.location.origin} sessaoInicial={sessaoId} onClose={() => setCriando(false)} />}
       {folhaDeImportar && <ImportarPlanilhaSheet existentes={historico.importacoes} erro={erroDeImportar} importando={importando} onClose={() => setFolhaDeImportar(false)} onImportar={c => void importar(c)} />}
       {escolhendo && <EscolherContaSheet fonte={CARTOES[escolhendo.provedor].fonte} tipo={escolhendo.provedor === "ga4" ? "visitas" : "gasto"} contas={escolhendo.contas} escolhida={escolhendo.escolhida} erro={escolhendo.erro} salvando={salvando} onEscolher={id => setEscolhendo(e => (e ? { ...e, escolhida: id } : e))} onClose={() => setEscolhendo(null)} onSalvar={() => void confirmarConta()} />}
@@ -437,6 +443,6 @@ export default function DivulgacaoPage() {
       {folhaDeDatas && <DatasDePicoSheet datas={datasDePico} valores={folhaDeDatas.valores} erro={folhaDeDatas.erro} salvando={salvando} onMudar={(campo, valor) => setFolhaDeDatas(f => (f ? { ...f, valores: { ...f.valores, [campo]: valor } } : f))} onClose={() => setFolhaDeDatas(null)} onAdicionar={() => void adicionarData()} onApagar={id => void apagarData(id)} />}
       {acao && <AcaoSheet editando={acao.id !== null} valores={acao.valores} erro={acaoErro} salvando={salvando} veiculos={imprensa?.conhecidos ?? []}
         eventos={[...new Map((estado?.dados?.sessoes ?? []).filter(x => x.evento_id).map(x => [x.evento_id as string, { id: x.evento_id as string, titulo: x.evento }])).values()]} onMudar={(campo, valor) => setAcao(a => (a ? { ...a, valores: { ...a.valores, [campo]: valor } } : a))} onClose={() => setAcao(null)} onSalvar={() => void salvar()} onApagar={() => void apagar()} />}
-    </>
+    </div>
   );
 }

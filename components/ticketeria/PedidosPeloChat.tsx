@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CartaoDeConferencia } from "@/components/ticketeria/CartaoDeConferencia";
 import { ChatDaTela, focarChat, type Marca } from "@/components/ticketeria/ChatDaTela";
-import { TelaMontavel, chaveDoDado, idNaTela } from "@/components/ticketeria/TelaMontavel";
+import { TelaMontavel, idNaTela } from "@/components/ticketeria/TelaMontavel";
 import { ComprasDeVendas, EtiquetaDaCompra, IngressosDaCompra, ReembolsosDeVendas, ResumoDeVendas, SessoesDeVendas, camposDaCompra, type FiltroDasCompras, type SomaDasCompras } from "@/components/ticketeria/VendasView";
 import {
   SEM_RECORTE, entenderNosPedidos, impedimentoDoReembolso, impedimentoDoReenvio, recorteEmTexto, sessoesDosPedidos, temRecorte,
@@ -11,10 +11,9 @@ import {
 } from "@/lib/ticketeria/chat-dos-pedidos";
 import type { PerguntaDoCartao } from "@/lib/ticketeria/cartao";
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
-import { TELA_DE_PEDIDOS, cheia, daIADaMontagem, entenderMontagem, idDoItem, pecaDoPainel, porDado, type Lugar, type Montado, type Montagem } from "@/lib/ticketeria/montagem";
-import { useMontagem } from "@/lib/ticketeria/montagem-guardada";
-import type { PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
-import type { Receita } from "@/lib/ticketeria/paineis";
+import { irPara, useTelaPeloChat } from "@/components/ticketeria/useTelaPeloChat";
+import { TELA_DE_PEDIDOS, entenderMontagem, idDoItem, type Montagem } from "@/lib/ticketeria/montagem";
+import type { AcoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import type { VendasDaLoja } from "@/lib/ticketeria/vendas";
 
@@ -22,23 +21,19 @@ type Compra = VendasDaLoja["compras"][number];
 export type PaginaDeCompras = { compras: Compra[]; ha_mais: boolean; soma?: SomaDasCompras };
 type Feito = { ok: true } | { erro: string };
 /** O que a página sabe fazer com os pedidos; aqui não se fala com o servidor. */
-export type AcoesDosPedidos = {
+export type AcoesDosPedidos = AcoesDaMontagem & {
   buscar: (recorte: RecorteDosPedidos, pagina: number) => Promise<PaginaDeCompras | null>;
   reenviar: (compra: string) => Promise<Feito>;
   /** Manda o link de confirmação a quem comprou; não devolve dinheiro. */ abrirReembolso: (compra: string) => Promise<Feito>;
   /** Refaz um estorno que falhou, já confirmado por quem comprou. */ tentarDeNovo: (reembolso: string) => Promise<Feito>;
   perguntarAIA: (frase: string, recorte: RecorteDosPedidos, aberta: boolean, montagem: Montagem) => Promise<{ entendido?: EntendidoNosPedidos; montar?: { ordem: string[]; trazer: string; nao_da: string }; fora?: boolean; desligada?: boolean; aviso?: string }>;
-  /** Os dados do Início que estão nesta tela, calculados (null = não deu). */ calcular: (receitas: Receita[]) => Promise<(PainelCalculado | null)[] | null>;
-  /** Uma pergunta aos painéis do Início; `pronto`: veio um painel do catálogo, do qual só cabe uma peça. */
-  perguntarPainel: (pergunta: string) => Promise<{ receita: Receita; pronto: boolean } | { aviso: string; alternativas?: string[] }>;
 };
 type Passo = "reenviar" | "reembolsar" | "tentar";
 
-const DICAS = ["A compra da Ana Souza", "Compras pagas de ontem", "Reenvie os ingressos da Ana", "Tire as sessões", "Ponha as compras no topo", "Traga as vendas da semana para cá", "Quanto vendi esta semana?"];
+const DICAS = ["A compra da Ana Souza", "Compras pagas de ontem", "Reenvie os ingressos da Ana", "Tire as sessões", "Ponha as compras no topo", "Traga as vendas da semana para cá", "Leve os reembolsos para o Marketing", "Quanto vendi esta semana?"];
 const DICAS_DA_COMPRA = ["Reenvie os ingressos", "Peça o reembolso", "Compras de hoje"];
 const VERBO: Record<Exclude<AcaoNoPedido, "abrir">, string> = { reenviar: "reenvie os ingressos de", reembolsar: "peça o reembolso de" };
 const limpo = (t: string) => t.replace(/\u00a0/g, " ");
-const irPara = (id: string) => setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
 
 /**
  * Os pedidos sem janela (Luan, 23/12/2026): os números, a lista e, preso ao pé, o chat. Achar e recortar valem na hora; o que sai do Jards (o e-mail dos
@@ -59,25 +54,18 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
   const [nota, setNota] = useState<string | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
-  const { montagem, pronta, trocar } = useMontagem(TELA_DE_PEDIDOS, lojaId, pessoa);
-  // As montagens desta visita, para “desfaz” voltar uma a uma, mesmo depois de outro pedido.
-  const anteriores = useRef<Montagem[]>([]);
-  const [dados, setDados] = useState<Record<string, PainelCalculado | null>>({});
   const semIA = useRef(false);
   // A última busca pedida: a resposta de uma anterior, que chega depois, não vale.
   const vez = useRef(0);
   const montado = useRef(true);
   useEffect(() => { montado.current = true; return () => { montado.current = false; }; }, []);
 
-  // Os dados do Início que estão nesta tela. Relê quando entra um novo ou quando as vendas mudam (um reembolso feito).
-  const receitas = JSON.stringify(montagem.flatMap(i => ("dado" in i ? [i.dado] : [])));
-  useEffect(() => {
-    const lista = JSON.parse(receitas) as Receita[];
-    if (!lista.length) return;
-    let ativo = true;
-    void acoes.calcular(lista).then(p => { if (ativo) setDados(d => ({ ...d, ...Object.fromEntries(lista.map((r, i) => [chaveDoDado(r), p?.[i] ?? null])) })); });
-    return () => { ativo = false; };
-  }, [receitas, vendas, acoes]);
+  const tela = useTelaPeloChat({
+    tela: TELA_DE_PEDIDOS, lojaId, pessoa, acoes, avisarDuvida: setDuvida, avisarMarca: setMarca, versao: vendas, vazias: vendas.reembolsos.length ? {} : { reembolsos: "Aparecem quando houver um pedido de reembolso." },
+    irAte: id => void irAteAPeca(id),
+    aoMontar: foco => { setEspera(null); setCompra(null); if (foco) void irAteAPeca(foco); else if (temRecorte(recorte)) void recortar(SEM_RECORTE); },
+  });
+  const { montagem, pronta, dados } = tela;
 
   const sessoes = sessoesDosPedidos(vendas.sessoes);
   const eventos = [...new Map(vendas.sessoes.flatMap(s => (s.evento_id ? [[s.evento_id, { id: s.evento_id, titulo: s.evento }] as const] : []))).values()];
@@ -157,7 +145,7 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
     if (e.tipo === "secao") {
       if (e.secao === "reembolsos" && vendas.reembolsos.length === 0) return setMarca({ texto: "Nenhum pedido de reembolso até agora" });
       // "Quanto vendi?" com o resumo fora da tela: ele volta, com “Desfazer”.
-      if (!montagem.some(i => idDoItem(i) === e.secao)) return aplicarMontagem(entenderMontagem(`ponha ${e.secao === "resumo" ? "o resumo" : "os reembolsos"}`, TELA_DE_PEDIDOS, montagem), frase);
+      if (!montagem.some(i => idDoItem(i) === e.secao)) return tela.aplicar(entenderMontagem(`ponha ${e.secao === "resumo" ? "o resumo" : "os reembolsos"}`, TELA_DE_PEDIDOS, montagem), frase);
       return irAteAPeca(e.secao);
     }
     if (await recortar(e.recorte)) irPara(temRecorte(e.recorte) || e.recorte.situacao !== "todas" ? idNaTela(TELA_DE_PEDIDOS, "compras") : idNaTela(TELA_DE_PEDIDOS, idDoItem(montagem[0])));
@@ -169,72 +157,11 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
     irPara(idNaTela(TELA_DE_PEDIDOS, id));
   }
 
-  function voltarUma() { const antes = anteriores.current.pop(); if (antes) trocar(antes); }
-
-  /** Muda a tela na hora, com “Desfazer”. */
-  function montar(nova: Montagem, texto: string, foco: string | null = null) {
-    anteriores.current.push(montagem);
-    setDuvida(null); setEspera(null); setCompra(null);
-    trocar(nova);
-    const nada = foco === "reembolsos" && vendas.reembolsos.length === 0 ? " Aparecem quando houver um pedido de reembolso." : "";
-    setMarca({ texto: `${texto}${nada && `.${nada}`}`, volta: { rotulo: "Desfazer", fazer: async () => { voltarUma(); return null; } } });
-    if (foco && !nada) void irAteAPeca(foco); else if (temRecorte(recorte)) void recortar(SEM_RECORTE);
-  }
-
-  /** Um dado que só os painéis do Início sabem montar. */
-  async function trazer(base: Montagem, pergunta: string, lugar: Lugar | null, frase: string, jaFeito = "") {
-    const r = await acoes.perguntarPainel(pergunta);
-    if (!montado.current) return;
-    if ("aviso" in r) {
-      if (jaFeito) montar(base, jaFeito);
-      return setDuvida({ frase, pergunta: r.aviso, opcoes: (r.alternativas ?? []).slice(0, 4).map(a => ({ rotulo: a, frase: `ponha um gráfico de ${a}` })) });
-    }
-    const dado = pecaDoPainel(r.receita, !r.pronto);
-    const nova = porDado(base, dado, lugar);
-    if (!nova) return aplicarMontagem(cheia, frase);
-    montar(nova, [jaFeito, `“${dado.titulo}” entrou na tela`].filter(Boolean).join(". "), idDoItem(nova.find(i => "dado" in i && chaveDoDado(i.dado) === chaveDoDado(dado))!));
-  }
-
-  async function aplicarMontagem(e: Montado | null, frase: string): Promise<void> {
-    if (!e) return;
-    if (e.tipo === "montagem") return montar(e.montagem, e.texto, e.foco);
-    if (e.tipo === "duvida") return setDuvida({ frase, pergunta: e.pergunta, opcoes: e.opcoes });
-    if (e.tipo === "trazer") return trazer(montagem, e.pergunta, e.lugar, frase);
-    if (e.tipo === "ir") {
-      if (e.peca === "reembolsos" && vendas.reembolsos.length === 0) return setMarca({ texto: "Nenhum pedido de reembolso até agora" });
-      return irAteAPeca(e.peca);
-    }
-  }
-
-  /** A tela montada pela IA: a ordem, o dado novo e o que não deu. */
-  async function montarPelaIA(r: { ordem: string[]; trazer: string; nao_da: string }, frase: string): Promise<boolean> {
-    const ordem = daIADaMontagem(TELA_DE_PEDIDOS, montagem, r.ordem);
-    const base = ordem?.tipo === "montagem" ? ordem.montagem : montagem, feito = ordem?.tipo === "montagem" ? ordem.texto : "";
-    const naoDa = r.nao_da ? `Não dá para “${r.nao_da}” nesta tela.` : "";
-    if (r.trazer) {
-      const local = entenderMontagem(`ponha ${r.trazer}`, TELA_DE_PEDIDOS, base);
-      if (local?.tipo === "montagem") montar(local.montagem, [feito, local.texto].filter(Boolean).join(". "), local.foco);
-      else await trazer(base, r.trazer, null, frase, feito);
-    } else if (feito) montar(base, feito, ordem?.tipo === "montagem" ? ordem.foco : null);
-    else if (!naoDa) return false;
-    if (naoDa) setDuvida({ frase, pergunta: naoDa, opcoes: [] });
-    return true;
-  }
-
   async function pedir(frase: string): Promise<{ aviso?: string }> {
     // A resposta a uma confirmação vem antes de tudo; depois, montar a tela; depois, os pedidos.
     const resposta = passo ? entenderNosPedidos(frase, ctx) : null;
     if (resposta?.tipo !== "sim" && resposta?.tipo !== "nao") {
-      const daTela = entenderMontagem(frase, TELA_DE_PEDIDOS, montagem);
-      if (daTela?.tipo === "desfazer") {
-        const volta = marca?.volta;
-        limparRecados();
-        if (!volta && anteriores.current.length) { voltarUma(); setMarca({ texto: "A tela voltou como estava" }); }
-        else if (!volta) setDuvida({ frase, pergunta: "Não há mudança para desfazer.", opcoes: [{ rotulo: "Voltar a tela ao original", frase: "volte a tela ao original" }] });
-        else setMarca({ texto: (await volta.fazer()) ?? "Desfeito" });
-        return {};
-      }
-      if (daTela) { limparRecados(); await aplicarMontagem(daTela, frase); return {}; }
+      if (await tela.pedir(frase, marca, limparRecados)) return {};
     }
     const local = resposta ?? entenderNosPedidos(frase, ctx);
     if (local?.tipo !== "sim") limparRecados();
@@ -242,7 +169,7 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
     let aviso: string | null = null;
     if (!local && !semIA.current) {
       const r = await acoes.perguntarAIA(frase, recorte, compra !== null, montagem);
-      if (r.montar && await montarPelaIA(r.montar, frase)) return {};
+      if (r.montar && await tela.montarPelaIA(r.montar, frase)) return {};
       if (r.desligada) semIA.current = true;
       entendido = r.entendido ?? null;
       aviso = r.aviso ?? null;
@@ -283,7 +210,7 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
     <>
       <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${pronta ? "" : "invisible"}`}>
         {texto ? compras : (
-          <TelaMontavel tela={TELA_DE_PEDIDOS} montagem={montagem} dados={dados} onTrocar={(m, t) => { limparRecados(); montar(m, t); }} partes={{
+          <TelaMontavel tela={TELA_DE_PEDIDOS} montagem={montagem} dados={dados} onTrocar={(m, t) => { limparRecados(); tela.montar(m, t); }} partes={{
             resumo: <ResumoDeVendas resumo={vendas.resumo} />,
             sessoes: vendas.sessoes.length > 0 && <SessoesDeVendas sessoes={vendas.sessoes} />,
             reembolsos: vendas.reembolsos.length > 0 && <ReembolsosDeVendas reembolsos={vendas.reembolsos} onTentarDeNovo={tentarPelaLista} />,
