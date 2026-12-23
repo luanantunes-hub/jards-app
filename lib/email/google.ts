@@ -8,6 +8,7 @@ import {
 import { generateNonce, generatePkce, saveEmailOAuthSession } from "./oauth";
 import { consultasDeContatos, filtroDesde } from "./historico";
 import { emLotes } from "./lotes";
+import { corpoParaGuardar, extractBodyText } from "./corpo";
 import { enderecosDoCabecalho, type BuscaDeEmails, type MensagemDeEmail } from "./mensagem";
 
 export function googleEmailAuthUrl(challenge: string, nonce: string): string {
@@ -155,34 +156,6 @@ function getHeader(
   );
 }
 
-function decodeBase64Url(encoded: string): string {
-  const base64 = encoded.replace(/-/g, "+").replace(/_/g, "/");
-  try {
-    return Buffer.from(base64, "base64").toString("utf-8");
-  } catch {
-    return "";
-  }
-}
-
-function extractBodyText(payload: unknown): string | null {
-  if (!payload || typeof payload !== "object") return null;
-  const p = payload as {
-    mimeType?: string;
-    body?: { data?: string };
-    parts?: unknown[];
-  };
-  if (p.mimeType === "text/plain" && p.body?.data) {
-    return decodeBase64Url(p.body.data);
-  }
-  if (p.parts) {
-    for (const part of p.parts) {
-      const text = extractBodyText(part);
-      if (text) return text;
-    }
-  }
-  return null;
-}
-
 const GMAIL_API = "https://gmail.googleapis.com/gmail/v1/users/me";
 
 type PaginaDeIds = {
@@ -247,7 +220,7 @@ async function lerMensagem(accessToken: string, id: string, userEmail: string, s
     cc: enderecosDoCabecalho(getHeader(headers, "Cc")),
     subject: getHeader(headers, "Subject"),
     snippet: msg.snippet ?? null,
-    bodyText: bodyText ? bodyText.slice(0, 2000) : null,
+    bodyText: corpoParaGuardar(bodyText),
     sentAt: sentAt && !Number.isNaN(sentAt.getTime()) ? sentAt : null,
     direction: fromEmail?.toLowerCase() === userEmail.toLowerCase() ? "outbound" : "inbound",
   };

@@ -305,7 +305,7 @@ export default function ContatosPage() {
           onSaved={refetch}
         />
       )}
-      <ListPageHeader secao="contatos" eyebrow="Rede de relacionamento" title="Contatos" summary={!loading&&<ListSummary strong={filtered.length}>{filtered.length===1?'contato':'contatos'}</ListSummary>} actions={<><EntityViewSwitcher value={viewMode} onChange={modo => { if (modo === "tags") setTagFilter("todas"); setViewMode(modo); }} options={VIEW_OPTIONS}/><PrimaryListAction onClick={()=>setShowModal(true)}><Plus size={13}/>Novo contato</PrimaryListAction></>}/>
+      <ListPageHeader title="Contatos" summary={!loading&&<ListSummary strong={filtered.length}>{filtered.length===1?'contato':'contatos'}</ListSummary>} actions={<><EntityViewSwitcher value={viewMode} onChange={modo => { if (modo === "tags") setTagFilter("todas"); setViewMode(modo); }} options={VIEW_OPTIONS}/><PrimaryListAction onClick={()=>setShowModal(true)}><Plus size={13}/>Novo contato</PrimaryListAction></>}/>
 
       {/* Filters */}
       <ListToolbar search={<ListSearch value={search} onChange={setSearch} placeholder="Buscar nome, empresa ou cargo"/>}>

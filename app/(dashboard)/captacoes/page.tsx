@@ -600,8 +600,7 @@ export default function CaptacoesPage() {
           onSaved={refetch}
         />
       )}
-      <ListPageHeader secao="negociacoes"
-        eyebrow="Pipeline comercial"
+      <ListPageHeader
         title="Negociações"
         summary={!loading && <>
           <ListSummary strong={filteredCaptacoes.length}>de {captacoes.length}</ListSummary>

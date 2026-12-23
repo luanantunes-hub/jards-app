@@ -18,7 +18,6 @@ import { createClient } from "@/lib/supabase/client";
 import { moduloDaBusca, notificacaoDoModulo } from "@/lib/notificacoes-modulo";
 import { Select } from "@/components/ui/Select";
 import { SegmentedControl } from "@/components/ui/FilterControls";
-import { TituloComFrase } from "@/components/list/TituloComFrase";
 
 type NotificationItem = {
   id: string;
@@ -256,7 +255,7 @@ export default function NotificacoesPage() {
     <div className="mx-auto max-w-4xl px-4 py-6 md:px-8 md:py-8">
       <div className="flex flex-col items-start gap-4 sm:flex-row sm:justify-between sm:gap-6">
         <div>
-          <TituloComFrase secao="notificacoes" titulo="Notificações" />
+          <h1 className="mt-1 text-[1.75rem] font-bold tracking-[-.025em] text-[#282525]">Notificações</h1>
           <p className="mt-1 text-[0.8125rem] text-black/40">
             {unread > 0 ? `${unread} não lida${unread === 1 ? "" : "s"}` : "Tudo em dia"}
           </p>

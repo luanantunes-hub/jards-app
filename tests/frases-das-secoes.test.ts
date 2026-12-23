@@ -68,12 +68,13 @@ test("cada pacote de ilustrações tem a sua pasta, com os arquivos numerados de
   assert.deepEqual(pastasDePacote, PACOTES_DE_ILUSTRACOES.map((pacote) => pacote.id).sort(), "toda pasta com ilustrações numeradas é um pacote registrado");
 });
 
-test("pacotes: o Tamanduá no dia a dia é o ativo, com 15 desenhos, e o endereço de cada um segue a pasta do pacote", () => {
-  assert.equal(PACOTE_ATIVO.id, "dia-a-dia");
-  assert.equal(PACOTE_ATIVO.nome, "Tamanduá no dia a dia");
+test("pacotes: o Tamanduá no dia a dia (linha) é o ativo, com 15 desenhos, e o endereço de cada um segue a pasta do pacote", () => {
+  assert.equal(PACOTE_ATIVO.id, "dia-a-dia-linha");
+  assert.equal(PACOTE_ATIVO.nome, "Tamanduá no dia a dia (linha)");
   assert.equal(PACOTE_ATIVO.total, 15);
-  assert.equal(caminhoDaIlustracao(PACOTE_ATIVO, 3), "/ilustracoes/dia-a-dia/03.png");
-  assert.equal(caminhoDaIlustracao(PACOTE_ATIVO, 15), "/ilustracoes/dia-a-dia/15.png");
+  assert.equal(caminhoDaIlustracao(PACOTE_ATIVO, 3), "/ilustracoes/dia-a-dia-linha/03.png");
+  assert.equal(caminhoDaIlustracao(PACOTE_ATIVO, 15), "/ilustracoes/dia-a-dia-linha/15.png");
+  assert.ok(PACOTES_DE_ILUSTRACOES.some((pacote) => pacote.id === "dia-a-dia"), "o pacote de giz de cera segue registrado: para voltar a ele, basta trocar o PACOTE_ATIVO");
   assert.equal(new Set(PACOTES_DE_ILUSTRACOES.map((pacote) => pacote.id)).size, PACOTES_DE_ILUSTRACOES.length, "ids únicos");
 });
 

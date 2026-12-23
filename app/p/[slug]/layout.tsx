@@ -1,14 +1,13 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
 
-const googleSans = localFont({
+const satoshi = localFont({
   src: [
-    { path: "../../fonts/GoogleSans-Regular.ttf", weight: "400", style: "normal" },
-    { path: "../../fonts/GoogleSans-Medium.ttf", weight: "500", style: "normal" },
-    { path: "../../fonts/GoogleSans-SemiBold.ttf", weight: "600", style: "normal" },
-    { path: "../../fonts/GoogleSans-Bold.ttf", weight: "700", style: "normal" },
+    { path: "../../fonts/Satoshi-Regular.woff2", weight: "300 400", style: "normal" },
+    { path: "../../fonts/Satoshi-Medium.woff2", weight: "500", style: "normal" },
+    { path: "../../fonts/Satoshi-Bold.woff2", weight: "600 900", style: "normal" },
   ],
-  variable: "--font-google-sans",
+  variable: "--font-satoshi",
   display: "swap",
 });
 
@@ -22,7 +21,7 @@ export default function PropostaLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <div className={`${googleSans.variable} min-h-screen bg-[#282525]`} style={{ fontFamily: "var(--font-google-sans), system-ui, sans-serif" }}>
+    <div className={`${satoshi.variable} min-h-screen bg-[#282525]`} style={{ fontFamily: "var(--font-satoshi), system-ui, sans-serif" }}>
       {children}
     </div>
   );

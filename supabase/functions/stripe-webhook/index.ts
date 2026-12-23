@@ -6,6 +6,8 @@ import {
   parametrosDaCobranca,
   type AssinaturaStripe,
 } from "../_shared/cobranca-modulo.ts";
+import { ehDaRedeDeJornais } from "../_shared/outros-produtos-stripe.ts";
+import { PRECOS_ANTERIORES } from "../_shared/precos-anteriores.ts";
 
 const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
   apiVersion: "2024-06-20",
@@ -14,16 +16,18 @@ const stripe = new Stripe(Deno.env.get("STRIPE_SECRET_KEY")!, {
 
 const PRICE_BASICO = Deno.env.get("STRIPE_PRICE_BASICO")!;
 const PRICE_PROFISSIONAL = Deno.env.get("STRIPE_PRICE_PROFISSIONAL")!;
-// Assinatura do módulo de prestação de contas (P5.6), separada do plano.
+// Assinaturas dos módulos (prestação, P5.6; ticketeria, mensalidade de 14/12/2026), separadas do plano.
 const PRECOS_MODULO = {
   modulo: Deno.env.get("STRIPE_PRICE_MODULO_PRESTACAO") ?? "",
   vaga: Deno.env.get("STRIPE_PRICE_SEAT") ?? "",
+  ticketeria: Deno.env.get("STRIPE_PRICE_MODULO_TICKETERIA") ?? "",
 };
 
 function planoFromPrice(priceId: string): "basico" | "profissional" | null {
   if (priceId === PRICE_PROFISSIONAL) return "profissional";
   if (priceId === PRICE_BASICO) return "basico";
-  return null;
+  // Quem assinou antes de uma troca de preço segue no preço antigo.
+  return PRECOS_ANTERIORES[priceId]?.plano ?? null;
 }
 
 function planFromSubscription(subscription: Stripe.Subscription) {
@@ -116,6 +120,12 @@ async function processModuleEvent(
 const isModuleSubscription = (subscription: Stripe.Subscription) =>
   ehAssinaturaDoModulo(subscription as unknown as AssinaturaStripe, PRECOS_MODULO);
 
+/** Evento da rede de jornais (outro produto na mesma conta Stripe): confirma e não grava nada no Jards. */
+function ignorarRedeDeJornais(event: Stripe.Event) {
+  console.log(`Ignorado (rede de jornais) — ${event.type} ${event.id}`);
+  return new Response(JSON.stringify({ received: true, ignorado: "rede-de-jornais" }), { status: 200 });
+}
+
 Deno.serve(async (req) => {
   const body = await req.text();
   const sig = req.headers.get("stripe-signature");
@@ -135,11 +145,15 @@ Deno.serve(async (req) => {
   );
 
   try {
+    if (event.type.startsWith("customer.subscription.") && ehDaRedeDeJornais(event.data.object as Stripe.Subscription)) {
+      return ignorarRedeDeJornais(event);
+    }
     if (event.type === "invoice.paid" || event.type === "invoice.payment_succeeded") {
       const invoice = event.data.object as Stripe.Invoice;
       const subscriptionId = invoiceSubscriptionId(invoice);
       if (!subscriptionId) throw new Error("Fatura sem assinatura");
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+      if (ehDaRedeDeJornais(subscription)) return ignorarRedeDeJornais(event);
       if (isModuleSubscription(subscription)) {
         await processModuleEvent(supabase, event, subscriptionId);
       } else {
@@ -158,6 +172,7 @@ Deno.serve(async (req) => {
       const subscriptionId = invoiceSubscriptionId(invoice);
       if (!subscriptionId) throw new Error("Fatura sem assinatura");
       const subscription = await stripe.subscriptions.retrieve(subscriptionId);
+      if (ehDaRedeDeJornais(subscription)) return ignorarRedeDeJornais(event);
       if (isModuleSubscription(subscription)) {
         await processModuleEvent(supabase, event, subscriptionId);
       } else {

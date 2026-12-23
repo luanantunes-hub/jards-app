@@ -26,7 +26,6 @@ import { FiltroMesorregiao } from "@/components/patrocinadores/FiltroMesorregiao
 import { lerSelecaoDaUrl } from "@/lib/filtro-mesorregiao";
 import { BoasVindasPlanoModal } from "@/components/modals/BoasVindasPlanoModal";
 import { formatarValorCompleto, formatarValorCurto } from "@/lib/valor";
-import { TituloComFrase } from "@/components/list/TituloComFrase";
 import { BarraDeSelecao } from "@/components/patrocinadores/BarraDeSelecao";
 import { CabecalhoDeSelecao, CelulaDeSelecao } from "@/components/patrocinadores/CaixasDeSelecao";
 import { useSelecaoDeEmpresas, type SelecaoDeEmpresas } from "@/components/patrocinadores/useSelecaoDeEmpresas";
@@ -748,7 +747,7 @@ export default function PatrocinadoresPage() {
     <div className="min-h-full bg-white">
       <div className="flex flex-col gap-4 px-4 pb-5 pt-6 md:px-8 md:pt-8 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <TituloComFrase secao="patrocinadores" titulo="Encontrar patrocinadores" />
+          <h1 className="mt-1 text-[1.75rem] font-bold tracking-[-.025em] text-[#282525] [text-wrap:balance]">Encontrar patrocinadores</h1>
         </div>
         <SegmentedControl
           value={aba}

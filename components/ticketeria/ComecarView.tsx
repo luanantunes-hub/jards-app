@@ -6,8 +6,8 @@ import { ArrowLeft, Building2, Check, Landmark, PartyPopper, Route, Tent, type L
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria, type ClienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import {
-  MAX_SALAS, PERFIL, PERFIS, RESPOSTAS_VAZIAS, VENDAS, argumentosDoComecar, auditorioInicial, centavosDe, conferirPasso, divisaoDosLugares, hojeEmBrasilia, lugaresParaVender, mapaDoAuditorio, mensagemDoErroDoComecar, nomesDasSalas, ondeDaPraca, passosDoComecar, pracasEfetivas, praca as pracaVazia, precoDaMeia, sugestaoPorFileira, totalDeSessoes,
-  type PerfilDoProdutor, type Praca, type PracaCriada, type RespostasDoComecar, type ResultadoDoComecar,
+  MAX_SALAS, PERFIL, PERFIS, RESPOSTAS_VAZIAS, VENDAS, argumentosDoComecar, espacosParaEscolher, pracaComEspaco, rotuloDoEspaco, auditorioInicial, centavosDe, conferirPasso, divisaoDosLugares, hojeEmBrasilia, lugaresParaVender, mapaDoAuditorio, mensagemDoErroDoComecar, nomesDasSalas, ondeDaPraca, passosDoComecar, pracasEfetivas, praca as pracaVazia, precoDaMeia, sugestaoPorFileira, totalDeSessoes,
+  type EspacoSalvo, type PerfilDoProdutor, type Praca, type PracaCriada, type RespostasDoComecar, type ResultadoDoComecar,
 } from "@/lib/ticketeria/comecar";
 import { resumoDasDatas } from "@/lib/ticketeria/calendario";
 import { escolhasDoComecar } from "@/lib/ticketeria/menu";
@@ -48,12 +48,40 @@ export function ComecarView({ organizationId, perfilDaLoja }: { organizationId: 
   const [salvando, setSalvando] = useState(false);
   const [pronto, setPronto] = useState<Pronto | null>(null);
   const [municipios, setMunicipios] = useState<TabelaMunicipios | null>(null);
+  /** Os espaços que a loja já usou, para o evento novo escolher em vez de digitar (no onboarding não há nenhum). */
+  const [espacos, setEspacos] = useState<EspacoSalvo[]>([]);
+  const novoEvento = perfilDaLoja !== undefined;
 
-  const PASSOS = passosDoComecar(r.perfil, r.pracas, r.numerada, r.gratuito, perfilDaLoja !== undefined);
+  const PASSOS = passosDoComecar(r.perfil, r.pracas, r.numerada, r.gratuito, novoEvento);
   const atual = PASSOS[Math.min(passo, PASSOS.length - 1)];
   const passoAtual = atual.id;
   const ip = atual.praca;
   const cidadeAtual = r.pracas[ip] ?? pracaVazia();
+
+  useEffect(() => {
+    if (!novoEvento) return;
+    let ativo = true;
+    void (async () => {
+      const { data } = await clienteDaTicketeria(createClient()).from("ticketeria_locais").select("id, nome, cidade, uf")
+        .eq("organization_id", organizationId).eq("arquivado", false).order("created_at", { ascending: false }).limit(60);
+      if (ativo && data) setEspacos(espacosParaEscolher(data));
+    })();
+    return () => { ativo = false; };
+  }, [novoEvento, organizationId]);
+
+  /** Escolher um espaço já cadastrado preenche a praça e já segue (no espaço, o passo "onde" some: o lugar já se sabe). */
+  const escolherEspaco = (i: number, e: EspacoSalvo) => {
+    setErro(null);
+    setR(anterior => {
+      const pracas = [...anterior.pracas];
+      while (pracas.length <= i) pracas.push(pracaVazia());
+      pracas[i] = pracaComEspaco(pracas[i], e);
+      return { ...anterior, pracas };
+    });
+    setPasso(p => p + 1);
+  };
+  // Os espaços que outra cidade da mesma turnê já usa não aparecem de novo (o banco recusaria a praça repetida).
+  const espacosDaPraca = espacos.filter(e => !r.pracas.some((p, j) => j !== ip && p.salvo === e.id));
 
   // A lista de cidades do IBGE só é baixada quando a pessoa chega no passo do lugar (276 KB, uma vez por sessão).
   useEffect(() => {
@@ -137,7 +165,19 @@ export function ComecarView({ organizationId, perfilDaLoja }: { organizationId: 
         </section>
       )}
 
-      {passoAtual === "nome" && perfil && r.perfil && (
+      {passoAtual === "nome" && perfil && r.perfil && (r.perfil === "espaco" && novoEvento && espacos.length > 0 ? (
+        <section aria-labelledby="comecar-titulo">
+          <h1 id="comecar-titulo" className={TITULO}>Em qual espaço?</h1>
+          <div className="mt-10 space-y-8 md:mt-12">
+            <EspacosSalvos espacos={espacos} escolhido={r.pracas[0]?.salvo ?? null} onEscolher={e => escolherEspaco(0, e)} />
+            <div>
+              <p className={ROTULO}>Outro espaço</p>
+              <CampoGrande valor={r.pracas[0]?.salvo ? "" : r.pracas[0]?.lugar ?? ""} exemplo={perfil.nome.exemplo} rotulo="Nome de outro espaço" autoFoco={false}
+                onChange={nome => mudaPraca(0, r.pracas[0]?.salvo ? { lugar: nome, salvo: null, uf: "", cidade: "" } : { lugar: nome })} onEnter={() => void seguir()} />
+            </div>
+          </div>
+        </section>
+      ) : (
         <section aria-labelledby="comecar-titulo">
           <h1 id="comecar-titulo" className={TITULO}>{perfil.nome.pergunta}</h1>
           <p className={APOIO}>{perfil.nome.apoio}</p>
@@ -146,7 +186,7 @@ export function ComecarView({ organizationId, perfilDaLoja }: { organizationId: 
               onChange={nome => (r.perfil === "espaco" ? mudaPraca(0, { lugar: nome }) : muda({ evento: nome }))} onEnter={() => void seguir()} />
           </div>
         </section>
-      )}
+      ))}
 
       {passoAtual === "salas" && (
         <section aria-labelledby="comecar-titulo">
@@ -175,22 +215,23 @@ export function ComecarView({ organizationId, perfilDaLoja }: { organizationId: 
             <h1 id="comecar-titulo" className={TITULO}>{r.perfil === "turne" && ip > 0 ? "Onde é a próxima cidade?" : perfil.onde.pergunta}</h1>
             <p className={APOIO}>{perfil.onde.apoio}</p>
           </div>
-          <EscolherOnde praca={cidadeAtual} mudaPraca={parte => mudaPraca(ip, parte)} municipios={municipios} rotuloDoLugar={r.perfil === "espaco" ? "" : perfil.onde.rotuloDoLugar} exemploDoLugar={perfil.onde.exemploDoLugar} />
+          {novoEvento && r.perfil !== "espaco" && espacosDaPraca.length > 0 && <EspacosSalvos espacos={espacosDaPraca} escolhido={cidadeAtual.salvo ?? null} onEscolher={e => escolherEspaco(ip, e)} rotulo="Lugares que você já usou" />}
+          <EscolherOnde praca={cidadeAtual} mudaPraca={parte => mudaPraca(ip, { ...parte, salvo: null })} municipios={municipios} rotuloDoLugar={r.perfil === "espaco" ? "" : perfil.onde.rotuloDoLugar} exemploDoLugar={perfil.onde.exemploDoLugar} />
         </section>
       )}
 
       {passoAtual === "evento" && (
         <section aria-labelledby="comecar-titulo">
-          <h1 id="comecar-titulo" className={TITULO}>Qual é o primeiro evento?</h1>
+          <h1 id="comecar-titulo" className={TITULO}>{novoEvento ? "Qual é o evento?" : "Qual é o primeiro evento?"}</h1>
           <p className={APOIO}>O nome que as pessoas vão ver no ingresso.</p>
-          <div className="mt-12 md:mt-16"><CampoGrande valor={r.evento} exemplo="Hamlet, temporada de março" rotulo="Nome do primeiro evento" onChange={evento => muda({ evento })} onEnter={() => void seguir()} /></div>
+          <div className="mt-12 md:mt-16"><CampoGrande valor={r.evento} exemplo="Hamlet, temporada de março" rotulo={novoEvento ? "Nome do evento" : "Nome do primeiro evento"} onChange={evento => muda({ evento })} onEnter={() => void seguir()} /></div>
         </section>
       )}
 
       {passoAtual === "data" && perfil && r.perfil && (
         <section aria-labelledby="comecar-titulo">
           {r.perfil === "turne" && <p className="text-[0.75rem] text-black/45">{cidadeAtual.cidade ? `${cidadeAtual.cidade}, ${cidadeAtual.uf}` : `Cidade ${ip + 1}`}</p>}
-          <h1 id="comecar-titulo" className={TITULO}>{r.perfil === "turne" ? "Quais dias nessa cidade?" : perfil.data.pergunta}</h1>
+          <h1 id="comecar-titulo" className={TITULO}>{r.perfil === "turne" ? "Quais dias nessa cidade?" : novoEvento && r.perfil === "espaco" ? "Quando é o evento?" : perfil.data.pergunta}</h1>
           <div className="mt-8 md:mt-12"><CalendarioDoMes valores={cidadeAtual.datas} hoje={hojeEmBrasilia()} onChange={datas => mudaPraca(ip, { datas })} /></div>
         </section>
       )}
@@ -290,14 +331,15 @@ function Campo({ id, rotulo, valor, exemplo, onChange, autoFocus = false, numeri
 }
 
 /** O campo de uma pergunta só: uma caixa grande, com o texto e o exemplo em peso normal (sem negrito), sem rótulo (a pergunta já é o rótulo). O cursor já entra nele; Enter segue. */
-function CampoGrande({ valor, exemplo, rotulo, onChange, onEnter, numerico = false, prefixo }: { valor: string; exemplo: string; rotulo: string; onChange: (valor: string) => void; onEnter: () => void; numerico?: boolean; prefixo?: string }) {
+function CampoGrande({ valor, exemplo, rotulo, onChange, onEnter, numerico = false, prefixo, autoFoco = true }: { valor: string; exemplo: string; rotulo: string; onChange: (valor: string) => void; onEnter: () => void; numerico?: boolean; prefixo?: string; autoFoco?: boolean }) {
   const campo = useRef<HTMLInputElement>(null);
   useEffect(() => {
+    if (!autoFoco) return;
     const t = setTimeout(() => campo.current?.focus(), 60);
     return () => clearTimeout(t);
-  }, []);
+  }, [autoFoco]);
   const entrada = (
-    <input ref={campo} autoFocus aria-label={rotulo} value={valor} placeholder={exemplo} maxLength={200} autoComplete="off" inputMode={numerico ? "numeric" : undefined}
+    <input ref={campo} autoFocus={autoFoco} aria-label={rotulo} value={valor} placeholder={exemplo} maxLength={200} autoComplete="off" inputMode={numerico ? "numeric" : undefined}
       className={`${CAMPO_GRANDE} ${prefixo ? "pl-14 md:pl-16" : ""}`}
       onChange={e => onChange(e.target.value)} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); onEnter(); } }} />
   );
@@ -321,6 +363,38 @@ function SimOuNao({ valor, onChange, dicaSim, dicaNao }: { valor: boolean | null
 }
 
 /** O lugar: o estado pelo mapa e a cidade da lista dele; digitando, a lista filtra. Sem estado, quem digita a cidade acha em todo o Brasil. Cidade fora da lista vale como digitada. */
+/** Os espaços já cadastrados, em cartões: um clique escolhe e segue. Mostra os 6 mais recentes; o resto abre em "Ver todos". */
+function EspacosSalvos({ espacos, escolhido, onEscolher, rotulo }: { espacos: readonly EspacoSalvo[]; escolhido: string | null; onEscolher: (e: EspacoSalvo) => void; rotulo?: string }) {
+  const [todos, setTodos] = useState(false);
+  const visiveis = todos ? espacos : espacos.slice(0, 6);
+  return (
+    <div>
+      {rotulo && <p className={ROTULO}>{rotulo}</p>}
+      <div className="grid gap-2 sm:grid-cols-2">
+        {visiveis.map(e => {
+          const escolhidoAgora = escolhido === e.id;
+          const { nome, onde } = rotuloDoEspaco(e);
+          return (
+            <button key={e.id} type="button" aria-pressed={escolhidoAgora} onClick={() => onEscolher(e)}
+              className={`flex items-start justify-between gap-2 rounded-xl border bg-white px-4 py-3 text-left transition hover:bg-black/[.03] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${escolhidoAgora ? "border-[#7259B5] ring-1 ring-[#7259B5]" : "border-black/[.12]"}`}>
+              <span className="min-w-0">
+                <span className="block truncate text-[0.9375rem] leading-snug text-[#1C0E33]">{nome}</span>
+                {onde && <span className="mt-0.5 block truncate text-[0.75rem] text-black/45">{onde}</span>}
+              </span>
+              {escolhidoAgora && <Check size={16} className="mt-0.5 shrink-0 text-[#7259B5]" aria-hidden="true" />}
+            </button>
+          );
+        })}
+      </div>
+      {!todos && espacos.length > 6 && (
+        <button type="button" onClick={() => setTodos(true)} className="mt-2 rounded-xl px-2 py-1.5 text-[0.75rem] text-black/50 transition hover:text-black/70 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">
+          Ver todos ({espacos.length})
+        </button>
+      )}
+    </div>
+  );
+}
+
 function EscolherOnde({ praca, mudaPraca, municipios, rotuloDoLugar, exemploDoLugar }: { praca: Praca; mudaPraca: (parte: Partial<Praca>) => void; municipios: TabelaMunicipios | null; rotuloDoLugar: string; exemploDoLugar: string }) {
   // A lista recolhe quando a cidade é escolhida e reabre ao clicar no campo, digitar ou trocar o estado. Ao voltar a este passo com a cidade já escolhida, ela já vem recolhida.
   const [aberta, setAberta] = useState(!praca.cidade.trim());

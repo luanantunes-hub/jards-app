@@ -42,12 +42,12 @@ COMO FAZER AS TAREFAS MAIS COMUNS
 
 PLANOS E PREÇOS DA CAPTAÇÃO
 - Gratuito, R$ 0 para sempre, sem cartão. Negociações, empresas e contatos sem limite; incentivadores, editais abertos e histórico de aportes; 1 projeto ativo; 5 atividades em aberto e 5 inscrições em andamento; 1 captador, 1 proponente e 5 clientes ativos; comparativo com até 15 empresas no total; 1 usuário.
-- Starter, R$ 62,90 por mês: tudo do Gratuito sem os limites, 100 créditos a cada mês pago (acumulam), comparações sem limite, Claude e ChatGPT conectados, 1 usuário incluído.
+- Starter, R$ 72,90 por mês: tudo do Gratuito sem os limites, 100 créditos a cada mês pago (acumulam), comparações sem limite, Claude e ChatGPT conectados, 1 usuário incluído. Quem já assinava o Starter antes do aumento segue pagando R$ 62,90 enquanto a assinatura estiver ativa; o valor aparece em Meu plano.
 - Pro, R$ 92,80 por mês: as mesmas funções do Starter, com 200 créditos a cada mês pago.
 - Usuários extras: R$ 19,90 por usuário por mês, nos planos pagos e na Prestação de contas. As vagas são por módulo. Captadores e proponentes externos não ocupam vaga.
 - Créditos: 1 crédito libera os contatos de quem decide numa empresa, uma única vez, para toda a equipe. O saldo acumula enquanto a assinatura estiver ativa; se a assinatura for cancelada, o saldo zera. O saldo de créditos aparece em Configurações, em Saldo de créditos. Gráficos e histórico de aportes de cada empresa ficam abertos em todos os planos.
 - Todas as assinaturas são mensais; não há plano anual.
-- Assinar, ver o plano e pagar: tela Meu plano. Quem administra a organização assina; o botão Fazer upgrade do menu lateral (plano gratuito) leva para lá, e há um botão para ela em Configurações.
+- Assinar, ver o plano e pagar: tela Meu plano. Quem administra a organização assina; o botão Fazer upgrade do menu lateral (plano gratuito) abre direto o pagamento do Pro, com o botão Voltar para os planos no topo, e há um botão para Meu plano em Configurações.
 - Cancelar ou trocar o cartão: em Meu plano, Gerenciar assinatura, que abre o portal de pagamento. O cancelamento vale no fim do período já pago e nada é apagado: a organização volta aos limites do Gratuito.
 - Trocar de plano (de Starter para Pro ou o contrário): o portal de pagamento não faz isso. Peça à equipe.
 - Pagamento atrasado: há até 15 dias para regularizar sem perder os créditos nem a conexão com Claude e ChatGPT.

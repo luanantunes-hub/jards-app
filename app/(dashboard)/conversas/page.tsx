@@ -224,8 +224,6 @@ export default function ConversasPage() {
       )}
 
       <ListPageHeader
-        secao="conversas"
-        eyebrow="Gerenciamento"
         title="Conversas"
         summary={!carregando && (ambiente === "email"
           ? !caixaVazia && <ListSummary strong={contagem.tudo}>{contagem.tudo === 1 ? "conversa" : "conversas"}</ListSummary>

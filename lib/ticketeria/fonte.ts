@@ -1,16 +1,5 @@
-import { Plus_Jakarta_Sans } from "next/font/google";
-
-// Fonte própria da Ticketeria (escolha do dono, 20/11/2026): Plus Jakarta Sans, leve.
-// Vale só no painel /ingressos e nas páginas públicas de compra, pedido e termos;
-// o resto do Jards continua na Google Sans. As regras de peso estão em globals.css
-// (.fonte-ticketeria): o texto corrido é 300, "font-normal" 300, "font-medium" 400
-// e "font-semibold" 500.
-const jakarta = Plus_Jakarta_Sans({
-  subsets: ["latin", "latin-ext"],
-  weight: ["300", "400", "500"],
-  variable: "--font-jakarta",
-  display: "swap",
-});
-
-// `contents` não cria caixa: o conteúdo continua onde estava; só a fonte é herdada.
-export const CLASSE_FONTE_TICKETERIA = `${jakarta.variable} fonte-ticketeria contents`;
+// A Ticketeria usa a mesma fonte do resto do Jards, a Satoshi (carregada em app/layout.tsx; decisão do dono
+// de 09/12/2026, que substituiu a Plus Jakarta Sans leve de 20/11/2026). Esta classe não troca a fonte: ela só
+// liga as regras de idioma de globals.css (.fonte-ticketeria:lang(...)), que põem a fonte de cada escrita
+// (russo, chinês, japonês, árabe) na frente da Satoshi. `contents` não cria caixa: o conteúdo continua onde estava.
+export const CLASSE_FONTE_TICKETERIA = "fonte-ticketeria contents";

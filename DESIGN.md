@@ -13,6 +13,28 @@ Princípios:
 - feedback direto, sem linguagem técnica desnecessária;
 - consistência entre desktop e celular.
 
+As referências que embasam estas regras estão em `docs/design-visual.md`: *Refactoring UI* (Wathan e Schoger), para o ofício, e os 10 princípios de Dieter Rams ("menos, porém melhor"), para o critério. Onde elas sugerem outra coisa, vale este arquivo; elas servem para decidir o que ainda não está decidido aqui. Antes de publicar uma tela:
+
+- em cinza, sem cor, já dá para saber o que é principal;
+- espaços, tamanhos e cores saem das escalas, sem valor inventado;
+- entre grupos há mais espaço do que dentro deles; separar por espaço e fundo antes de pôr borda;
+- o dado vem antes do rótulo, e o rótulo é pequeno e claro;
+- estado vazio, carregando, erro e celular também são desenhados;
+- o conteúdo do produtor aparece mais que o Jards, e o que pode sair sem perda sai.
+
+## Texto de tela
+
+O texto segue `docs/ux-writing.md`, que parte de dois livros: *Writing Is Designing* (Metts e Welfle) e *Strategic Writing for UX* (Podmajersky). O essencial:
+
+- escrever a tela como conversa: título, aviso e erro são o Jards falando; botão é a pessoa respondendo;
+- botão com 1 ou 2 palavras (até 3), verbo + objeto, na palavra que a pessoa usaria; com dinheiro, o valor vai no botão ("Pagar R$ 40");
+- nada que repita o que o título ou o contexto já dizem;
+- erro diz o que fazer, sem culpa e sem "inválido"; estado vazio no formato "Para X, faça Y"; transição no gerúndio com reticências ("Enviando…");
+- mesmo termo para o mesmo conceito em todas as telas (na Ticketeria, `docs/i18n/glossario-ticketeria.md`);
+- tom neutro em dinheiro e erro; nada de "à direita" ou "abaixo", e ícone sem palavra leva nome para o leitor de tela;
+- sem ponto final em botão, rótulo e título; só a primeira letra maiúscula ("Nova data");
+- o texto que a IA escreve para a pessoa segue as mesmas regras.
+
 ## Identidade
 
 | Token | Cor | Uso |
@@ -37,8 +59,10 @@ Princípios:
 
 ## Tipografia
 
-- títulos e display: Valley Sans, com Google Sans como fallback;
-- interface e corpo: Google Sans;
+- uma fonte só no Jards inteiro: a Satoshi (a mesma da Ticketeria), em títulos, interface e corpo; os arquivos ficam em `app/fonts` e `public/assets/fontes` (licença em `public/assets/fontes/LICENCAS.txt`);
+- exceção: as frases editoriais do topo (saudação do painel e título da reunião) usam a Gambetta itálica 400, a serifa dos destaques da página da Ticketeria (`CLASSE_DA_FRASE` e `FAMILIA_DA_FRASE` em `components/list/TituloComFrase.tsx`);
+- a Satoshi só tem os pesos 400, 500 e 700: semibold (600) e extrabold usam o 700, e pesos abaixo de 400 usam o 400;
+- o russo da Ticketeria usa a Google Sans (a Satoshi não tem cirílico); chinês, japonês e árabe têm fonte própria (`lib/i18n/fontes.ts`);
 - títulos grandes usam tracking negativo e `text-wrap: balance`;
 - corpo usa peso 400 ou 500;
 - controles e filtros não ficam em negrito por padrão;
@@ -58,7 +82,7 @@ Princípios:
 ## Forma e espaçamento
 
 - raio padrão do produto: `rounded` (4px);
-- exceção, módulo Ticketeria (painel em `/ingressos`, páginas públicas de compra e pedido): `rounded-xl` (12px) e a fonte Plus Jakarta Sans leve (`lib/ticketeria/fonte.ts`; pesos 300/400/500 mapeados em `.fonte-ticketeria`), a pedido do dono em 19/11/2026; o menu lateral fica sempre aberto nesse módulo;
+- exceção, módulo Ticketeria (painel em `/ingressos`, páginas públicas de compra e pedido): `rounded-xl` (12px), a pedido do dono em 19/11/2026; o menu lateral fica sempre aberto nesse módulo. A fonte é a mesma do resto do Jards (Satoshi), desde 09/12/2026;
 - raios maiores ficam restritos a experiências de marca, autenticação, ilustrações e às folhas (veja "Modais, sheets e menus");
 - alturas usuais de controle: 36–44px;
 - áreas clicáveis devem ter pelo menos 40px quando isoladas;
@@ -133,6 +157,7 @@ Regras:
 
 O padrão completo está em `docs/LISTAS_PADRAO_OURO.md`.
 
+- o topo de cada aba mostra só o nome dela (`ListPageHeader`), sem frase nem ilustração; a saudação com o tamanduá existe só na Visão geral;
 - busca e filtros ficam acima do conteúdo;
 - lista e kanban compartilham a mesma fonte de dados;
 - ordenação deve mostrar direção;
@@ -208,9 +233,10 @@ Use os primitivos de `components/ui/DetailPagePrimitives.tsx` para manter:
 
 ## Pacotes de ilustrações
 
-As ilustrações que ficam na frente da frase de cada seção (e do painel) vêm em **pacotes**. Um pacote é um conjunto de desenhos que sempre anda junto: mora em `public/ilustracoes/<id>/`, com arquivos numerados de `01.png` ao total, e o sorteio do dia escolhe sempre dentro de um pacote, sem misturar dois.
+As ilustrações que ficam na frente da saudação do painel (e do título da reunião) vêm em **pacotes**. Um pacote é um conjunto de desenhos que sempre anda junto: mora em `public/ilustracoes/<id>/`, com arquivos numerados de `01.png` ao total, e o sorteio do dia escolhe sempre dentro de um pacote, sem misturar dois.
 
-- pacote atual: **Tamanduá no dia a dia** (`dia-a-dia`), 15 desenhos só com o tamanduá;
+- pacote atual: **Tamanduá no dia a dia (linha)** (`dia-a-dia-linha`), 15 desenhos só com o tamanduá, em traço preto de linha única, com cor só em detalhes (roxo, laranja, rosa);
+- o pacote anterior, **Tamanduá no dia a dia** (`dia-a-dia`, giz de cera colorido), segue registrado: para voltar a ele, basta trocar o `PACOTE_ATIVO`;
 - o registro fica em `lib/pacotes-de-ilustracoes.ts`; o pacote que aparece é o `PACOTE_ATIVO`;
 - pacote novo: pasta com os desenhos numerados sem buraco, uma entrada no registro e, para ele aparecer, trocar o `PACOTE_ATIVO`. O teste confere pasta, total e que toda pasta é um pacote registrado.
 

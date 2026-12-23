@@ -50,8 +50,7 @@ export default function TemporadasPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <ListPageHeader secao="producao"
-        eyebrow="Produção"
+      <ListPageHeader
         title="Temporadas"
         summary={!carregando && linhas.length > 0 && <ListSummary strong={linhas.length}>{linhas.length === 1 ? "temporada" : "temporadas"}</ListSummary>}
         actions={podeEditar && linhas.length > 0 && <PrimaryListAction onClick={() => setCriando(true)}><Plus size={13} aria-hidden="true" /> Nova temporada</PrimaryListAction>}

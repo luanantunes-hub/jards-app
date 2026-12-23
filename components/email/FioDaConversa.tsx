@@ -24,7 +24,7 @@ export function nomeDe(lista: readonly Pessoa[], id: string | null): string | nu
   return id ? lista.find((pessoa) => pessoa.id === id)?.nome ?? null : null;
 }
 
-/** A lista traz só o trecho de cada mensagem; o texto completo (até 2.000 caracteres) vem ao abrir a conversa. */
+/** A lista traz só o trecho de cada mensagem; o texto completo vem ao abrir a conversa. */
 export function useCorposDaConversa(mensagens: readonly EmailDeConversa[]) {
   const supabase = useMemo(() => createClient(), []);
   // O que foi lido vem carimbado com as mensagens de que veio: trocar de conversa já mostra "Carregando…",
@@ -64,7 +64,11 @@ export function FioDaConversa({ conversa, meuId, membros }: { conversa: Conversa
     <div className="divide-y divide-black/[.06]">
       {conversa.mensagens.map((mensagem) => {
         const destinatarios = (mensagem.to_emails ?? []).join(", ");
-        const texto = corpos[mensagem.id] || mensagem.snippet || (carregando ? "Carregando…" : "Sem texto.");
+        const corpo = corpos[mensagem.id];
+        // Sem o texto guardado (e-mail de quem ainda não é contato, ou lido antes da correção), só existe o trecho
+        // que o provedor manda: ele aparece com reticências e, na caixa de quem o recebeu, com o caminho para o resto.
+        const soTrecho = !corpo && !carregando && Boolean(mensagem.snippet?.trim());
+        const texto = corpo || (soTrecho ? `${mensagem.snippet!.trim()}…` : carregando ? "Carregando…" : "Sem texto.");
         return (
           <article key={mensagem.id} className="py-4 first:pt-0 last:pb-0">
             <div className="flex items-baseline justify-between gap-3">
@@ -76,6 +80,17 @@ export function FioDaConversa({ conversa, meuId, membros }: { conversa: Conversa
             </div>
             {destinatarios && <p className="mt-0.5 truncate text-[0.6875rem] text-black/35">Para {destinatarios}</p>}
             <TextoRecolhivel texto={texto} linhas={6} className="mt-2 text-[0.8125rem] leading-relaxed text-black/70" />
+            {soTrecho && mensagem.user_id === meuId && (
+              <a
+                href={`/api/email/abrir?id=${mensagem.id}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1.5 inline-flex min-h-8 items-center gap-1 rounded text-[0.75rem] font-medium text-black/50 transition-colors hover:text-black/80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]"
+              >
+                Ler inteira no {NOME_DO_PROVEDOR[provedorDaMensagem(mensagem.message_id)]}
+                <ExternalLink size={12} aria-hidden="true" />
+              </a>
+            )}
           </article>
         );
       })}

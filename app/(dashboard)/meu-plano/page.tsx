@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect, useMemo, useRef } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense } from "react";
 import Image from "next/image";
 import {
@@ -11,9 +11,12 @@ import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationC
 import { useCreditos } from "@/contexts/CreditosContext";
 import type { Profile, PlanTipo } from "@/lib/supabase/types";
 import { AssinaturaDoModulo } from "@/components/prestacao/AssinaturaDoModulo";
+import { AssinaturaDaTicketeria } from "@/components/ticketeria/AssinaturaDaTicketeria";
+import { MudarParaPro } from "@/components/plano/MudarParaPro";
 import { useAssinaturaPrestacao } from "@/hooks/useAssinaturaPrestacao";
 import { TESTE_GRATIS_DIAS } from "@/lib/modulos-contrato";
 import { PRECO_MODULO_MENSAL, PRECO_VAGA_MENSAL } from "@/supabase/functions/_shared/cobranca-modulo";
+import { PRECOS_ANTERIORES } from "@/supabase/functions/_shared/precos-anteriores";
 
 // ─── Plan definitions ─────────────────────────────────────────────────────────
 
@@ -60,7 +63,7 @@ const PLANS: PlanDef[] = [
   {
     key: "basico",
     label: "Starter",
-    preco: "R$ 62,90",
+    preco: "R$ 72,90",
     precoLegenda: "por mês",
     para: "Para captar sem os limites do Gratuito.",
     features: [
@@ -290,11 +293,14 @@ function MeuPlanoInner() {
   // O plano é o da organização aberta (de quem paga), o mesmo que o banco usa para créditos e conector.
   const { assinatura, creditos, loading: carregandoAssinatura } = useCreditos();
   const params      = useSearchParams();
-  // A volta do checkout da prestação de contas (P5.6) é tratada no cartão do módulo.
-  const doModulo    = params.get("modulo") === "prestacao";
+  const router      = useRouter();
+  // A volta do checkout da prestação de contas (P5.6) e da Ticketeria é tratada no cartão de cada módulo.
+  const doTicketeria = params.get("modulo") === "ticketeria";
+  const doModulo    = params.get("modulo") === "prestacao" || doTicketeria;
   const success     = !doModulo && params.get("success") === "1";
   const canceled    = !doModulo && params.get("canceled") === "1";
-  const destacarModulo = doModulo || params.get("assinar") === "prestacao";
+  const destacarTicketeria = doTicketeria || params.get("assinar") === "ticketeria";
+  const destacarModulo = (doModulo && !doTicketeria) || params.get("assinar") === "prestacao";
   const retornoModulo = !doModulo ? null : params.get("success") === "1" ? "pago" : params.get("canceled") === "1" ? "cancelado" : null;
 
   const [profile, setProfile]             = useState<Profile | null>(null);
@@ -324,26 +330,25 @@ function MeuPlanoInner() {
       const { data: { user } } = await supabase.auth.getUser();
       if (!user) { setLoading(false); return; }
 
-      const [profileRes, projetosRes, atividadesRes, inscricoesRes, captadoresRes, proponentesRes, clientesRes, desbRes] = await Promise.all([
+      // As vagas do Gratuito vêm do banco pela mesma regra do gatilho que barra a criação
+      // (fn_vagas_ocupadas): os exemplos da conta nova não ocupam vaga.
+      const [profileRes, usoRes, desbRes] = await Promise.all([
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (supabase as any).from("profiles").select("*").eq("id", user.id).maybeSingle() as Promise<{ data: Profile | null; error: unknown }>,
-        supabase.from("projetos_crm").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).neq("status_operacional", "arquivado"),
-        supabase.from("atividades").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).eq("feita", false),
-        supabase.from("editais_user").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).in("status", ["interesse", "inscrito", "em_analise"]),
-        supabase.from("captadores").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).eq("ativo", true),
-        supabase.from("proponentes").select("id", { count: "exact", head: true }).eq("organization_id", organizationId),
-        supabase.from("contas_patrocinio").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).neq("status", "encerrada"),
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        (supabase as any).rpc("fn_uso_plano_gratuito", { p_org: organizationId }) as Promise<{ data: Partial<Record<UsageKey, number>> | null; error: unknown }>,
         supabase.from("desbloqueios").select("id", { count: "exact", head: true }).eq("organization_id", organizationId).gte("created_at", mesIni),
       ]);
 
       if (profileRes.data) setProfile(profileRes.data as unknown as Profile);
+      const uso = usoRes.data ?? {};
       setUsage({
-        projetos: projetosRes.count ?? 0,
-        atividades: atividadesRes.count ?? 0,
-        inscricoes: inscricoesRes.count ?? 0,
-        captadores: captadoresRes.count ?? 0,
-        proponentes: proponentesRes.count ?? 0,
-        clientes: clientesRes.count ?? 0,
+        projetos: uso.projetos ?? 0,
+        atividades: uso.atividades ?? 0,
+        inscricoes: uso.inscricoes ?? 0,
+        captadores: uso.captadores ?? 0,
+        proponentes: uso.proponentes ?? 0,
+        clientes: uso.clientes ?? 0,
         desbloqueios: desbRes.count ?? 0,
       });
 
@@ -357,27 +362,13 @@ function MeuPlanoInner() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizationId]);
 
-  async function handleUpgrade(plano: PlanTipo) {
+  // O pagamento abre dentro do Jards, na página do checkout (/meu-plano/assinar);
+  // o botão do topo dela volta para estes planos.
+  function handleUpgrade(plano: PlanTipo) {
     if (!stripeAtivo) return;
     setErro(null);
     setUpgrading(plano);
-    try {
-      const res  = await fetch("/api/stripe/checkout", {
-        method:  "POST",
-        headers: { "Content-Type": "application/json" },
-        body:    JSON.stringify({ plano, organization_id: organizationId }),
-      });
-      const json = await res.json().catch(() => ({})) as { url?: string; error?: string };
-      if (!res.ok || !json.url) {
-        setErro((res.status === 409 || res.status === 403) && json.error ? json.error : res.status === 401 ? "Sua sessão expirou. Entre de novo para assinar." : "Não foi possível abrir o pagamento. Tente de novo.");
-        setUpgrading(null);
-        return;
-      }
-      window.location.assign(json.url);
-    } catch {
-      setErro("Não foi possível abrir o pagamento. Tente de novo.");
-      setUpgrading(null);
-    }
+    router.push(plano === "basico" ? "/meu-plano/assinar?plano=basico" : "/meu-plano/assinar");
   }
 
   async function handlePortal() {
@@ -399,7 +390,7 @@ function MeuPlanoInner() {
   }
 
   // Plano, status e datas são os da organização (de quem paga); o perfil de quem vê só diz
-  // se ele tem a própria assinatura no Stripe (trocar de plano é pelo portal).
+  // se ele tem a própria assinatura no Stripe (subir para o Pro é aqui; o resto, pelo portal ou suporte).
   const planoAtual: PlanTipo = assinatura?.plano ?? "gratuito";
   const planDef    = PLANS.find((p) => p.key === planoAtual) ?? PLANS[0];
   const gratuito   = planoAtual === "gratuito";
@@ -407,6 +398,9 @@ function MeuPlanoInner() {
   const noLimite   = limitesGratuito.filter(([key, limit]) => usage[key] >= limit).map(([key]) => USAGE_LABEL[key].toLowerCase());
   const temAssinatura = !!profile?.stripe_subscription_id && ASSINATURA_VIGENTE.includes(profile.stripe_subscription_status);
   const ehPagador  = assinatura?.ehPagador === true;
+  // Quem assinou antes de uma troca de preço segue pagando o preço de quando assinou
+  // (a Stripe não troca o preço de quem já assina): quem paga vê o valor dele no cartão.
+  const precoDeQuemPaga = ehPagador && profile?.stripe_price_id ? PRECOS_ANTERIORES[profile.stripe_price_id] : undefined;
   const statusOrg  = assinatura?.status ?? "inactive";
   // Outra pessoa paga a organização: um segundo checkout criaria outra cobrança.
   const outroPaga  = !!assinatura?.temPagador && !ehPagador && ASSINATURA_VIGENTE.includes(statusOrg);
@@ -493,11 +487,16 @@ function MeuPlanoInner() {
           <PrestacaoNoPlano destacar retorno={retornoModulo} />
         </div>
       )}
+      {destacarTicketeria && (
+        <div className="mb-10">
+          <AssinaturaDaTicketeria destacar retorno={retornoModulo} />
+        </div>
+      )}
 
       {/* Cabeçalho: onde a organização está e o que ganha assinando */}
       <section aria-labelledby="titulo-plano" aria-busy={carregando} className="grid items-center gap-x-10 gap-y-6 md:grid-cols-[1fr_minmax(13rem,19rem)]">
         <div className="min-w-0">
-          <h1 id="titulo-plano" className={ROTULO} style={{ fontFamily: "var(--font-google-sans), system-ui, sans-serif" }}>Meu plano</h1>
+          <h1 id="titulo-plano" className={ROTULO} style={{ fontFamily: "var(--font-satoshi), system-ui, sans-serif" }}>Meu plano</h1>
           {carregando ? (
             <div className="mt-3 space-y-3 animate-pulse motion-reduce:animate-none" aria-hidden>
               <div className="h-10 w-72 max-w-full rounded bg-black/[.06]" />
@@ -580,6 +579,7 @@ function MeuPlanoInner() {
             const isUpgrade = PLANS.findIndex((p) => p.key === plan.key) > PLANS.findIndex((p) => p.key === planoAtual);
             const isLoading = upgrading === plan.key;
             const dark      = !!plan.destaque;
+            const precoAntigo = isAtual && precoDeQuemPaga?.plano === plan.key ? precoDeQuemPaga.valor : null;
 
             return (
               <div
@@ -608,9 +608,14 @@ function MeuPlanoInner() {
                 </p>
 
                 <p className="mt-4 flex items-baseline gap-1.5">
-                  <span className="text-[2.25rem] font-semibold tabular-nums leading-none tracking-tight" style={{ color: dark ? "#fff" : "#282525" }}>{plan.preco}</span>
+                  <span className="text-[2.25rem] font-semibold tabular-nums leading-none tracking-tight" style={{ color: dark ? "#fff" : "#282525" }}>{precoAntigo !== null ? reais(precoAntigo) : plan.preco}</span>
                   <span className="text-[0.8125rem]" style={{ color: dark ? "rgba(255,255,255,.45)" : "rgba(13,13,13,.4)" }}>{plan.precoLegenda}</span>
                 </p>
+                {precoAntigo !== null && (
+                  <p className="mt-1.5 text-[0.75rem]" style={{ color: dark ? "rgba(255,255,255,.55)" : "rgba(13,13,13,.45)" }}>
+                    Seu preço de quando assinou, mantido enquanto a assinatura estiver ativa.
+                  </p>
+                )}
 
                 <div className="my-5 h-px w-full" style={{ background: dark ? "rgba(255,255,255,.14)" : "rgba(13,13,13,.08)" }} />
 
@@ -632,8 +637,11 @@ function MeuPlanoInner() {
                   </p>
                 ) : !podeAssinar ? null : temAssinatura ? (
                   // Já existe assinatura no Stripe: um checkout novo seria uma segunda cobrança,
-                  // e o portal não troca de plano. Voltar ao Gratuito é cancelar.
-                  plan.key === "gratuito" ? (
+                  // e o portal não troca de plano. Quem paga o Starter sobe para o Pro aqui mesmo;
+                  // descer de plano segue com o suporte, e voltar ao Gratuito é cancelar.
+                  plan.key === "profissional" && planoAtual === "basico" && ehPagador && statusOrg === "active" ? (
+                    <MudarParaPro escuro={dark} desabilitado={portalLoading || !stripeAtivo} precoPro={plan.preco} />
+                  ) : plan.key === "gratuito" ? (
                     ehPagador ? (
                       <p className="py-2.5 text-center text-[0.75rem]" style={{ color: "rgba(13,13,13,.4)" }}>
                         Para voltar a ele, cancele em Gerenciar assinatura
@@ -655,7 +663,7 @@ function MeuPlanoInner() {
                       ? { background: stripeAtivo ? "#fff" : "rgba(255,255,255,.25)", color: "#282525" }
                       : { background: stripeAtivo ? "#1C0E33" : "rgba(28,14,51,.35)", color: "#fff" }}
                   >
-                    {isLoading ? "Redirecionando…" : stripeAtivo ? `Assinar o ${plan.label}` : <span className="flex items-center justify-center gap-1"><Lock size={11} /> Stripe pendente</span>}
+                    {isLoading ? "Abrindo…" : stripeAtivo ? `Assinar o ${plan.label}` : <span className="flex items-center justify-center gap-1"><Lock size={11} /> Stripe pendente</span>}
                   </button>
                 ) : null}
               </div>
@@ -724,6 +732,11 @@ function MeuPlanoInner() {
       {!destacarModulo && (
         <div className="mt-14">
           <PrestacaoNoPlano destacar={false} retorno={null} />
+        </div>
+      )}
+      {!destacarTicketeria && (
+        <div className="mt-6 empty:hidden">
+          <AssinaturaDaTicketeria destacar={false} retorno={null} />
         </div>
       )}
 

@@ -16,7 +16,7 @@ export const CONVERSAO_CADASTRO = "Cadastro Jards";
 export const CONVERSAO_ASSINATURA = "Assinatura Jards";
 
 // Valor mensal de cada plano pago, o mesmo de /meu-plano.
-export const PRECO_MENSAL: Record<string, number> = { basico: 62.9, profissional: 92.8 };
+export const PRECO_MENSAL: Record<string, number> = { basico: 72.9, profissional: 92.8 };
 
 // O Google Ads recusa conversões de cliques com mais de 90 dias.
 export const JANELA_CLIQUE_DIAS = 90;
