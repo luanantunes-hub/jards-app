@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { entenderNaBilheteria, type ContextoDaBilheteria } from "../lib/ticketeria/chat-da-bilheteria";
 import { entenderNaEspera, type ContextoDaEspera } from "../lib/ticketeria/chat-da-espera";
 import { entenderNaPorta, type ContextoDaPorta } from "../lib/ticketeria/chat-da-porta";
+import { entenderNoMarketing } from "../lib/ticketeria/chat-do-marketing";
 import { COMANDOS, bateComTracos, lerTracos } from "../lib/ticketeria/chat-de-tela";
 import { entenderNosRecebimentos, temDadoDeConta, type SituacaoDosRecebimentos } from "../lib/ticketeria/chat-dos-recebimentos";
 
@@ -207,6 +208,8 @@ test("toda forma que a IA pode devolver é entendida pelo leitor da tela", () =>
     bilheteria: f => bil(trocar(f, { "NOVO NOME": "Caco Dias", "E-MAIL": "novo@x.co", NOME: "Carlos Dias" })),
     espera: f => esp(trocar(f, { "as N": "as 2", EVENTO: "Hamlet", NOME: "Marina" })),
     porta: f => na(trocar(f, { "NOME DO LINK": "Porta 1", NOME: "Marina Lopes", "EVENTO DD/MM HHh": "Hamlet 29/11 18h", PEDIDO: "tire as últimas entradas" })),
+    divulgacao: f => entenderNoMarketing(trocar(f, { "NOME DA AÇÃO": "Panfletagem", "NOME DA DATA": "Festa da cidade", "com o nome NOME": "com o nome Grupo do bairro", CANAL: "Instagram", "DD/MM": "10/12", VALOR: "150", "VEÍCULO": "Jornal da Cidade", ASSUNTO: "a estreia", EVENTO: "Hamlet", PLATAFORMA: "Meta Ads", "vender N": "vender 140" }),
+      { acoes: [{ id: "a2", nome: "Panfletagem", veiculo: null }], sessoes: [{ id: "s1", evento_id: "e1", evento: "Hamlet", quando: "26/12 20h", inicio: "2026-12-26T23:00:00Z", a_venda: true }] as never, hoje: "2026-12-23", aberto: null }),
   };
   assert.deepEqual(Object.keys(COMANDOS).sort(), Object.keys(leitores).sort());
   for (const [tela, c] of Object.entries(COMANDOS)) for (const { forma } of c.formas) {
@@ -215,10 +218,14 @@ test("toda forma que a IA pode devolver é entendida pelo leitor da tela", () =>
   }
 });
 
-test("as quatro telas não têm janela; a IA não recebe pessoas nem confirma envio", async () => {
-  const arquivos = ["RecebimentosPeloChat", "ContaDeRecebimento", "ParcelamentoDoCartao", "BilheteriaPeloChat", "BilheteirosView", "EsperaPeloChat", "ListaDeEsperaView", "PortaPeloChat", "PortaExtrasView"].map(a => `components/ticketeria/${a}.tsx`);
-  for (const a of [...arquivos, ...["recebimentos", "bilheteria", "espera", "porta"].map(t => `app/(dashboard)/ingressos/${t}/page.tsx`)]) assert.doesNotMatch(await readFile(a, "utf8"), /RightSheet|window\.confirm|role="dialog"/, a);
+test("as telas não têm janela; a IA não recebe pessoas nem confirma envio", async () => {
+  const arquivos = ["RecebimentosPeloChat", "ContaDeRecebimento", "ParcelamentoDoCartao", "BilheteriaPeloChat", "BilheteirosView", "EsperaPeloChat", "ListaDeEsperaView", "PortaPeloChat", "PortaExtrasView",
+    "MarketingPeloChat", "DivulgacaoView", "DatasDePico", "SimularOrcamento", "ModeloView", "HistoricoView", "CalendarioDeDivulgacaoView", "ConexoesView", "RitmoComparadoView", "ImprensaView", "PerguntasDaCompra", "PrecoDinamicoDoEvento"].map(a => `components/ticketeria/${a}.tsx`);
+  for (const a of [...arquivos, ...["recebimentos", "bilheteria", "espera", "porta", "divulgacao", "eventos/[id]"].map(t => `app/(dashboard)/ingressos/${t}/page.tsx`)]) assert.doesNotMatch(await readFile(a, "utf8"), /RightSheet|window\.confirm|role="dialog"/, a);
   assert.doesNotMatch(await readFile("components/ticketeria/BilheteriaPeloChat.tsx", "utf8"), /nomes:/, "nome e e-mail da equipe não vão para a IA");
+  const marketing = await readFile("components/ticketeria/MarketingPeloChat.tsx", "utf8");
+  assert.match(marketing, /x\.tipo === "sim"\) return false/);
+  assert.match(marketing, /"certo" in x \? \{ \.\.\.x, certo: false \} : x/, "a IA nunca apaga nem desconecta sem a pessoa");
   assert.match(await readFile("components/ticketeria/EsperaPeloChat.tsx", "utf8"), /x\.tipo === "sim"\) return false/);
   assert.match(await readFile("components/ticketeria/PortaPeloChat.tsx", "utf8"), /x\.tipo === "sim" \|\| x\.tipo === "conferir"\) return false/);
   assert.match(await readFile("app/api/ticketeria/lojas/[id]/telas/chat/route.ts", "utf8"), /tela === "recebimentos" && temDadoDeConta\(frase\)/);

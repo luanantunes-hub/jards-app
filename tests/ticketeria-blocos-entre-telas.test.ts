@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup as html } from "react-dom/server";
-import { abaPedida, pedeLink } from "../components/ticketeria/MarketingPeloChat";
+import { abaPedida, pedeLink } from "../lib/ticketeria/chat-do-marketing";
 import { partesDePedidos } from "../components/ticketeria/PecasDePedidos";
 import { TelaMontavel } from "../components/ticketeria/TelaMontavel";
 import { TELA_DE_DIVULGACAO, TELA_DO_INICIO, levarPara, montagemPadrao } from "../lib/ticketeria/montagem";

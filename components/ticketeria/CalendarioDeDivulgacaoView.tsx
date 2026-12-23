@@ -1,8 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { RightSheet } from "@/components/ui/RightSheet";
-import { Aviso, CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
+import { Aviso, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
+import { FraseComLacunas } from "@/components/ticketeria/FraseComLacunas";
+import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import { SeloDePrecisao } from "@/components/ticketeria/PainelView";
 import { emCentavos, lerValorEmReais } from "@/lib/producao/dinheiro";
 import { rotuloDoCanalDeGasto } from "@/lib/ticketeria/modelo";
@@ -12,14 +13,13 @@ import type { CanalDoResultado } from "@/lib/ticketeria/modelo-resultado";
 import type { SessaoParaDivulgar } from "@/lib/ticketeria/divulgacao";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 
-// O calendário de divulgação de um evento (aba Modelo): a folha que pede o plano (evento, quanto gastar até a sessão, a partir de quando, canais), o calendário semana a semana com a
+// O calendário de divulgação de um evento (aba Modelo): a frase do plano (evento, quanto gastar até a sessão, a partir de quando, canais) com os passos que ela dá, para aprovar; o calendário semana a semana com a
 // comparação e o gráfico, e a prévia com exemplo enquanto o modelo não tem histórico para isso. O cálculo é lib/ticketeria/modelo-calendario.ts. Só desenho: os dados chegam por props.
 
 const BORDA = "rgba(13,13,13,.08)";
 const CABECALHO = "relative px-4 py-2.5 text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
 const CELULA = "px-4 py-2.5 text-[0.8125rem] text-[#282525]";
 const CANCELAR = "rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
-const CONFIRMAR = "rounded-xl bg-[#7259B5] px-4 py-2.5 text-[0.75rem] font-normal text-white transition hover:bg-[#6349A6] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-[.98] disabled:opacity-50";
 const SECUNDARIO = "rounded-xl border bg-white px-3 py-1.5 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
 const CORES = ["#7259B5", "#B9A9E0", "#E4DCF5", "#9C8BC9", "#D3C8EE"];
 const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
@@ -30,24 +30,25 @@ export type PlanoDoCalendario = {
   eventoId: string; evento: string; tipo: TipoDoEvento; periodo: string; diaDaSessao: string; inicio: string; totalCentavos: number; canais: string[];
   lugaresRestantes?: number | null; diasEmCartaz?: string[];
 };
-const ROTULO_DO_TIPO: Record<TipoDoEvento, string> = { temporada: "temporada", exposicao: "exposição", sessao_unica: "sessão única" };
 
-/** A folha "Planejar a divulgação de um evento": escolher o evento (temporada, exposição ou sessão única), o total até a última sessão, de quando começa e os canais. */
-export function PlanejarDivulgacaoSheet({ sessoes, canais, gastoSemanal, hoje, inicial, onMontar, onClose }: {
-  sessoes: SessaoParaDivulgar[]; canais: CanalDoResultado[]; gastoSemanal: Record<string, number>; hoje: string; inicial?: PlanoDoCalendario | null;
+/** Planejar a divulgação de um evento (padrão Plan of Action do shapeof.ai): uma frase com o evento, o total, o começo e os canais, e os passos que ela dá, semana a semana. A pessoa lê o plano e aprova; só então ele vira o calendário da tela. */
+export function PlanejarDivulgacao({ sessoes, canais, gastoSemanal, hoje, inicial, pedido, bocaABoca = null, onMontar, onClose }: {
+  sessoes: SessaoParaDivulgar[]; canais: CanalDoResultado[]; gastoSemanal: Record<string, number>; hoje: string; inicial?: PlanoDoCalendario | null; /** O que o chat ou o simulador pediu: só o que foi dito. */ pedido?: { eventoId?: string; total?: string; inicio?: string; /** Do simulador, em centavos. */ porSemana?: number }; bocaABoca?: number | null;
   onMontar: (p: PlanoDoCalendario) => void; onClose: () => void;
 }) {
   const eventos = useMemo(() => eventosParaPlanejar(sessoes, hoje), [sessoes, hoje]);
   const disponiveis = useMemo(() => canaisDoCalendario(canaisComCurva(canais)), [canais]);
-  const [eventoId, setEventoId] = useState(inicial?.eventoId ?? eventos[0]?.eventoId ?? "");
-  const [inicio, setInicio] = useState(inicial?.inicio ?? hoje);
+  const [eventoId, setEventoId] = useState(eventos.find(e => e.eventoId === pedido?.eventoId)?.eventoId ?? inicial?.eventoId ?? eventos[0]?.eventoId ?? "");
+  const [inicio, setInicio] = useState(pedido?.inicio ?? inicial?.inicio ?? hoje);
   const [escolhidos, setEscolhidos] = useState<string[]>(inicial?.canais ?? disponiveis.map(c => c.canal));
   const evento = eventos.find(e => e.eventoId === eventoId) ?? null;
-  const porSemana = disponiveis.reduce((s, c) => s + (gastoSemanal[c.canal] ?? 0), 0);
+  const porSemana = pedido?.porSemana ?? disponiveis.reduce((s, c) => s + (gastoSemanal[c.canal] ?? 0), 0);
   const leituraDasSemanas = evento ? lerPedidoDoCalendario({ totalCentavos: 1e9, inicio, diaDaSessao: evento.ultimoDia }) : null;
   const semanas = leituraDasSemanas?.ok ? leituraDasSemanas.semanas : null;
   const emCartaz = evento && semanas ? semanasEmCartaz({ inicio, diasEmCartaz: evento.diasEmCartaz }, semanas).filter(Boolean).length : 0;
-  const [texto, setTexto] = useState(inicial ? reaisParaCampo(inicial.totalCentavos) : porSemana > 0 && semanas ? reaisParaCampo(Math.round((porSemana * semanas) / 10000) * 10000) : "");
+  const [texto, setTexto] = useState(pedido?.total ? pedido.total : inicial && !pedido?.porSemana ? reaisParaCampo(inicial.totalCentavos) : porSemana > 0 && semanas ? reaisParaCampo(Math.round((porSemana * semanas) / 10000) * 10000) : "");
+  const [visto, setVisto] = useState(pedido);
+  if (pedido !== visto) { setVisto(pedido); if (pedido?.eventoId && eventos.some(e => e.eventoId === pedido.eventoId)) setEventoId(pedido.eventoId); if (pedido?.total) setTexto(pedido.total); if (pedido?.inicio) setInicio(pedido.inicio); }
   const reais = lerValorEmReais(texto);
   const total = reais === null ? null : emCentavos(reais);
   const leitura = evento && total !== null ? lerPedidoDoCalendario({ totalCentavos: total, inicio, diaDaSessao: evento.ultimoDia }) : null;
@@ -58,70 +59,53 @@ export function PlanejarDivulgacaoSheet({ sessoes, canais, gastoSemanal, hoje, i
     : "Confira a data de início.";
   const pode = !!evento && leitura?.ok === true && escolhidos.length > 0;
   const alternar = (c: string) => setEscolhidos(x => (x.includes(c) ? x.filter(y => y !== c) : [...x, c]));
-  const detalhe = (e: (typeof eventos)[number]) => [
-    periodoDoEvento(e), e.tipo === "temporada" ? `${e.sessoes} sessões` : e.tipo === "exposicao" ? "aberta todos os dias" : null,
-    typeof e.lugaresRestantes === "number" ? `faltam ${inteiro(e.lugaresRestantes)} lugares` : null,
-  ].filter(Boolean).join(" · ");
+  const plano = pode && evento && total !== null ? { eventoId: evento.eventoId, evento: evento.evento, tipo: evento.tipo, periodo: periodoDoEvento(evento), diaDaSessao: evento.ultimoDia, inicio, totalCentavos: total, canais: escolhidos, lugaresRestantes: evento.lugaresRestantes, diasEmCartaz: evento.diasEmCartaz } : null;
+  const cal = plano && montarCalendario(disponiveis.filter(c => escolhidos.includes(c.canal)), { totalCentavos: plano.totalCentavos, inicio: plano.inicio, diaDaSessao: plano.diaDaSessao, lugaresRestantes: plano.lugaresRestantes ?? null, diasEmCartaz: plano.diasEmCartaz, bocaABoca });
   const quantasSemanas = semanas === null ? null
-    : evento?.tipo === "sessao_unica" ? (semanas === 1 ? "É a semana da sessão." : `São ${semanas} semanas até a sessão.`)
-    : semanas - emCartaz <= 0 ? `${emCartaz === 1 ? "1 semana" : `${emCartaz} semanas`} em cartaz.`
-    : `São ${semanas - emCartaz === 1 ? "1 semana" : `${semanas - emCartaz} semanas`} antes da estreia e ${emCartaz === 1 ? "1" : emCartaz} em cartaz.`;
+    : evento?.tipo === "sessao_unica" ? (semanas === 1 ? "é a semana da sessão" : `${semanas} semanas até a sessão`)
+    : semanas - emCartaz <= 0 ? `${emCartaz === 1 ? "1 semana" : `${emCartaz} semanas`} em cartaz`
+    : `${semanas - emCartaz === 1 ? "1 semana" : `${semanas - emCartaz} semanas`} antes da estreia e ${emCartaz === 1 ? "1" : emCartaz} em cartaz`;
+  const mudar = (chave: string, v: string) => { if (chave === "evento") setEventoId(v); else if (chave === "total") setTexto(v); else if (chave === "inicio") setInicio(v); else alternar(v); };
 
   return (
-    <RightSheet titulo="Planejar a divulgação de um evento" onClose={onClose} largura="38rem" footer={fechar => (
+    <NaPagina titulo="Planejar a divulgação de um evento" aoFechar={onClose} pe={eventos.length > 0 && (
       <>
-        <button type="button" onClick={fechar} className={CANCELAR}>Cancelar</button>
-        <button type="button" disabled={!pode} className={CONFIRMAR}
-          onClick={() => { if (evento && total !== null) onMontar({ eventoId: evento.eventoId, evento: evento.evento, tipo: evento.tipo, periodo: periodoDoEvento(evento), diaDaSessao: evento.ultimoDia, inicio, totalCentavos: total, canais: escolhidos, lugaresRestantes: evento.lugaresRestantes, diasEmCartaz: evento.diasEmCartaz }); }}>Montar calendário</button>
+        <button type="button" onClick={onClose} className={DESISTIR}>Cancelar</button>
+        <button type="button" disabled={!plano} className={FAZER} onClick={() => { if (plano) onMontar(plano); }}>Usar este plano</button>
       </>
     )}>
-      <div className="space-y-4">
-        <p className="text-[0.8125rem] text-black/55">O modelo sugere quanto pôr em cada canal, semana a semana, até a última sessão.</p>
-        {eventos.length === 0 ? <Aviso texto="Não há sessão à venda pela frente. O calendário é montado para um evento que ainda vai acontecer." /> : (
-          <>
+      {eventos.length === 0 ? <Aviso texto="Não há sessão à venda pela frente. O calendário é montado para um evento que ainda vai acontecer." /> : (
+        <div className="space-y-4">
+          <FraseComLacunas aoMudar={mudar} partes={[
+            "Quero divulgar ", { chave: "evento", rotulo: "Evento", valor: eventoId, vazio: "qual evento", opcoes: eventos.map(e => ({ value: e.eventoId, label: e.evento })) },
+            " com ", { chave: "total", rotulo: "Quanto gastar em anúncios até o fim, em reais", valor: texto, vazio: "quanto", opcoes: [], campo: { tipo: "dinheiro", exemplo: "3000", max: 14 } },
+            " em anúncios, a partir de ", { chave: "inicio", rotulo: "A partir de", valor: inicio, vazio: "qual dia", opcoes: [], campo: { tipo: "data", min: hoje } },
+            ", em ", { chave: "canais", rotulo: "Canais", valor: "", vazio: "quais canais", marcadas: escolhidos, opcoes: disponiveis.map(c => ({ value: c.canal, label: rotuloDoCanalDeGasto(c.canal) })) }, ".",
+          ]} />
+          {evento && <p className="text-[0.75rem] text-black/50">{[periodoDoEvento(evento), evento.tipo === "temporada" ? `${evento.sessoes} sessões` : evento.tipo === "exposicao" ? "aberta todos os dias" : null, typeof evento.lugaresRestantes === "number" ? `faltam ${inteiro(evento.lugaresRestantes)} lugares` : null, quantasSemanas, porSemana > 0 ? `em geral você gasta ${formatarMoeda(porSemana)} por semana` : null].filter(Boolean).join(" · ")}</p>}
+          {problema && texto !== "" && <p role="alert" className="text-[0.8125rem] text-[#B23B3B]">{problema}</p>}
+          {escolhidos.length === 0 && <p role="alert" className="text-[0.8125rem] text-[#B23B3B]">Escolha pelo menos um canal.</p>}
+          {cal && (
             <div>
-              <span className={ROTULO}>Evento</span>
-              <div className="space-y-2" role="radiogroup" aria-label="Evento">
-                {eventos.map(e => {
-                  const on = e.eventoId === eventoId;
+              <span className={ROTULO}>O plano, semana a semana</span>
+              <ol className="max-h-80 divide-y divide-black/[.06] overflow-y-auto rounded-xl bg-white ring-1 ring-black/[.08]">
+                {cal.semanas.map((s, n) => {
+                  const canaisDaSemana = Object.entries(s.porCanal).filter(([, v]) => v > 0);
                   return (
-                    <button key={e.eventoId} type="button" role="radio" aria-checked={on} onClick={() => setEventoId(e.eventoId)}
-                      className={`flex w-full items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${on ? "border-[#7259B5] bg-[#F5F2FB]" : "bg-white hover:bg-black/[.02]"}`}
-                      style={on ? undefined : { borderColor: BORDA }}>
-                      <span><span className="block text-[0.8125rem] text-[#282525]">{e.evento}</span><span className="block text-[0.6875rem] text-black/50">{detalhe(e)}</span></span>
-                      <span className="shrink-0 rounded-xl border px-2 py-0.5 text-[0.625rem] text-[#7259B5]" style={{ borderColor: "rgba(114,89,181,.35)" }}>{ROTULO_DO_TIPO[e.tipo]}</span>
-                    </button>
+                    <li key={s.inicio} className="flex gap-3 px-4 py-2.5 text-[0.8125rem]">
+                      <span aria-hidden="true" className="grid size-5 flex-none place-items-center rounded-full bg-[#7259B5]/[.12] text-[0.6875rem] tabular-nums text-[#5B4596]">{n + 1}</span>
+                      <span className="min-w-0 flex-1 text-black/60"><span className="text-[#282525]">Semana de {diaMes(s.inicio)}{s.daSessao ? evento?.tipo === "sessao_unica" ? ", a da sessão" : ", a última" : ""}:</span> {canaisDaSemana.length ? canaisDaSemana.map(([c, v]) => `${formatarMoeda(v)} em ${rotuloDoCanalDeGasto(c)}`).join(", ") : "sem anúncio"}</span>
+                    </li>
                   );
                 })}
-              </div>
+              </ol>
+              <p className="mt-2 text-[0.8125rem] text-[#282525]">Deve trazer cerca de {inteiro(cal.ingressos)} {Math.round(cal.ingressos) === 1 ? "ingresso" : "ingressos"} <span className="text-black/50">(entre {inteiro(cal.baixo)} e {inteiro(cal.alto)}) pelos anúncios. É uma previsão, não uma garantia.</span></p>
+              <p className="mt-1 text-[0.75rem] text-black/50">O Jards não cria nem paga anúncios: o plano é para você seguir nas plataformas.</p>
             </div>
-            <div>
-              <label className={ROTULO} htmlFor="cd-total">Quanto gastar em anúncios até o fim (em reais)</label>
-              <input id="cd-total" inputMode="decimal" className={`${CAMPO} max-w-[12rem]`} value={texto} onChange={e => setTexto(e.target.value)} placeholder="3000" />
-              {porSemana > 0 && <p className="mt-1.5 text-[0.75rem] text-black/45">Em geral você gasta {formatarMoeda(porSemana)} por semana em anúncios.</p>}
-            </div>
-            <div>
-              <label className={ROTULO} htmlFor="cd-inicio">A partir de</label>
-              <input id="cd-inicio" type="date" className={`${CAMPO} max-w-[12rem]`} value={inicio} min={hoje} onChange={e => setInicio(e.target.value)} />
-              {quantasSemanas && <p className="mt-1.5 text-[0.75rem] text-black/45">{quantasSemanas}</p>}
-            </div>
-            <div>
-              <span className={ROTULO}>Canais</span>
-              <div className="flex flex-wrap gap-2" role="group" aria-label="Canais">
-                {disponiveis.map(c => {
-                  const on = escolhidos.includes(c.canal);
-                  return <button key={c.canal} type="button" aria-pressed={on} onClick={() => alternar(c.canal)}
-                    className={`rounded-xl border px-3 py-1.5 text-[0.8125rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${on ? "border-[#7259B5] bg-[#F5F2FB] text-[#1C0E33]" : "bg-white text-black/55 hover:bg-black/[.03]"}`}
-                    style={on ? undefined : { borderColor: BORDA }}>{rotuloDoCanalDeGasto(c.canal)}</button>;
-                })}
-              </div>
-              <p className="mt-1.5 text-[0.75rem] text-black/45">Só aparecem os canais com curva no modelo.</p>
-            </div>
-            {problema && texto !== "" && <p role="alert" className="text-[0.75rem] text-[#B23B3B]">{problema}</p>}
-          </>
-        )}
-      </div>
-    </RightSheet>
+          )}
+        </div>
+      )}
+    </NaPagina>
   );
 }
 

@@ -22,6 +22,7 @@ import { abaDoEndereco, abasDoEvento, type AbaDoEvento } from "@/lib/ticketeria/
 import { Aviso, type EventoEditavel, type LocalDaSessao, type SessaoEditavel } from "@/components/ticketeria/FolhasDosEventos";
 import { ProcuraSobrandoAviso, VendaDaSessao, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
 import { ChatDoEvento, fraseDaSessao, type Confirmacao, type FocoDoChat } from "@/components/ticketeria/ChatDoEvento";
+import type { AbrirNaPagina } from "@/lib/ticketeria/chat-do-evento";
 import { PaginaDeCompraDoEvento } from "@/components/ticketeria/PaginaDeCompraDoEvento";
 import { PerguntasDaCompra } from "@/components/ticketeria/PerguntasDaCompra";
 import { PortaDoEvento } from "@/components/ticketeria/PortaDoEvento";
@@ -61,6 +62,8 @@ export default function EventoPage() {
   const [salas, setSalas] = useState<SalaDoEspaco[]>([]);
   const [foco, setFoco] = useState<FocoDoChat | null>(null);
   const [dica, setDica] = useState<readonly string[]>(() => (typeof window !== "undefined" && window.location.hash === "#compra" ? DICA_DA_PAGINA : typeof window !== "undefined" && window.location.hash === "#porta" ? DICA_DA_PORTA : DICA_DO_EVENTO));
+  // O que o chat pediu para abrir na página: uma pergunta para quem compra ou o preço dinâmico.
+  const [pedido, setPedido] = useState<AbrirNaPagina | null>(null);
   const [versaoDaPagina, setVersaoDaPagina] = useState(0);
   const [confirmar, setConfirmar] = useState<Confirmacao | null>(null);
   const pedirAoChat = (novaDica: readonly string[], novoFoco: FocoDoChat | null = null) => { setDica(novaDica); setFoco(novoFoco); setConfirmar(null); focarChat(); };
@@ -136,7 +139,7 @@ export default function EventoPage() {
   const editavel = podeEditar && evento.situacao !== "cancelado";
   // A Precificação é só de quem edita; quem não pode vê-la cai em Sessões (mesmo que o endereço peça a outra).
   const aba: AbaDoEvento = abasDoEvento(editavel).some(item => item.id === abaPedida) ? abaPedida : "sessoes";
-  const escolherAba = (nova: AbaDoEvento) => { setAbaPedida(nova); window.history.replaceState(null, "", `#${nova}`); if (nova === "compra" || nova === "porta") { setFoco(null); setDica(nova === "compra" ? DICA_DA_PAGINA : DICA_DA_PORTA); } else if (aba === "compra" || aba === "porta") setDica(DICA_DO_EVENTO); };
+  const escolherAba = (nova: AbaDoEvento) => { setPedido(null); setAbaPedida(nova); window.history.replaceState(null, "", `#${nova}`); if (nova === "compra" || nova === "porta") { setFoco(null); setDica(nova === "compra" ? DICA_DA_PAGINA : DICA_DA_PORTA); } else if (aba === "compra" || aba === "porta") setDica(DICA_DO_EVENTO); };
   const resumo = [ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao], evento.classificacao ? ROTULO_DA_CLASSIFICACAO[evento.classificacao as ClassificacaoIndicativa] : null].filter(Boolean).join(" · ");
 
   return (
@@ -211,13 +214,13 @@ export default function EventoPage() {
         {aba === "compra" && (
           <>
             <PaginaDeCompraDoEvento lojaId={evento.loja_id} eventoId={evento.id} versao={versaoDaPagina} editavel={editavel} aoMudar={() => setVersaoDaPagina(v => v + 1)} />
-            <PerguntasDaCompra eventoId={evento.id} editavel={editavel} />
+            <PerguntasDaCompra eventoId={evento.id} editavel={editavel} pedido={pedido?.tipo === "pergunta" ? pedido : null} />
           </>
         )}
         {aba === "precificacao" && editavel && (
           <div className="[&>section:first-child]:mt-0">
             <QuadroDePrecificacao lojaId={evento.loja_id} eventoId={evento.id} chave={versaoDoCatalogo} />
-            <PrecoDinamicoDoEvento lojaId={evento.loja_id} eventoId={evento.id} sessoes={sessoes.filter(s => !s.cancelada_em && aindaVai(s.inicio)).map(s => ({ id: s.id, inicio: s.inicio, fuso: locais.find(l => l.id === s.local_id)?.fuso ?? "America/Sao_Paulo" }))} onMudou={() => setVersaoDoCatalogo(v => v + 1)} />
+            <PrecoDinamicoDoEvento abrir={pedido?.tipo === "preco-dinamico" ? pedido : null} lojaId={evento.loja_id} eventoId={evento.id} sessoes={sessoes.filter(s => !s.cancelada_em && aindaVai(s.inicio)).map(s => ({ id: s.id, inicio: s.inicio, fuso: locais.find(l => l.id === s.local_id)?.fuso ?? "America/Sao_Paulo" }))} onMudou={() => setVersaoDoCatalogo(v => v + 1)} />
           </div>
         )}
         {editavel && (
@@ -229,7 +232,7 @@ export default function EventoPage() {
         )}
       </DetailPageContent>
       {editavel && (
-        <ChatDoEvento criadoAgora={criadoAgora} aoPedirDica={d => pedirAoChat([d])} lojaId={evento.loja_id} naPaginaDeCompra={aba === "compra"} naPorta={aba === "porta"} aoMudarPagina={() => setVersaoDaPagina(v => v + 1)} organizationId={organizationId} evento={evento} sessoes={sessoes} locais={locais} salas={salas} catalogo={catalogo.dados} foco={foco} aoLimparFoco={() => { setFoco(null); setDica(DICA_DO_EVENTO); }}
+        <ChatDoEvento aoAbrir={o => { escolherAba(o.tipo === "pergunta" ? "compra" : "precificacao"); setPedido(o); }} criadoAgora={criadoAgora} aoPedirDica={d => pedirAoChat([d])} lojaId={evento.loja_id} naPaginaDeCompra={aba === "compra"} naPorta={aba === "porta"} aoMudarPagina={() => setVersaoDaPagina(v => v + 1)} organizationId={organizationId} evento={evento} sessoes={sessoes} locais={locais} salas={salas} catalogo={catalogo.dados} foco={foco} aoLimparFoco={() => { setFoco(null); setDica(DICA_DO_EVENTO); }}
           dica={dica} confirmar={confirmar} setConfirmar={setConfirmar} onMudou={() => { recarregar(); setVersaoDoCatalogo(v => v + 1); }} aoMudarCatalogo={() => { setVersaoDoCatalogo(v => v + 1); if (aba === "sessoes") escolherAba("ingressos"); }} onApagado={() => router.push("/ingressos/eventos")} />
       )}
     </div>

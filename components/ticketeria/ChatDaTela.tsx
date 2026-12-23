@@ -22,12 +22,12 @@ export const focarChat = () => requestAnimationFrame(() => document.getElementBy
 export function ChatDaTela({ pedir, dica, etiqueta = null, aoLimpar, acao, duvida, aoFecharDuvida, marca, aoMudarMarca, conversa: sobre, children }: {
   pedir: (frase: string) => Promise<{ aviso?: string; /** A tela não atende, mas é uma pergunta: vai para a conversa. */ conversar?: boolean }>; dica: string | readonly string[]; etiqueta?: string | null; aoLimpar: () => void; acao?: ReactNode;
   duvida: Duvida | null; aoFecharDuvida: () => void; marca: Marca | null; aoMudarMarca: (m: Marca | null) => void; children?: ReactNode;
-  conversa: { lojaId: string | null; tela: string; /** Os eventos da casa: um título com “mercado” não é pergunta de mercado. */ titulos?: readonly string[]; /** Há um cartão esperando resposta: “e às 21h” é para ele. */ respondendo?: boolean; /** Frase que não pode ir para a IA (número de conta, código): só a tela a lê. */ guardar?: (frase: string) => boolean };
+  conversa: { lojaId: string | null; tela: string; /** Os eventos da casa: um título com “mercado” não é pergunta de mercado. */ titulos?: readonly string[]; /** Pedido que a própria tela faz, mesmo com cara de conversa (“simule R$ 500 por semana”). */ daTela?: (frase: string) => boolean; /** Há um cartão esperando resposta: “e às 21h” é para ele. */ respondendo?: boolean; /** Frase que não pode ir para a IA (número de conta, código): só a tela a lê. */ guardar?: (frase: string) => boolean };
 }) {
   const conversa = useConversa(sobre.lojaId, sobre.tela);
   async function falar(frase: string): Promise<{ aviso?: string }> {
     fecharTeto();
-    if (!sobre.guardar?.(frase) && conversa.tentar(frase, sobre.titulos, sobre.respondendo)) { aoFecharDuvida(); aoMudarMarca(null); return {}; }
+    if (!sobre.guardar?.(frase) && !sobre.daTela?.(frase) && conversa.tentar(frase, sobre.titulos, sobre.respondendo)) { aoFecharDuvida(); aoMudarMarca(null); return {}; }
     conversa.fechar();
     const { conversar, ...r } = await pedir(frase);
     if (conversar && !sobre.guardar?.(frase)) conversa.perguntar(frase);

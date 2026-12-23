@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ExpectativaSheet, ParecidosSheet, RitmoComparado, SemParecido } from "../components/ticketeria/RitmoComparadoView";
+import { RitmoComparado, SemParecido } from "../components/ticketeria/RitmoComparadoView";
 import { PrimeirosDados } from "../components/ticketeria/PainelView";
 import { ritmoDoEvento, type RitmoDoEvento } from "../lib/ticketeria/modelo-painel";
 import { DIAS_DA_CURVA, acumuladoDaSessao, candidatosDoEvento, preverPorComparacao, type CurvaDoEvento } from "../lib/ticketeria/ritmo-comparado";
@@ -27,7 +27,7 @@ test("o ritmo comparado: a frase com a faixa e o selo, o gráfico, a tabela dos 
   const previsao = preverPorComparacao({ vendidos: 126, lugares: 200, diasAteASessao: 18, parecidos: candidatos.filter(c => c.usado).map(c => c.curva) })!;
   assert.equal(previsao.n, 4);
   const h = html(createElement(RitmoComparado, { ritmo, previsao, candidatos }));
-  for (const t of ["No ritmo dos eventos parecidos, você chega a", "ingressos", "impreciso", "dos 200 lugares", "Hoje você está em 63% da lotação a 18 dias da sessão", "A conta: o que cada evento parecido vendeu no fim", "Vendas acumuladas até a sessão", "hoje, a 18 dias: 63%", "Eventos parecidos usados na comparação", "Ajustar eventos parecidos", "Hamlet, temporada 2025", "Ricardo III", "Cabaret Voltaire", "Hamlet, reprise", "Teatro Municipal", "R$ 60,00", "Vendido a 18 dias", "Vendido no fim", "Festival de Verão", "(outro local)", "mesmo local, preço na mesma faixa e que vendeu pelo menos 20% da lotação", "não uma garantia"]) assert.ok(h.includes(t), `falta: ${t}`);
+  for (const t of ["No ritmo dos eventos parecidos, você chega a", "ingressos", "impreciso", "dos 200 lugares", "Hoje você está em 63% da lotação a 18 dias da sessão", "A conta: o que cada evento parecido vendeu no fim", "Vendas acumuladas até a sessão", "hoje, a 18 dias: 63%", "Marque os eventos que se parecem com este", "Hamlet, temporada 2025", "Ricardo III", "Cabaret Voltaire", "Hamlet, reprise", "Teatro Municipal", "R$ 60,00", "Vendido a 18 dias", "Vendido no fim", "Festival de Verão", "(outro local)", "mesmo local, preço na mesma faixa e que vendeu pelo menos 20% da lotação", "não uma garantia"]) assert.ok(h.includes(t), `falta: ${t}`);
   assert.ok(h.includes("<polygon") && h.includes("<polyline"), "o gráfico tem a faixa e a linha do evento");
 });
 
@@ -36,7 +36,7 @@ test("com um parecido só: sem faixa, 'muito impreciso' e a frase diz que é est
   const previsao = preverPorComparacao({ vendidos: 126, lugares: 200, diasAteASessao: 18, parecidos: candidatos.filter(c => c.usado).map(c => c.curva) })!;
   const h = html(createElement(RitmoComparado, { ritmo, previsao, candidatos }));
   assert.ok(h.includes("No ritmo do evento parecido, você chega a cerca de") && h.includes("muito impreciso") && h.includes("Só há um evento parecido: sem faixa"));
-  assert.ok(h.includes("Ricardo III") && h.includes("(outro local)") && h.includes("text-black/35"), "os desmarcados aparecem esmaecidos");
+  assert.ok(h.includes("Ricardo III") && h.includes("text-black/35"), "os desmarcados aparecem esmaecidos");
 });
 
 test("com a comparação, a conta simples do ritmo sai do bloco de primeiros dados", () => {
@@ -47,20 +47,26 @@ test("com a comparação, a conta simples do ritmo sai do bloco de primeiros dad
 
 test("sem evento parecido: não inventa previsão, mostra o medido, a expectativa do produtor e como o evento vira comparável", () => {
   const sem = html(createElement(SemParecido, { ritmo, temHistorico: false, expectativa: null, onExpectativa: () => {}, onImportar: () => {} }));
-  for (const t of ["Sem evento parecido, sem previsão por comparação", "Este é o seu primeiro evento com venda.", "126 de 200 ingressos (63%) a 18 dias da sessão", "Quanto você espera vender?", "sua expectativa", "Dizer quanto espero vender", "Depois da sessão, este evento passa a valer como parecido", "importar as vendas anteriores", "não uma falha"]) assert.ok(sem.includes(t), `falta: ${t}`);
+  for (const t of ["Sem evento parecido, sem previsão por comparação", "Este é o seu primeiro evento com venda.", "126 de 200 ingressos (63%) a 18 dias da sessão", "Quanto você espera vender?", "sua expectativa", "Espero vender", "quantos ingressos", "Depois da sessão, este evento passa a valer como parecido", "importar as vendas anteriores", "não uma falha"]) assert.ok(sem.includes(t), `falta: ${t}`);
   assert.ok(html(createElement(SemParecido, { ritmo, temHistorico: true, expectativa: null })).includes("de outro local, de outro preço ou venderam pouco"));
   const com = html(createElement(SemParecido, { ritmo, temHistorico: true, expectativa: 140, onExpectativa: () => {} }));
-  assert.ok(com.includes("140 ingressos") && com.includes("70% da lotação") && com.includes("Você já vendeu 126 dos 140 que espera: com o ritmo de hoje, o evento passa do seu palpite.") && com.includes("Mudar a expectativa"));
+  assert.ok(com.includes("140") && com.includes("70% da lotação") && com.includes("Você já vendeu 126 dos 140 que espera: com o ritmo de hoje, o evento passa do seu palpite."));
   const abaixo = html(createElement(SemParecido, { ritmo, temHistorico: true, expectativa: 200 }));
   assert.ok(abaixo.includes("Você já vendeu 126 dos 200 que espera: com o ritmo de hoje chega a cerca de 198, abaixo do palpite."));
 });
 
-test("as folhas: parecidos com a sugestão e o motivo; expectativa com a lotação e a opção de apagar", () => {
+test("os parecidos se marcam na própria tabela, e voltar à sugestão só aparece quando algo mudou", () => {
   const candidatos = candidatosDoEvento(ATUAL, parecidas);
-  const f = html(createElement(ParecidosSheet, { candidatos, onClose: () => {} }));
-  for (const t of ["Eventos parecidos", "A escolha fica neste navegador", "Hamlet, temporada 2025", "Sugerido: mesmo local, preço na faixa.", "Festival de Verão", "Não sugerido: outro local.", 'type="checkbox"']) assert.ok(f.includes(t), `falta: ${t}`);
-  assert.ok(html(createElement(ParecidosSheet, { candidatos: [], onClose: () => {} })).includes("Ainda não há evento anterior com venda."));
-  const e = html(createElement(ExpectativaSheet, { lugares: 200, valorInicial: null, onClose: () => {} }));
-  assert.ok(e.includes("Quanto você espera vender?") && e.includes("a lotação é 200") && e.includes("É opcional e fica neste navegador") && !e.includes("Apagar"));
-  assert.ok(html(createElement(ExpectativaSheet, { lugares: 200, valorInicial: 140, onClose: () => {} })).includes("Apagar"));
+  const previsao = preverPorComparacao({ vendidos: 126, lugares: 200, diasAteASessao: 18, parecidos: candidatos.filter(c => c.usado).map(c => c.curva) })!;
+  const h = html(createElement(RitmoComparado, { ritmo, previsao, candidatos, onEscolher: () => {} }));
+  assert.equal((h.match(/type="checkbox"/g) ?? []).length, 5);
+  assert.equal((h.match(/checked=""/g) ?? []).length, 4, "o de outro local vem desmarcado");
+  assert.ok(!h.includes("Voltar à sugestão") && !h.includes('role="dialog"'));
+  assert.ok(html(createElement(RitmoComparado, { ritmo, previsao, candidatos, onEscolher: () => {}, onVoltarASugestao: () => {} })).includes("Voltar à sugestão"));
+});
+
+test("sem parecido marcado, os eventos anteriores continuam na tela para marcar à mão", () => {
+  const candidatos = candidatosDoEvento(ATUAL, parecidas, { a: false, b: false, c: false, d: false });
+  const h = html(createElement(SemParecido, { ritmo, temHistorico: true, expectativa: null, candidatos, onEscolher: () => {}, onVoltarASugestao: () => {} }));
+  assert.ok(h.includes("Hamlet, temporada 2025") && h.includes("Voltar à sugestão") && !h.includes('checked=""'));
 });

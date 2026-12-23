@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CartaoDeAnuncios, CartaoDoMeta, ConexoesDaLoja, EscolherContaSheet, type ConexaoMeta } from "../components/ticketeria/ConexoesView";
+import { CartaoDeAnuncios, CartaoDoMeta, ConexoesDaLoja, EscolherConta, type ConexaoMeta } from "../components/ticketeria/ConexoesView";
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el).replace(/ /g, " ");
 const ativa: ConexaoMeta = { situacao: "ativa", conta_nome: "Cia Atores de Mar", moeda: "BRL", ultima_leitura_em: "2026-11-20T09:10:00Z", ultimo_erro: null, lido_desde: "2025-11-20", gasto_30_dias_centavos: 184230 };
@@ -45,16 +45,16 @@ test("a folha de escolher a conta: só real e ativa pode ser escolhida; carregan
   const contas = [
     { id: "1048771", nome: "Cia Atores de Mar", moeda: "BRL", ativa: true, suportada: true }, { id: "7731902", nome: "Conta em dólar", moeda: "USD", ativa: true, suportada: false }, { id: "2290305", nome: "Antiga", moeda: "BRL", ativa: false, suportada: true },
   ];
-  const f = html(createElement(EscolherContaSheet, { contas, escolhida: "1048771", onClose: () => {} }));
+  const f = html(createElement(EscolherConta, { contas, escolhida: "1048771", onClose: () => {} }));
   for (const t of ["Escolha a conta de anúncios", "Cia Atores de Mar", "real (BRL)", "não dá para somar com real ainda", "conta desativada na plataforma", "Conectar esta conta", "nunca criamos nem mudamos anúncios"]) assert.ok(f.includes(t), `falta: ${t}`);
   assert.equal((f.match(/role="radio"/g) ?? []).length, 3);
   assert.equal((f.match(/aria-checked="true"/g) ?? []).length, 1);
   assert.equal((f.match(/disabled=""/g) ?? []).length >= 2, true, "a conta em dólar e a desativada não se escolhem");
-  assert.ok(html(createElement(EscolherContaSheet, { contas: null, escolhida: null, carregando: true, onClose: () => {} })).includes("Buscando as suas contas"));
-  assert.ok(html(createElement(EscolherContaSheet, { contas: [], escolhida: null, onClose: () => {} })).includes("não devolveu nenhuma conta"));
-  const semEscolha = html(createElement(EscolherContaSheet, { contas, escolhida: null, onClose: () => {} }));
+  assert.ok(html(createElement(EscolherConta, { contas: null, escolhida: null, carregando: true, onClose: () => {} })).includes("Buscando as suas contas"));
+  assert.ok(html(createElement(EscolherConta, { contas: [], escolhida: null, onClose: () => {} })).includes("não devolveu nenhuma conta"));
+  const semEscolha = html(createElement(EscolherConta, { contas, escolhida: null, onClose: () => {} }));
   assert.ok(/<button[^>]*disabled=""[^>]*>Conectar esta conta/.test(semEscolha), "sem conta escolhida não conecta");
-  assert.ok(html(createElement(EscolherContaSheet, { contas, escolhida: "1048771", erro: "Por enquanto só contas em real (BRL).", onClose: () => {} })).includes("só contas em real"));
+  assert.ok(html(createElement(EscolherConta, { contas, escolhida: "1048771", erro: "Por enquanto só contas em real (BRL).", onClose: () => {} })).includes("só contas em real"));
 });
 
 test("o cartão do GA4: visitas em vez de gasto, a origem que mais trouxe e as frases da propriedade", () => {
@@ -65,8 +65,8 @@ test("o cartão do GA4: visitas em vez de gasto, a origem que mais trouxe e as f
   assert.ok(html(createElement(CartaoDeAnuncios, { provedor: "ga4", estado: { disponivel: true, conexao: { ...ga4, principal_origem: null, visitas_30_dias: 0 } } })).includes("ainda sem visitas lidas"));
   assert.ok(html(createElement(CartaoDeAnuncios, { provedor: "ga4", estado: { disponivel: true, conexao: { ...ga4, situacao: "escolher_conta" } } })).includes("Escolher o site"));
   assert.ok(html(createElement(CartaoDeAnuncios, { provedor: "ga4", estado: { disponivel: true, conexao: { ...ga4, situacao: "erro", ultimo_erro: null } } })).includes("O acesso ao Google Analytics venceu ou foi retirado"));
-  const folha = html(createElement(EscolherContaSheet, { fonte: "Google Analytics", tipo: "visitas", contas: [{ id: "338100094", nome: "Cia Atores de Mar · Site", moeda: "", ativa: true, suportada: true }], escolhida: "338100094", onClose: () => {} }));
+  const folha = html(createElement(EscolherConta, { fonte: "Google Analytics", tipo: "visitas", contas: [{ id: "338100094", nome: "Cia Atores de Mar · Site", moeda: "", ativa: true, suportada: true }], escolhida: "338100094", onClose: () => {} }));
   for (const t of ["Escolha o site do Analytics", "cujas visitas o Jards vai ler", "Propriedade 3381 …094", "Cia Atores de Mar · Site"]) assert.ok(folha.includes(t), `falta: ${t}`);
   assert.ok(!folha.includes("real (BRL)") && !folha.includes("moeda desconhecida"));
-  assert.ok(html(createElement(EscolherContaSheet, { fonte: "Google Analytics", tipo: "visitas", contas: [], escolhida: null, onClose: () => {} })).includes("não devolveu nenhuma propriedade"));
+  assert.ok(html(createElement(EscolherConta, { fonte: "Google Analytics", tipo: "visitas", contas: [], escolhida: null, onClose: () => {} })).includes("não devolveu nenhuma propriedade"));
 });

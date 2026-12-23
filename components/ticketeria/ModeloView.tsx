@@ -1,5 +1,6 @@
 "use client";
 
+import { Fragment, type ReactNode } from "react";
 import { PARTE_MINIMA_DA_VENDA_QUE_PUXA_VENDA, puxaVenda } from "@/lib/ticketeria/efeito-total";
 import { Check } from "lucide-react";
 import { SEMANAS_IDEAIS, rotuloDoCanalDeGasto, type Confianca, type ProntidaoDoModelo, type Verificacao } from "@/lib/ticketeria/modelo";
@@ -10,7 +11,7 @@ import { canaisComCurva, linhasDeInvestimento, recomendar } from "@/lib/ticketer
 import { confiancaMostrada, fatoresDaConfianca, oQueAConfiancaPermite } from "@/lib/ticketeria/modelo-confianca";
 import { blocoDeInvestir, blocoDoTamanhoDosCanais } from "@/lib/ticketeria/modelo-painel";
 import { PreviaComExemplo, SeloDePrecisao } from "@/components/ticketeria/PainelView";
-import { RightSheet } from "@/components/ui/RightSheet";
+import { NaPagina } from "@/components/ticketeria/NaPagina";
 import { PreviaDoCalendario } from "@/components/ticketeria/CalendarioDeDivulgacaoView";
 import { faltaAtraso } from "@/lib/ticketeria/modelo-calendario";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
@@ -31,7 +32,7 @@ function Marca({ estado }: { estado: Verificacao["estado"] }) {
 }
 
 /** A checklist de prontidão: o aviso (pronto ou não, com o progresso) e cada verificação, com o botão que leva ao que resolve. */
-export function ModeloDaLoja({ prontidao, onImportar, onConexoes, onDatas, onCurva, onImprensa }: { prontidao: ProntidaoDoModelo; onImportar?: () => void; onConexoes?: () => void; onDatas?: () => void; onCurva?: () => void; onImprensa?: () => void }) {
+export function ModeloDaLoja({ prontidao, onImportar, onConexoes, onDatas, onCurva, onImprensa, datas, curva, imprensa }: { prontidao: ProntidaoDoModelo; /** Abertas na linha que fala delas. */ datas?: ReactNode; curva?: ReactNode; imprensa?: ReactNode; onImportar?: () => void; onConexoes?: () => void; onDatas?: () => void; onCurva?: () => void; onImprensa?: () => void }) {
   const { pronto, prontos, total, confianca, semanas, verificacoes, ignoradas } = prontidao;
   return (
     <div className="space-y-4">
@@ -58,7 +59,7 @@ export function ModeloDaLoja({ prontidao, onImportar, onConexoes, onDatas, onCur
           </div>
         ))}
       </div>
-      <ControlesDoModelo controles={prontidao.controles} permanente={!!prontidao.resumo?.permanente} semanas={prontidao.semanas} marcacoesDeImprensa={prontidao.resumo?.imprensa ?? 0} onDatas={onDatas} onConexoes={onConexoes} onCurva={onCurva} onImprensa={onImprensa} />
+      <ControlesDoModelo controles={prontidao.controles} permanente={!!prontidao.resumo?.permanente} semanas={prontidao.semanas} marcacoesDeImprensa={prontidao.resumo?.imprensa ?? 0} onDatas={onDatas} onConexoes={onConexoes} onCurva={onCurva} onImprensa={onImprensa} datas={datas} curva={curva} imprensa={imprensa} />
       {ignoradas.length > 0 && <p className="max-w-3xl text-[0.75rem] leading-relaxed text-black/45">Para não contar o mesmo gasto duas vezes, ficou de fora o gasto {ignoradas.length === 1 ? "da ação" : "das ações"} <span className="text-black/65">{ignoradas.join(", ")}</span>: o gasto de anúncios já vem das conexões.</p>}
     </div>
   );
@@ -118,8 +119,9 @@ export function bocaQuePesa(partes: ParteDaBase[] | undefined): number | null {
 const MEDIDOS = { ferias: "ferias", imprensa: "imprensa", boca: "boca", urgencia: "urgencia" } as const;
 
 /** Os controles do modelo (ritmo de venda até a data, tamanho, boca a boca, imprensa, lugares acabando, feriados, férias, preço e lotes, cupons, visitas sem anúncio): quais estão em uso, quais não se aplicam e quando entram os outros. */
-export function ControlesDoModelo({ controles, partes, permanente = false, semanas = null, marcacoesDeImprensa = 0, onDatas, onConexoes, onCurva, onImprensa }: {
+export function ControlesDoModelo({ controles, partes, permanente = false, semanas = null, marcacoesDeImprensa = 0, onDatas, onConexoes, onCurva, onImprensa, datas, curva, imprensa }: {
   controles: ControleDaTela[]; /** As partes da última rodada (para dizer se férias, imprensa, boca a boca e urgência fazem diferença). */ partes?: ParteDaBase[]; permanente?: boolean; semanas?: number | null;
+  /** As datas e a curva da casa, quando abertas: aparecem na linha que fala delas. */ datas?: ReactNode; curva?: ReactNode; imprensa?: ReactNode;
   marcacoesDeImprensa?: number; onDatas?: () => void; onConexoes?: () => void; onCurva?: () => void; onImprensa?: () => void;
 }) {
   if (controles.length === 0) return null;
@@ -132,7 +134,8 @@ export function ControlesDoModelo({ controles, partes, permanente = false, seman
           const chave = (MEDIDOS as Record<string, keyof typeof MEDIDOS | undefined>)[c.grupo];
           const medida = chave && c.estado === "em_uso" ? medidaDoControle(partes, chave, marcacoesDeImprensa) : null;
           return (
-            <div key={c.grupo} className="flex items-start gap-3.5 px-4 py-4">
+            <Fragment key={c.grupo}>
+            <div className="flex items-start gap-3.5 px-4 py-4">
               <Marca estado={c.estado === "em_uso" && medida?.pesa !== false ? "ok" : c.estado === "opcional" ? "opcional" : "falta"} />
               <div className="min-w-0 flex-1">
                 <p className="text-[0.8125rem] text-[#282525]">{c.rotulo}</p>
@@ -144,6 +147,10 @@ export function ControlesDoModelo({ controles, partes, permanente = false, seman
               </div>
               <PilulaDoControle c={c} texto={medida?.pilula} />
             </div>
+            {c.acao === "datas" && datas && <div className="p-2">{datas}</div>}
+            {c.acao === "imprensa" && imprensa && <div className="p-2">{imprensa}</div>}
+            {c.acao === "curva" && curva && <div className="p-2">{curva}</div>}
+            </Fragment>
           );
         })}
         {semanas !== null && (
@@ -163,14 +170,14 @@ export function ControlesDoModelo({ controles, partes, permanente = false, seman
 }
 
 /** A curva de venda da casa: a parte das vendas em cada semana antes da sessão, na média dos eventos, ao lado da rampa padrão. */
-export function CurvaDaCasaSheet({ curva, eventos, rampa, onClose }: { curva: number[]; eventos: number; rampa: number[]; onClose: () => void }) {
+export function CurvaDaCasa({ curva, eventos, rampa, onClose }: { curva: number[]; eventos: number; rampa: number[]; onClose: () => void }) {
   const W = 760, H = 250, pl = 40, pb = 40, pt = 14, n = curva.length, bw = (W - pl - 20) / n;
   const maximo = Math.max(0.1, ...curva, ...rampa) * 1.15;
   const Y = (v: number) => H - pb - (v / maximo) * (H - pb - pt);
   const ordem = [...curva.keys()].reverse(); // da mais longe para a semana da sessão
   const ultimas = curva[0] + (curva[1] ?? 0);
   return (
-    <RightSheet titulo="Como a sua casa vende até a data" onClose={onClose} largura="48rem" footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55">Fechar</button>}>
+    <NaPagina titulo="Como a sua casa vende até a data" aoFechar={onClose}>
       <div className="space-y-3">
         <p className="text-[0.8125rem] text-black/55">A parte das vendas de cada evento em cada semana antes da sessão, na média dos seus {eventos} eventos.</p>
         <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label="Curva de venda da casa">
@@ -193,7 +200,7 @@ export function CurvaDaCasaSheet({ curva, eventos, rampa, onClose }: { curva: nu
         </div>
         <p className="text-[0.75rem] leading-relaxed text-black/50">Na sua casa, {Math.round(ultimas * 100)}% dos ingressos saem nas duas últimas semanas{ultimas > (rampa[0] + rampa[1]) * 1.15 ? ": bem mais concentrado que a rampa padrão" : ultimas < (rampa[0] + rampa[1]) * 0.85 ? ": mais espalhado que a rampa padrão" : ", perto da rampa padrão"}. É isso que o modelo usa para não dar ao anúncio o mérito de uma venda que viria pela proximidade da data.</p>
       </div>
-    </RightSheet>
+    </NaPagina>
   );
 }
 

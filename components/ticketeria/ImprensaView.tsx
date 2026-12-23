@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { DIAS_DEPOIS, fraseDoEfeito, fraseDoPico, type PicoSemExplicacao } from "@/lib/ticketeria/imprensa";
 import type { ImprensaDaLoja } from "@/lib/ticketeria/imprensa-servidor";
 
@@ -13,18 +13,18 @@ const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
 
 /** A imprensa da loja; null enquanto carrega ou quando não dá para ler (a aba segue sem ela). */
 export function useImprensa(lojaId: string | null, versao = 0): ImprensaDaLoja | null {
-  const [dados, setDados] = useState<{ chave: string; imprensa: ImprensaDaLoja } | null>(null);
-  const chave = `${lojaId}|${versao}`;
+  const [dados, setDados] = useState<{ lojaId: string; imprensa: ImprensaDaLoja } | null>(null);
   useEffect(() => {
     if (!lojaId) return;
     let ativo = true;
     void fetch(`/api/ticketeria/lojas/${lojaId}/imprensa`)
       .then(r => (r.ok ? (r.json() as Promise<ImprensaDaLoja>) : null))
-      .then(i => { if (ativo && i) setDados({ chave, imprensa: i }); })
+      .then(i => { if (ativo && i) setDados({ lojaId, imprensa: i }); })
       .catch(() => {});
     return () => { ativo = false; };
-  }, [lojaId, chave]);
-  return dados?.chave === chave ? dados.imprensa : null;
+  }, [lojaId, versao]);
+  // Enquanto lê de novo, a de antes fica na tela: a marcação aberta não some no meio da edição.
+  return dados?.lojaId === lojaId ? dados.imprensa : null;
 }
 
 /** As vendas subiram sem anúncio a mais: saiu algo na imprensa? */
@@ -46,17 +46,17 @@ export function PicoSemExplicacaoAviso({ pico, onRegistrar, onDescartar }: { pic
 const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /** As críticas e matérias marcadas, com o que as vendas mostraram em cada uma, e o peso de cada veículo na casa. Nada aparece sem marcação. */
-export function ImprensaDaLojaView({ imprensa, onAbrir }: { imprensa: ImprensaDaLoja; onAbrir?: (id: string) => void }) {
+export function ImprensaDaLojaView({ imprensa, aberta = null, editor, onAbrir }: { imprensa: ImprensaDaLoja; /** A marcação aberta para mexer, ali na linha dela. */ aberta?: string | null; editor?: ReactNode; onAbrir?: (id: string) => void }) {
   if (imprensa.marcacoes.length === 0) return null;
   const medidos = imprensa.veiculos.filter(v => v.media !== null);
   return (
     <section aria-labelledby="imprensa-da-loja" className="space-y-2">
       <h3 id="imprensa-da-loja" className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Imprensa</h3>
-      <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+      <div className="@container overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
         <table className="w-full min-w-[40rem] border-collapse">
           <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Veículo e assunto</th><th className={CABECALHO}>Saiu em</th><th className={CABECALHO}>Evento</th><th className={CABECALHO}>O que as vendas mostraram</th></tr></thead>
           <tbody className="divide-y divide-black/[.08]">
-            {imprensa.marcacoes.map(m => (
+            {imprensa.marcacoes.map(m => aberta === m.id && editor ? <tr key={m.id}><td colSpan={4} className="p-0"><div className="sticky left-0 w-[100cqw] p-2">{editor}</div></td></tr> : (
               <tr key={m.id} className={onAbrir ? "cursor-pointer hover:bg-black/[.02]" : undefined} onClick={onAbrir ? () => onAbrir(m.id) : undefined}>
                 <td className={CELULA}>{m.veiculo}{m.assunto && <span className="text-black/45"> · {m.assunto}</span>}</td>
                 <td className={`${CELULA} tabular-nums`}>{diaMes(m.dia)}</td>
