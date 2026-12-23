@@ -2,6 +2,9 @@
 
 import { useState, type ReactNode } from "react";
 import { AssistentePequeno } from "@/components/ticketeria/AssistenteDaProgramacao";
+import { ConversaDoChat } from "@/components/ticketeria/ConversaDoChat";
+import { useConversa } from "@/components/ticketeria/useConversa";
+import { pedePainel } from "@/lib/ticketeria/conversa";
 import { DuvidaDoChat } from "@/components/ticketeria/DuvidaDoChat";
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 
@@ -13,11 +16,21 @@ export const focarChat = () => requestAnimationFrame(() => document.getElementBy
 /**
  * A barra do chat de uma tela da Ticketeria, presa ao pé (Luan, 23/12/2026: um chat só, igual em todas). De cima para baixo: o cartão de conferência
  * (`children`), a dúvida com respostas prontas, o que acabou de mudar com “Desfazer”, e o campo. A tela só diz o que fazer com a frase (`pedir`).
+ * Pergunta de conversa (dúvida técnica, mercado, “por que caiu?”) não chega à tela: a resposta abre aqui mesmo, em cima do campo.
  */
-export function ChatDaTela({ pedir, dica, etiqueta = null, aoLimpar, acao, duvida, aoFecharDuvida, marca, aoMudarMarca, children }: {
-  pedir: (frase: string) => Promise<{ aviso?: string }>; dica: string | readonly string[]; etiqueta?: string | null; aoLimpar: () => void; acao?: ReactNode;
+export function ChatDaTela({ pedir, dica, etiqueta = null, aoLimpar, acao, duvida, aoFecharDuvida, marca, aoMudarMarca, conversa: sobre, children }: {
+  pedir: (frase: string) => Promise<{ aviso?: string; /** A tela não atende, mas é uma pergunta: vai para a conversa. */ conversar?: boolean }>; dica: string | readonly string[]; etiqueta?: string | null; aoLimpar: () => void; acao?: ReactNode;
   duvida: Duvida | null; aoFecharDuvida: () => void; marca: Marca | null; aoMudarMarca: (m: Marca | null) => void; children?: ReactNode;
+  conversa: { lojaId: string | null; tela: string; /** Os eventos da casa: um título com “mercado” não é pergunta de mercado. */ titulos?: readonly string[]; /** Há um cartão esperando resposta: “e às 21h” é para ele. */ respondendo?: boolean };
 }) {
+  const conversa = useConversa(sobre.lojaId, sobre.tela);
+  async function falar(frase: string): Promise<{ aviso?: string }> {
+    if (conversa.tentar(frase, sobre.titulos, sobre.respondendo)) { aoFecharDuvida(); aoMudarMarca(null); return {}; }
+    conversa.fechar();
+    const { conversar, ...r } = await pedir(frase);
+    if (conversar) conversa.perguntar(frase);
+    return r;
+  }
   const [voltando, setVoltando] = useState(false);
   async function voltar() {
     if (!marca?.volta || voltando) return;
@@ -30,14 +43,15 @@ export function ChatDaTela({ pedir, dica, etiqueta = null, aoLimpar, acao, duvid
     <div className="sticky bottom-0 z-20 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:px-8">
       <div className="w-full max-w-[68rem]">
         {children}
-        {duvida && <DuvidaDoChat duvida={duvida} aoFechar={aoFecharDuvida} aoResponder={frase => { void pedir(frase); focarChat(); }} />}
+        <ConversaDoChat conversa={conversa} aoSeguir={q => { if (pedePainel(q)) void falar(q); else conversa.perguntar(q); focarChat(); }} apertada={Boolean(children)} />
+        {duvida && <DuvidaDoChat duvida={duvida} aoFechar={aoFecharDuvida} aoResponder={frase => { void falar(frase); focarChat(); }} />}
         {marca && (
           <p role="status" aria-live="polite" className="painel-entra mb-2 flex items-center gap-1 text-[0.75rem]">
             <span className="min-w-0 text-[#5B4596] [overflow-wrap:anywhere]">{marca.texto}</span>
             {marca.volta && <button type="button" onClick={() => void voltar()} disabled={voltando} className="h-6 flex-none rounded-full px-2 text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5] disabled:opacity-50">{marca.volta.rotulo}</button>}
           </p>
         )}
-        <AssistentePequeno pedir={pedir} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimpar} aoResponder={() => undefined} className="w-full" acao={acao} />
+        <AssistentePequeno pedir={falar} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimpar} aoResponder={() => undefined} className="w-full" acao={acao} />
       </div>
     </div>
   );

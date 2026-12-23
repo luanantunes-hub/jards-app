@@ -9,6 +9,9 @@ import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordi
 import { normalizar, painelPronto, PERIODOS, reordenarBlocos, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 import type { BlocoCalculado, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { Arrastavel, Bloco, Numero, blocoLargo } from "@/components/ticketeria/BlocosDoPainel";
+import { ConversaDoChat } from "@/components/ticketeria/ConversaDoChat";
+import { useConversa } from "@/components/ticketeria/useConversa";
+import { ehPergunta, pedePainel } from "@/lib/ticketeria/conversa";
 import { DuvidaDoChat } from "@/components/ticketeria/DuvidaDoChat";
 import { usePecasDePedidos } from "@/components/ticketeria/PecasDePedidos";
 import { TelaMontavel } from "@/components/ticketeria/TelaMontavel";
@@ -235,10 +238,15 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
     rolarPara.current = id;
   }, [marcar]);
 
+  // Dúvida técnica, mercado, “por que caiu?”: a resposta em texto abre embaixo do campo. O resto continua virando painel.
+  const conversa = useConversa(lojaId, "Início");
+  const titulosDosEventos = useMemo(() => inicio?.eventos.map(e => e.titulo) ?? [], [inicio]);
   const perguntar = useCallback(async (texto: string) => {
     const q = texto.trim();
     if (!q || perguntando) return false;
     setAcompanhamento(null); setDuvida(null);
+    if (conversa.tentar(q, titulosDosEventos, Boolean(eventoNovo.bloco))) { setEstado({ texto: "" }); return true; }
+    conversa.fechar();
     const desfazer = estado.desfazer;
     if (await tela.pedir(q, desfazer ? { texto: estado.texto, volta: { rotulo: "Desfazer", fazer: async () => { desfazer(); return null; } } } : null, () => setEstado({ texto: "" }))) return true;
     if (eventoNovo.tratar(q)) { setEstado({ texto: "" }); return true; }
@@ -249,6 +257,7 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
     const daVez = aberta.current ? calculados[aberta.current] : undefined;
     const resultado = await (lembrado ? pedir({ id: lembrado.id, receita: lembrado.receita, periodo: lembrado.periodo, evento: lembrado.evento ?? null }) : pedir({ pergunta: q, aberto: carregado(daVez) ? daVez.receita : undefined })).finally(() => setPerguntando(false));
     if ("falta" in resultado) { setEstado({ texto: "" }); setAcompanhamento({ pergunta: q, a: resultado.falta }); return true; }
+    if ("erro" in resultado && resultado.erro === "fora" && ehPergunta(q)) { setEstado({ texto: "" }); conversa.perguntar(q); return true; }
     if ("erro" in resultado) { setEstado({ texto: MENSAGENS[resultado.erro] ?? MENSAGENS.falha, erro: true }); return false; }
     setEstado({ texto: "" });
     // Ajuste do painel da vez ("tira o gráfico de cupom"): muda a visualização da vez, se for das criadas, e não se lembra
@@ -277,7 +286,7 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
     if (!id) { setEstado({ texto: MENSAGENS.nao_guardou, erro: true }); return true; }
     mostrar(id, calculado);
     return true;
-  }, [calculados, estado, eventoNovo, mostrar, perguntando, orgId, pedir, tela, visualizacoes]);
+  }, [calculados, conversa, estado, eventoNovo, titulosDosEventos, mostrar, perguntando, orgId, pedir, tela, visualizacoes]);
 
   /** Arrastar ou tirar um bloco: a tela muda na hora (sem recalcular) e a visualização guarda a nova ordem. Tirar pode ser desfeito. */
   const editar = useCallback(async (vid: string, ordem: number[], aviso?: string) => {
@@ -324,13 +333,13 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
 
   const exemplos = [
     ...(inicio?.eventos[0] ? [`Como está ${inicio.eventos[0].titulo}?`] : []),
-    "Vendas por canal no mês", "Traga os reembolsos para cá", "Pix e cartão mês a mês", "A que horas compram em cada dia da semana", "Compradores novos e os que voltaram", "Gasto com divulgação por semana", "Novo evento: Hamlet no sábado às 20h, R$ 50 com meia", "Comparecimento por sessão", "Aberturas dos e-mails de divulgação", "Pix parados", "Quem mais compra", "Meia e inteira",
+    "Minha lotação está boa para o mercado?", "Vendas por canal no mês", "Por que as vendas caíram?", "Traga os reembolsos para cá", "Pix e cartão mês a mês", "A que horas compram em cada dia da semana", "Compradores novos e os que voltaram", "Gasto com divulgação por semana", "Novo evento: Hamlet no sábado às 20h, R$ 50 com meia", "Comparecimento por sessão", "Aberturas dos e-mails de divulgação", "Pix parados", "Quem mais compra", "Meia e inteira",
   ];
 
   return (
     <div className="pb-28">
       <Topo capa={inicio ? inicio.capa ?? null : undefined} nome={inicio?.nome ?? null} exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })}
-        acompanhamento={eventoNovo.bloco || duvida && <div className="mx-auto max-w-[52rem] text-left"><DuvidaDoChat duvida={duvida} aoResponder={q => void perguntar(q)} aoFechar={() => setDuvida(null)} /></div> || acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
+        acompanhamento={conversa.turnos.length > 0 && !eventoNovo.bloco && <ConversaDoChat conversa={conversa} className="mx-auto w-full max-w-[52rem] overflow-hidden rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5" aoSeguir={q => { if (pedePainel(q)) void perguntar(q); else conversa.perguntar(q); }} /> || eventoNovo.bloco || duvida && <div className="mx-auto max-w-[52rem] text-left"><DuvidaDoChat duvida={duvida} aoResponder={q => void perguntar(q)} aoFechar={() => setDuvida(null)} /></div> || acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
       {inicio && inicio.conta_situacao !== "aprovada" && (
         <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}

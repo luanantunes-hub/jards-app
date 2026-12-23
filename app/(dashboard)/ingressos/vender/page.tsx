@@ -12,6 +12,9 @@ import { DuvidaDoChat } from "@/components/ticketeria/DuvidaDoChat";
 import { depoisDeAdicionar, type EscolhasDaLoja } from "@/lib/ticketeria/menu";
 import { CAIXAS, type Caixa } from "@/lib/ticketeria/vender";
 import { DICA_DE_VENDAS, lerPedidoDeVendas, type RespostaDeVendas } from "@/lib/ticketeria/escolher-canal";
+import { ConversaDoChat } from "@/components/ticketeria/ConversaDoChat";
+import { useConversa } from "@/components/ticketeria/useConversa";
+import { pedePainel } from "@/lib/ticketeria/conversa";
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 
 const TUDO: EscolhasDaLoja = { canais: null, usaEspacos: null };
@@ -28,6 +31,8 @@ export default function VenderPage() {
   const [loja, setLoja] = useState<{ id: string; escolhas: EscolhasDaLoja } | null | undefined>(undefined);
   const [duvida, setDuvida] = useState<Duvida | null>(null);
   const [destaque, setDestaque] = useState<string[]>([]);
+
+  const conversa = useConversa(loja?.id ?? null, "Vendas");
 
   useEffect(() => {
     if (!organizationId) return;
@@ -52,6 +57,8 @@ export default function VenderPage() {
   /** O chat de Vendas: lê a frase aqui mesmo (sem custo de IA) e responde sempre, abrindo a caixa ou com o acompanhamento. */
   const pedir = (frase: string): Promise<RespostaDeVendas> => {
     setDuvida(null);
+    if (conversa.tentar(frase)) { setDestaque([]); return Promise.resolve({}); }
+    conversa.fechar();
     return Promise.resolve(lerPedidoDeVendas(frase, loja?.escolhas ?? TUDO));
   };
   const responder = (r: RespostaDeVendas) => {
@@ -75,6 +82,7 @@ export default function VenderPage() {
         <div className="flex w-full max-w-[68rem] flex-1 flex-col gap-6">
           <VenderView loja={loja?.escolhas ?? TUDO} onAbrir={caixa => void abrir(caixa)} destaque={destaque} />
           <div className="sticky bottom-0 z-20 -mx-4 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:-mx-8 md:px-8">
+            <ConversaDoChat conversa={conversa} aoSeguir={frase => { if (pedePainel(frase)) void pedir(frase).then(responder); else conversa.perguntar(frase); focarChat(); }} />
             {duvida && <DuvidaDoChat duvida={duvida} aoFechar={limpar} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />}
             <AssistentePequeno pedir={pedir} dica={DICA_DE_VENDAS} etiqueta={null} aoLimpar={limpar} aoResponder={responder} className="w-full" />
           </div>

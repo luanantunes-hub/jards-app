@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { CartaoDeConferencia } from "@/components/ticketeria/CartaoDeConferencia";
+import { ehPergunta } from "@/lib/ticketeria/conversa";
 import { ChatDaTela, focarChat, type Marca } from "@/components/ticketeria/ChatDaTela";
 import { TelaMontavel, idNaTela } from "@/components/ticketeria/TelaMontavel";
 import { ComprasDeVendas, EtiquetaDaCompra, IngressosDaCompra, ReembolsosDeVendas, ResumoDeVendas, SessoesDeVendas, camposDaCompra, type FiltroDasCompras, type SomaDasCompras } from "@/components/ticketeria/VendasView";
@@ -30,7 +31,7 @@ export type AcoesDosPedidos = AcoesDaMontagem & {
 };
 type Passo = "reenviar" | "reembolsar" | "tentar";
 
-const DICAS = ["A compra da Ana Souza", "Compras pagas de ontem", "Reenvie os ingressos da Ana", "Tire as sessões", "Ponha as compras no topo", "Traga as vendas da semana para cá", "Leve os reembolsos para o Marketing", "Quanto vendi esta semana?"];
+const DICAS = ["A compra da Ana Souza", "Compras pagas de ontem", "Reenvie os ingressos da Ana", "Tire as sessões", "Ponha as compras no topo", "Traga as vendas da semana para cá", "Leve os reembolsos para o Marketing", "Quanto vendi esta semana?", "Por que as vendas caíram?"];
 const DICAS_DA_COMPRA = ["Reenvie os ingressos", "Peça o reembolso", "Compras de hoje"];
 const VERBO: Record<Exclude<AcaoNoPedido, "abrir">, string> = { reenviar: "reenvie os ingressos de", reembolsar: "peça o reembolso de" };
 const limpo = (t: string) => t.replace(/\u00a0/g, " ");
@@ -157,7 +158,7 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
     irPara(idNaTela(TELA_DE_PEDIDOS, id));
   }
 
-  async function pedir(frase: string): Promise<{ aviso?: string }> {
+  async function pedir(frase: string): Promise<{ aviso?: string; conversar?: boolean }> {
     // A resposta a uma confirmação vem antes de tudo; depois, montar a tela; depois, os pedidos.
     const resposta = passo ? entenderNosPedidos(frase, ctx) : null;
     if (resposta?.tipo !== "sim" && resposta?.tipo !== "nao") {
@@ -176,6 +177,7 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
     }
     if (entendido) await aplicar(entendido, frase);
     else if (aviso) setDuvida({ frase, pergunta: aviso, opcoes: [{ rotulo: "Tentar de novo", frase }] });
+    else if (ehPergunta(frase)) return { conversar: true };
     else {
       const curta = frase.length > 60 ? `${frase.slice(0, 57).trimEnd()}…` : frase;
       setDuvida({ frase, pergunta: `Não entendi “${curta}”. Era para:`, opcoes: compra ? [{ rotulo: "Reenviar os ingressos", frase: "reenvie os ingressos" }, { rotulo: "Pedir o reembolso", frase: "peça o reembolso" }] : [{ rotulo: "Ver as compras de hoje", frase: "compras de hoje" }, { rotulo: "Ver as pagas", frase: "compras pagas" }] });
@@ -218,7 +220,7 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
           }} />
         )}
       </main>
-      <ChatDaTela pedir={pedir} dica={compra ? DICAS_DA_COMPRA : DICAS} etiqueta={compra ? compra.comprador : texto} aoLimpar={() => { limparRecados(); setEspera(null); if (compra) setCompra(null); else void recortar(SEM_RECORTE); }}
+      <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Pedidos", titulos: eventos.map(e => e.titulo), respondendo: passo !== null }} dica={compra ? DICAS_DA_COMPRA : DICAS} etiqueta={compra ? compra.comprador : texto} aoLimpar={() => { limparRecados(); setEspera(null); if (compra) setCompra(null); else void recortar(SEM_RECORTE); }}
         duvida={duvida} aoFecharDuvida={() => { setDuvida(null); setEspera(null); }} marca={marca} aoMudarMarca={setMarca}>
         {compra && (
           <CartaoDeConferencia key={compra.id} titulo={`${compra.comprador} · ${compra.codigo}`} situacao={<EtiquetaDaCompra situacao={compra.situacao} />} campos={camposDaCompra({ ...compra.detalhe, endereco_do_pedido: "" }).slice(0, passo ? 3 : undefined)} pergunta={pergunta} nota={nota} erro={erro} ocupado={ocupado}

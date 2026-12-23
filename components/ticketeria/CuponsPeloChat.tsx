@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { PrimaryListAction } from "@/components/list/ListPagePrimitives";
 import { CartaoDeConferencia } from "@/components/ticketeria/CartaoDeConferencia";
+import { ehPergunta } from "@/lib/ticketeria/conversa";
 import { ChatDaTela, focarChat, type Marca } from "@/components/ticketeria/ChatDaTela";
 import { CuponsDaLoja, EtiquetaDoCupom, type CupomDaLista } from "@/components/ticketeria/CuponsView";
 import {
@@ -22,7 +23,7 @@ export type AcoesDosCupons = {
 };
 
 const SEM_RECORTE: RecorteDosCupons = { situacao: null, evento: null };
-const DICAS = ["20% para estudante até sexta, 50 usos", "R$ 10 para os 100 primeiros", "Só os ativos", "Desative o AMIGOS20"];
+const DICAS = ["20% para estudante até sexta, 50 usos", "R$ 10 para os 100 primeiros", "Só os ativos", "Desative o AMIGOS20", "Vale a pena dar desconto na estreia?"];
 const DICAS_DO_RASCUNHO = ["30%", "Até 30/12", "100 usos", "Código AMIGOS20", "Pode criar"];
 const DICAS_DO_CUPOM = ["Aumente o limite para 100", "Até o fim do mês", "Sem prazo", "Desative"];
 const dia = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
@@ -31,8 +32,8 @@ const dia = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}`
  * Os cupons sem janela (Luan, 23/12/2026): a lista e, preso ao pé, o chat. A frase vira um rascunho no cartão de conferência, que só vale depois de
  * “Criar”; tocar num cupom da lista abre o mesmo cartão, e aí cada mudança grava na hora, com “Desfazer”.
  */
-export function CuponsPeloChat({ dados, usos, situacaoDe, hoje, podeEditar, acoes }: {
-  dados: DadosDosCupons; usos: Readonly<Record<string, number>>; situacaoDe: (c: CupomDoChat) => SituacaoDoCupom; hoje: string; podeEditar: boolean; acoes: AcoesDosCupons;
+export function CuponsPeloChat({ lojaId, dados, usos, situacaoDe, hoje, podeEditar, acoes }: {
+  lojaId: string | null; dados: DadosDosCupons; usos: Readonly<Record<string, number>>; situacaoDe: (c: CupomDoChat) => SituacaoDoCupom; hoje: string; podeEditar: boolean; acoes: AcoesDosCupons;
 }) {
   const { cupons, eventos, ingressos } = dados;
   const [rascunho, setRascunho] = useState<RascunhoDoCupom | null>(null);
@@ -111,7 +112,7 @@ export function CuponsPeloChat({ dados, usos, situacaoDe, hoje, podeEditar, acoe
     if (problema) setDuvida({ frase, pergunta: problema, opcoes: [] });
   }
 
-  async function pedir(frase: string): Promise<{ aviso?: string }> {
+  async function pedir(frase: string): Promise<{ aviso?: string; conversar?: boolean }> {
     limparRecados();
     const local = entenderNosCupons(frase, ctx);
     let entendido = local;
@@ -124,6 +125,7 @@ export function CuponsPeloChat({ dados, usos, situacaoDe, hoje, podeEditar, acoe
     }
     if (entendido) await aplicar(entendido, frase);
     else if (aviso) setDuvida({ frase, pergunta: aviso, opcoes: [{ rotulo: "Tentar de novo", frase }] });
+    else if (ehPergunta(frase)) return { conversar: true };
     else {
       const curta = frase.length > 60 ? `${frase.slice(0, 57).trimEnd()}…` : frase;
       setDuvida({ frase, pergunta: `Não entendi “${curta}”. Era para:`, opcoes: rascunho ? [{ rotulo: "Criar o cupom", frase: "pode criar" }, { rotulo: "Descartar", frase: "descarta" }] : [{ rotulo: "Criar um cupom", frase: "novo cupom" }, { rotulo: "Ver todos", frase: "mostre todos" }] });
@@ -162,7 +164,7 @@ export function CuponsPeloChat({ dados, usos, situacaoDe, hoje, podeEditar, acoe
         </div>
       </main>
       {podeEditar && (
-        <ChatDaTela pedir={pedir} dica={rascunho ? DICAS_DO_RASCUNHO : aberto ? DICAS_DO_CUPOM : DICAS} etiqueta={etiqueta} aoLimpar={() => { setFoco(null); if (!aberto) setRecorte(SEM_RECORTE); }} acao={botaoNovo}
+        <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Cupons", titulos: eventos.map(e => e.titulo), respondendo: rascunho !== null }} dica={rascunho ? DICAS_DO_RASCUNHO : aberto ? DICAS_DO_CUPOM : DICAS} etiqueta={etiqueta} aoLimpar={() => { setFoco(null); if (!aberto) setRecorte(SEM_RECORTE); }} acao={botaoNovo}
           duvida={duvida} aoFecharDuvida={() => setDuvida(null)} marca={marca} aoMudarMarca={setMarca}>
           {rascunho ? (
             <CartaoDeConferencia titulo="Cupom novo" campos={camposDoCartao(rascunho, ctx)} pergunta={duvida ? null : proximaPergunta(rascunho, ctx)} nota={nota} erro={erro} ocupado={ocupado}

@@ -13,6 +13,9 @@ import { EventosDaProgramacao } from "@/components/ticketeria/EventosDaProgramac
 import { EspacosDaProgramacao } from "@/components/ticketeria/EspacosDaProgramacao";
 import { PrimaryListAction } from "@/components/list/ListPagePrimitives";
 import { DuvidaDoChat } from "@/components/ticketeria/DuvidaDoChat";
+import { ConversaDoChat } from "@/components/ticketeria/ConversaDoChat";
+import { useConversa } from "@/components/ticketeria/useConversa";
+import { ehPergunta, pedePainel } from "@/lib/ticketeria/conversa";
 import { duvidaDoChat, type Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import { RascunhoDoEvento, criarDoRascunho, type LocalDoRascunho } from "@/components/ticketeria/RascunhoDoEvento";
 import { normalizar } from "@/lib/ticketeria/assistente";
@@ -126,9 +129,13 @@ function Programacao() {
   // ("Crie o evento Festa Junina") segue criando direto, como antes.
   // O que o chat não entendeu inteiro vira acompanhamento em cima dele, nunca um aviso escondido no campo.
   const [duvida, setDuvida] = useState<Duvida | null>(null);
+  // Dúvida técnica, mercado, “por que caiu?”: a resposta em texto abre em cima do chat (ConversaDoChat).
+  const conversa = useConversa(lojaId, "Programação");
   const pedir = (pergunta: string): Promise<RespostaDaProgramacao> => {
     const hoje = hojeEmBrasilia();
     setDuvida(null);
+    if (conversa.tentar(pergunta, [], rascunho !== null)) return Promise.resolve({});
+    conversa.fechar();
     if (rascunho) {
       const comando = comandoDoRascunho(pergunta);
       if (comando === "criar") { void confirmar(); return Promise.resolve({}); }
@@ -147,6 +154,7 @@ function Programacao() {
     }
     setEspacoNovo(false);
     return pedirAProgramacao(lojaId!, { pergunta, tela, foco: tela === "espacos" ? focoDoEspaco?.id ?? null : null }).then(r => {
+      if (r.aviso && /^não entendi/i.test(r.aviso) && ehPergunta(pergunta)) { conversa.perguntar(pergunta); return {}; }
       if (r.aviso) { setDuvida(duvidaDoChat(pergunta, r.aviso, tela)); return {}; }
       if (!r.rascunho) return r;
       setRascunho(r.rascunho);
@@ -215,6 +223,7 @@ function Programacao() {
               <RascunhoDoEvento rascunho={rascunho} locais={locais} hoje={hojeEmBrasilia()} criando={criando} erro={erroDoRascunho}
                 onCriar={() => void confirmar()} onDescartar={descartar} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />
             )}
+            <ConversaDoChat conversa={conversa} apertada={rascunho !== null && tela === "eventos"} aoSeguir={frase => { if (pedePainel(frase)) void pedir(frase).then(responder); else conversa.perguntar(frase); focarChat(); }} />
             {duvida && <DuvidaDoChat duvida={duvida} aoFechar={() => setDuvida(null)} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />}
             {podeEditar && lojaId && (
               <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)

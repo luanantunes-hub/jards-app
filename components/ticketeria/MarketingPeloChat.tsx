@@ -10,7 +10,7 @@ import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import { TELA_DE_DIVULGACAO, temPecaDePedidos } from "@/lib/ticketeria/montagem";
 import type { AcoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 
-const DICAS = ["Ingressos por canal no mês", "Traga as sessões de Pedidos", "Crie um link de divulgação", "Abra as conexões"];
+const DICAS = ["Ingressos por canal no mês", "Traga as sessões de Pedidos", "Crie um link de divulgação", "Abra as conexões", "Quanto as casas gastam com divulgação no mercado?"];
 const ABAS: Record<string, RegExp> = { origem: /^(?:de onde vieram|origem)$/, acoes: /^(?:acoes(?: e gastos?)?|gastos?)$/, conexoes: /^conex(?:oes|ao)$/, historico: /^historico$/, modelo: /^modelo$/ };
 
 /** "Abra as conexões", "histórico": a aba pedida, só quando a frase inteira é isso. */
@@ -48,7 +48,7 @@ export function MarketingPeloChat({ lojaId, pessoa, acoes, conteudo, onAba, onCr
       <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${tela.pronta ? "" : "invisible"}`}>
         <TelaMontavel tela={TELA_DE_DIVULGACAO} montagem={tela.montagem} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} partes={{ ...pecas, conteudo }} />
       </main>
-      <ChatDaTela pedir={pedir} dica={DICAS} aoLimpar={limpar} duvida={duvida} aoFecharDuvida={() => setDuvida(null)} marca={marca} aoMudarMarca={setMarca} />
+      <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Marketing" }} dica={DICAS} aoLimpar={limpar} duvida={duvida} aoFecharDuvida={() => setDuvida(null)} marca={marca} aoMudarMarca={setMarca} />
     </>
   );
 }

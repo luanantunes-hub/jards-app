@@ -1,5 +1,6 @@
 "use client";
 
+import { conversarSobre } from "@/lib/ticketeria/conversa";
 import { useEffect, useRef, useState } from "react";
 import type { Marca } from "@/components/ticketeria/ChatDaTela";
 import { chaveDoDado, idNaTela } from "@/components/ticketeria/TelaMontavel";
@@ -59,7 +60,7 @@ export function useTelaPeloChat({ tela, lojaId, pessoa, acoes, avisarDuvida, avi
     if (!vivo.current) return;
     if ("aviso" in r) {
       if (jaFeito) montar(base, jaFeito);
-      return avisarDuvida({ frase, pergunta: r.aviso, opcoes: [...(r.alternativas ?? []).slice(0, 4).map(a => ({ rotulo: a, frase: `ponha um gráfico de ${a}` })), ...(opcoesDoAviso?.(r) ?? [])] });
+      return avisarDuvida({ frase, pergunta: r.aviso, opcoes: [...(r.alternativas ?? []).slice(0, 4).map(a => ({ rotulo: a, frase: `ponha um gráfico de ${a}` })), ...(opcoesDoAviso?.(r) ?? []), ...(r.conversar ? [conversarSobre(pergunta)] : [])] });
     }
     const dado = pecaDoPainel(r.receita, !r.pronto);
     const nova = porDado(base, dado, lugar);

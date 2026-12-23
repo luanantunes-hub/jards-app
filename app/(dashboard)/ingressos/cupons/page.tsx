@@ -95,7 +95,7 @@ export default function CuponsPage() {
       ) : dados.eventos.length === 0 && dados.cupons.length === 0 ? (
         <main className="px-4 py-5 md:px-8 md:py-6"><p className="rounded border bg-white px-4 py-10 text-center text-[0.8125rem] text-black/55" style={{ borderColor: "rgba(13,13,13,.08)" }}>Crie um evento primeiro: o cupom vale para os ingressos de um evento.</p></main>
       ) : (
-        <CuponsPeloChat dados={dados} usos={dados.usos} situacaoDe={situacaoDe} hoje={hojeEmBrasilia()} podeEditar={podeEditar} acoes={acoes} />
+        <CuponsPeloChat lojaId={loja} dados={dados} usos={dados.usos} situacaoDe={situacaoDe} hoje={hojeEmBrasilia()} podeEditar={podeEditar} acoes={acoes} />
       )}
     </div>
   );
