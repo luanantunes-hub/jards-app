@@ -16,18 +16,18 @@ const OPCOES_A_VISTA = 6;
  * campo, e a pessoa toca no que quiser corrigir. Os campos vêm prontos de cada tela (lib/ticketeria/cartao.ts); aqui não há regra de cupom nem de nada.
  * Com `confirmar`, é algo novo, que só vale depois do botão; sem ele, cada campo grava ao ser corrigido.
  */
-export function CartaoDeConferencia({ titulo, situacao, campos, pergunta, nota, erro, ocupado, confirmar, acao, onMudar, onResponder, onFechar, rotuloDeFechar = "Fechar" }: {
+export function CartaoDeConferencia({ titulo, situacao, campos, pergunta, nota, erro, ocupado, confirmar, acao, onMudar = () => null, onResponder, onFechar, rotuloDeFechar = "Fechar", children }: {
   titulo: string; situacao?: ReactNode; campos: readonly CampoDoCartao[]; pergunta?: PerguntaDoCartao | null; /** O que a pessoa pediu e não entrou. */ nota?: string | null; erro?: string | null; ocupado?: boolean;
   confirmar?: { rotulo: string; pronto: boolean; fazer: () => void }; acao?: { rotulo: string; fazer: () => void };
-  /** Devolve o erro do campo, ou null se valeu. */ onMudar: (chave: string, texto: string) => string | null | Promise<string | null>;
-  onResponder: (frase: string) => void; onFechar: () => void; rotuloDeFechar?: string;
+  /** Devolve o erro do campo, ou null se valeu. Sem ele, os campos só se leem. */ onMudar?: (chave: string, texto: string) => string | null | Promise<string | null>;
+  onResponder: (frase: string) => void; onFechar: () => void; rotuloDeFechar?: string; /** O que a tela mostra entre os campos e a pergunta (os ingressos de uma compra). */ children?: ReactNode;
 }) {
   const [aberto, setAberto] = useState<string | null>(null);
   const campo = campos.find(c => c.chave === aberto && c.editor);
   return (
     <section aria-label={titulo} className="painel-entra mb-2 max-h-[min(70dvh,32rem)] overflow-y-auto rounded-2xl border border-black/[.08] bg-[#FAF9FC] px-4 pb-3 pt-3">
-      <div className="flex items-start gap-3">
-        <div className="min-w-0 flex-1">
+      <div className="flex items-start gap-3 max-[26rem]:flex-wrap max-[26rem]:justify-end max-[26rem]:gap-y-1">
+        <div className="min-w-0 flex-1 max-[26rem]:basis-full">
           <p className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem] text-[#282525] [overflow-wrap:anywhere]">{titulo}{situacao}</p>
         </div>
         <div className="flex flex-none items-center gap-1">
@@ -57,13 +57,14 @@ export function CartaoDeConferencia({ titulo, situacao, campos, pergunta, nota, 
           );
         })}
       </dl>
+      {children}
 
       {campo ? <EditorDoCampo key={campo.chave} campo={campo} onMudar={onMudar} onFechar={() => setAberto(null)} /> : (nota || erro || pergunta) && (
         <div className="mt-2.5 space-y-2">
           {nota && <p role="status" className="text-[0.8125rem] text-[#8A5A00] [overflow-wrap:anywhere]">{nota}</p>}
           {(erro || pergunta) && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <p role={erro ? "alert" : "status"} aria-live="polite" className={`mr-1 text-[0.8125rem] ${erro ? "text-[#B23B3B]" : "text-[#282525]"}`}>{erro ?? pergunta?.pergunta}</p>
+              {(erro || pergunta?.pergunta) && <p role={erro ? "alert" : "status"} aria-live="polite" className={`mr-1 text-[0.8125rem] leading-snug ${erro ? "text-[#B23B3B]" : "text-[#282525]"}`}>{erro ?? pergunta?.pergunta}</p>}
               {!erro && !ocupado && pergunta?.opcoes.map(o => <button key={o.frase} type="button" onClick={() => onResponder(o.frase)} className={PRONTA}>{o.rotulo}</button>)}
             </div>
           )}

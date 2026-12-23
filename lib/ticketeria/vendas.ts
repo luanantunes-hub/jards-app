@@ -99,7 +99,7 @@ function montarSessoes(e: Pick<EntradaDasVendas, "sessoes" | "tituloDoEvento" | 
     const vendidos = vendidosNaSessao.get(s.id) ?? 0;
     const lugares = e.lugaresDaSala[s.sala_id] ?? 0;
     return {
-      id: s.id, evento: e.tituloDoEvento[s.evento_id] ?? "Evento", quando: maiuscula(diaEHoraDoEvento(s.inicio, e.fusoDoLocal[s.local_id] ?? FUSO_PADRAO)),
+      id: s.id, evento_id: s.evento_id, evento: e.tituloDoEvento[s.evento_id] ?? "Evento", quando: maiuscula(diaEHoraDoEvento(s.inicio, e.fusoDoLocal[s.local_id] ?? FUSO_PADRAO)),
       vendidos, lugares, receita_centavos: receitaNaSessao.get(s.id) ?? 0, situacao: situacaoDaSessao(s, vendidos, lugares, agora),
     };
   });

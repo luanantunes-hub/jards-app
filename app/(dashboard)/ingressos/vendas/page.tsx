@@ -1,58 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Receipt } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
-import { ListContent, ListEmptyState, ListPageHeader, ListTableSurface } from "@/components/list/ListPagePrimitives";
-import { DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
-import { DetalheDaCompraSheet, VendasView, type FiltroDasCompras } from "@/components/ticketeria/VendasView";
+import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
+import { temRecorte } from "@/lib/ticketeria/chat-dos-pedidos";
+import { ListPageHeader } from "@/components/list/ListPagePrimitives";
+import { PedidosPeloChat, type AcoesDosPedidos, type PaginaDeCompras } from "@/components/ticketeria/PedidosPeloChat";
+import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import type { VendasDaLoja } from "@/lib/ticketeria/vendas";
 
-type Compras = VendasDaLoja["compras"];
-type Pagina = { compras: Compras; ha_mais: boolean };
+type Estado = { lojaId: string; vendas: VendasDaLoja & { ha_mais?: boolean }; abrir: PaginaDeCompras["compras"][number] | null };
 
 /**
- * As vendas da loja (passo C3): o que entrou, o que já pode sacar, as sessões e as compras. Lê da rota do servidor, que confere quem edita a Ticketeria.
- * O resumo e as sessões vêm somados do banco; a lista de compras vem de 50 em 50 ("Ver mais compras"), com o filtro aplicado no banco.
+ * Os pedidos da loja: o que entrou, o que já pode sacar, as sessões e as compras, com o chat para achar, recortar, reenviar ingressos e pedir reembolso. Lê da rota do
+ * servidor, que confere quem edita a Ticketeria. O resumo e as sessões vêm somados do banco; a lista de compras vem de 50 em 50, com o recorte aplicado no servidor.
  */
 export default function VendasPage() {
   const organizationId = useOrganizationId();
-  const [estado, setEstado] = useState<{ lojaId: string | null; vendas: VendasDaLoja | null } | undefined>(undefined);
-  const [lista, setLista] = useState<Pagina>({ compras: [], ha_mais: false });
-  const [paginasLidas, setPaginasLidas] = useState(1);
-  const [buscando, setBuscando] = useState(false);
-  const [avulsa, setAvulsa] = useState<Compras[number] | null>(null);
+  const [estado, setEstado] = useState<Estado | null>(null);
   const [erro, setErro] = useState<string | null>(null);
-  const [filtro, setFiltro] = useState<FiltroDasCompras>("todas");
-  const [aberta, setAberta] = useState<string | null>(null);
-  const [versao, setVersao] = useState(0);
-  const [tentando, setTentando] = useState<string | null>(null);
-  const abriuDaBusca = useRef(false);
+  const [semLoja, setSemLoja] = useState(false);
 
-  /** Uma página da lista (do banco, com o filtro). Devolve null se a leitura falhar. */
-  const buscarPagina = useCallback(async (lojaId: string, pagina: number, filtroDaLista: FiltroDasCompras, id?: string): Promise<Pagina | null> => {
-    try {
-      const busca = new URLSearchParams(id ? { id } : { pagina: String(pagina), filtro: filtroDaLista });
-      const resposta = await fetch(`/api/ticketeria/lojas/${lojaId}/vendas/compras?${busca}`, { cache: "no-store" });
-      if (!resposta.ok) return null;
-      return (await resposta.json()) as Pagina;
-    } catch {
-      return null;
-    }
+  const lerVendas = useCallback(async (lojaId: string) => {
+    const r = await fetch(`/api/ticketeria/lojas/${lojaId}/vendas`, { cache: "no-store" });
+    if (!r.ok) throw new Error(String(r.status));
+    return (await r.json()) as Estado["vendas"];
   }, []);
-
-  // A busca do topo leva a ?compra=<id>: abre a compra uma vez. Se ela não está na primeira página, lê só essa compra.
-  useEffect(() => {
-    if (abriuDaBusca.current || !estado?.vendas || !estado.lojaId) return;
-    abriuDaBusca.current = true;
-    const id = new URLSearchParams(window.location.search).get("compra");
-    if (!id) return;
-    if (lista.compras.some(c => c.id === id)) { queueMicrotask(() => setAberta(id)); return; }
-    const lojaId = estado.lojaId;
-    void buscarPagina(lojaId, 0, "todas", id).then(achada => { if (achada?.compras[0]) { setAvulsa(achada.compras[0]); setAberta(id); } });
-  }, [estado, lista, buscarPagina]);
 
   useEffect(() => {
     if (!organizationId) return;
@@ -60,70 +35,85 @@ export default function VendasPage() {
     void (async () => {
       const { data: loja, error } = await clienteDaTicketeria(createClient()).from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle();
       if (!ativo) return;
-      if (error) { setErro("Não foi possível carregar as vendas. Recarregue a página."); setEstado({ lojaId: null, vendas: null }); return; }
-      if (!loja) { setEstado({ lojaId: null, vendas: null }); return; }
+      if (error) { setErro("Não foi possível carregar os pedidos. Recarregue a página."); return; }
+      if (!loja) { setSemLoja(true); return; }
       try {
-        const resposta = await fetch(`/api/ticketeria/lojas/${loja.id}/vendas`, { cache: "no-store" });
-        if (!resposta.ok) throw new Error(String(resposta.status));
-        const vendas = (await resposta.json()) as VendasDaLoja & { ha_mais?: boolean };
-        if (ativo) { setErro(null); setLista({ compras: vendas.compras, ha_mais: Boolean(vendas.ha_mais) }); setPaginasLidas(1); setFiltro("todas"); setEstado({ lojaId: loja.id, vendas }); }
+        // A busca do topo leva a ?compra=<id>: a página já abre com ela. Se não está entre as mais recentes, lê só essa compra.
+        const id = new URLSearchParams(window.location.search).get("compra");
+        const vendas = await lerVendas(loja.id);
+        let abrir = id ? vendas.compras.find(c => c.id === id) ?? null : null;
+        if (id && !abrir) {
+          const r = await fetch(`/api/ticketeria/lojas/${loja.id}/vendas/compras?id=${encodeURIComponent(id)}`, { cache: "no-store" });
+          if (r.ok) abrir = ((await r.json()) as PaginaDeCompras).compras[0] ?? null;
+        }
+        if (ativo) { setErro(null); setEstado({ lojaId: loja.id, vendas, abrir }); }
       } catch {
-        if (ativo) { setErro("Não foi possível carregar as vendas. Só quem edita a Ticketeria vê esta página."); setEstado({ lojaId: loja.id, vendas: null }); }
+        if (ativo) setErro("Não foi possível carregar os pedidos. Só quem edita a Ticketeria vê esta página.");
       }
     })();
     return () => { ativo = false; };
-  }, [organizationId, versao]);
+  }, [organizationId, lerVendas]);
 
-  async function tentarDeNovo(id: string) {
-    if (!estado?.lojaId) return;
-    setTentando(id);
-    setErro(null);
-    try {
-      const resposta = await fetch(`/api/ticketeria/lojas/${estado.lojaId}/reembolsos/${id}/tentar-de-novo`, { method: "POST" });
-      if (!resposta.ok) setErro(resposta.status === 409 ? "Este reembolso não pode mais ser tentado de novo." : resposta.status === 503 ? "O estorno ainda não está disponível. Fale com o suporte do Jards." : "Não foi possível tentar de novo. Tente mais tarde.");
-    } catch {
-      setErro("Sem conexão. Tente de novo.");
-    } finally {
-      setTentando(null);
-      setVersao(atual => atual + 1);
-    }
-  }
+  const lojaId = estado?.lojaId ?? "";
+  const acoes = useMemo<AcoesDosPedidos>(() => {
+    const base = `/api/ticketeria/lojas/${lojaId}`;
+    const enviar = async (endereco: string): Promise<{ ok: true } | { erro: string }> => {
+      try {
+        const r = await fetch(endereco, { method: "POST" });
+        if (r.ok) return { ok: true };
+        const d = (await r.json().catch(() => ({}))) as { aviso?: string };
+        return { erro: d.aviso ?? (r.status === 429 ? "Muitos pedidos seguidos. Espere um minuto." : "Não deu agora. Tente de novo em instantes.") };
+      } catch {
+        return { erro: "Sem conexão. Tente de novo." };
+      }
+    };
+    return {
+      async buscar(recorte, pagina) {
+        try {
+          const endereco = `${base}/vendas/compras`;
+          const r = temRecorte(recorte)
+            ? await fetch(endereco, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ recorte, pagina }) })
+            : await fetch(`${endereco}?${new URLSearchParams({ pagina: String(pagina), filtro: recorte.situacao })}`, { cache: "no-store" });
+          return r.ok ? ((await r.json()) as PaginaDeCompras) : null;
+        } catch {
+          return null;
+        }
+      },
+      reenviar: compra => enviar(`${base}/vendas/compras/${compra}/reenviar`),
+      abrirReembolso: compra => enviar(`${base}/vendas/compras/${compra}/reembolso`),
+      async tentarDeNovo(reembolso) {
+        let resultado: { ok: true } | { erro: string };
+        try {
+          const r = await fetch(`${base}/reembolsos/${reembolso}/tentar-de-novo`, { method: "POST" });
+          const d = (await r.json().catch(() => ({}))) as { reembolso?: string };
+          // A rota responde 200 também quando o estorno falha de novo: só "estornado" é dinheiro devolvido.
+          resultado = r.ok && d.reembolso === "estornado" ? { ok: true }
+            : { erro: r.ok ? "O estorno não saiu desta vez. Veja a situação em Reembolsos." : r.status === 409 ? "Este reembolso não pode mais ser tentado de novo." : r.status === 503 ? "O estorno ainda não está disponível. Fale com o suporte do Jards." : "Não foi possível tentar de novo. Tente mais tarde." };
+        } catch {
+          resultado = { erro: "Sem conexão. Tente de novo." };
+        }
+        // O reembolso mudou a compra, os totais e a fila: lê tudo de novo.
+        await lerVendas(lojaId).then(vendas => setEstado(e => (e ? { ...e, vendas } : e))).catch(() => undefined);
+        return resultado;
+      },
+      async perguntarAIA(frase, recorte, aberta) {
+        try {
+          const r = await fetch(`${base}/vendas/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ frase, recorte: { ...recorte, busca: null }, aberta }) });
+          return r.ok ? await r.json() : { aviso: "Não deu agora. Tente de novo." };
+        } catch {
+          return { aviso: "Sem conexão. Tente de novo." };
+        }
+      },
+    };
+  }, [lojaId, lerVendas]);
 
-  /** Trocar o filtro lê a primeira página dele no banco (as compras do filtro, não só as já carregadas). */
-  async function filtrar(novo: FiltroDasCompras) {
-    if (!estado?.lojaId || novo === filtro) return;
-    setFiltro(novo);
-    setBuscando(true);
-    const pagina = await buscarPagina(estado.lojaId, 0, novo);
-    if (pagina) { setLista(pagina); setPaginasLidas(1); setErro(null); } else setErro("Não foi possível carregar as compras. Tente de novo.");
-    setBuscando(false);
-  }
-
-  async function verMais() {
-    if (!estado?.lojaId || buscando) return;
-    setBuscando(true);
-    const pagina = await buscarPagina(estado.lojaId, paginasLidas, filtro);
-    if (pagina) { setLista(atual => ({ compras: [...atual.compras, ...pagina.compras.filter(nova => !atual.compras.some(c => c.id === nova.id))], ha_mais: pagina.ha_mais })); setPaginasLidas(n => n + 1); setErro(null); } else setErro("Não foi possível carregar mais compras. Tente de novo.");
-    setBuscando(false);
-  }
-
-  const compra = aberta ? lista.compras.find(c => c.id === aberta) ?? (avulsa?.id === aberta ? avulsa : undefined) : undefined;
-
-  if (estado === undefined || !organizationId) return <DetailPageSkeleton />;
   return (
-    <>
+    <div className="flex min-h-full flex-col">
       <ListPageHeader title="Pedidos" />
-      <ListContent>
-        {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
-        {estado.vendas ? (
-          <VendasView resumo={estado.vendas.resumo} sessoes={estado.vendas.sessoes} compras={lista.compras} filtro={filtro} onFiltrar={f => void filtrar(f)} haMais={lista.ha_mais} onVerMais={() => void verMais()} carregando={buscando} onAbrir={setAberta} reembolsos={estado.vendas.reembolsos} onTentarDeNovo={id => void tentarDeNovo(id)} tentando={tentando} />
-        ) : !erro && (
-          <ListTableSurface>
-            <ListEmptyState icon={Receipt} title="Nenhuma venda ainda" />
-          </ListTableSurface>
-        )}
-      </ListContent>
-      {compra && <DetalheDaCompraSheet compra={{ ...compra.detalhe, endereco_do_pedido: `${window.location.origin}/pedido/${compra.id}` }} onClose={() => setAberta(null)} />}
-    </>
+      {erro ? <p role="alert" className="mx-4 mt-4 rounded border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B] md:mx-8" style={{ borderColor: "#B23B3B47" }}>{erro}</p>
+        : semLoja ? <p className="mx-4 mt-5 rounded border bg-white px-4 py-16 text-center text-[0.875rem] text-black/55 md:mx-8" style={{ borderColor: "rgba(13,13,13,.08)" }}>Nenhuma venda ainda</p>
+        : !estado ? <div aria-busy="true" className="grid flex-1 place-items-center py-16"><PolvoCarregando tamanho={72} rotulo="Carregando os pedidos" /></div>
+        : <PedidosPeloChat vendas={estado.vendas} haMais={Boolean(estado.vendas.ha_mais)} hoje={hojeEmBrasilia()} enderecoDoPedido={id => `${window.location.origin}/pedido/${id}`} abrirCompra={estado.abrir} acoes={acoes} />}
+    </div>
   );
 }

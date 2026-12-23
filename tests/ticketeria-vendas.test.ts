@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { diaCurtoEHora, montarCompras, montarResumoDasVendas, montarVendas, repasseDoPedido, situacaoDaSessao, type EntradaDasVendas, type LinhaDePedido, type TotaisDasVendas } from "../lib/ticketeria/vendas";
-import { ComprasDeVendas, DetalheDaCompraSheet, ReembolsosDeVendas, ResumoDeVendas, SessoesDeVendas, VendasView } from "../components/ticketeria/VendasView";
+import { ComprasDeVendas, IngressosDaCompra, ReembolsosDeVendas, ResumoDeVendas, SessoesDeVendas, VendasView, camposDaCompra } from "../components/ticketeria/VendasView";
 
 const AGORA = Date.parse("2026-11-19T15:00:00.000Z");
 const pedido = (id: string, sessao: string, situacao: string, total: number, taxa: number, custo: number, real: number | null, criado: string, pago: string | null = null): LinhaDePedido => ({
@@ -102,7 +102,7 @@ test("a hora curta é a do fuso pedido", () => {
   assert.equal(diaCurtoEHora("2026-11-19T17:02:00.000Z", "America/Manaus"), "19/11 às 13:02");
 });
 
-test("as telas: resumo com os quatro valores, sessões, compras com filtro e a folha do detalhe", () => {
+test("as telas: resumo com os quatro valores, sessões, compras com filtro e o cartão da compra", () => {
   const v = montarVendas(entrada);
   const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el).replace(/ /g, " ");
   const resumo = html(createElement(ResumoDeVendas, { resumo: v.resumo }));
@@ -114,8 +114,11 @@ test("as telas: resumo com os quatro valores, sessões, compras com filtro e a f
   for (const t of ["Compras", "Todas", "Pagas", "Aguardando", "PAGO", "AGUARDANDO", "CANCELADO", "Ainda não pago"]) assert.ok(lista.includes(t), `compras sem: ${t}`);
   assert.match(lista, /aria-pressed="true"[^>]*>Todas/);
   assert.match(html(createElement(ComprasDeVendas, { compras: [], filtro: "pagas" })), /Nenhuma compra aqui/);
-  const folha = html(createElement(DetalheDaCompraSheet, { compra: { ...v.compras[1].detalhe, endereco_do_pedido: "https://jards.com.br/pedido/x" }, onClose: () => {} }));
-  for (const t of ["Compra COD1XXXX", "Hamlet", "Ingressos", "AAAAAAAAA2", "USADO", "Pago pelo comprador", "R$ 150,00", "− R$ 3,75", "− R$ 0,99", "Seu repasse", "R$ 145,26", "Ver a página do pedido", "Fechar"]) assert.ok(folha.includes(t), `folha sem: ${t}`);
+  const detalhe = { ...v.compras[1].detalhe, endereco_do_pedido: "https://jards.com.br/pedido/x" };
+  const cartao = html(createElement(IngressosDaCompra, { compra: detalhe })) + camposDaCompra(detalhe).map(c => `${c.rotulo}: ${c.texto}`).join("|");
+  for (const t of ["Hamlet", "AAAAAAAAA2", "USADO", "R$ 150,00", "Taxa do Jards: R$ 3,75", "Custo do pagamento: R$ 0,99", "Seu repasse: R$ 145,26", "Ver a página do pedido"]) assert.ok(cartao.includes(t), `cartão sem: ${t}`);
+  const recortada = html(createElement(VendasView, { resumo: v.resumo, sessoes: v.sessoes, compras: v.compras, filtro: "todas", recorte: "Hamlet · 22/12", soma: { compras: 2, valor_centavos: 21000, cortada: false } }));
+  assert.ok(recortada.includes("Hamlet · 22/12") && recortada.includes("2 compras, R$ 210,00") && !recortada.includes("Seu repasse"), "com um recorte do chat, só as compras dele e o total");
   assert.match(html(createElement(VendasView, { resumo: v.resumo, sessoes: [], compras: [], filtro: "todas" })), /Nenhuma compra aqui/);
 });
 
@@ -154,13 +157,13 @@ test("a seção Reembolsos: situação e frase de cada um; só o que falhou ganh
   assert.match(html(createElement(VendasView, { resumo: v.resumo, sessoes: v.sessoes, compras: v.compras, filtro: "todas", reembolsos: lista })), /Reembolsos/);
 });
 
-test("o lugar nas vendas: o detalhe da compra traz o lugar de cada ingresso de setor numerado e a folha o mostra", () => {
+test("o lugar nas vendas: o detalhe da compra traz o lugar de cada ingresso de setor numerado e o cartão o mostra", () => {
   const { compras } = montarVendas({ ...entrada, emitidos: entrada.emitidos.map((e, i) => (i === 0 ? { ...e, assento_rotulo: "Plateia · Fileira C · lugar 7" } : e)) });
   const comLugar = compras.flatMap(c => c.detalhe.ingressos).filter(i => i.assento);
   assert.deepEqual(comLugar.map(i => i.assento), ["Plateia · Fileira C · lugar 7"], "só o ingresso que tem lugar");
   assert.ok(compras.flatMap(c => c.detalhe.ingressos).every(i => i.assento === null || typeof i.assento === "string"), "os outros vêm com lugar nulo");
   const detalhe = compras.find(c => c.detalhe.ingressos.some(i => i.assento))!.detalhe;
-  const folha = renderToStaticMarkup(createElement(DetalheDaCompraSheet, { compra: { ...detalhe, endereco_do_pedido: "https://jards.com.br/pedido/x" }, onClose: () => {} })).replace(/\u00a0/g, " ");
+  const folha = renderToStaticMarkup(createElement(IngressosDaCompra, { compra: { ...detalhe, endereco_do_pedido: "https://jards.com.br/pedido/x" } })).replace(/\u00a0/g, " ");
   assert.ok(folha.includes("Plateia · Fileira C · lugar 7"));
 });
 

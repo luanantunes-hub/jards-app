@@ -59,6 +59,19 @@ export const RECUSAS_DO_PEDIDO: Record<MotivoDaRecusa, { status: number; mensage
   muitos_pedidos: { status: 429, mensagem: "Você já pediu o link várias vezes hoje. Olhe a sua caixa de entrada e o spam, ou tente amanhã." },
 };
 
+/** O mesmo, dito a quem vende (o chat de Pedidos). */
+export const RECUSAS_PARA_QUEM_VENDE: Record<MotivoDaRecusa, string> = {
+  nao_encontrado: "Não achei essa compra.",
+  fora_do_prazo: "Passaram mais de 7 dias da compra, então o reembolso não sai por aqui.",
+  ingresso_usado: "Um ingresso desta compra já foi usado na entrada, então o reembolso não sai por aqui.",
+  ingresso_transferido: "Um ingresso desta compra foi passado para outra pessoa, então o reembolso não sai por aqui.",
+  nao_elegivel: "Esta compra não tem um pagamento que possa ser devolvido por aqui.",
+  ja_reembolsado: "Esta compra já foi reembolsada.",
+  em_andamento: "O reembolso desta compra já está em andamento.",
+  aguarde: `Um link já foi mandado há pouco. Espere ${ESPERA_ENTRE_LINKS_EM_MINUTOS} minutos para mandar outro.`,
+  muitos_pedidos: "O link já foi mandado várias vezes hoje. Peça à pessoa para olhar o spam, ou tente amanhã.",
+};
+
 export function lerMotivoDaRecusa(valor: unknown): MotivoDaRecusa | null {
   return typeof valor === "string" && Object.prototype.hasOwnProperty.call(RECUSAS_DO_PEDIDO, valor) ? (valor as MotivoDaRecusa) : null;
 }
@@ -67,15 +80,15 @@ const dataEHora = (iso: string) => new Intl.DateTimeFormat("pt-BR", { timeZone: 
 const escapar = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 /** O e-mail com o link de confirmação. Diz o que acontece ao confirmar, até quando o link vale, e que sem confirmar nada acontece. */
-export function mensagemDoLinkDeReembolso(d: { nome: string; codigo: string; endereco: string; expiraEm: string }): { assunto: string; texto: string; html: string } {
+export function mensagemDoLinkDeReembolso(d: { nome: string; codigo: string; endereco: string; expiraEm: string; /** Quem vende abriu o reembolso (o nome da loja), e não quem comprou. */ organizador?: string }): { assunto: string; texto: string; html: string } {
   const ate = dataEHora(d.expiraEm);
   const paragrafos = [
     `Olá, ${d.nome}!`,
-    `Você pediu o reembolso do pedido ${d.codigo}. Para confirmar, abra o link abaixo e toque em “Confirmar reembolso”.`,
+    `${d.organizador ? `${d.organizador} abriu o reembolso do seu pedido ${d.codigo}.` : `Você pediu o reembolso do pedido ${d.codigo}.`} Para confirmar, abra o link abaixo e toque em “Confirmar reembolso”.`,
   ];
   const depois = [
     `O link vale até ${ate} (horário de Brasília) e só pode ser usado uma vez. Ao confirmar, devolvemos o valor total pelo mesmo meio com que você pagou e os ingressos do pedido deixam de valer.`,
-    "Não foi você? Ignore este e-mail: sem a confirmação, nada acontece com o seu pedido.",
+    d.organizador ? "Não quer o reembolso? Ignore este e-mail: sem a confirmação, nada acontece com o seu pedido." : "Não foi você? Ignore este e-mail: sem a confirmação, nada acontece com o seu pedido.",
   ];
   const texto = [...paragrafos, d.endereco, ...depois].join("\n\n");
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#282525">`

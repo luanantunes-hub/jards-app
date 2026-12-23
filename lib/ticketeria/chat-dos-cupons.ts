@@ -185,7 +185,7 @@ function lerCampos(original: string, ctx: ContextoDosCupons, { eventoFixo, exist
 }
 
 /** O evento citado, com o trecho da frase que o cita. O nome inteiro, ou uma palavra dele que só ele tem ("cupom do Hamlet" para "Hamlet 2027"). */
-function acharCitado(f: string, eventos: readonly EventoDosCupons[]): { item: EventoDosCupons; trecho: string } | null {
+export function acharCitado(f: string, eventos: readonly EventoDosCupons[]): { item: EventoDosCupons; trecho: string } | null {
   const item = acharEvento(f, eventos);
   if (item) {
     const t = normalizar(item.titulo).trim();
