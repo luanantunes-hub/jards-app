@@ -54,5 +54,5 @@ export default function ConteudosPage() {
         : <ListTableSurface><ListEmptyState icon={Newspaper} title="Crie a loja da Ticketeria para cadastrar notícias e elenco" /></ListTableSurface>}</ListContent>
     </>
   );
-  return <ConteudosPeloChat key={estado.lojaId} lojaId={estado.lojaId} organizationId={organizationId} siteId={estado.siteId} conteudos={estado.conteudos} itens={estado.itens} podeEditar={podeEditar} erro={estado.erro} acoes={acoes} />;
+  return <div className="flex min-h-full flex-col"><ConteudosPeloChat key={estado.lojaId} lojaId={estado.lojaId} organizationId={organizationId} siteId={estado.siteId} conteudos={estado.conteudos} itens={estado.itens} podeEditar={podeEditar} erro={estado.erro} acoes={acoes} /></div>;
 }
