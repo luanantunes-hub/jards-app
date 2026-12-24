@@ -5,6 +5,8 @@ import { Check, MapPin, X } from "lucide-react";
 import { CalendarioDoMes } from "@/components/ticketeria/CalendarioDoMes";
 import { DURACAO, FAZER_TOQUE, Grupo, OPCAO, PORTAS, Passo, SOLTO } from "@/components/ticketeria/PecasDoToque";
 import { LinkDeVenda } from "@/components/ticketeria/LinkDeVenda";
+import { ReguaDasSessoes } from "@/components/ticketeria/ReguaDePreco";
+import type { QuadroDoEvento } from "@/lib/ticketeria/precificacao";
 import { VendaDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
 import { apagarSessoes, criarSessoes, gravarPrecos, mudarSessoes, type ResultadoDoToque } from "@/components/ticketeria/acoes-do-toque";
 import type { Marca } from "@/components/ticketeria/acoes-do-evento";
@@ -32,8 +34,8 @@ function quemRola(e: HTMLElement): Element {
  * As sessões do evento, por toque (Luan, 24/12/2026): toca-se numa ou em várias e, logo abaixo da última, aparecem só as ações que servem a elas, com o efeito no
  * botão. A mais indicada pelos números vem em destaque, com o motivo. Vale na hora, com Desfazer; o que atinge quem já comprou pede confirmação ali mesmo.
  */
-export function SessoesPorToque({ linhas, catalogo, situacaoDoEvento, extra, editavel, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar }: {
-  linhas: readonly LinhaDeSessao[]; catalogo: CatalogoDoToque | null; situacaoDoEvento: SituacaoDoEvento; extra: (SessaoNova & { fuso: string; previsao: string }) | null; editavel: boolean;
+export function SessoesPorToque({ linhas, catalogo, quadro, situacaoDoEvento, extra, editavel, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar }: {
+  linhas: readonly LinhaDeSessao[]; catalogo: CatalogoDoToque | null; /** O que a previsão e as noites passadas dizem, para a régua de preço. */ quadro: QuadroDoEvento | null; situacaoDoEvento: SituacaoDoEvento; extra: (SessaoNova & { fuso: string; previsao: string }) | null; editavel: boolean;
   organizationId: string; eventoId: string; locais: readonly { id: string; nome: string; fuso: string; arquivado: boolean }[]; salas: readonly SalaDoEspaco[]; agora: number; hoje: string; /** O preço dinâmico está ligado: o que se muda aqui é o valor de que ele parte. */ dinamico: boolean;
   tocadas: readonly string[]; setTocadas: (ids: string[]) => void; /** Mudou: a página lê de novo e mostra o que foi feito, com o Desfazer. */ aoFazer: (m: Marca) => void;
   /** "Pedir de outro jeito": abre a conversa, já nesta sessão quando é uma só. */ aoConversar: (sessao: string | null) => void;
@@ -84,7 +86,7 @@ export function SessoesPorToque({ linhas, catalogo, situacaoDoEvento, extra, edi
               ? <button type="button" aria-pressed={marcada} onClick={e => tocar(l.id, e.currentTarget.parentElement!)} className={`${caixa} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#7259B5] ${marcada ? "bg-[#7259B5]/[.08]" : "hover:bg-black/[.03]"}`}>{conteudo}</button>
               : <div className={caixa}>{conteudo}{situacaoDoEvento === "publicado" && l.situacao === "agendada" && <LinkDeVenda sessaoId={l.id} />}</div>}
             {editavel && ultima === l.id && (
-              <FaixaDoToque key={[...tocadas].sort().join()} {...{ escolhidas, linhas, catalogo, situacaoDoEvento, extra, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar }} />
+              <FaixaDoToque key={[...tocadas].sort().join()} {...{ escolhidas, linhas, catalogo, quadro, situacaoDoEvento, extra, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar }} />
             )}
           </li>
         );
@@ -95,7 +97,7 @@ export function SessoesPorToque({ linhas, catalogo, situacaoDoEvento, extra, edi
 
 type Faixa = Omit<Parameters<typeof SessoesPorToque>[0], "editavel"> & { escolhidas: LinhaDeSessao[] };
 
-function FaixaDoToque({ escolhidas, linhas, catalogo, situacaoDoEvento, extra, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar }: Faixa) {
+function FaixaDoToque({ escolhidas, linhas, catalogo, quadro, situacaoDoEvento, extra, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar }: Faixa) {
   const [mudando, setMudando] = useState(false), [confirmando, setConfirmando] = useState<"cancelar" | "apagar" | null>(null);
   const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState<string | null>(null);
   const { acoes, porque } = acoesDoToque({ tocadas: escolhidas, todas: linhas, catalogo, situacaoDoEvento, extra, agora });
@@ -115,18 +117,18 @@ function FaixaDoToque({ escolhidas, linhas, catalogo, situacaoDoEvento, extra, o
   const apagar = () => fazer(apagarSessoes(organizationId, eventoId, escolhidas, catalogo?.precos ?? [], `${varias ? "Apagadas" : "Apagada"}: ${nome}`));
   function tocar(a: AcaoDoToque) {
     setErro(null);
-    if (a.tipo === "preco") void fazer(gravarPrecos(organizationId, a.mudancas, `${nome}: ${a.efeito}`), false);
-    else if (a.tipo === "criar") void fazer(criarSessoes(organizationId, eventoId, a.novas, `${a.novas.length === 1 ? "Sessão nova" : `${a.novas.length} sessões novas`}: ${a.novas.length <= 3 ? a.novas.map((n, i) => quandoCurto(n.inicio, escolhidas[i]?.fuso ?? escolhidas[0].fuso)).join("; ") : a.efeito}`));
+    if (a.tipo === "criar") void fazer(criarSessoes(organizationId, eventoId, a.novas, `${a.novas.length === 1 ? "Sessão nova" : `${a.novas.length} sessões novas`}: ${a.novas.length <= 3 ? a.novas.map((n, i) => quandoCurto(n.inicio, escolhidas[i]?.fuso ?? escolhidas[0].fuso)).join("; ") : a.efeito}`));
     else if (a.tipo === "quando") setMudando(true);
     else if (a.tipo === "reabrir") void cancelar(false);
     // Rascunho não tem comprador e o Desfazer traz de volta: apaga na hora. Cancelar com venda (ou sem saber dela) pergunta antes.
     else if (a.tipo === "apagar") { if (comprou) setConfirmando("apagar"); else void apagar(); }
     else if (comprou) setConfirmando("cancelar"); else void cancelar(true);
   }
-  const grandes = acoes.filter(a => a.tipo === "preco" || a.tipo === "quando" || a.tipo === "reabrir" || (a.tipo === "criar" && a.forte)), pequenas = acoes.filter(a => !grandes.includes(a));
+  // O preço é a régua; o que os números sugerem entra nela como o caminho curto.
+  const precos = acoes.filter(a => a.tipo === "preco"), grandes = acoes.filter(a => a.tipo === "quando" || a.tipo === "reabrir" || (a.tipo === "criar" && a.forte)), pequenas = acoes.filter(a => a.tipo !== "preco" && !grandes.includes(a));
 
   return (
-    <div data-faixa role="group" aria-label={`O que fazer com ${nome}`} aria-busy={ocupado || undefined} onKeyDown={e => { if (e.key !== "Escape") return; e.stopPropagation(); if (mudando) setMudando(false); else if (confirmando) setConfirmando(null); else setTocadas([]); }} className="painel-entra mb-2 mt-1 rounded-2xl bg-[#FAF8FE] px-3 py-3 ring-1 ring-inset ring-[#7259B5]/20 sm:px-4">
+    <div data-faixa tabIndex={-1} role="group" aria-label={`O que fazer com ${nome}`} aria-busy={ocupado || undefined} onKeyDown={e => { if (e.key !== "Escape") return; e.stopPropagation(); if (mudando) setMudando(false); else if (confirmando) setConfirmando(null); else setTocadas([]); }} className="painel-entra mb-2 mt-1 rounded-2xl bg-[#FAF8FE] px-3 outline-none py-3 ring-1 ring-inset ring-[#7259B5]/20 sm:px-4">
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 pt-1 text-[0.8125rem] text-[#282525]"><span className="font-medium">{nome}</span>{porque && !mudando && !confirmando && <span className="text-black/60"> · {porque}</span>}</p>
         <button type="button" onClick={() => setTocadas([])} aria-label="Soltar o que foi tocado" title="Soltar" className="grid size-8 flex-none place-items-center rounded-full text-black/45 transition hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5]"><X size={15} aria-hidden="true" /></button>
@@ -143,8 +145,9 @@ function FaixaDoToque({ escolhidas, linhas, catalogo, situacaoDoEvento, extra, o
         <MudarQuando {...{ escolhidas, locais, salas, agora, hoje, comprou, ocupado }} aoVoltar={() => setMudando(false)} aoMudar={(novas, texto) => void fazer(mudarSessoes(escolhidas.map((s, i) => ({ id: s.id, antes: { local_id: s.local_id, ...(s.sala_id ? { sala_id: s.sala_id } : {}), inicio: s.inicio, fim: s.fim, abertura_portas: s.abertura_portas }, depois: novas[i] })), texto))} />
       ) : (
         <>
+          {catalogo && precos.length > 0 && <ReguaDasSessoes tocadas={escolhidas} catalogo={catalogo} quadro={quadro} agora={agora} sugestao={precos.find(a => a.forte) ?? null} ocupado={ocupado} aoGravar={(m, efeito) => void fazer(gravarPrecos(organizationId, m, `${nome}: ${efeito}`), false)} />}
           {grandes.length > 0 && (
-            <div className="mt-2 grid gap-2 [grid-template-columns:repeat(auto-fit,minmax(min(100%,11.5rem),1fr))]">
+            <div className="mt-3 grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,13rem),1fr))]">
               {grandes.map(a => {
                 const forte = "forte" in a && a.forte;
                 return (
@@ -156,7 +159,7 @@ function FaixaDoToque({ escolhidas, linhas, catalogo, situacaoDoEvento, extra, o
               })}
             </div>
           )}
-          {dinamico && acoes.some(a => a.tipo === "preco") && <p className="mt-2 text-[0.75rem] text-black/55">O preço dinâmico está ligado e parte destes valores.</p>}
+          {dinamico && precos.length > 0 && <p className="mt-2 text-[0.75rem] text-black/55">O preço dinâmico está ligado e parte destes valores.</p>}
           {juntar.length > 0 && (
             <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[0.75rem] text-black/55">
               <span className="mr-0.5">Juntar</span>

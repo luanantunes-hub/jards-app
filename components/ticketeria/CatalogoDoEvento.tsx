@@ -12,6 +12,7 @@ import { ROTULO_DA_CATEGORIA, loteDaVez, precoParaMostrar, situacaoDoLote } from
 import type { FocoDoCatalogo } from "@/lib/ticketeria/chat-dos-ingressos";
 import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
+import type { QuadroDoEvento } from "@/lib/ticketeria/precificacao";
 import { IngressoAberto, LoteAberto, NovoIngresso } from "@/components/ticketeria/IngressosPorToque";
 import type { Marca } from "@/components/ticketeria/acoes-do-evento";
 
@@ -70,9 +71,9 @@ const dicaDoLote = (variasSessoes: boolean) => ["R$ 60", "150 por sessão", "At�
 // ─── A seção ────────────────────────────────────────────────────────────────
 
 /** Os ingressos do evento, agrupados por setor, com os lotes e os lugares de cada setor. Tocar abre; `aoPedir` abre a conversa com o item em foco. */
-export function CatalogoDoEvento({ dados, erro, podeEditar, foco, aoPedir, organizationId, eventoId, aoFazer, aoConfirmar }: {
+export function CatalogoDoEvento({ dados, quadro = null, erro, podeEditar, foco, aoPedir, organizationId, eventoId, aoFazer, aoConfirmar }: {
   organizationId: string; eventoId: string; aoFazer: (m: Marca) => void; aoConfirmar: (c: { tipo: "apagar-ingresso"; id: string; nome: string }) => void;
-  dados: DadosDoCatalogo | null; erro: string | null; podeEditar: boolean; foco: FocoDoCatalogo | null;
+  dados: DadosDoCatalogo | null; /** Para a régua de preço dos lotes. */ quadro?: QuadroDoEvento | null; erro: string | null; podeEditar: boolean; foco: FocoDoCatalogo | null;
   aoPedir: (dica: readonly string[], foco: FocoDoCatalogo | null) => void;
 }) {
   const [aberto, setAberto] = useState<{ tipo: "novo" | "ingresso" | "lote" | "lote-novo"; id: string } | null>(null);
@@ -110,7 +111,7 @@ export function CatalogoDoEvento({ dados, erro, podeEditar, foco, aoPedir, organ
     aoPedir(!f ? DICA_DE_INGRESSO_NOVO : i ? dicaDoIngresso(i, Boolean(dados?.ingressos.some(x => x.meia_de === i.id && !x.arquivado))) : dicaDoLote((dados?.sessoes.filter(x => !x.cancelada_em).length ?? 0) > 1), f);
     setAberto(null);
   };
-  const ambiente = dados && { dados, organizationId, eventoId, aoFazer, aoConfirmar, aoConversar: conversar, aoFechar: () => setAberto(null) };
+  const ambiente = dados && { dados, quadro, organizationId, eventoId, aoFazer, aoConfirmar, aoConversar: conversar, aoFechar: () => setAberto(null) };
 
   return (
     <section aria-labelledby="ingressos-do-evento" className="mt-10">
