@@ -7,6 +7,8 @@ import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
 import { pedeEventoNovo } from "@/lib/ticketeria/pede-evento";
 import { NADA_EXTRAIDO, comandoDoRascunho, emendarEvento, type EventoExtraido } from "@/lib/ticketeria/extrair-evento";
+import { useCasa } from "@/components/ticketeria/useCasa";
+import { completarComCasa } from "@/lib/ticketeria/costume-da-casa";
 import { RascunhoDoEvento, criarDoRascunho, type LocalDoRascunho } from "@/components/ticketeria/RascunhoDoEvento";
 
 /**
@@ -19,7 +21,7 @@ import { RascunhoDoEvento, criarDoRascunho, type LocalDoRascunho } from "@/compo
 export function useRascunhoDoEvento({ organizationId, nomeDaOrganizacao, lojaId }: { organizationId: string | null; nomeDaOrganizacao: string; lojaId: string | null }) {
   const router = useRouter();
   const [rascunho, setRascunho] = useState<EventoExtraido | null>(null);
-  const [criando, setCriando] = useState(false);
+  const casa = useCasa(organizationId, rascunho !== null), [criando, setCriando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [locais, setLocais] = useState<LocalDoRascunho[]>([]);
   // A IA desligada (sem chave) responde vazio: aí não pergunta de novo.
@@ -54,12 +56,13 @@ export function useRascunhoDoEvento({ organizationId, nomeDaOrganizacao, lojaId 
 
   const criar = useCallback(async () => {
     if (!rascunho || !organizationId || criando) return;
+    const completo = completarComCasa(rascunho, casa);
     setCriando(true);
     setErro(null);
-    const r = await criarDoRascunho(rascunho, locais, organizationId, nomeDaOrganizacao);
+    const r = await criarDoRascunho(completo.r, locais, organizationId, nomeDaOrganizacao, completo.preco?.prontos);
     if ("erro" in r) { setCriando(false); setErro(r.erro); return; }
     router.push(`/ingressos/eventos/${r.evento}?criado=1`);
-  }, [criando, locais, nomeDaOrganizacao, organizationId, rascunho, router]);
+  }, [casa, criando, locais, nomeDaOrganizacao, organizationId, rascunho, router]);
 
   const descartar = useCallback(() => { setRascunho(null); setErro(null); }, []);
 
@@ -91,7 +94,7 @@ export function useRascunhoDoEvento({ organizationId, nomeDaOrganizacao, lojaId 
   }, [completarComIA, criar, descartar, locais, rascunho]);
 
   const bloco = rascunho && (
-    <RascunhoDoEvento rascunho={rascunho} locais={locais} hoje={hojeEmBrasilia()} criando={criando} erro={erro}
+    <RascunhoDoEvento completo={completarComCasa(rascunho, casa)} casa={casa} locais={locais} hoje={hojeEmBrasilia()} criando={criando} erro={erro}
       onCriar={() => void criar()} onDescartar={descartar} aoResponder={frase => { tratar(frase); }} />
   );
   return { rascunho, tratar, bloco };

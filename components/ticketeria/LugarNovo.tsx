@@ -28,8 +28,8 @@ const REDONDO = "grid size-9 flex-none place-items-center rounded-full transitio
  * Dá para escrever só o nome, colar o endereço, falar, contar como ele é ou montar tocando nas peças, em qualquer ordem, e o desenho toma forma junto. Só o nome é
  * obrigatório: o resto se completa depois, em Espaços.
  */
-export function LugarNovo({ organizationId, rotuloDeCriar, avisos = [], aoCriar, aoFechar }: {
-  organizationId: string; rotuloDeCriar: string; /** O que saber antes de confirmar. */ avisos?: readonly string[]; /** Usa o lugar recém-criado; devolve o que deu errado. */ aoCriar: (l: LugarCriado) => Promise<string | null>; aoFechar: () => void;
+export function LugarNovo({ organizationId, rotuloDeCriar, avisos, aoCriar, aoFechar }: {
+  organizationId: string; rotuloDeCriar: string; /** O que saber antes de confirmar, com ou sem a lotação dita. */ avisos?: (temLotacao: boolean) => readonly string[]; /** Usa o lugar recém-criado; devolve o que deu errado. */ aoCriar: (l: LugarCriado) => Promise<string | null>; aoFechar: () => void;
 }) {
   const id = useId(), campo = useRef<HTMLInputElement>(null);
   const [lugar, setLugar] = useState<Lugar>(LUGAR_VAZIO), [antes, setAntes] = useState<Lugar[]>([]), [feito, setFeito] = useState<string | null>(null);
@@ -169,7 +169,7 @@ export function LugarNovo({ organizationId, rotuloDeCriar, avisos = [], aoCriar,
         </div>
       </div>
       <div className="mt-4 space-y-2">
-        {avisos.map(a => <p key={a} className="text-[0.8125rem] text-[#282525]">{a}</p>)}
+        {avisos?.(lugar.partes.length > 0).map(a => <p key={a} className="text-[0.8125rem] text-[#282525]">{a}</p>)}
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" disabled={ocupado} onClick={() => void criar()} className={`${FAZER_TOQUE} max-w-full py-2 text-left`}>{criando ? "Criando…" : rotuloDeCriar}</button>
           <button type="button" disabled={criando} onClick={aoFechar} className={SOLTO}>Agora não</button>

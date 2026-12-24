@@ -58,12 +58,6 @@ export function precoNaLista(porVir: readonly SessaoComLugar[], c: CatalogoDoToq
   return { falta: false, texto: porVir.some(s => ingressosDaSessao(s, c).some(i => semPreco(i.categoria) && comLote.has(i.id))) ? "Grátis" : "Vendas encerradas" };
 }
 
-/** O ingresso é do setor de um lugar: levado para outro onde não há nenhum, o evento fica sem o que vender. Diz isso antes, ou null. */
-export function semIngressoLa(sessoes: readonly SessaoComLugar[], local: string, c: CatalogoDoToque | null): string | null {
-  if (!c || !sessoes.some(s => s.local_id !== local && ingressosDaSessao(s, c).length > 0)) return null;
-  return ingressosDaSessao({ id: "", local_id: local, sala_id: null }, c).length > 0 ? null : "Os ingressos são do lugar de hoje. No lugar novo, você põe os ingressos e os preços de novo.";
-}
-
 /** O que foi lido de todos os eventos juntos, só com os ingressos de um: vários eventos usam os mesmos setores, e o preço de um não é o do outro. */
 export type PrecosDaLista = Omit<CatalogoDoToque, "ingressos"> & { ingressos: readonly (CatalogoDoToque["ingressos"][number] & { evento_id: string })[] };
 export function catalogoDoEvento(todos: PrecosDaLista, evento: string): CatalogoDoToque {

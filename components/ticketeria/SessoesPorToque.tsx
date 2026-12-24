@@ -10,7 +10,10 @@ import type { QuadroDoEvento } from "@/lib/ticketeria/precificacao";
 import { VendaDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
 import { apagarSessoes, criarSessoes, gravarPrecos, mudarSessoes, type ResultadoDoToque } from "@/components/ticketeria/acoes-do-toque";
 import type { Marca } from "@/components/ticketeria/acoes-do-evento";
-import { semIngressoLa, type LinhaDeSessao } from "@/lib/ticketeria/evento-na-lista";
+import { levarIngressos, type IngressoPronto } from "@/lib/ticketeria/costume-da-casa";
+import { mudarComIngressos } from "@/components/ticketeria/por-ingressos";
+import type { DadosDoCatalogo } from "@/components/ticketeria/CatalogoDoEvento";
+import type { LinhaDeSessao } from "@/lib/ticketeria/evento-na-lista";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { partesNoFuso, quandoDaSessao } from "@/lib/ticketeria/eventos";
 import { salaDaSessao, type SalaDoEspaco } from "@/lib/ticketeria/salas";
@@ -36,7 +39,7 @@ function quemRola(e: HTMLElement): Element {
  * botão. A mais indicada pelos números vem em destaque, com o motivo. Vale na hora, com Desfazer; o que atinge quem já comprou pede confirmação ali mesmo.
  */
 export function SessoesPorToque({ linhas, catalogo, quadro, situacaoDoEvento, extra, editavel, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar, comecaMudando = false, limite = Infinity }: {
-  linhas: readonly LinhaDeSessao[]; catalogo: CatalogoDoToque | null; /** O que a previsão e as noites passadas dizem, para a régua de preço. */ quadro: QuadroDoEvento | null; situacaoDoEvento: SituacaoDoEvento; extra: (SessaoNova & { fuso: string; previsao: string }) | null; editavel: boolean;
+  linhas: readonly LinhaDeSessao[]; catalogo: DadosDoCatalogo | null; /** O que a previsão e as noites passadas dizem, para a régua de preço. */ quadro: QuadroDoEvento | null; situacaoDoEvento: SituacaoDoEvento; extra: (SessaoNova & { fuso: string; previsao: string }) | null; editavel: boolean;
   organizationId: string; eventoId: string; locais: readonly { id: string; nome: string; fuso: string; arquivado: boolean }[]; salas: readonly SalaDoEspaco[]; agora: number; hoje: string; /** O preço dinâmico está ligado: o que se muda aqui é o valor de que ele parte. */ dinamico: boolean;
   tocadas: readonly string[]; setTocadas: (ids: string[]) => void; /** Mudou: a página lê de novo e mostra o que foi feito, com o Desfazer. */ aoFazer: (m: Marca) => void;
   /** "Pedir de outro jeito": abre a conversa, já nesta sessão quando é uma só. */ aoConversar?: (sessao: string | null) => void;
@@ -144,7 +147,7 @@ export function FaixaDoToque({ escolhidas, linhas, catalogo, quadro, situacaoDoE
           </div>
         </div>
       ) : mudando ? (
-        <MudarQuando {...{ escolhidas, locais, salas, agora, hoje, catalogo, comprou, ocupado }} voltar={comecaMudando ? "Outras mudanças" : "Voltar"} aoVoltar={() => setMudando(false)} aoMudar={(novas, texto) => void fazer(mudarSessoes(escolhidas.map((s, i) => ({ id: s.id, antes: { local_id: s.local_id, ...(s.sala_id ? { sala_id: s.sala_id } : {}), inicio: s.inicio, fim: s.fim, abertura_portas: s.abertura_portas }, depois: novas[i] })), texto))} />
+        <MudarQuando {...{ escolhidas, locais, salas, agora, hoje, catalogo, situacaoDoEvento, comprou, ocupado }} voltar={comecaMudando ? "Outras mudanças" : "Voltar"} aoVoltar={() => setMudando(false)} aoMudar={(novas, texto, prontos) => void fazer(mudarComIngressos(escolhidas.map((s, i) => ({ id: s.id, antes: { local_id: s.local_id, ...(s.sala_id ? { sala_id: s.sala_id } : {}), inicio: s.inicio, fim: s.fim, abertura_portas: s.abertura_portas }, depois: novas[i] })), texto, prontos, { organizationId, eventoId, ordem: catalogo?.ingressos.length }, catalogo?.precos ?? []))} />
       ) : (
         <>
           {catalogo && precos.length > 0 && <ReguaDasSessoes tocadas={escolhidas} catalogo={catalogo} quadro={quadro} agora={agora} sugestao={precos.find(a => a.forte) ?? null} ocupado={ocupado} aoGravar={(m, efeito) => void fazer(gravarPrecos(organizationId, m, `${nome}: ${efeito}`), false)} />}
@@ -186,8 +189,8 @@ const emComum = <T,>(valores: readonly T[]): T | undefined => (valores.every(v =
 const quanto = (n: number, um: string, muitos: string, igual: string) => (n === 0 ? igual : `${Math.abs(n)} ${Math.abs(n) === 1 ? um : muitos} ${n > 0 ? "depois" : "antes"}`);
 
 /** Mudar dia, hora, lugar, portas e fim aos toques, com o resultado escrito antes de valer. Com várias sessões, todas andam o mesmo tanto. */
-function MudarQuando({ escolhidas, locais, salas, agora, hoje, catalogo, comprou, ocupado, voltar, aoVoltar, aoMudar }: Pick<Faixa, "escolhidas" | "locais" | "salas" | "agora" | "hoje" | "catalogo"> & {
-  comprou: string | null; ocupado: boolean; voltar: string; aoVoltar: () => void; aoMudar: (novas: { local_id: string; sala_id?: string; inicio: string; fim: string | null; abertura_portas: string | null }[], texto: string) => void;
+function MudarQuando({ escolhidas, locais, salas, agora, hoje, catalogo, situacaoDoEvento, comprou, ocupado, voltar, aoVoltar, aoMudar }: Pick<Faixa, "escolhidas" | "locais" | "salas" | "agora" | "hoje" | "catalogo" | "situacaoDoEvento"> & {
+  comprou: string | null; ocupado: boolean; voltar: string; aoVoltar: () => void; aoMudar: (novas: { local_id: string; sala_id?: string; inicio: string; fim: string | null; abertura_portas: string | null }[], texto: string, prontos: readonly IngressoPronto[]) => void;
 }) {
   const [a, setA] = useState<AjusteDeQuando>(AJUSTE_ZERADO), [calendario, setCalendario] = useState(false);
   const novas = escolhidas.map(s => ajustarQuando(s, a)), uma = escolhidas.length === 1 ? escolhidas[0] : null;
@@ -198,7 +201,7 @@ function MudarQuando({ escolhidas, locais, salas, agora, hoje, catalogo, comprou
   const local = a.local ?? emComum(escolhidas.map(s => s.local_id)), ativos = locais.filter(l => !l.arquivado || escolhidas.some(s => s.local_id === l.id));
   const resumo = novas.length <= 3 ? novas.map((n, i) => quandoCurto(n.inicio, escolhidas[i].fuso)).join("; ") : `${novas.length} sessões, ${[a.dias ? quanto(a.dias, "dia", "dias", "") : "", a.minutos ? quanto(a.minutos, "minuto", "minutos", "") : ""].filter(Boolean).join(" e ") || "nos mesmos dias e horas"}`;
   const nomeDoLocal = a.local && a.local !== emComum(escolhidas.map(s => s.local_id)) ? locais.find(l => l.id === a.local)?.nome : null;
-  const semIngresso = a.local ? semIngressoLa(escolhidas, a.local, catalogo) : null;
+  const junto = a.local ? levarIngressos({ catalogo, sessoes: escolhidas, local: a.local, salas, situacao: situacaoDoEvento }) : null, semIngresso = junto?.aviso ?? null;
   return (
     <div className="mt-2 space-y-3">
       <div className="flex flex-wrap gap-x-8 gap-y-3">
@@ -214,9 +217,9 @@ function MudarQuando({ escolhidas, locais, salas, agora, hoje, catalogo, comprou
       {mexeu && comprou && <p className="text-[0.75rem] text-[#8A5A0B]">{comprou}</p>}
       {semIngresso && <p className="text-[0.75rem] text-[#8A5A0B]">{semIngresso}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {mexeu && !passou && <button type="button" disabled={ocupado} onClick={() => aoMudar(novas.map((n, i) => { const outro = a.local && a.local !== escolhidas[i].local_id ? a.local : null, sala = outro ? salaDaSessao(salas, outro) : escolhidas[i].sala_id; return { ...n, local_id: outro ?? escolhidas[i].local_id, ...(sala ? { sala_id: sala } : {}) }; }), `Agora: ${resumo}${nomeDoLocal ? `, ${nomeDoLocal}` : ""}`)} className={FAZER_TOQUE}>{comprou || semIngresso ? "Mudar mesmo assim" : "Mudar"}</button>}
+        {mexeu && !passou && <button type="button" disabled={ocupado} onClick={() => aoMudar(novas.map((n, i) => { const outro = a.local && a.local !== escolhidas[i].local_id ? a.local : null, sala = outro ? salaDaSessao(salas, outro) : escolhidas[i].sala_id; return { ...n, local_id: outro ?? escolhidas[i].local_id, ...(sala ? { sala_id: sala } : {}) }; }), `Agora: ${resumo}${nomeDoLocal ? `, ${nomeDoLocal}` : ""}${junto?.texto ?? ""}`, junto?.prontos ?? [])} className={FAZER_TOQUE}>{comprou || semIngresso ? "Mudar mesmo assim" : "Mudar"}</button>}
         <button type="button" onClick={aoVoltar} className={SOLTO}>{voltar}</button>
-        <span aria-live="polite" className={`text-[0.8125rem] tabular-nums ${passou ? "text-[#B23B3B]" : "text-black/60"}`}>{passou ? "Esse dia e essa hora já passaram" : mexeu ? `Fica ${resumo}${nomeDoLocal ? `, ${nomeDoLocal}` : ""}` : "Toque no que quer trocar"}</span>
+        <span aria-live="polite" className={`text-[0.8125rem] tabular-nums ${passou ? "text-[#B23B3B]" : "text-black/60"}`}>{passou ? "Esse dia e essa hora já passaram" : mexeu ? `Fica ${resumo}${nomeDoLocal ? `, ${nomeDoLocal}` : ""}${junto?.texto ?? ""}` : "Toque no que quer trocar"}</span>
       </div>
     </div>
   );

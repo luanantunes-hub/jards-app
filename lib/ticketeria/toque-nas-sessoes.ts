@@ -189,6 +189,8 @@ export function horaDeSempre(sessoes: readonly Pick<SessaoTocavel, "inicio" | "f
   for (const s of sessoes) { const h = partesNoFuso(s.inicio, s.fuso).hora; conta.set(h, (conta.get(h) ?? 0) + 1); }
   return [...conta].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "20:00";
 }
+/** As próximas `quantas` semanas no mesmo dia da semana de `dia` (AAAA-MM-DD). */
+export const semanasSeguintes = (dia: string, quantas: number): string[] => Array.from({ length: quantas }, (_, i) => new Date(Date.parse(`${dia}T12:00:00Z`) + (i + 1) * 7 * 86_400_000).toISOString().slice(0, 10));
 export function somarNaHora(hora: string, minutos: number): string {
   const [h, m] = hora.split(":").map(Number), total = (((h * 60 + m + minutos) % 1440) + 1440) % 1440;
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}`;
