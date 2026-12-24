@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { ouvirLugares } from "@/components/ticketeria/lugares-mudaram";
 import { ChevronDown, MapPin, Pencil } from "lucide-react";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
@@ -94,6 +95,7 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
   const [salva, setSalva] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
   const recarregar = () => setVersao(atual => atual + 1);
+  useEffect(() => ouvirLugares(() => setVersao(atual => atual + 1)), []);
   const [foco, setFoco] = useState<FocoDoEspaco | null>(null);
   const [marca, setMarca] = useState<MudancaDoEspaco | null>(null);
   const [desfazendo, setDesfazendo] = useState(false);

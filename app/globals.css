@@ -875,10 +875,15 @@ body.cantos-ticketeria table thead th > span > span {
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
+/* Cada cadeira do lugar novo nasce no desenho (components/ticketeria/PlantaViva.tsx). */
+@keyframes lugar-nasce {
+  from { opacity: 0; transform: scale(0); }
+}
+.lugar-nasce { transform-box: fill-box; transform-origin: center; animation: lugar-nasce 320ms cubic-bezier(.34, 1.56, .64, 1) backwards; }
 .painel-entra { animation: painel-entra 260ms cubic-bezier(.22, 1, .36, 1) both; }
 .barra-cresce { transform-origin: left center; animation: barra-cresce 520ms cubic-bezier(.22, 1, .36, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .painel-entra, .barra-cresce { animation: none; }
+  .painel-entra, .barra-cresce, .lugar-nasce { animation: none; }
 }
 
 /* A leitura do cartaz (components/ticketeria/CartazLido.tsx): uma faixa de luz desce pela imagem enquanto a IA lê. */

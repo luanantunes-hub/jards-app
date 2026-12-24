@@ -41,7 +41,7 @@ export function FraseComLacunas({ partes, aoMudar, travada, className = "text-[1
           const texto = textoDaLacuna(p);
           return (
             <button key={p.chave} type="button" data-lacuna={p.chave} disabled={travada} aria-expanded={aberta === p.chave} aria-controls={aberta === p.chave ? id : undefined} aria-label={`${p.rotulo}: ${texto ?? (p.opcional ? p.vazio : "falta escolher")}. Trocar`} onClick={() => setAberta(a => (a === p.chave ? null : p.chave))}
-              className={`inline rounded-md border-b-2 box-decoration-clone px-1.5 py-0.5 text-left transition [overflow-wrap:anywhere] disabled:cursor-default ${aberta === p.chave ? "border-[#7259B5] bg-black/[.06]" : texto ? "border-black/25 bg-black/[.04] enabled:hover:bg-black/[.08]" : p.opcional ? "border-black/20 bg-black/[.03] text-black/50 enabled:hover:bg-black/[.06]" : "border-[#B07A14]/50 bg-[#B07A14]/[.08] text-[#8A5A00]"} ${FOCO}`}>{texto ?? p.vazio}</button>
+              className={`inline rounded-md border-b-2 box-decoration-clone px-1.5 py-0.5 text-left transition [overflow-wrap:anywhere] disabled:cursor-default ${aberta === p.chave ? "border-[#7259B5] bg-black/[.06]" : texto ? "border-black/25 bg-black/[.04] enabled:hover:bg-black/[.08]" : p.opcional ? "border-black/20 bg-black/[.03] text-black/60 enabled:hover:bg-black/[.06]" : "border-[#B07A14]/50 bg-[#B07A14]/[.08] text-[#8A5A00]"} ${FOCO}`}>{texto ?? p.vazio}</button>
           );
         })}
       </p>
