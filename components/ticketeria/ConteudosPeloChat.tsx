@@ -5,11 +5,12 @@ import { ClipboardList, Plus } from "lucide-react";
 import { ListPageHeader } from "@/components/list/ListPagePrimitives";
 import { ChatDaTela, type Marca } from "@/components/ticketeria/ChatDaTela";
 import { CamposDoCadastro, CartaoDoItem, FichaDoCadastro, ItemAberto, ItemNovo, ListaColada, NovoCadastro } from "@/components/ticketeria/PecasDosConteudos";
+import { CONTEUDO, SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
 import { ConfirmarAqui } from "@/components/ticketeria/ConfirmarAqui";
 import { FraseComLacunas } from "@/components/ticketeria/FraseComLacunas";
 import { LojaDoSite } from "@/components/ticketeria/MelhorarTexto";
 import { AJUDAR, FAZER } from "@/components/ticketeria/NaPagina";
-import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { avisouTeto } from "@/components/ticketeria/TetoDaIA";
 import { perguntarATela, useReescrita } from "@/components/ticketeria/useReescrita";
 import { plural } from "@/lib/ticketeria/chat-de-tela";
@@ -23,7 +24,7 @@ type Pergunta = { tipo: "apagar_itens"; ids: string[] } | { tipo: "apagar_conteu
 type Folha = { tipo: "novo_cadastro" } | { tipo: "ficha"; ficha: Ficha; nota: string | null } | { tipo: "item_novo"; inicial: ItemLido; n: number } | { tipo: "lista"; inicial: { texto: string; itens: ItemLido[] | null }; n: number };
 type Ajuste = Partial<Pick<Conteudo, "nome" | "campos" | "jeito" | "ordenar" | "no_menu">>;
 const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
-const ABA = `inline-flex min-h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full border px-3.5 text-[0.8125rem] transition ${FOCO}`;
+const ABA = `inline-flex min-h-9 flex-none items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[0.8125rem] transition ${FOCO}`;
 const SEM_CADASTRO = ["Quero cadastrar o elenco, com foto, papel e biografia", "Crie as notícias da casa", "Guarde os patrocinadores com logo e link"];
 const SAIDAS_VAZIAS = [{ rotulo: "Cadastrar notícias", frase: "crie notícias" }, { rotulo: "Cadastrar o elenco", frase: "crie o elenco" }];
 
@@ -250,17 +251,17 @@ export function ConteudosPeloChat({ lojaId, organizationId, siteId, conteudos: i
   return (
     <LojaDoSite.Provider value={lojaId}>
       <ListPageHeader title="Conteúdos" />
-      <main className="w-full min-w-0 max-w-[72rem] flex-1 px-4 pb-8 pt-6 md:px-8">
+      <main className={CONTEUDO}>
         {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
         {conteudos.length > 0 && (
-          <nav aria-label="Cadastros" className="-mx-1 mb-5 flex gap-1.5 overflow-x-auto px-1 py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {conteudos.map(c => <button key={c.id} type="button" aria-current={c.id === abertoId ? "page" : undefined} onClick={() => { limpar(); void abrir(c); }} className={`${ABA} ${c.id === abertoId ? "border-[#1C0E33] bg-[#1C0E33] text-white" : "border-black/[.12] bg-white text-[#282525] hover:border-[#7259B5]/50"}`}>{c.nome}</button>)}
-            {podeEditar && <button type="button" onClick={() => { limpar(); abrirFolha({ tipo: "novo_cadastro" }); }} className={`${ABA} border-dashed border-black/20 text-black/60 hover:border-[#7259B5]/50 hover:text-[#282525]`}><Plus size={14} aria-hidden="true" />Novo cadastro</button>}
+          <nav aria-label="Cadastros" className="-ml-3 mb-5 flex gap-1 overflow-x-auto py-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            {conteudos.map(c => <button key={c.id} type="button" aria-current={c.id === abertoId ? "page" : undefined} onClick={() => { limpar(); void abrir(c); }} className={`${ABA} ${c.id === abertoId ? "bg-black/[.06] text-[#282525]" : "text-black/55 hover:bg-black/[.03] hover:text-[#282525]"}`}>{c.nome}</button>)}
+            {podeEditar && <button type="button" onClick={() => { limpar(); abrirFolha({ tipo: "novo_cadastro" }); }} className={`${ABA} text-black/55 hover:bg-black/[.03] hover:text-[#282525]`}><Plus size={14} aria-hidden="true" />Novo cadastro</button>}
           </nav>
         )}
         {folha?.tipo === "ficha" ? <FichaDoCadastro ficha={folha.ficha} nota={folha.nota} erro={erroDaFolha} criando={ocupado} onMudar={ficha => setFolha({ ...folha, ficha })} onCriar={() => void criar(folha.ficha)} onFechar={() => setFolha(null)} />
           : (!conteudos.length || folha?.tipo === "novo_cadastro") ? (podeEditar && !erroInicial ? <NovoCadastro jaTem={conteudos.map(c => c.nome)} primeiro={!conteudos.length} pensando={pensando} onEscolher={f => { limpar(); proporFicha(f); }} onFechar={() => setFolha(null)} /> : !erroInicial && <p className="text-[0.875rem] text-black/55">A casa ainda não cadastrou nenhum conteúdo.</p>)
-            : aberto && !daqui ? <div className="grid place-items-center py-16"><PolvoCarregando tamanho={56} /></div>
+            : aberto && !daqui ? <TelaCarregando />
               : aberto && folha?.tipo === "lista" ? <ListaColada key={folha.n} conteudo={aberto} inicial={folha.inicial} criando={ocupado} erro={erroDaFolha} lerTexto={t => acoes.lerTexto(t, aberto)} onCriar={l => void criarItens(aberto, l)} onFechar={() => setFolha(null)} />
                 : aberto && item ? <ItemAberto key={item.id} conteudo={aberto} item={item} abrirCampo={abrirCampo} ocupado={ocupado} podeEditar={podeEditar} organizationId={organizationId} previa={siteId ? `/previa-site/${siteId}/${aberto.slug}/${item.slug}` : null}
                   onTitulo={t => porTitulo(aberto, item, t)} onValor={(campo, v) => porValor(aberto, item, campo, v)} onPublicar={noAr => void publicar(aberto, [item.id], noAr)} onApagar={() => void apagarItens(aberto, [item.id])} onFechar={() => { setItemId(null); setAbrirCampo(null); }} />
@@ -278,8 +279,8 @@ export function ConteudosPeloChat({ lojaId, organizationId, siteId, conteudos: i
                         <ul className={`grid gap-3 ${aberto.jeito === "retratos" ? "[grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5rem),1fr))]" : "[grid-template-columns:repeat(auto-fill,minmax(min(100%,14rem),1fr))]"}`}>
                           {lista.map((i, n) => <CartaoDoItem key={i.id} item={i} conteudo={aberto} primeiro={n === 0} ultimo={n === lista.length - 1} onAbrir={() => { limpar(); setFolha(null); setAbrirCampo(null); setItemId(i.id); }} onMover={podeEditar && aberto.ordenar === "manual" && lista.length > 1 ? p => void mover(aberto, i, p) : undefined} />)}
                         </ul>
-                      ) : <p className="rounded-xl border border-dashed border-black/15 px-4 py-8 text-center text-[0.875rem] text-black/55">Nada em {aberto.nome} ainda.</p>}
-                      <div className="mt-8 border-t border-black/[.07] pt-5">
+                      ) : <p className={`px-4 py-10 text-center text-[0.875rem] text-black/55 ${SUPERFICIE}`}>Nada em {aberto.nome} ainda.</p>}
+                      <div className="mt-10">
                         <FraseComLacunas travada={!podeEditar} className="text-[0.9375rem] sm:text-[1rem]" aoMudar={(k, v) => { const m = (k === "no_menu" ? { no_menu: v === "sim" } : { [k]: v }) as Ajuste; void ajustar(aberto, m, dizerAjuste(aberto, m)); }}
                           partes={[`No site, ${aberto.nome} aparece em `, { chave: "jeito", rotulo: "Como aparece", valor: aberto.jeito, opcoes: jeitos, vazio: "cartões" }, ", ", { chave: "ordenar", rotulo: "Em que ordem", valor: aberto.ordenar, opcoes: (Object.keys(ROTULO_DA_ORDEM) as Ordem[]).map(o => ({ value: o, label: ROTULO_DA_ORDEM[o] })), vazio: "ordem" }, ", e ", { chave: "no_menu", rotulo: "No menu do site", valor: aberto.no_menu ? "sim" : "nao", opcoes: [{ value: "sim", label: "entra no menu" }, { value: "nao", label: "fica fora do menu" }], vazio: "menu" }, "."]} />
                         <p className="mb-2 mt-5 text-[0.75rem] text-black/50">Além do {aberto.jeito === "retratos" ? "nome" : "título"}, cada um tem</p>

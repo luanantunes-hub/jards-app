@@ -7,7 +7,7 @@ import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 import { ListContent, ListEmptyState, ListPageHeader, ListTableSurface } from "@/components/list/ListPagePrimitives";
-import { DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { ConteudosPeloChat } from "@/components/ticketeria/ConteudosPeloChat";
 import { lerConteudo, type Conteudo, type Item } from "@/lib/ticketeria/conteudos";
 import { acoesDosConteudos, DE_CONTEUDO, semTabela } from "@/lib/ticketeria/conteudos-cliente";
@@ -46,7 +46,7 @@ export default function ConteudosPage() {
   const lojaId = estado?.lojaId, paginas = estado?.paginas;
   const acoes = useMemo(() => (lojaId && paginas && organizationId ? acoesDosConteudos({ lojaId, organizationId, paginas }) : null), [lojaId, paginas, organizationId]);
 
-  if (!estado || !organizationId) return <DetailPageSkeleton />;
+  if (!estado || !organizationId) return <TelaCarregando />;
   if (!estado.lojaId || !acoes) return (
     <>
       <ListPageHeader title="Conteúdos" />
