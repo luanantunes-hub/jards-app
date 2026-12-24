@@ -79,9 +79,9 @@ export default function VenderPage() {
   return (
     <div className="flex min-h-full flex-col">
       <h1 className="sr-only">Vendas</h1>
-      {/* Como na Programação: a galeria acima e o chat recolhido no pé da área, na mesma largura (até 68rem, encostado à esquerda). */}
+      {/* Como na Programação: a galeria acima e o chat recolhido no pé da área, na mesma largura (max-w-miolo, encostado à esquerda). */}
       <div className="flex flex-1 flex-col px-4 pt-6 md:pl-8 md:pr-12 md:pt-8">
-        <div className="flex w-full max-w-[68rem] flex-1 flex-col gap-6">
+        <div className="flex w-full max-w-miolo flex-1 flex-col gap-6">
           <VenderView loja={loja?.escolhas ?? TUDO} onAbrir={caixa => void abrir(caixa)} destaque={destaque} />
           <PeDoChat sangra temConversa={conversa.turnos.length > 0} aoFecharDuvida={duvida ? limpar : undefined}
             conversa={<ConversaDoChat conversa={conversa} aoSeguir={frase => { if (pedePainel(frase)) void pedir(frase).then(responder); else conversa.perguntar(frase); focarChat(); }} />}

@@ -64,7 +64,7 @@ export function SessoesDeVendas({ sessoes }: { sessoes: SessaoDeVendas[] }) {
     <section aria-label="Vendas por sessão">
       <h2 className={`mb-2 text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]`}>Por sessão</h2>
       <ListTableSurface>
-        <table className="w-full min-w-[40rem] border-collapse">
+        <table className="lista-em-bloco w-full min-w-[40rem] border-collapse">
           <thead><tr><th className={CABECALHO}>Sessão</th><th className={CABECALHO}>Vendidos</th><th className={`${CABECALHO} text-right`}>Receita</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
           <tbody className={LINHAS}>
             {sessoes.map(s => {
@@ -73,12 +73,12 @@ export function SessoesDeVendas({ sessoes }: { sessoes: SessaoDeVendas[] }) {
               return (
                 <tr key={s.id}>
                   <td className={CELULA}><p className="font-normal">{s.evento}</p><p className="text-[0.6875rem] text-black/45">{s.quando}</p></td>
-                  <td className={CELULA}>
-                    <p className="tabular-nums">{s.vendidos.toLocaleString("pt-BR")} <span className="text-black/45">de {s.lugares.toLocaleString("pt-BR")}</span></p>
+                  <td data-rotulo="Vendidos" className={CELULA}>
+                    <p className="tabular-nums max-[899px]:inline">{s.vendidos.toLocaleString("pt-BR")} <span className="text-black/45">de {s.lugares.toLocaleString("pt-BR")}</span></p>
                     <div className="mt-1.5 h-1 w-32 overflow-hidden rounded-full bg-black/[.08]" role="img" aria-label={`${pct}% dos lugares vendidos`}><div className="h-full rounded-full bg-[#3DA86A]" style={{ width: `${pct}%` }} /></div>
                   </td>
-                  <td className={`${CELULA} text-right tabular-nums ${s.receita_centavos === 0 ? "text-black/30" : ""}`}>{formatarMoeda(s.receita_centavos)}</td>
-                  <td className={`${CELULA} text-right`}><Etiqueta {...etiqueta} /></td>
+                  <td data-rotulo="Receita" className={`${CELULA} text-right tabular-nums ${s.receita_centavos === 0 ? "text-black/30" : ""}`}>{formatarMoeda(s.receita_centavos)}</td>
+                  <td data-situacao="" className={`${CELULA} text-right`}><Etiqueta {...etiqueta} /></td>
                 </tr>
               );
             })}
@@ -107,17 +107,17 @@ export function ComprasDeVendas({ compras, filtro, onFiltrar, onAbrir, haMais = 
         {compras.length === 0 ? (
           <ListEmptyState title={carregando ? "Buscando…" : "Nenhuma compra aqui"} />
         ) : (
-          <table className={`w-full ${sem.length >= 2 ? "min-w-[30rem]" : "min-w-[46rem]"} border-collapse transition-opacity ${carregando ? "opacity-60" : ""}`} aria-busy={carregando}>
+          <table className={`lista-em-bloco w-full ${sem.length >= 2 ? "min-w-[30rem]" : "min-w-[46rem]"} border-collapse transition-opacity ${carregando ? "opacity-60" : ""}`} aria-busy={carregando}>
             <thead><tr><th className={CABECALHO}>Compra</th><th className={CABECALHO}>Comprador</th>{!sem.includes("sessao") && <th className={CABECALHO}>Sessão</th>}{!sem.includes("ingressos") && <th className={`${CABECALHO} text-right`}>Ingressos</th>}{!sem.includes("valor") && <th className={`${CABECALHO} text-right`}>Valor</th>}<th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
             <tbody className={LINHAS}>
               {compras.map(c => (
                 <tr key={c.id} aria-current={c.id === marcada || undefined} className={`transition ${c.id === marcada ? "bg-[#7259B5]/[.06]" : "hover:bg-black/[.02]"}`}>
                   <td className={CELULA}><button type="button" onClick={() => onAbrir?.(c.id)} className="rounded-xl font-normal tabular-nums tracking-[.04em] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">{c.codigo}</button><p className="text-[0.6875rem] text-black/45">{c.pago_em ?? "Ainda não pago"}</p></td>
-                  <td className={CELULA}><p>{c.comprador}</p><p className="text-[0.6875rem] text-black/45">{c.email}</p></td>
-                  {!sem.includes("sessao") && <td className={CELULA}><p>{c.evento}</p><p className="text-[0.6875rem] text-black/45">{c.quando}</p></td>}
-                  {!sem.includes("ingressos") && <td className={`${CELULA} text-right tabular-nums`}>{c.quantidade}</td>}
-                  {!sem.includes("valor") && <td className={`${CELULA} text-right tabular-nums`}>{formatarMoeda(c.valor_centavos)}</td>}
-                  <td className={`${CELULA} text-right`}><Etiqueta {...ETIQUETA_DA_COMPRA[c.situacao]} /></td>
+                  <td data-larga="" className={CELULA}><p>{c.comprador}</p><p className="text-[0.6875rem] text-black/45">{c.email}</p></td>
+                  {!sem.includes("sessao") && <td data-larga="" className={CELULA}><p>{c.evento}</p><p className="text-[0.6875rem] text-black/45">{c.quando}</p></td>}
+                  {!sem.includes("ingressos") && <td data-rotulo="Ingressos" className={`${CELULA} text-right tabular-nums`}>{c.quantidade}</td>}
+                  {!sem.includes("valor") && <td data-rotulo="Valor" className={`${CELULA} text-right tabular-nums`}>{formatarMoeda(c.valor_centavos)}</td>}
+                  <td data-situacao="" className={`${CELULA} text-right`}><Etiqueta {...ETIQUETA_DA_COMPRA[c.situacao]} /></td>
                 </tr>
               ))}
             </tbody>
@@ -200,19 +200,19 @@ export function ReembolsosDeVendas({ reembolsos, onTentarDeNovo, tentando }: { r
     <section aria-label="Reembolsos">
       <h2 className={`mb-2 text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]`}>Reembolsos</h2>
       <ListTableSurface>
-        <table className="w-full min-w-[40rem] border-collapse">
+        <table className="lista-em-bloco w-full min-w-[40rem] border-collapse">
           <thead><tr><th className={CABECALHO}>Pedido</th><th className={CABECALHO}>Pedido de reembolso</th><th className={`${CABECALHO} text-right`}>Valor</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
           <tbody className={LINHAS}>
             {reembolsos.map(r => (
               <tr key={r.id}>
                 <td className={CELULA}><p className="font-normal tabular-nums tracking-[.04em]">{r.codigo}</p><p className="text-[0.6875rem] text-black/45">{r.recebido}</p></td>
-                <td className={CELULA}>
+                <td data-larga="" className={CELULA}>
                   <p className="text-[0.8125rem]">{r.remetente}{r.origem === "pagina" && <span className="ml-1.5 text-[0.6875rem] text-black/45">· pedido pela página</span>}</p>
                   <p className="mt-0.5 max-w-md text-[0.6875rem] leading-snug text-black/50">{FRASE_DO_REEMBOLSO[r.situacao]}</p>
                   {r.situacao === "falhou" && onTentarDeNovo && <button type="button" onClick={() => onTentarDeNovo(r.id)} disabled={tentando === r.id} className={`mt-1.5 ${LINK}`}>{tentando === r.id ? "Tentando…" : "Tentar de novo"}</button>}
                 </td>
-                <td className={`${CELULA} text-right tabular-nums ${r.valor_centavos == null ? "text-black/30" : ""}`}>{r.valor_centavos == null ? "—" : formatarMoeda(r.valor_centavos)}</td>
-                <td className={`${CELULA} text-right`}><Etiqueta {...ETIQUETA_DO_REEMBOLSO[r.situacao]} /></td>
+                <td data-rotulo="Valor" className={`${CELULA} text-right tabular-nums ${r.valor_centavos == null ? "text-black/30" : ""}`}>{r.valor_centavos == null ? "—" : formatarMoeda(r.valor_centavos)}</td>
+                <td data-situacao="" className={`${CELULA} text-right`}><Etiqueta {...ETIQUETA_DO_REEMBOLSO[r.situacao]} /></td>
               </tr>
             ))}
           </tbody>

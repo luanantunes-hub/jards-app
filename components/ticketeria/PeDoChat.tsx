@@ -58,7 +58,7 @@ export function PeDoChat({ preso = false, children, conversa, temConversa = fals
   return (
     <div className={`sticky bottom-0 z-20 mt-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:px-8 ${margem} ${visivel ? "bg-white" : "pointer-events-none"}`}
       onKeyDown={e => { if (visivel && !preso && e.key === "Escape" && !e.defaultPrevented && !(e.target instanceof HTMLInputElement && e.target.value)) recolher(); }}>
-      <div className="w-full max-w-[68rem]">
+      <div className="w-full max-w-miolo">
         {children}
         <div hidden={!visivel}>{conversa}</div>
         <div className="pointer-events-auto">{teto}</div>

@@ -67,7 +67,7 @@ export function Decidir({ lojaId, organizationId, decisoes }: { lojaId: string; 
   }
 
   return (
-    <section ref={caixa} id={ID_DAS_DECISOES} tabIndex={-1} aria-label="Para decidir" aria-busy={ocupado || undefined} className="mx-auto w-full max-w-[72.5rem] scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(1.5rem,4vw,3rem)] outline-none">
+    <section ref={caixa} id={ID_DAS_DECISOES} tabIndex={-1} aria-label="Para decidir" aria-busy={ocupado || undefined} className="mx-auto w-full max-w-miolo-com-margem scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(1.5rem,4vw,3rem)] outline-none">
       <div className={`${SUPERFICIE} px-[clamp(1.125rem,3vw,2.25rem)] py-[clamp(1.125rem,2.6vw,2rem)]`}>
         <div className="flex min-h-10 items-center gap-x-3">
           <p className="min-w-0 flex-1 text-[0.8125rem] text-black/60">{d ? "Para decidir" : "Nada mais para decidir"}</p>

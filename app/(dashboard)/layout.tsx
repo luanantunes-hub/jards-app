@@ -244,6 +244,7 @@ function getDisplayName(user: User | null): string {
 const COLLAPSED_W = "3.5rem";
 const EXPANDED_W  = "14rem";
 // Na Ticketeria a pessoa arrasta a borda do menu para alargar ou estreitar (Luan, 18/12/2026); a largura fica guardada neste navegador.
+// Os números valem para a fonte base de 16px; na tela viram rem, e o menu cresce e encolhe junto com o resto.
 const MENU_LARGURA_PADRAO = 224;
 const MENU_LARGURA_MIN = 192;
 const MENU_LARGURA_MAX = 360;
@@ -322,8 +323,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const alca = e.currentTarget;
     alca.setPointerCapture(e.pointerId);
     setArrastandoMenu(true);
+    const escala = parseFloat(getComputedStyle(document.documentElement).fontSize) / 16 || 1;
     let ultima = larguraDoMenu;
-    const mover = (ev: PointerEvent) => { ultima = limitarLarguraDoMenu(ev.clientX); setLarguraDoMenu(ultima); };
+    const mover = (ev: PointerEvent) => { ultima = limitarLarguraDoMenu(ev.clientX / escala); setLarguraDoMenu(ultima); };
     const soltar = () => {
       alca.removeEventListener("pointermove", mover);
       alca.removeEventListener("pointerup", soltar);
@@ -575,7 +577,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const isExpanded  = menuFixoAberto ? !menuRecolhido || mobileOpen || arrumando : expanded || mobileOpen || seletorAberto;
   // No celular, arrumar abre a gaveta do menu.
   useEffect(() => { if (arrumando && window.matchMedia("(max-width: 767px)").matches) queueMicrotask(() => setMobileOpen(true)); }, [arrumando]);
-  const larguraFixa = `${larguraDoMenu}px`;
+  const larguraFixa = `${larguraDoMenu / 16}rem`;
   // Cantos de 12px em tudo na Ticketeria (menu, barra do topo, botões e os menus que abrem sobre a página, que saem do layout): a classe vai no body e a regra está em globals.css.
   useEffect(() => {
     document.body.classList.toggle("cantos-ticketeria", menuFixoAberto);

@@ -163,7 +163,7 @@ export default function EventoPage() {
   return (
     <div className="flex min-h-full flex-col">
       <header>
-        <div className="max-w-[72rem] px-4 pt-6 md:px-8">
+        <div className="max-w-miolo-com-margem px-4 pt-6 md:px-8">
           <DetailBackLink href="/ingressos/eventos" label="Eventos" />
           <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0 flex-1 basis-72">

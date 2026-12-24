@@ -126,7 +126,7 @@ export function TelaNova({ lojaId, pessoa, pedido, nomesUsados, acoes }: { lojaI
         actions={<button type="button" onClick={acoes.desistir} className={`-ml-3 min-h-9 lg:ml-0 rounded-xl px-3 py-1.5 text-[0.8125rem] text-black/55 transition hover:bg-black/[.04] hover:text-[#282525] ${FOCO}`}>Desistir</button>} />
       <main className={CONTEUDO}>
         {pensando ? <div className="grid place-items-center gap-3 py-16 text-[0.8125rem] text-black/55"><PolvoCarregando tamanho={72} rotulo="Montando as propostas" /><span aria-hidden="true">Montando as propostas</span></div> : (
-          <div role="group" aria-label={propostas === TODOS_OS_MODELOS ? "Modelos" : "Propostas"} className="grid max-w-[68rem] grid-cols-1 gap-3 min-[30rem]:grid-cols-2 lg:grid-cols-3">
+          <div role="group" aria-label={propostas === TODOS_OS_MODELOS ? "Modelos" : "Propostas"} className="grid max-w-miolo grid-cols-1 gap-3 min-[30rem]:grid-cols-2 lg:grid-cols-3">
             {propostas.map(p => {
               const esta = p.id === escolhida;
               return (
@@ -142,7 +142,7 @@ export function TelaNova({ lojaId, pessoa, pedido, nomesUsados, acoes }: { lojaI
           </div>
         )}
         {aberta && !pensando && (
-          <section id="tela-em-montagem" aria-label="A tela em montagem" className="painel-entra mt-10 max-w-[68rem] scroll-mt-6">
+          <section id="tela-em-montagem" aria-label="A tela em montagem" className="painel-entra mt-10 max-w-miolo scroll-mt-6">
             <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
               <div className="min-w-0 flex-1 basis-72">
                 <FraseComLacunas travada={criando} aoMudar={(chave, v) => { limpar(); if (chave === "nome") nomear(nomeDeTela(v)); else setOnde(v as Onde); }}
