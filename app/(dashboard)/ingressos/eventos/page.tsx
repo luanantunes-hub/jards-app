@@ -208,7 +208,7 @@ function Programacao() {
   const arquivo = useRef<HTMLInputElement>(null);
   const mandarCartaz = () => arquivo.current?.click();
 
-  // Criar mora dentro do chat, à esquerda do microfone (pedido do dono, 18/12/2026), e muda com a tela; com o chat recolhido, ao lado do botão. No celular, só o "+".
+  // Criar mora dentro do chat, à esquerda do microfone (pedido do dono, 18/12/2026), e muda com a tela; com o chat recolhido, no canto. No celular, só o "+".
   const criarNaTela = tela === "espacos" ? () => { espacos.current?.novo(); setFocoDoEspaco(null); setEtiquetas(atual => ({ ...atual, espacos: null })); setEspacoNovo(true); focarChat(); } : criarEvento;
   const rotuloDeCriar = tela === "espacos" ? "Novo espaço" : "Novo evento";
   const acoes: AcaoDoPe[] = !podeEditar ? [] : [
@@ -250,9 +250,9 @@ function Programacao() {
             <EventosDaProgramacao key={versaoDaLista} ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} />
           </div>
           <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} aoEditar={editarEspaco} /></div>
-          {/* O chat, recolhido num botão pequeno (Luan, 24/12/2026). O evento novo, em rascunho, o mostra aberto: é escrevendo que se preenche e corrige, e
+          {/* O chat, fora da vista até ser preciso (Luan, 24/12/2026). O evento novo, em rascunho, o mostra aberto: é escrevendo que se preenche e corrige, e
               as respostas prontas do próximo passo mandam a frase como se fosse escrita. */}
-          <PeDoChat sangra preso={rascunho !== null && tela === "eventos"} acoes={acoes} etiqueta={etiquetas[tela] ?? null} aoLimpar={limpar} temConversa={conversa.turnos.length > 0} aoFecharDuvida={duvida ? () => setDuvida(null) : undefined}
+          <PeDoChat sangra preso={rascunho !== null && tela === "eventos"} acoes={acoes} etiqueta={etiquetas[tela] ?? null} aoLimpar={limpar} aoFecharDuvida={duvida ? () => setDuvida(null) : undefined}
             conversa={<ConversaDoChat conversa={conversa} apertada={rascunho !== null && tela === "eventos"} aoSeguir={frase => { if (pedePainel(frase)) void pedir(frase).then(responder); else conversa.perguntar(frase); focarChat(); }} />}
             teto={<TetoDaIA aoRepetir={frase => { if (!frase) { cartaz.tentarDeNovo(); return; } void pedir(frase).then(responder); focarChat(); }} />}
             duvida={duvida && <DuvidaDoChat duvida={duvida} aoFechar={() => setDuvida(null)} aoResponder={frase => { void pedir(frase).then(responder); if (conversaAberta()) focarChat(); }} />}

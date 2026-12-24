@@ -366,7 +366,7 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
         <div className="mx-auto mt-6 max-w-miolo-com-margem px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
       <Decidir lojaId={lojaId} organizationId={orgId} decisoes={decisoes} />
-      <TelaMontavel versoes={tela.versoes} tela={TELA_DO_INICIO} montagem={tela.pronta ? tela.montagem : montagemPadrao(TELA_DO_INICIO)} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} classeDaPeca="mx-auto w-full max-w-miolo-com-margem px-[clamp(1rem,4vw,2.5rem)] first:pt-12"
+      <TelaMontavel semConvite versoes={tela.versoes} tela={TELA_DO_INICIO} montagem={tela.pronta ? tela.montagem : montagemPadrao(TELA_DO_INICIO)} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} classeDaPeca="mx-auto w-full max-w-miolo-com-margem px-[clamp(1rem,4vw,2.5rem)] first:pt-12"
         partes={{
           ...pecas,
           paineis: inicio && visualizacoes.carregado

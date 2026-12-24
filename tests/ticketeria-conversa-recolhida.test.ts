@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { beforeEach, test } from "node:test";
-import { CAMPO_DO_CHAT, abrirConversa, conversaAberta, escreverNoChat, focarChat, ouvirConversa, ouvirFrase, recolherConversa } from "@/lib/ticketeria/conversa-aberta";
+import { CAMPO_DO_CHAT, abrirConversa, conversaAberta, escreverNoChat, focarChat, ouvirConversa, ouvirFrase, recolherConversa, voltarAoLugar } from "@/lib/ticketeria/conversa-aberta";
 
-// A conversa recolhida num botão pequeno, em todas as telas da Ticketeria (Luan, 24/12/2026).
+// A conversa sem botão próprio, em todas as telas da Ticketeria (Luan, 24/12/2026: “tire o botão pedir”). Quem a abre é um botão do assunto.
 
 const COMP = "components/ticketeria/", PAG = "app/(dashboard)/ingressos/";
 const ler = (f: string) => readFileSync(f, "utf8");
@@ -14,7 +14,7 @@ beforeEach(() => {
   recolherConversa(); focos = 0; campoAVista = false;
   // O campo fica montado e escondido enquanto a conversa está recolhida.
   const campo = { getClientRects: () => (campoAVista || conversaAberta() ? [{}] : []), focus: () => { focos++; } };
-  Object.assign(globalThis, { document: { getElementById: (id: string) => (id === CAMPO_DO_CHAT ? campo : null) }, requestAnimationFrame: (f: () => void) => { f(); return 0; } });
+  Object.assign(globalThis, { HTMLElement: class {}, document: { activeElement: null, getElementById: (id: string) => (id === CAMPO_DO_CHAT ? campo : null) }, requestAnimationFrame: (f: () => void) => { f(); return 0; } });
 });
 
 test("um botão da tela abre a conversa recolhida e leva o foco ao campo", () => {
@@ -27,6 +27,31 @@ test("um botão da tela abre a conversa recolhida e leva o foco ao campo", () =>
   abrirConversa();
   assert.equal(avisos, 1, "abrir de novo não redesenha a tela");
   parar();
+});
+
+test("ao recolher, o foco volta ao botão que abriu a conversa, se ele ainda existe", () => {
+  let voltas = 0;
+  const botao = Object.assign(new (globalThis.HTMLElement as unknown as new () => HTMLElement)(), { isConnected: true, focus: () => { voltas++; } });
+  Object.assign(document, { activeElement: botao });
+  focarChat();
+  recolherConversa(); voltarAoLugar();
+  assert.equal(voltas, 1);
+  voltarAoLugar();
+  assert.equal(voltas, 1, "só uma vez");
+  focarChat(); Object.assign(botao, { isConnected: false }); voltarAoLugar();
+  assert.equal(voltas, 1, "o botão saiu da tela");
+});
+
+test("nenhuma tela tem o botão “Pedir” solto no pé", () => {
+  for (const f of arquivos()) assert.doesNotMatch(ler(f), /abrir-conversa|BOTAO_DO_CHAT/, f);
+});
+
+test("o que só a conversa fazia tem lugar para tocar: buscar uma compra, trazer de volta o que saiu, pôr um dado", () => {
+  assert.match(ler(COMP + "VendasView.tsx"), /role="search"/);
+  assert.match(ler(COMP + "PedidosPeloChat.tsx"), /onBuscar=/);
+  const montavel = ler(COMP + "TelaMontavel.tsx");
+  assert.match(montavel, /tiradas\.map/);
+  assert.match(montavel, /Número ou gráfico/);
 });
 
 test("com um cartão que já mostra o campo, só o foco: ao fechar o cartão a conversa volta a ficar recolhida", () => {

@@ -83,7 +83,7 @@ export default function VenderPage() {
       <div className="flex flex-1 flex-col px-4 pt-6 md:pl-8 md:pr-12 md:pt-8">
         <div className="flex w-full max-w-miolo flex-1 flex-col gap-6">
           <VenderView loja={loja?.escolhas ?? TUDO} onAbrir={caixa => void abrir(caixa)} destaque={destaque} />
-          <PeDoChat sangra temConversa={conversa.turnos.length > 0} aoFecharDuvida={duvida ? limpar : undefined}
+          <PeDoChat sangra aoFecharDuvida={duvida ? limpar : undefined}
             conversa={<ConversaDoChat conversa={conversa} aoSeguir={frase => { if (pedePainel(frase)) void pedir(frase).then(responder); else conversa.perguntar(frase); focarChat(); }} />}
             teto={<TetoDaIA aoRepetir={frase => { void pedir(frase).then(responder); focarChat(); }} />}
             duvida={duvida && <DuvidaDoChat duvida={duvida} aoFechar={limpar} aoResponder={frase => { void pedir(frase).then(responder); if (conversaAberta()) focarChat(); }} />}

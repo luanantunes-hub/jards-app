@@ -208,7 +208,7 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
     : compra.situacao === "pago" && !duvida ? { pergunta: "", opcoes: [{ rotulo: "Reenviar os ingressos", frase: "reenvie os ingressos" }, reembolsoQueFalhou ? { rotulo: "Tentar o reembolso de novo", frase: "peça o reembolso" } : { rotulo: "Pedir o reembolso", frase: "peça o reembolso" }] } : null;
 
   const compras = (
-    <ComprasDeVendas compras={lista.compras} filtro={recorte.situacao} onFiltrar={(f: FiltroDasCompras) => { limparRecados(); void recortar({ ...recorte, situacao: f }); }} haMais={lista.ha_mais} onVerMais={() => void verMais()} carregando={buscando}
+    <ComprasDeVendas compras={lista.compras} filtro={recorte.situacao} onFiltrar={(f: FiltroDasCompras) => { limparRecados(); void recortar({ ...recorte, situacao: f }); }} busca={recorte.busca} onBuscar={b => { limparRecados(); void recortar({ ...recorte, busca: b || null }); }} haMais={lista.ha_mais} onVerMais={() => void verMais()} carregando={buscando}
       onAbrir={id => { const c = lista.compras.find(x => x.id === id); if (c) { limparRecados(); abrir(c, espera ?? "abrir"); } }} marcada={compra?.id ?? null} recorte={texto} soma={lista.soma ?? null} sem={montagem.flatMap(i => ("peca" in i && i.peca === "compras" ? i.sem ?? [] : []))} />
   );
 

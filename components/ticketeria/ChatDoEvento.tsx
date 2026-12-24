@@ -17,12 +17,12 @@ import { ajustarPagina, desfazerPagina } from "@/components/ticketeria/PaginaDeC
 import { executarNoEvento, type EventoDoChat, type LocalDaPagina, type Marca, type SessaoDaPagina } from "@/components/ticketeria/acoes-do-evento";
 import { apagarIngresso, executarNoCatalogo } from "@/components/ticketeria/acoes-do-catalogo";
 import type { DadosDoCatalogo } from "@/components/ticketeria/CatalogoDoEvento";
-import { ChevronDown, MessageCircle } from "lucide-react";
+import { ChevronDown } from "lucide-react";
 import { AssistentePequeno } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { proximosPassosDoEvento, type ProximoPasso } from "@/lib/ticketeria/proximos-passos-do-evento";
 
 /**
- * A conversa da página do evento, recolhida num botão pequeno (Luan, 24/12/2026: a tela se usa tocando nas coisas; o chat é para o que foge disso). Aberta, a frase vira
+ * A conversa da página do evento, sem botão próprio (Luan, 24/12/2026: a tela se usa tocando nas coisas): quem a abre é “Pedir de outro jeito”, no que foi tocado. Aberta, a frase vira
  * ação (lib/ticketeria/chat-do-evento.ts) e grava na hora. O que mudou, pelo toque ou pela frase, aparece aqui com "Desfazer", e cancelar e apagar o evento pedem um
  * "sim" ali mesmo, sem janela, com a conversa aberta ou não.
  */
@@ -35,7 +35,7 @@ const FUSO = "America/Sao_Paulo";
 const CHIP = "inline-flex h-7 items-center rounded-full border border-black/12 bg-white px-3 text-[0.75rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5] disabled:opacity-50";
 
 export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, catalogo, foco, aoLimparFoco, dica, confirmar, setConfirmar, onMudou, aoMudarCatalogo, onApagado, criadoAgora = false, aoPedirDica, lojaId, naPaginaDeCompra = false, naPorta = false, aoMudarPagina, aoAbrir, aberto, setAberto, marca, setMarca }: {
-  /** A conversa está aberta, ou só o botão. */ aberto: boolean; setAberto: (a: boolean) => void;
+  /** A conversa está aberta, ou só os avisos. */ aberto: boolean; setAberto: (a: boolean) => void;
   /** A última mudança da página, venha de onde vier: uma só, para um Desfazer antigo nunca passar por cima de uma mudança nova. */ marca: Marca | null; setMarca: (m: Marca | null) => void;
   organizationId: string; evento: EventoDoChat; sessoes: readonly SessaoDaPagina[]; locais: readonly LocalDaPagina[]; salas: readonly SalaDoEspaco[];
   /** Os ingressos e lotes do evento (a aba Ingressos), para o chat mexer neles. */ catalogo: DadosDoCatalogo | null; aoMudarCatalogo: () => void;
@@ -171,7 +171,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
 
   // Recolhida, só o que mudou e o Desfazer, para não cobrir a página a cada toque; os próximos passos, só ao chegar da criação.
   const comPassos = !confirmar && Boolean(passos) && (criadoAgora && !marca ? true : aberto && Boolean(marca)), temAviso = Boolean(confirmar || marca || comPassos);
-  const recolher = () => { setAberto(false); requestAnimationFrame(() => document.getElementById("abrir-conversa")?.focus({ preventScroll: true })); };
+  const recolher = () => setAberto(false);
   const avisos = temAviso && (
     <div className={aberto ? "mb-2 space-y-2" : "pointer-events-auto min-w-0 space-y-2 rounded-2xl bg-white px-4 py-2.5 shadow-[0_.5rem_2rem_rgba(28,14,51,.14)] ring-1 ring-black/[.08] max-sm:flex-1"}>
         {confirmar ? (
@@ -210,7 +210,6 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
         {teto}
         <div className={`flex items-end justify-end gap-2 sm:gap-3 ${confirmar || comPassos ? "max-sm:flex-col" : ""}`}>
           {avisos}
-          <button id="abrir-conversa" type="button" onClick={() => { setAberto(true); requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus()); }} className="pointer-events-auto inline-flex h-11 flex-none items-center gap-2 rounded-full bg-[#1C0E33] px-4 text-[0.8125rem] text-white shadow-[0_.5rem_1.5rem_rgba(28,14,51,.22)] transition hover:bg-[#2a1748] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]"><MessageCircle size={16} aria-hidden="true" /> Pedir</button>
         </div>
       </div>
     </div>
