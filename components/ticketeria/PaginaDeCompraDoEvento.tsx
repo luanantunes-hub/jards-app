@@ -97,7 +97,7 @@ export function PaginaDeCompraDoEvento({ lojaId, eventoId, versao, editavel, aoM
           ? <div key={i} className="rounded-xl border border-dashed border-black/15 px-4 py-5 text-center text-[0.8125rem] text-black/45">Ingressos e preços</div>
           : <BlocoDaCompraView key={i} bloco={b} />)}
       </div>
-      {editavel && <p className="mt-3 text-[0.75rem] text-black/45">{padrao ? "Hoje a página mostra só os ingressos." : "Peça ajustes no chat: mudar a ordem, tirar um bloco, trocar um texto."}</p>}
+      {editavel && <p className="mt-3 text-[0.75rem] text-black/45">{padrao ? "Hoje a página mostra só os ingressos." : "Toque em Pedir para mudar a ordem, tirar um bloco, trocar um texto."}</p>}
     </section>
   );
 }

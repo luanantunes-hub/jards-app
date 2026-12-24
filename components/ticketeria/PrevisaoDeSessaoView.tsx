@@ -11,10 +11,10 @@ import { Etiqueta } from "@/components/ticketeria/EstiloDaTela";
 
 const BORDA = "rgba(13,13,13,.08)";
 
-/** A previsão da loja (e do evento, quando há). Null enquanto carrega ou quando não dá para ler (quem não edita a Ticketeria, por exemplo): a tela segue sem ela. */
+/** A previsão da loja (e do evento, quando há). Null enquanto carrega ou quando não dá para ler (quem não edita a Ticketeria, por exemplo): a tela segue sem ela. Ao ler de novo (`versao`), fica a de antes até a nova chegar. */
 export function usePrevisaoDaSessao(lojaId: string | null, eventoId: string | null, versao = 0): PrevisaoDaLoja | null {
   const [dados, setDados] = useState<{ chave: string; previsao: PrevisaoDaLoja } | null>(null);
-  const chave = `${lojaId}|${eventoId}|${versao}`;
+  const chave = `${lojaId}|${eventoId}`;
   useEffect(() => {
     if (!lojaId) return;
     let ativo = true;
@@ -23,7 +23,7 @@ export function usePrevisaoDaSessao(lojaId: string | null, eventoId: string | nu
       .then(p => { if (ativo && p) setDados({ chave, previsao: p }); })
       .catch(() => {});
     return () => { ativo = false; };
-  }, [lojaId, eventoId, chave]);
+  }, [lojaId, eventoId, chave, versao]);
   return dados?.chave === chave ? dados.previsao : null;
 }
 

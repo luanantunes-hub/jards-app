@@ -12,9 +12,11 @@ import { ROTULO_DA_CATEGORIA, loteDaVez, precoParaMostrar, situacaoDoLote } from
 import type { FocoDoCatalogo } from "@/lib/ticketeria/chat-dos-ingressos";
 import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
+import { IngressoAberto, LoteAberto, NovoIngresso } from "@/components/ticketeria/IngressosPorToque";
+import type { Marca } from "@/components/ticketeria/acoes-do-evento";
 
-// O catálogo do evento (T3): os ingressos por setor e os lotes de cada um. Sem janelas ("tudo vira chat", 18/12/2026): Novo ingresso,
-// Editar, + Lote e cada lote põem o foco no chat do evento (components/ticketeria/ChatDoEvento.tsx), que grava com Desfazer.
+// O catálogo do evento (T3): os ingressos por setor e os lotes de cada um. Sem janelas: tocar num ingresso ou num lote o abre ali mesmo
+// (components/ticketeria/IngressosPorToque.tsx), e o que foge disso se pede no chat do evento, já com o item em foco.
 
 type Local = { id: string; nome: string; fuso: string; arquivado: boolean };
 type Setor = { id: string; local_id: string; sala_id: string; nome: string; lugares: number; arquivado: boolean };
@@ -63,17 +65,18 @@ const dicaDoIngresso = (ingresso: Ingresso, temMeia: boolean) => [
   ...(ingresso.categoria === "inteira" || ingresso.categoria === "outra" ? [temMeia ? "Sem meia" : "Com meia"] : []),
   "Até 4 por pedido", ingresso.publico ? "Esconda do público" : "Apareça ao público", "Renomeie para …", "Lote 2 R$ 60", "Apague",
 ];
-const dicaDeLoteNovo = (quantos: number, gratis: boolean) => [`Lote ${quantos + 1}${gratis ? "" : " R$ 60"}, 100 por sessão`, `Lote ${quantos + 1}${gratis ? "" : " R$ 60"}, a partir de 10/01`];
 const dicaDoLote = (variasSessoes: boolean) => ["R$ 60", "150 por sessão", "Até 20/12 às 23h", "Abre 10/12 às 10h", "Sem período", ...(variasSessoes ? ["R$ 70 na de sábado"] : []), "Renomeie para Promocional", "Apague"];
-const PEQUENO = "h-8 rounded-xl px-2.5 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]";
 
 // ─── A seção ────────────────────────────────────────────────────────────────
 
-/** Os ingressos do evento, agrupados por setor, com os lotes e os lugares de cada setor. Editar é pelo chat: `aoPedir` põe o foco nele. */
-export function CatalogoDoEvento({ dados, erro, podeEditar, foco, aoPedir }: {
+/** Os ingressos do evento, agrupados por setor, com os lotes e os lugares de cada setor. Tocar abre; `aoPedir` abre a conversa com o item em foco. */
+export function CatalogoDoEvento({ dados, erro, podeEditar, foco, aoPedir, organizationId, eventoId, aoFazer, aoConfirmar }: {
+  organizationId: string; eventoId: string; aoFazer: (m: Marca) => void; aoConfirmar: (c: { tipo: "apagar-ingresso"; id: string; nome: string }) => void;
   dados: DadosDoCatalogo | null; erro: string | null; podeEditar: boolean; foco: FocoDoCatalogo | null;
   aoPedir: (dica: readonly string[], foco: FocoDoCatalogo | null) => void;
 }) {
+  const [aberto, setAberto] = useState<{ tipo: "novo" | "ingresso" | "lote" | "lote-novo"; id: string } | null>(null);
+  const abrir = (tipo: "novo" | "ingresso" | "lote" | "lote-novo", id = "") => setAberto(a => (a?.tipo === tipo && a.id === id ? null : { tipo, id }));
   const grupos = useMemo(() => {
     if (!dados) return [];
     const setoresComIngresso = [...new Set(dados.ingressos.map(ingresso => ingresso.setor_id))];
@@ -102,13 +105,21 @@ export function CatalogoDoEvento({ dados, erro, podeEditar, foco, aoPedir }: {
     return lote.vendas_fim ? `até ${quandoDaSessao(lote.vendas_fim, fuso)}` : "até a sessão";
   }
 
+  const conversar = (f: FocoDoCatalogo | null) => {
+    const i = f?.tipo === "ingresso" ? dados?.ingressos.find(x => x.id === f.id) : null;
+    aoPedir(!f ? DICA_DE_INGRESSO_NOVO : i ? dicaDoIngresso(i, Boolean(dados?.ingressos.some(x => x.meia_de === i.id && !x.arquivado))) : dicaDoLote((dados?.sessoes.filter(x => !x.cancelada_em).length ?? 0) > 1), f);
+    setAberto(null);
+  };
+  const ambiente = dados && { dados, organizationId, eventoId, aoFazer, aoConfirmar, aoConversar: conversar, aoFechar: () => setAberto(null) };
+
   return (
     <section aria-labelledby="ingressos-do-evento" className="mt-10">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <h2 id="ingressos-do-evento" className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Ingressos</h2>
-        {podeEditar && dados && <SecondaryListAction onClick={() => aoPedir(DICA_DE_INGRESSO_NOVO, null)}><Plus size={13} aria-hidden="true" /> Novo ingresso</SecondaryListAction>}
+        {podeEditar && dados && <SecondaryListAction onClick={() => abrir("novo")}><Plus size={13} aria-hidden="true" /> Novo ingresso</SecondaryListAction>}
       </div>
       {erro && <div className="mb-3"><Aviso texto={erro} /></div>}
+      {podeEditar && ambiente && aberto?.tipo === "novo" && <div className="mb-6"><NovoIngresso {...ambiente} /></div>}
       {dados === null ? (
         <div className={`h-24 motion-safe:animate-pulse ${SUPERFICIE}`} />
       ) : grupos.length === 0 ? (
@@ -129,29 +140,31 @@ export function CatalogoDoEvento({ dados, erro, podeEditar, foco, aoPedir }: {
                   const fuso = fusoDo(ingresso);
                   return (
                     <li key={ingresso.id} className={`rounded-xl px-3 py-3 transition-colors ${foco?.tipo === "ingresso" && foco.id === ingresso.id ? "bg-[#7259B5]/[.06]" : ""}`}>
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                        <span className="min-w-0 flex-1 basis-48">
-                          <span className={`block text-[0.8125rem] font-normal ${ingresso.arquivado ? "text-black/40 line-through" : "text-[#282525]"}`}>{ingresso.nome}</span>
-                          <span className="flex items-center gap-1.5 text-[0.6875rem] text-black/45">
-                            {[ingresso.nome === ROTULO_DA_CATEGORIA[ingresso.categoria] ? null : ROTULO_DA_CATEGORIA[ingresso.categoria], `até ${ingresso.limite_por_pedido} por pedido`].filter(Boolean).join(" · ")}
-                            {!ingresso.publico && <><EyeOff size={12} aria-hidden="true" className="text-black/40" /> não aparece ao público</>}
-                          </span>
-                        </span>
-                        {podeEditar && (
-                          <span className="flex items-center gap-1">
-                            <button type="button" onClick={() => aoPedir(dicaDoIngresso(ingresso, Boolean(meia)), { tipo: "ingresso", id: ingresso.id })} className={PEQUENO}>Editar</button>
-                            <button type="button" onClick={() => aoPedir(dicaDeLoteNovo(lotes.length, ingresso.categoria === "cortesia" || ingresso.categoria === "gratuito"), { tipo: "ingresso", id: ingresso.id })} className={PEQUENO}>+ Lote</button>
-                          </span>
-                        )}
-                      </div>
+                      {(() => {
+                        const conteudo = (
+                          <>
+                            <span className={`block text-[0.8125rem] font-normal ${ingresso.arquivado ? "text-black/40 line-through" : "text-[#282525]"}`}>{ingresso.nome}</span>
+                            <span className="flex flex-wrap items-center gap-x-1.5 text-[0.6875rem] text-black/50">
+                              {[ingresso.nome === ROTULO_DA_CATEGORIA[ingresso.categoria] ? null : ROTULO_DA_CATEGORIA[ingresso.categoria], `até ${ingresso.limite_por_pedido} por pedido`].filter(Boolean).join(" · ")}
+                              {!ingresso.publico && <span className="inline-flex items-center gap-1"><EyeOff size={12} aria-hidden="true" className="text-black/40" /> não aparece ao público</span>}
+                            </span>
+                          </>
+                        );
+                        return podeEditar
+                          ? <button type="button" aria-expanded={aberto?.tipo === "ingresso" && aberto.id === ingresso.id} onClick={() => abrir("ingresso", ingresso.id)} className="-mx-2 block w-[calc(100%+1rem)] rounded-lg px-2 py-1 text-left transition hover:bg-black/[.03] focus-visible:outline-2 focus-visible:outline-[#7259B5] aria-expanded:bg-[#7259B5]/[.08]">{conteudo}</button>
+                          : <div>{conteudo}</div>;
+                      })()}
+                      {ambiente && aberto?.tipo === "ingresso" && aberto.id === ingresso.id && <IngressoAberto key={ingresso.limite_por_pedido} {...ambiente} ingresso={ingresso} aoNovoLote={() => abrir("lote-novo", ingresso.id)} />}
                       {meia && <p className="mt-1 text-[0.6875rem] text-black/45">{meia.nome} · 50% de desconto{precoDaMeiaNaVez !== null ? `, ${precoParaMostrar(precoDaMeiaNaVez)}` : ""} · mesmos lugares e lotes da inteira</p>}
                       {lotes.length === 0 ? (
-                        <p className="mt-2 text-[0.6875rem] text-black/45">Sem lote: ponha o primeiro, com o preço e a quantidade por sessão.</p>
+                        podeEditar
+                          ? <button type="button" onClick={() => abrir("lote-novo", ingresso.id)} className="mt-2 min-h-9 rounded-xl bg-[#F7F7F5] px-3 text-[0.75rem] text-[#282525] transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Pôr o primeiro lote</button>
+                          : <p className="mt-2 text-[0.6875rem] text-black/50">Sem lote</p>
                       ) : (
                         <ul className="mt-2 flex flex-wrap gap-2">
                           {lotes.map(lote => (
                             <li key={lote.id}>
-                              <button type="button" disabled={!podeEditar} onClick={() => aoPedir(dicaDoLote(dados.sessoes.filter(s => !s.cancelada_em).length > 1), { tipo: "lote", id: lote.id })} className={`rounded-xl border ${foco?.tipo === "lote" && foco.id === lote.id ? "border-[#7259B5]/50 bg-[#7259B5]/[.06]" : "border-transparent bg-[#F7F7F5]"} px-3 py-2 text-left text-[0.6875rem] transition enabled:hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-[#7259B5] ${situacaoDoLote(lote) === "encerrado" ? "text-black/40" : "text-black/65"}`}>
+                              <button type="button" disabled={!podeEditar} aria-expanded={podeEditar ? aberto?.tipo === "lote" && aberto.id === lote.id : undefined} onClick={() => abrir("lote", lote.id)} className={`rounded-xl border ${(foco?.tipo === "lote" && foco.id === lote.id) || (aberto?.tipo === "lote" && aberto.id === lote.id) ? "border-[#7259B5]/50 bg-[#7259B5]/[.06]" : "border-transparent bg-[#F7F7F5]"} px-3 py-2 text-left text-[0.6875rem] transition enabled:hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-[#7259B5] ${situacaoDoLote(lote) === "encerrado" ? "text-black/40" : "text-black/65"}`}>
                                 <span className="block font-normal text-[#282525]">{lote.nome} · {precoParaMostrar(lote.preco_centavos)}</span>
                                 <span className="block tabular-nums">{numero(lote.quantidade)} por sessão · {janela(lote, fuso)}{(() => { const n = dados.precos.filter(p => p.lote_id === lote.id).length; return n > 0 ? ` · preço próprio em ${n} ${n === 1 ? "sessão" : "sessões"}` : ""; })()}</span>
                               </button>
@@ -159,6 +172,8 @@ export function CatalogoDoEvento({ dados, erro, podeEditar, foco, aoPedir }: {
                           ))}
                         </ul>
                       )}
+                      {ambiente && lotes.filter(l => aberto?.tipo === "lote" && aberto.id === l.id).map(l => <LoteAberto key={`${l.id}|${l.preco_centavos}|${l.quantidade}`} {...ambiente} lote={l} ingresso={ingresso} />)}
+                      {ambiente && aberto?.tipo === "lote-novo" && aberto.id === ingresso.id && <LoteAberto {...ambiente} novo lote={null} ingresso={ingresso} />}
                     </li>
                   );
                 })}
