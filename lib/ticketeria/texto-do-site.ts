@@ -14,7 +14,7 @@ export function lerPedidoDeTexto(corpo: unknown): { texto: string; jeito: JeitoD
 }
 
 const numeros = (t: string) => [...t.matchAll(/\d+/g)].map(m => m[0].replace(/^0+(?=\d)/, ""));
-const enderecos = (t: string) => t.match(/https?:\/\/\S+|[\w.+-]+@[\w-]+\.[\w.]+/g) ?? [];
+const enderecos = (t: string) => t.match(/https?:\/\/[^\s()]+|[\w.+-]+@[\w-]+\.[\w.]+|(?<=\]\()\/[^\s()]*(?=\))/g) ?? [];
 /** A sugestão serve? Não pode trazer um número ou um endereço que não estava no texto (data, preço, elenco: a IA não inventa), nem passar do tamanho do campo. */
 export function sugestaoServe(original: string, sugestao: string, max: number): boolean {
   const s = sugestao.trim();

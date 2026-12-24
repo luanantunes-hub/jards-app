@@ -63,6 +63,10 @@ A direção: manter o que é bom (blocos tipados, sem HTML livre, tudo validado 
 - **Formulários** (contato, lista de interesse, patrocinadores) que viram contatos no CRM do Jards.
 - Menu, rodapé e idioma configuráveis.
 
+### Texto formatado (24/12/2026)
+
+Negrito, itálico, subtítulo, lista e link nos textos do site, dos conteúdos e na descrição do evento. O texto continua guardado como texto simples, com marcas curtas (`**negrito**`, `[palavras](endereço)`), lidas por `lib/ticketeria/texto-rico.ts`: sem HTML livre e sem mudança no banco. Escreve-se em `CampoRico.tsx`, mostra-se com `TextoRico.tsx` e, onde só cabe texto puro (Google, API, resumos), usa-se `semMarcas`. O chat também formata ("deixe a palavra estreia em negrito"). Depois: imagens leves e publicação com data marcada.
+
 ## Ordem proposta e por quê
 
 1. **I0, base de integração** (API pública, widget, `/embed/`, webhooks): destrava todos os CMS de uma vez, o produtor com site já vende por ela, e nada disso mexe no editor.

@@ -1,6 +1,7 @@
 // A página de cada evento no site da loja e a Agenda (C2; desenho aprovado pelo dono em 20/11/2026): o endereço (/e/<slug>), os dados estruturados que o Google lê (schema.org/Event),
 // o resumo para o cartão de compartilhamento, o estado do evento e a lista da Agenda. Só lógica e dados (sem banco, sem tela e sem servidor): roda no navegador e nos testes.
 
+import { semMarcas } from "@/lib/ticketeria/texto-rico";
 import type { EventoNaApi, SessaoNaApi } from "@/lib/ticketeria/integracao";
 import { codigoDoCupomValido, normalizarCodigo } from "@/lib/ticketeria/cupom";
 import { origemDaPagina } from "@/lib/ticketeria/origem";
@@ -16,7 +17,7 @@ export const SLUG_DO_EVENTO = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** O resumo da descrição para o cartão de compartilhamento: até `max` letras, cortado numa palavra, em uma linha só; nulo se não há descrição. */
 export function descricaoResumida(descricao: string | null, max = 160): string | null {
-  const limpa = (descricao ?? "").replace(/\s+/g, " ").trim();
+  const limpa = semMarcas(descricao ?? "").replace(/\s+/g, " ").trim();
   if (limpa === "") return null;
   if (limpa.length <= max) return limpa;
   const corte = limpa.slice(0, max - 1);
@@ -43,7 +44,7 @@ export function agendaDosEventos(eventos: readonly EventoNaApi[]): ItemDaAgenda[
     const proxima = e.sessoes.find(s => s.estado === "aberta") ?? e.sessoes[0];
     const precos = e.sessoes.filter(s => s.estado === "aberta" && s.a_partir_de_centavos !== null).map(s => s.a_partir_de_centavos as number);
     const lista: SessaoDaAgenda[] = e.sessoes.filter(s => s.estado !== "cancelada" && s.estado !== "encerrada").map(s => ({ id: s.id, inicio: s.inicio, quando: s.quando, local: s.local, local_nome: s.local_nome || s.local, estado: s.estado, a_partir_de_centavos: s.a_partir_de_centavos, poucos: s.poucos, url: s.url }));
-    return { slug: e.slug, titulo: e.titulo, descricao: e.descricao, imagem: e.imagem, classificacao: e.classificacao, proxima: { quando: proxima.quando, local: proxima.local }, estado: estadoDoEvento(e.sessoes), a_partir_de_centavos: precos.length > 0 ? Math.min(...precos) : null, sessoes: e.sessoes.length, lista };
+    return { slug: e.slug, titulo: e.titulo, descricao: e.descricao && semMarcas(e.descricao), imagem: e.imagem, classificacao: e.classificacao, proxima: { quando: proxima.quando, local: proxima.local }, estado: estadoDoEvento(e.sessoes), a_partir_de_centavos: precos.length > 0 ? Math.min(...precos) : null, sessoes: e.sessoes.length, lista };
   });
 }
 

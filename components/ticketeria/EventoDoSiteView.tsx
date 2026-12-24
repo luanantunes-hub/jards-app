@@ -1,3 +1,4 @@
+import { TextoRico } from "@/components/ticketeria/TextoRico";
 import { ListaDeConteudo } from "@/components/ticketeria/ConteudosDoSite";
 import { Capa, QuadroDoSite } from "@/components/ticketeria/SiteView";
 import { contagemParaOEvento, dadosEstruturadosDoEvento, enderecoDaCompra, enderecoDoEvento, jsonParaScript, type BuscaDaPagina } from "@/lib/ticketeria/evento-site";
@@ -47,7 +48,7 @@ export function EventoDoSiteView({ dados, host, busca = {} }: { dados: EventoPub
       <article className="space-y-8">
         <h1 className="sr-only">{e.titulo}</h1>
         <Capa bloco={{ titulo: e.titulo, subtitulo, imagem, botao_rotulo: "", botao_url: "" }} cor={dados.cor} />
-        {e.descricao && <div className="space-y-3 text-[1rem] leading-relaxed">{e.descricao.split(/\n{2,}/).map((paragrafo, i) => <p key={i} className="whitespace-pre-line">{paragrafo}</p>)}</div>}
+        {e.descricao && <TextoRico texto={e.descricao} className="space-y-3 text-[1rem]" />}
         <section aria-label="Sessões">
           {contagem && <p className="mb-2 text-[0.875rem] font-normal opacity-70">{contagem.frase}</p>}
           <h2 className="mb-3 text-[1.25rem] font-medium tracking-[-.01em]">Sessões</h2>

@@ -5,6 +5,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { appUrl } from "@/lib/email/config";
 import { CABECALHOS_PUBLICOS } from "@/lib/ticketeria/integracao";
+import { semMarcas } from "@/lib/ticketeria/texto-rico";
 import { eventosDaLoja, lojaDaChavePublica } from "@/lib/ticketeria/integracao-servidor";
 
 export const dynamic = "force-dynamic";
@@ -20,7 +21,9 @@ export async function GET(_req: NextRequest, rota: { params: Promise<{ chave: st
   try {
     const loja = await lojaDaChavePublica(admin, chave);
     if (!loja) return NextResponse.json({ error: "nao_encontrado" }, { status: 404, headers: SEM_CACHE });
-    return NextResponse.json(await eventosDaLoja(admin, loja.loja_id, appUrl()), { headers: CABECALHOS_PUBLICOS });
+    // Quem lê a API espera texto puro: a forma (negrito, link) é do site da casa.
+    const lista = await eventosDaLoja(admin, loja.loja_id, appUrl());
+    return NextResponse.json({ ...lista, eventos: lista.eventos.map(e => ({ ...e, descricao: e.descricao && semMarcas(e.descricao) })) }, { headers: CABECALHOS_PUBLICOS });
   } catch (erro) {
     console.error("[ticketeria] API pública (eventos):", erro instanceof Error ? erro.message : erro);
     return NextResponse.json({ error: "falha_na_api" }, { status: 500, headers: SEM_CACHE });

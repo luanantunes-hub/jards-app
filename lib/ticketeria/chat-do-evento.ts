@@ -3,6 +3,7 @@
 // cancelar, apagar). Só lógica, sem banco: quem grava é components/ticketeria/ChatDoEvento.tsx. Testes: tests/ticketeria-chat-do-evento.test.ts.
 
 import { acharEvento, lerDia, lerHora, normalizar } from "@/lib/ticketeria/assistente";
+import { aplicarForma, lerPedidoDeForma } from "@/lib/ticketeria/chat-da-forma";
 import { extrairEvento } from "@/lib/ticketeria/extrair-evento";
 import { partesNoFuso } from "@/lib/ticketeria/eventos";
 
@@ -24,7 +25,7 @@ export type AcaoDoEvento =
   | { tipo: "cancelar-sessao"; sessao: string; cancelar: boolean }
   | { tipo: "apagar-sessao"; sessao: string };
 
-export type Contexto = { sessoes: readonly SessaoDoChat[]; locais: readonly LocalDoChat[]; /** A sessão em que o chat está (o "Editar" da linha). */ foco: string | null; hoje: string };
+export type Contexto = { sessoes: readonly SessaoDoChat[]; locais: readonly LocalDoChat[]; /** A sessão em que o chat está (o "Editar" da linha). */ foco: string | null; hoje: string; /** A descrição de hoje, para “deixe em negrito…”. */ descricao?: string | null };
 
 const diaDa = (s: SessaoDoChat) => partesNoFuso(s.inicio, s.fuso).dia;
 const PORTAS = /\bportas?\b[^,;]*/;
@@ -52,6 +53,14 @@ export function entenderNoEvento(frase: string, ctx: Contexto): AcaoDoEvento | {
   const original = frase.normalize("NFC").replace(/\s+/g, " ").trim();
   const f = normalizar(original).trim();
   if (!f) return null;
+  const forma = lerPedidoDeForma(frase);
+  if (forma) {
+    if (!ctx.descricao) return { aviso: "O evento ainda não tem descrição para formatar." };
+    if (forma.semDestino) return { aviso: `Diga para onde leva: ponha um link em ${forma.alvo ?? "…"} para teatro.com.br` };
+    const r = aplicarForma(ctx.descricao, forma);
+    return r.vezes && r.texto.length <= 5000 ? { tipo: "descricao", descricao: r.texto } : { aviso: forma.alvo ? `“${forma.alvo}” não aparece na descrição.` : "Diga que palavras da descrição mudam." };
+  }
+
   const resto = (re: RegExp) => { const m = original.match(re); return m ? m[m.length - 1].trim().replace(/^["“'‘]+|["”'’]+$/g, "") : null; };
 
   // ─── O evento ─────────────────────────────────────────────────────────────
@@ -75,7 +84,8 @@ export function entenderNoEvento(frase: string, ctx: Contexto): AcaoDoEvento | {
   }
 
   if (/^sem descricao\b/.test(f)) return { tipo: "descricao", descricao: null };
-  const descricao = resto(/^(?:a\s+)?(?:descri[çc][ãa]o|sinopse|sobre o evento)\s*(?:[ée]|:)?\s+([\s\S]+)$/i);
+  // Os parágrafos de quem cola a sinopse ficam.
+  const descricao = /^\s*(?:a\s+)?(?:descri[çc][ãa]o|sinopse|sobre o evento)\s*(?:[ée](?=\s)|:)?\s+([\s\S]+)$/i.exec(frase.normalize("NFC"))?.[1].trim().replace(/^["“'‘]+|["”'’]+$/g, "");
   if (descricao) return { tipo: "descricao", descricao: descricao.slice(0, 5000) };
 
   if (/^sem (?:imagem|cartaz|foto)\b/.test(f)) return { tipo: "imagem", imagem: null };

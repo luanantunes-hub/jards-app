@@ -4,6 +4,7 @@
 // POST { evento_id, frase }: a IA ajusta a página pelo pedido e grava; devolve os blocos novos, os de antes (para o Desfazer) e a frase do que mudou.
 // PUT { evento_id, blocos }: grava os blocos como vieram (o Desfazer do chat); passam pela mesma leitura.
 
+import { semMarcas } from "@/lib/ticketeria/texto-rico";
 import { type NextRequest } from "next/server";
 import { autorizarLoja, resposta } from "@/lib/ticketeria/pagamento/autorizar-loja";
 import { ehPaginaPadrao, lerPaginaDeCompra, type BlocoDaCompra } from "@/lib/ticketeria/pagina-de-compra";
@@ -54,7 +55,7 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
 
   const antes = lerPaginaDeCompra(evento.pagina_compra);
   const r = await ajustarPaginaComClaude(a.loja.organization_id, frase, antes, {
-    titulo: evento.titulo, descricao: evento.descricao, imagem: evento.imagem_url,
+    titulo: evento.titulo, descricao: evento.descricao && semMarcas(evento.descricao), imagem: evento.imagem_url,
     classificacao: evento.classificacao ? ROTULO_DA_CLASSIFICACAO[evento.classificacao] ?? null : null, enderecos,
   });
   if (r.tipo === "erro") return resposta(r.motivo === "teto" ? { teto: true } : { aviso: MENSAGEM[r.motivo] });

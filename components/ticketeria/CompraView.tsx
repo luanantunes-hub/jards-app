@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { TextoRico } from "@/components/ticketeria/TextoRico";
 import { create as criarQr } from "qrcode";
 import { SeletorDeIdioma } from "@/components/i18n/SeletorDeIdioma";
 import { Dropdown } from "@/components/ui/Dropdown";
@@ -62,7 +63,7 @@ function Cabecalho({ evento }: { evento: EventoParaComprar }) {
       <h1 className="mt-2 text-[1.75rem] font-medium leading-[1.1] tracking-[-.03em] sm:text-[2rem]">{evento.titulo}</h1>
       <p className="mt-2 text-[0.9375rem] text-black/70">{evento.quando}</p>
       <p className="text-[0.9375rem] text-black/70">{evento.local}</p>
-      {evento.descricao && <p className="mt-3 text-[0.9375rem] leading-relaxed text-black/70">{evento.descricao}</p>}
+      {evento.descricao && <TextoRico texto={evento.descricao} base={null} className="mt-3 space-y-2 text-[0.9375rem] text-black/70" />}
     </section>
   );
 }

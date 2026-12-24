@@ -9,6 +9,7 @@ import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 import type { ClassificacaoIndicativa, SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { ROTULO_DA_CLASSIFICACAO, ROTULO_DA_SITUACAO_DO_EVENTO, mensagemDoErroDoEvento, partesNoFuso, quandoDaSessao, situacaoDaSessao } from "@/lib/ticketeria/eventos";
+import { DescricaoDoEvento } from "@/components/ticketeria/DescricaoDoEvento";
 import { ConteudosDoEvento } from "@/components/ticketeria/ConteudosDoEvento";
 import { PaginaDoEventoNoSite } from "@/components/ticketeria/PaginaDoEventoNoSite";
 import { DetailBackLink, DetailNotFound, DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
@@ -149,10 +150,10 @@ export default function EventoPage() {
         <div className="max-w-[72rem] px-4 pt-6 md:px-8">
           <DetailBackLink href="/ingressos/eventos" label="Eventos" />
           <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
+            <div className="min-w-0 flex-1 basis-72">
               <h1 className="leading-tight text-[1.75rem] font-medium tracking-[-.03em] text-[#282525] [text-wrap:balance]">{evento.titulo}</h1>
               <p className="mt-1 text-[0.75rem] text-black/45">{resumo}</p>
-              {evento.descricao && <p className="mt-3 max-w-2xl whitespace-pre-line text-[0.8125rem] text-black/65 line-clamp-3">{evento.descricao}</p>}
+              <DescricaoDoEvento eventoId={evento.id} lojaId={evento.loja_id} descricao={evento.descricao} editavel={editavel} aoMudar={recarregar} />
             </div>
             {editavel && (
               <div className="flex flex-wrap items-center gap-2">
