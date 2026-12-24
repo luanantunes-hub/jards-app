@@ -7,13 +7,30 @@ import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { ESPACO_DAS_IMAGENS, MAX_IMAGENS_POR_ORGANIZACAO, caminhoDaImagem, descricaoDaImagem, lerImagens, mensagemDoErroDeImagem, nomeDaImagem, type ImagemDaBiblioteca } from "@/lib/ticketeria/imagens";
-import { ErroDaImagem, prepararImagem } from "@/lib/ticketeria/imagens-navegador";
+import { ErroDaImagem, prepararImagem, type ImagemPreparada } from "@/lib/ticketeria/imagens-navegador";
 
 // A biblioteca de imagens da loja, aberta logo abaixo de quem a pediu (Luan, 23/12/2026: sem janelas). Tocar numa imagem a usa na hora; o mesmo lugar envia e apaga.
 
 const LINK = "rounded-xl text-[0.75rem] text-black/55 underline-offset-2 transition hover:text-black/75 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 
 export const urlDaImagem = (caminho: string) => createClient().storage.from(ESPACO_DAS_IMAGENS).getPublicUrl(caminho).data.publicUrl;
+
+/** Guarda uma imagem já preparada na biblioteca da casa e devolve o endereço dela. Lança ErroDaImagem com a frase para a pessoa. */
+export async function guardarNaBiblioteca(organizationId: string, pronta: ImagemPreparada, nomeDoArquivo: string): Promise<string> {
+  const id = crypto.randomUUID();
+  const caminho = caminhoDaImagem(organizationId, id, pronta.tipo);
+  if (!caminho) throw new ErroDaImagem("Não foi possível enviar a imagem. Tente de novo.");
+  const cliente = createClient();
+  const envio = await cliente.storage.from(ESPACO_DAS_IMAGENS).upload(caminho, pronta.blob, { contentType: pronta.tipo, cacheControl: "31536000", upsert: false });
+  if (envio.error) throw new ErroDaImagem(mensagemDoErroDeImagem(envio.error));
+  const { data: { user } } = await cliente.auth.getUser();
+  const { error } = await clienteDaTicketeria(cliente).from("ticketeria_site_imagens").insert({ id, organization_id: organizationId, caminho, nome: nomeDaImagem(nomeDoArquivo), tipo: pronta.tipo, bytes: pronta.blob.size, largura: pronta.largura, altura: pronta.altura, criado_por: user?.id ?? null });
+  if (error) {
+    await cliente.storage.from(ESPACO_DAS_IMAGENS).remove([caminho]);
+    throw new ErroDaImagem(mensagemDoErroDeImagem(error));
+  }
+  return urlDaImagem(caminho);
+}
 
 export function BibliotecaDeImagens({ organizationId, aoEscolher, onClose, aceitaPdf = false }: { organizationId: string; aoEscolher?: (url: string, nome: string) => void; onClose: () => void; /** Aceita também um PDF (a primeira página vira a imagem): para a planta da sala. */ aceitaPdf?: boolean }) {
   const [imagens, setImagens] = useState<ImagemDaBiblioteca[] | "erro" | null>(null);
@@ -37,20 +54,9 @@ export function BibliotecaDeImagens({ organizationId, aoEscolher, onClose, aceit
     setErro(null);
     try {
       const pronta = await prepararImagem(arquivo, undefined, { aceitaPdf });
-      const id = crypto.randomUUID();
-      const caminho = caminhoDaImagem(organizationId, id, pronta.tipo);
-      if (!caminho) throw new ErroDaImagem("Não foi possível enviar a imagem. Tente de novo.");
-      const cliente = createClient();
-      const envio = await cliente.storage.from(ESPACO_DAS_IMAGENS).upload(caminho, pronta.blob, { contentType: pronta.tipo, cacheControl: "31536000", upsert: false });
-      if (envio.error) throw new ErroDaImagem(mensagemDoErroDeImagem(envio.error));
-      const { data: { user } } = await cliente.auth.getUser();
-      const { error } = await clienteDaTicketeria(cliente).from("ticketeria_site_imagens").insert({ id, organization_id: organizationId, caminho, nome: nomeDaImagem(arquivo.name), tipo: pronta.tipo, bytes: pronta.blob.size, largura: pronta.largura, altura: pronta.altura, criado_por: user?.id ?? null });
-      if (error) {
-        await cliente.storage.from(ESPACO_DAS_IMAGENS).remove([caminho]);
-        throw new ErroDaImagem(mensagemDoErroDeImagem(error));
-      }
+      const url = await guardarNaBiblioteca(organizationId, pronta, arquivo.name);
       // Quem envia já quer usar.
-      if (aoEscolher) { aoEscolher(urlDaImagem(caminho), nomeDaImagem(arquivo.name)); onClose(); return; }
+      if (aoEscolher) { aoEscolher(url, nomeDaImagem(arquivo.name)); onClose(); return; }
       setVersao(v => v + 1);
     } catch (e) {
       setErro(e instanceof ErroDaImagem ? e.message : "Não foi possível enviar a imagem. Tente de novo.");

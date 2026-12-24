@@ -843,6 +843,16 @@ body.cantos-ticketeria table thead th > span > span {
   .painel-entra, .barra-cresce { animation: none; }
 }
 
+/* A leitura do cartaz (components/ticketeria/CartazLido.tsx): uma faixa de luz desce pela imagem enquanto a IA lê. */
+@keyframes cartaz-varre {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(300%); }
+}
+.cartaz-varre { background: linear-gradient(to bottom, transparent, rgb(114 89 181 / .38)); animation: cartaz-varre 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .cartaz-varre { animation: none; opacity: 0; }
+}
+
 /* Os tentáculos do polvo que carrega (components/ticketeria/PolvoCarregando.tsx): o movimento é do próprio SVG; quem pede menos movimento vê o desenho parado. */
 .polvo-parado { display: none; }
 @media (prefers-reduced-motion: reduce) {
