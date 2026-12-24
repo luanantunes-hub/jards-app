@@ -1,48 +1,46 @@
 "use client";
 
-import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, ImageIcon, Plus } from "lucide-react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { Redo2, Undo2 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import type { Json } from "@/lib/supabase/types";
+import { plural } from "@/lib/ticketeria/chat-de-tela";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
+import { EXEMPLOS_DE_SALA, comandoDoDesenho, desenharPartes, lerDescricaoDaSala, tirarDoDesenho } from "@/lib/ticketeria/descrever-sala";
 import { desfazer, podeDesfazer, podeRefazer, refazer, registrar, versoesNovas, type Versoes } from "@/lib/ticketeria/desfazer-refazer";
 import {
-  ERRO_DO_DESENHO_EM_TEXTO, acrescentarModelo, acrescentarSetorDeFileiras, ajustarPista, atribuirSetor, comCoresCompletas, comCorDoSetor, comFundoNoDesenho, comPalcoDoDesenho, conferirDesenho, desenhoDaPlanta, desenhoVazio,
-  distribuirPorSetor, escalarFundoDoDesenho, fundoNovoDoDesenho, lugaresPorSetor, maisUmaPista, opacidadeDoFundoDoDesenho, plantaDoDesenho, posicionarFundoDoDesenho, posicionarPista, resolverConflitos, tirarPista, trocarIdDoSetor,
-  type DesenhoDaSala, type ErroDoDesenho,
+  ERRO_DO_DESENHO_EM_TEXTO, acrescentarSetorDeFileiras, comCoresCompletas, comFundoNoDesenho, comPalcoDoDesenho, conferirDesenho, desenhoDaPlanta, desenhoVazio, distribuirPorSetor, escalarFundoDoDesenho, fundoNovoDoDesenho,
+  lugaresPorSetor, opacidadeDoFundoDoDesenho, plantaDoDesenho, trocarIdDoSetor, type DesenhoDaSala as Desenho, type ErroDoDesenho,
 } from "@/lib/ticketeria/desenho-da-sala";
+import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
+import { mensagemDoErroDoEvento } from "@/lib/ticketeria/eventos";
 import { lerMapa, mensagemDoErroDoMapa, paraSalvar, type FileiraDoMapa } from "@/lib/ticketeria/mapa";
 import { comEstadosDoMapa, lerLayout, type Layout } from "@/lib/ticketeria/mapa-layout";
-import { ERRO_DO_LAYOUT_EM_TEXTO, comAngulo, empurrarVizinhos, moverBloco } from "@/lib/ticketeria/mapa-layout-editor";
-import { CORES_DOS_SETORES, caminhoDoFundoPelaUrl, completarPlanta, detalheDaArea, lerPlanta, urlDoFundo, type AreaNoDesenho, type SetorDesenhado, type SetorEmPe } from "@/lib/ticketeria/mapa-sala";
+import { ERRO_DO_LAYOUT_EM_TEXTO } from "@/lib/ticketeria/mapa-layout-editor";
+import { caminhoDoFundoPelaUrl, completarPlanta, lerPlanta, urlDoFundo, type SetorDesenhado, type SetorEmPe } from "@/lib/ticketeria/mapa-sala";
+import { abrirEspaco, acabar, ajeitar, alinhar, areaDaEscolha, cabeMais, deslocar, irmaosDe, porPeca, pousar, repetir, setoresTirados, setoresVivos, tirar, totalDaSala, vendidosDeFora, type Guias, type Montagem, type Peca } from "@/lib/ticketeria/montar-sala";
 import type { SalaDoEspaco } from "@/lib/ticketeria/salas";
-import { MapaPorLayout } from "@/components/ticketeria/MapaPorLayout";
-import { EditorDoLayout, type EdicaoDaSala } from "@/components/ticketeria/EditorDoLayout";
 import { BibliotecaDeImagens } from "@/components/ticketeria/BibliotecaDeImagens";
-import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { ConfirmarAqui } from "@/components/ticketeria/ConfirmarAqui";
 import { DuvidaDoChat } from "@/components/ticketeria/DuvidaDoChat";
-import { FraseComLacunas } from "@/components/ticketeria/FraseComLacunas";
-import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
-import { perguntarATela, useReescrita } from "@/components/ticketeria/useReescrita";
+import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
+import { MapaDeMontar, sentir, type AlcaDoMapa } from "@/components/ticketeria/MapaDeMontar";
+import { BandejaDePecas, MiniDaPeca, PainelDaPeca, PainelDaSala } from "@/components/ticketeria/PecasDaSala";
+import { EM_VOLTA, FAZER_TOQUE, FOLHA, FecharNoCanto, OPCAO, Passo, SOLTO } from "@/components/ticketeria/PecasDoToque";
+import { COMECOS, MiniDaSala } from "@/components/ticketeria/SalaDoEspaco";
 import { fecharTeto } from "@/components/ticketeria/TetoDaIA";
-import { limparFrase } from "@/lib/ticketeria/chat-de-tela";
-import { EXEMPLOS_DE_SALA, comandoDoDesenho, desenharPartes, idDeRascunho, lerDescricaoDaSala, tirarDoDesenho } from "@/lib/ticketeria/descrever-sala";
-import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
-import { lerSetor, mensagemDoErroDoEvento } from "@/lib/ticketeria/eventos";
+import { perguntarATela, useReescrita } from "@/components/ticketeria/useReescrita";
 
-// O desenho da sala, aberto dentro do próprio espaço. A pessoa DESCREVE a sala e ela aparece desenhada (lib/ticketeria/descrever-sala.ts); depois ajusta no desenho. A sala se desenha de uma vez (blocos, mesas, camarotes, pistas e a planta de fundo) e cada bloco é ATRIBUÍDO a um setor, em vez de cada setor ter o seu desenho.
-// As contas estão em lib/ticketeria/desenho-da-sala.ts; o desenho é o MapaPorLayout e os controles de bloco são os do EditorDoLayout. Salvar distribui o desenho entre os setores e grava a planta,
-// tudo numa transação só (fn_ticketeria_salvar_desenho_da_sala).
+// A sala se monta com as mãos (Luan, 24/12/2026: "mais fácil de usar, mais amável, um prazerzinho de montar"): as peças ficam na bandeja, tocar ou arrastar põe na sala, e na própria peça se puxa, gira e
+// aumenta. A barra da página também desenha ("10 fileiras de 20 e 8 mesas"). As contas estão em lib/ticketeria/montar-sala.ts; o mapa é MapaDeMontar e a bandeja e o painel, PecasDaSala.
+// Salvar distribui o desenho entre os setores e grava a planta numa transação só (fn_ticketeria_salvar_desenho_da_sala).
 
 const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
-const BOTAO = `inline-flex h-8 items-center justify-center rounded-xl border border-black/[.12] bg-white px-3 text-[0.75rem] text-[#282525] transition hover:bg-black/[.04] disabled:cursor-not-allowed disabled:opacity-40 ${FOCO}`;
-const BOTAO_PASSO = `flex h-7 w-7 items-center justify-center rounded-lg border border-black/[.12] bg-white text-black/60 transition hover:bg-black/[.05] disabled:cursor-not-allowed disabled:opacity-35 ${FOCO}`;
-const CARTAO = { borderColor: "rgba(13,13,13,.08)" } as const;
+const REDONDO = `grid size-10 flex-none place-items-center rounded-full text-[#282525] transition hover:bg-black/[.05] active:scale-95 disabled:opacity-30 ${FOCO}`;
+const DISCRETO = `min-h-10 rounded-xl px-3 py-2 text-left text-[0.8125rem] text-black/60 transition hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-40 ${FOCO}`;
 
-/** `novo`: ainda em rascunho, criado só quando a sala é salva. `aMao`: a pessoa pediu este setor pelo nome (não veio de uma descrição). */
-type SetorCarregado = { id: string; nome: string; numerado: boolean; lugares: number; layout: Layout | null; novo?: true; aMao?: true };
-/** O que a página pede ao desenho aberto: desenhar uma frase dita no chat. */
+type SetorLido = { id: string; nome: string; numerado: boolean; lugares: number; layout: Layout | null };
+/** O que a página pede ao desenho aberto: desenhar uma frase dita na barra. */
 export type AlcaDoDesenho = { descrever: (frase: string) => void };
 
 /** As medidas da imagem (em pixels), lidas pelo navegador a partir do endereço público; nulo se não abre. */
@@ -61,142 +59,214 @@ export function DesenhoDaSala({ ref, organizationId, lojaId, localId, sala, onde
   ref?: Ref<AlcaDoDesenho>; organizationId: string; lojaId: string | null; localId: string; sala: SalaDoEspaco; onde: string; /** A descrição com que o desenho já abre. */ comecar?: string | null;
   /** A pessoa pediu para sair com o desenho por salvar: a pergunta aparece no pé. */ perguntandoSaida: boolean; aoSujar: (sujo: boolean) => void; /** Sair (sem salvar, se houver o que salvar). */ aoFechar: () => void; aoFicar: () => void; aoSalvar: () => void;
 }) {
-  const [setores, setSetores] = useState<SetorCarregado[] | null>(null);
-  const [versoes, setVersoes] = useState<Versoes<DesenhoDaSala> | null>(null);
-  const [foraDoDesenho, setForaDoDesenho] = useState<string[]>([]);
-  const [tinhaPlanta, setTinhaPlanta] = useState(false);
-  const [escolhido, setEscolhido] = useState<string | null>(null); // o id do bloco escolhido, ou "area:<setor>"
+  const [versoes, setVersoes] = useState<Versoes<Montagem> | null>(null);
+  /** Como a sala estava ao abrir: para saber o que mudou de nome ou de tamanho e que setor saiu dela. */
+  const [antes, setAntes] = useState<{ setores: readonly SetorLido[]; noDesenho: ReadonlySet<string>; mapas: ReadonlyMap<string, FileiraDoMapa[]>; tinhaPlanta: boolean } | null>(null);
+  const [semHistorico, setSemHistorico] = useState(false);
+  const [previa, setPrevia] = useState<{ m: Montagem; guias: Guias | null } | null>(null);
+  const [marcada, setMarcada] = useState<string | null>(null);
+  const [todas, setTodas] = useState(false);
+  const [fantasma, setFantasma] = useState<{ peca: Peca; x: number; y: number } | null>(null);
+  const [fundoAberto, setFundoAberto] = useState(false);
   const [biblioteca, setBiblioteca] = useState(false);
-  const [criandoSetor, setCriandoSetor] = useState<{ nome: string; lugares: string; blocos: string[] } | null>(null);
-  const [ajustandoFundo, setAjustandoFundo] = useState(false);
+  const [movendoFundo, setMovendoFundo] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const [frase, setFrase] = useState("");
   const [desenhando, setDesenhando] = useState(false);
   const [feito, setFeito] = useState<{ texto: string; avisos: string[] } | null>(null);
   const [duvida, setDuvida] = useState<Duvida | null>(null);
   const comecou = useRef(comecar ?? null);
-  const mapas = useRef<Map<string, FileiraDoMapa[]>>(new Map());
+  const secao = useRef<HTMLElement>(null), titulo = useRef<HTMLHeadingElement>(null), mapa = useRef<AlcaDoMapa>(null);
 
-  /** Os setores da sala e, dos numerados, o mapa de hoje (para guardar bloqueios e tipos de lugar ao salvar). */
-  const lerSetores = useCallback(async (): Promise<SetorCarregado[] | null> => {
-    const ticketeria = clienteDaTicketeria(createClient());
-    const { data, error } = await ticketeria.from("ticketeria_setores").select("id, nome, layout, numerado, lugares").eq("sala_id", sala.id).eq("arquivado", false).order("ordem").order("nome");
-    if (error) return null;
-    const lista = (data ?? []).map(s => ({ id: s.id, nome: s.nome, numerado: s.numerado, lugares: s.lugares, layout: lerLayout(s.layout) }));
-    await Promise.all(lista.filter(s => s.numerado).map(async s => {
-      const { data: mapa } = await ticketeria.rpc("fn_ticketeria_mapa_do_setor", { p_setor: s.id });
-      mapas.current.set(s.id, lerMapa(mapa));
-    }));
-    return lista;
-  }, [sala.id]);
+  useEffect(() => {
+    // Quem pediu pela barra continua escrevendo nela.
+    if (document.activeElement?.id !== "assistente-programacao") titulo.current?.focus({ preventScroll: true });
+    secao.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+  }, []);
 
   useEffect(() => {
     let ativo = true;
     void (async () => {
-      const lista = await lerSetores();
-      const { data: linha } = await clienteDaTicketeria(createClient()).from("ticketeria_salas").select("planta").eq("id", sala.id).maybeSingle();
+      const ticketeria = clienteDaTicketeria(createClient());
+      const [lidos, daSala] = await Promise.all([
+        ticketeria.from("ticketeria_setores").select("id, nome, layout, numerado, lugares").eq("sala_id", sala.id).eq("arquivado", false).order("ordem").order("nome"),
+        ticketeria.from("ticketeria_salas").select("planta").eq("id", sala.id).maybeSingle(),
+      ]);
+      const lista: SetorLido[] = (lidos.data ?? []).map(s => ({ id: s.id, nome: s.nome, numerado: s.numerado, lugares: s.lugares, layout: lerLayout(s.layout) }));
+      // O mapa de hoje dos numerados: guarda os bloqueios, os tipos de lugar e o que já foi vendido.
+      const mapas = new Map<string, FileiraDoMapa[]>();
+      let falhou = !!lidos.error || !!daSala.error;
+      await Promise.all(lista.filter(s => s.numerado).map(async s => { const { data, error } = await ticketeria.rpc("fn_ticketeria_mapa_do_setor", { p_setor: s.id }); if (error) falhou = true; mapas.set(s.id, lerMapa(data)); }));
       if (!ativo) return;
-      if (!lista) { setErro("Não foi possível carregar a sala. Feche e abra de novo."); setSetores([]); return; }
+      if (falhou) { setErro("Não foi possível carregar a sala. Feche e abra de novo."); return; }
       const desenhados: SetorDesenhado[] = lista.filter(s => s.numerado && s.layout).map(s => ({ id: s.id, nome: s.nome, layout: s.layout as Layout }));
       const emPe: SetorEmPe[] = lista.filter(s => !s.numerado && s.lugares >= 1).map(s => ({ id: s.id, nome: s.nome, capacidade: s.lugares }));
-      const guardada = lerPlanta(linha?.planta);
+      const guardada = lerPlanta(daSala.data?.planta);
       let d = desenhoVazio();
       if (desenhados.length + emPe.length > 0) d = desenhoDaPlanta(completarPlanta(guardada, desenhados, emPe), desenhados, emPe);
-      const fora: string[] = [];
+      const fora = new Set<string>();
       for (const s of lista.filter(x => x.numerado && !x.layout)) {
-        const antes = d;
-        d = acrescentarSetorDeFileiras(d, s.id, mapas.current.get(s.id) ?? []);
-        if (d === antes) fora.push(s.nome);
+        const era = d;
+        d = acrescentarSetorDeFileiras(d, s.id, mapas.get(s.id) ?? []);
+        if (d === era) fora.add(s.id);
       }
       d = comPalcoDoDesenho(comCoresCompletas(d, lista));
-      // Aberta com uma descrição ("Teatro", ou a frase do chat): o desenho dela já entra, em cima do que havia, com Desfazer.
-      const pedido = comecou.current ? lerDescricaoDaSala(comecou.current) : null;
-      const inicio = pedido?.tipo === "desenhar" ? desenharPartes(d, pedido, lista) : null;
-      const comNovos = inicio ? [...lista, ...inicio.novos.map(s => ({ ...s, layout: null }))] : lista;
-      setSetores(comNovos);
-      setForaDoDesenho(fora);
-      setTinhaPlanta(!!guardada);
-      setVersoes(inicio ? registrar(versoesNovas(d), comCoresCompletas(inicio.desenho, comNovos), Date.now()) : versoesNovas(d));
+      const m: Montagem = { d, setores: lista.map(({ id, nome, numerado, lugares }) => ({ id, nome, numerado, lugares, ...(fora.has(id) ? { fora: true as const } : {}) })) };
+      // Aberta com uma descrição ("Teatro", ou a frase da barra): o desenho dela já entra, em cima do que havia, com Desfazer.
+      const pedido = comecou.current ? lerDescricaoDaSala(comecou.current) : null, inicio = pedido?.tipo === "desenhar" ? desenharPartes(d, pedido, m.setores) : null, comNovos = inicio ? [...m.setores, ...inicio.novos] : m.setores;
+      setAntes({ setores: lista, noDesenho: new Set([...d.blocos.map(b => b.setor), ...d.areas.map(a => a.setor)].filter(x => x !== null)), mapas: new Map([...mapas].filter(([id]) => !fora.has(id))), tinhaPlanta: !!guardada });
+      setVersoes(inicio ? registrar(versoesNovas(m), { d: comCoresCompletas(inicio.desenho, comNovos), setores: comNovos }, Date.now()) : versoesNovas(m));
       if (inicio) setFeito({ texto: inicio.feito, avisos: inicio.avisos });
     })();
     return () => { ativo = false; };
-  }, [lerSetores, sala.id]);
+  }, [sala.id]);
 
-  const d = versoes?.atual ?? null;
-  const sujo = versoes ? podeDesfazer(versoes) : false;
+  const atual = versoes?.atual ?? null, d = atual?.d ?? null;
+  const sujo = semHistorico || (versoes ? podeDesfazer(versoes) : false);
   useEffect(() => { aoSujar(sujo); return () => aoSujar(false); }, [sujo, aoSujar]);
-  const setoresDaSala = useMemo(() => (setores ?? []).map(s => ({ id: s.id, nome: s.nome })), [setores]);
-  const nomes = useMemo(() => new Map(setoresDaSala.map(s => [s.id, s.nome])), [setoresDaSala]);
-  const emPe = useMemo(() => (setores ?? []).filter(s => !s.numerado && s.lugares >= 1), [setores]);
-  const erros: ErroDoDesenho[] = d && setores ? conferirDesenho(d, setoresDaSala) : [];
-  const lugares = useMemo(() => (d ? lugaresPorSetor(d) : new Map<string, number>()), [d]);
+  const existe = (id: string | null) => !!d && !!id && (areaDaEscolha(id) ? d.areas.some(a => a.setor === areaDaEscolha(id)) : d.blocos.some(b => b.id === id));
+  // Desfazer pode levar a peça escolhida embora.
+  const naBandeja = previa !== null && fantasma !== null, escolha = !naBandeja && existe(marcada) ? marcada : null;
+  const ids = useMemo(() => (!escolha || !d ? [] : todas ? irmaosDe(d, escolha) : [escolha]), [d, escolha, todas]);
+  const vazia = !d || d.blocos.length + d.areas.length === 0;
+  const erros: ErroDoDesenho[] = useMemo(() => (atual && !vazia ? conferirDesenho(atual.d, setoresVivos(atual)) : []), [atual, vazia]);
+  const vendidosFora = useMemo(() => (d && antes ? vendidosDeFora(d, antes.mapas) : 0), [d, antes]);
+  const saindo = atual && antes ? setoresTirados(atual, antes.noDesenho) : [];
+  const total = atual ? totalDaSala(previa?.m ?? atual) : 0;
 
-  function mudar(novo: DesenhoDaSala, agrupar = false) {
-    const agora = Date.now();
-    const final = comPalcoDoDesenho(agrupar ? novo : resolverConflitos(novo));
-    setVersoes(v => (v ? registrar(v, final, agora, agrupar) : v));
+  const escolher = useCallback((id: string | null, comTodas = false) => { setMarcada(id); setTodas(comTodas); if (id) setFundoAberto(false); }, []);
+  function mudar(m: Montagem, agrupar = false) {
+    const quando = Date.now();
+    setErro(null);
+    setFeito(null);
+    setVersoes(v => (v ? registrar(v, m, quando, agrupar) : v));
+  }
+  const crescer = (novo: Desenho, agrupar = false) => { if (atual) mudar({ ...atual, d: acabar(abrirEspaco(novo, ids)) }, agrupar); };
+  const voltar = () => { if (versoes) { setVersoes(desfazer(versoes)); setFeito(null); setErro(null); } };
+  const avancar = () => { if (versoes) { setVersoes(refazer(versoes)); setFeito(null); setErro(null); } };
+  const tirarEscolhidas = (quais: readonly string[]) => { if (atual) { mudar({ ...atual, d: tirar(atual.d, quais) }); escolher(null); } };
+  const maisUma = (quais: readonly string[]) => {
+    const r = atual ? repetir(atual, quais) : null;
+    if (!r) { setErro("Não cabe mais uma nesta sala"); return; }
+    mudar(r.m);
+    sentir();
+    escolher(r.escolha, quais.length > 1);
+  };
+
+  // ── A bandeja ──
+  function pegar(peca: Peca) {
+    const r = atual ? porPeca(atual, peca) : null;
+    if (!r) { setErro("Não cabe mais nenhuma peça nesta sala"); return; }
+    mudar(r.m);
+    sentir();
+    escolher(r.escolha);
+  }
+  /** A peça da bandeja debaixo do dedo: em cima do mapa ela já aparece do tamanho certo, alinhando com as vizinhas. */
+  const noMapa = (peca: Peca, x: number, y: number) => {
+    const ponto = mapa.current?.ponto(x, y), r = atual && ponto ? porPeca(atual, peca, ponto) : null;
+    if (!r) return null;
+    const a = alinhar(r.m.d, [r.escolha], 0, 0, Math.min(1, mapa.current!.emLugares(8)));
+    return { ...r, m: { ...r.m, d: deslocar(r.m.d, [r.escolha], a.dx, a.dy) }, guias: a.guias };
+  };
+  function puxarDaBandeja(peca: Peca, x: number, y: number) {
+    const r = secao.current?.getBoundingClientRect(), p = noMapa(peca, x, y);
+    setFantasma({ peca, x: x - (r?.left ?? 0), y: y - (r?.top ?? 0) });
+    setPrevia(p ? { m: p.m, guias: p.guias } : null);
+  }
+  function soltarDaBandeja(peca: Peca, x: number, y: number, desistiu: boolean) {
+    const p = desistiu ? null : noMapa(peca, x, y);
+    setFantasma(null);
+    setPrevia(null);
+    if (!p) return;
+    mudar({ ...p.m, d: acabar(pousar(p.m.d, [p.escolha])) });
+    sentir();
+    escolher(p.escolha);
   }
 
-  async function gravar(tirar = false) {
-    if (!d || !setores) return;
-    const ticketeria = clienteDaTicketeria(createClient());
-    setErro(null);
-    if (tirar) {
-      setSalvando(true);
-      const { error } = await ticketeria.from("ticketeria_salas").update({ planta: null }).eq("id", sala.id);
-      setSalvando(false);
-      if (error) { setErro("Não foi possível tirar o mapa da sala."); return; }
-      aoSalvar();
-      return;
-    }
-    if (erros.length > 0) { setErro(textoDoErro(erros[0])); return; }
-    const semLugar = setores.find(s => s.aMao && s.numerado && !d.blocos.some(b => b.setor === s.id));
-    if (semLugar) { setErro(`O setor ${semLugar.nome} ainda não tem lugares no desenho. Dê a ele um bloco ou tire-o da lista.`); return; }
+  // ── O teclado ──
+  const teclar = useRef<(e: KeyboardEvent, id: string) => void>(() => {});
+  useEffect(() => {
+    teclar.current = (e, id) => {
+      if (!atual) return;
+      const quais = ids.includes(id) ? ids : [id], seta = ({ ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] } as Record<string, [number, number]>)[e.key], passo = e.shiftKey ? 2 : 0.5;
+      if (e.key === "Enter" || e.key === " ") escolher(id);
+      else if (seta) { if (!ids.includes(id)) escolher(id); mudar({ ...atual, d: acabar(deslocar(atual.d, quais, seta[0] * passo, seta[1] * passo)) }, true); }
+      else if (e.key === "Delete" || e.key === "Backspace") tirarEscolhidas(quais);
+      else if (e.key.toLowerCase() === "d" && (e.metaKey || e.ctrlKey) && !areaDaEscolha(id)) maisUma(quais);
+      else if (e.key === "Escape" && escolha) escolher(null);
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+  });
+  const aoTeclar = useCallback((e: KeyboardEvent, id: string) => teclar.current(e, id), []);
+
+  // ── Salvar ──
+  async function tirarMapa() {
     setSalvando(true);
-    // Primeiro nascem os setores que só existiam no rascunho; o desenho passa a apontar para eles.
-    let desenho = d, lista = setores;
-    for (const s of setores.filter(x => x.novo && (d.blocos.some(b => b.setor === x.id) || d.areas.some(a => a.setor === x.id) || (x.aMao && !x.numerado)))) {
-      const { data, error } = await ticketeria.from("ticketeria_setores").insert({ organization_id: organizationId, local_id: localId, sala_id: sala.id, nome: s.nome, lugares: s.numerado ? lugares.get(s.id) ?? s.lugares : s.lugares, ordem: lista.indexOf(lista.find(x => x.nome === s.nome)!) }).select("id").single();
-      if (error || !data) { setSetores(lista); if (desenho !== d) setVersoes(versoesNovas(desenho)); setSalvando(false); setErro(`O setor ${s.nome} não foi criado: ${mensagemDoErroDoEvento(error ?? {})}`); return; }
-      desenho = trocarIdDoSetor(desenho, s.id, data.id);
-      lista = lista.map(x => (x.id === s.id ? { id: data.id, nome: s.nome, numerado: s.numerado, lugares: s.lugares, layout: null } : x));
-    }
-    if (desenho !== d) { setSetores(lista); setVersoes(versoesNovas(desenho)); }
-    const partes = distribuirPorSetor(desenho).map(p => ({ setor: p.setor, corredor: true, layout: p.layout, fileiras: paraSalvar(comEstadosDoMapa(p.fileiras, mapas.current.get(p.setor) ?? [])) }));
-    const { error } = await ticketeria.rpc("fn_ticketeria_salvar_desenho_da_sala", { p_sala: sala.id, p_setores: partes as unknown as Json, p_planta: plantaDoDesenho(desenho) as unknown as Json });
+    const { error } = await clienteDaTicketeria(createClient()).from("ticketeria_salas").update({ planta: null }).eq("id", sala.id);
     setSalvando(false);
-    if (error) { setErro(mensagemDoErroDoMapa(error)); return; }
+    if (error) { setErro("Não foi possível tirar o mapa da sala."); return; }
+    aoSalvar();
+  }
+  async function gravar() {
+    if (!atual || !antes || vazia || vendidosFora > 0) return;
+    if (erros.length > 0) { setErro(textoDoErro(erros[0])); return; }
+    const ticketeria = clienteDaTicketeria(createClient());
+    const parar = (texto: string) => { setSalvando(false); setErro(texto); };
+    setErro(null);
+    setSalvando(true);
+    const vivos = setoresVivos(atual), lugares = lugaresPorSetor(atual.d);
+    // O nome e as pessoas em pé de quem já existia.
+    for (const s of vivos) {
+      const era = antes.setores.find(x => x.id === s.id), pessoas = atual.d.areas.some(a => a.setor === s.id) && s.lugares !== era?.lugares;
+      if (!era || (s.nome === era.nome && !pessoas)) continue;
+      const { error } = await ticketeria.from("ticketeria_setores").update({ nome: s.nome, ...(pessoas ? { lugares: s.lugares } : {}) }).eq("id", s.id);
+      if (error) { parar(`O setor ${s.nome} não foi salvo: ${mensagemDoErroDoEvento(error)}`); return; }
+    }
+    // Os setores que só existiam no rascunho nascem agora, e o desenho passa a apontar para eles.
+    let m: Montagem = { ...atual, setores: vivos };
+    const guardarIds = () => { if (m.d !== atual.d) { setVersoes(versoesNovas(m)); setSemHistorico(true); setMarcada(null); } };
+    for (const s of vivos.filter(x => x.novo)) {
+      const { data, error } = await ticketeria.from("ticketeria_setores").insert({ organization_id: organizationId, local_id: localId, sala_id: sala.id, nome: s.nome, lugares: lugares.get(s.id) ?? s.lugares, ordem: vivos.indexOf(s) }).select("id").single();
+      if (error || !data) { guardarIds(); parar(`O setor ${s.nome} não foi criado: ${mensagemDoErroDoEvento(error ?? {})}`); return; }
+      m = { d: trocarIdDoSetor(m.d, s.id, data.id), setores: m.setores.map(x => (x.id === s.id ? { id: data.id, nome: s.nome, numerado: s.numerado, lugares: s.lugares } : x)) };
+    }
+    guardarIds();
+    const partes = distribuirPorSetor(m.d).map(p => ({ setor: p.setor, corredor: true, layout: p.layout, fileiras: paraSalvar(comEstadosDoMapa(p.fileiras, antes.mapas.get(p.setor) ?? [])) }));
+    const { error } = await ticketeria.rpc("fn_ticketeria_salvar_desenho_da_sala", { p_sala: sala.id, p_setores: partes as unknown as Json, p_planta: plantaDoDesenho(m.d) as unknown as Json });
+    if (error) { parar(mensagemDoErroDoMapa(error)); return; }
+    if (saindo.length > 0) {
+      const { error: falha } = await ticketeria.from("ticketeria_setores").update({ arquivado: true }).in("id", saindo.map(s => s.id));
+      if (falha) { parar(`A sala foi salva, mas ${saindo.map(s => s.nome).join(", ")} não foi arquivado: ${mensagemDoErroDoEvento(falha)}`); return; }
+    }
+    setSalvando(false);
     aoSalvar();
   }
 
-  // ── Descrever a sala ──
+  // ── A frase da barra ──
   // A IA demora um pouco: ao voltar, a frase entra no desenho como ele está agora, não como estava quando a pessoa escreveu.
-  const agora = useRef({ d, setores, versoes });
-  useEffect(() => { agora.current = { d, setores, versoes }; }, [d, setores, versoes]);
+  const agora = useRef({ atual, versoes });
+  useEffect(() => { agora.current = { atual, versoes }; }, [atual, versoes]);
   /** Lê a frase e desenha. Falso: não é sobre o desenho. */
   function desenhar(texto: string): boolean {
-    const { d, setores, versoes } = agora.current;
-    if (!d || !setores) return false;
+    const { atual, versoes } = agora.current;
+    if (!atual || !versoes) return false;
     const comando = comandoDoDesenho(texto);
-    if (comando === "desfazer" && versoes) { setVersoes(desfazer(versoes)); setFeito(null); return true; }
+    if (comando === "desfazer") { setVersoes(desfazer(versoes)); return true; }
     if (comando === "salvar") { void gravar(); return true; }
     const pedido = lerDescricaoDaSala(texto);
     if (!pedido) return false;
+    escolher(null);
     if (pedido.tipo !== "desenhar") {
-      const novo = tirarDoDesenho(d, pedido);
-      if (novo === d) setFeito({ texto: "Não há nada assim no desenho", avisos: [] });
-      else { mudar(novo); setFeito({ texto: pedido.tipo === "limpar" ? "Sala vazia" : "Tirado do desenho", avisos: [] }); setEscolhido(null); }
+      const novo = tirarDoDesenho(atual.d, pedido);
+      if (novo !== atual.d) mudar({ ...atual, d: acabar(novo) });
+      setFeito({ texto: novo === atual.d ? "Não há nada assim no desenho" : pedido.tipo === "limpar" ? "Sala vazia" : "Tirado do desenho", avisos: [] });
       return true;
     }
     // Só contam os setores que já existem ou que ainda estão no desenho (um rascunho desfeito não segura o nome).
-    const usados = new Set([...d.blocos.map(b => b.setor), ...d.areas.map(a => a.setor)]);
-    const vivos = setores.filter(s => !s.novo || s.aMao || usados.has(s.id));
-    const r = desenharPartes(d, pedido, vivos);
-    const todos = [...vivos, ...r.novos.map(s => ({ ...s, layout: null }))];
-    setSetores(todos);
-    mudar(comCoresCompletas(r.desenho, todos));
-    setEscolhido(null);
+    const vivos = setoresVivos(atual), r = desenharPartes(atual.d, pedido, vivos), setores = [...vivos, ...r.novos];
+    mudar({ d: acabar(comCoresCompletas(r.desenho, setores)), setores });
     setFeito({ texto: r.feito, avisos: r.avisos });
     return true;
   }
@@ -208,244 +278,158 @@ export function DesenhoDaSala({ ref, organizationId, lojaId, localId, sala, onde
     setErro(null);
     fecharTeto();
     setFeito(null);
-    if (desenhar(t)) { setFrase(""); return; }
+    if (desenhar(t)) return;
     if (!lojaId) { setDuvida({ frase: t, pergunta: "Diga quantas fileiras, mesas ou camarotes e quantos lugares em cada. Por exemplo:", opcoes: EXEMPLOS_DE_SALA.slice(0, 3).map(x => ({ rotulo: x, frase: x })) }); return; }
     setDesenhando(true);
     // Salvar nunca sai da IA: só o que é desenho.
-    const r = await reescrever(t, { nomes: setores?.map(s => s.nome) ?? [], tentar: async c => (lerDescricaoDaSala(c) ? desenhar(c) : false) });
+    const r = await reescrever(t, { nomes: atual?.setores.map(s => s.nome) ?? [], tentar: async c => (lerDescricaoDaSala(c) ? desenhar(c) : false) });
     setDesenhando(false);
     if (r.conversar) setDuvida({ frase: t, pergunta: "Aqui eu desenho a sala. Diga quantas fileiras, mesas ou camarotes e quantos lugares em cada. Por exemplo:", opcoes: EXEMPLOS_DE_SALA.slice(0, 3).map(x => ({ rotulo: x, frase: x })) });
-    else setFrase("");
   }
   useImperativeHandle(ref, () => ({ descrever: texto => { void descrever(texto); } }));
 
-  function criarSetor() {
-    if (!d || !setores || !criandoSetor) return;
-    const leitura = lerSetor({ nome: criandoSetor.nome, lugares: criandoSetor.lugares.replace(/[.\s]/g, "") || "1" });
-    if (!leitura.ok) { setErro(leitura.erro); return; }
-    if (setores.some(s => limparFrase(s.nome) === limparFrase(leitura.valor.nome))) { setErro(`Já existe um setor chamado ${leitura.valor.nome} nesta sala.`); return; }
-    const emPeNovo = criandoSetor.lugares.trim() !== "";
-    const novo: SetorCarregado = { id: idDeRascunho(leitura.valor.nome, setores.map(s => s.id)), nome: leitura.valor.nome, numerado: !emPeNovo, lugares: leitura.valor.lugares, layout: null, novo: true, aMao: true };
-    const todos = [...setores, novo];
-    setErro(null);
-    setSetores(todos);
-    let desenho = comCoresCompletas(d, todos);
-    if (criandoSetor.blocos.length) desenho = atribuirSetor(desenho, criandoSetor.blocos, novo.id);
-    else if (emPeNovo) { desenho = maisUmaPista(desenho, novo.id, novo.lugares); setEscolhido(`area:${novo.id}`); }
-    mudar(desenho);
-    setCriandoSetor(null);
-  }
 
+  // ── A planta de fundo ──
   async function escolherFundo(url: string) {
-    if (!d) return;
-    const caminho = caminhoDoFundoPelaUrl(url);
-    const medidas = caminho ? await medirImagem(url) : null;
+    const caminho = caminhoDoFundoPelaUrl(url), medidas = caminho ? await medirImagem(url) : null, { atual } = agora.current;
+    if (!atual) return;
     if (!caminho || !medidas) { setErro("Não foi possível usar essa imagem como planta. Escolha outra."); return; }
-    setErro(null);
-    mudar(comFundoNoDesenho(d, fundoNovoDoDesenho(caminho, medidas.largura, medidas.altura, d)));
-    setAjustandoFundo(true);
+    mudar({ ...atual, d: comFundoNoDesenho(atual.d, fundoNovoDoDesenho(caminho, medidas.largura, medidas.altura, atual.d)) });
+    setMovendoFundo(true);
   }
+  const comD = (novo: Desenho) => { if (atual) mudar({ ...atual, d: novo }); };
 
-  const cores = useMemo(() => new Map(Object.entries(d?.cores ?? {})), [d]);
-  const areas: AreaNoDesenho[] = useMemo(() => (d ? d.areas.flatMap(a => { const pe = emPe.find(x => x.id === a.setor); return pe ? [{ setor: a.setor, nome: pe.nome, detalhe: detalheDaArea(pe.lugares), cor: d.cores[a.setor] ?? CORES_DOS_SETORES[0], x: a.x, y: a.y, largura: a.largura, altura: a.altura }] : []; }) : []), [d, emPe]);
-  const rotulos = useMemo(() => new Map([...nomes].filter(([id]) => d?.blocos.some(b => b.setor === id))), [nomes, d]);
-
-  const edicao: EdicaoDaSala | undefined = d && setores ? {
-    setores: setores.map(s => ({ id: s.id, nome: s.nome, cor: d.cores[s.id] ?? CORES_DOS_SETORES[0] })),
-    onAtribuir: (blocos, setor) => mudar(atribuirSetor(d, blocos, setor)),
-    onNovoSetor: () => setCriandoSetor({ nome: "", lugares: "", blocos: escolhido && d.blocos.some(b => b.id === escolhido) ? [escolhido] : [] }),
-    onModelo: modelo => { const novo = acrescentarModelo(d, modelo); mudar(novo); setEscolhido(novo.blocos[d.blocos.length]?.id ?? null); },
-  } : undefined;
-
-  const setorDaPista = escolhido?.startsWith("area:") ? escolhido.slice(5) : null;
-  const passoDaPista = (dx: number, dy: number) => { if (d && setorDaPista) { const a = d.areas.find(x => x.setor === setorDaPista); if (a) mudar(posicionarPista(d, setorDaPista, a.x + dx, a.y + dy)); } };
-
-  const visiveis = d && setores ? setores.filter(s => !s.novo || s.aMao || d.blocos.some(b => b.setor === s.id) || d.areas.some(a => a.setor === s.id)) : [];
-  const vazia = !d || d.blocos.length + d.areas.length === 0;
-  const total = [...lugares.values()].reduce((a, b) => a + b, 0) + (d ? d.areas.reduce((soma, a) => soma + (setores?.find(s => s.id === a.setor)?.lugares ?? 0), 0) : 0);
-
+  const m = previa?.m ?? atual, ajeitavel = !!atual && erros.length > 0 && conferirDesenho(ajeitar(atual.d), setoresVivos(atual)).length < erros.length;
   return (
-    <NaPagina titulo="Mapa de lugares" etiqueta={onde} aoFechar={aoFechar} ocupado={salvando}
-      pe={perguntandoSaida ? (
-        <div role="alertdialog" aria-label="Sair sem salvar o desenho?" className="painel-entra flex w-full flex-wrap items-center justify-end gap-2">
-          <p className="mr-auto text-[0.8125rem] text-[#282525]">O desenho ainda não foi salvo</p>
-          <button type="button" className="min-h-10 rounded-xl px-3 py-2 text-[0.8125rem] text-[#B23B3B] transition hover:bg-[#B23B3B]/[.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]" onClick={aoFechar}>Sair sem salvar</button>
-          <button type="button" autoFocus className={FAZER} onClick={aoFicar}>Continuar desenhando</button>
-        </div>
-      ) : (
-        <>
-          {tinhaPlanta && <span className="mr-auto"><ConfirmarAqui rotulo="Tirar o mapa da sala" pergunta="Quem compra volta a ver só o mapa de cada setor. Os lugares e os ingressos ficam" sim="Tirar" ocupado={salvando} onSim={() => void gravar(true)} className={DESISTIR} /></span>}
-          <button type="button" className={FAZER} disabled={salvando || vazia} onClick={() => void gravar()}>{salvando ? "Salvando…" : total > 0 ? `Salvar a sala com ${total.toLocaleString("pt-BR")} lugares` : "Salvar a sala"}</button>
-        </>
-      )}>
-      <div className="@container">
-        {setores === null && <p role="status" className="text-[0.8125rem] text-black/55">Lendo a sala…</p>}
-        {d && versoes && setores && (
-          <div className="space-y-4">
-          <form onSubmit={e => { e.preventDefault(); void descrever(frase); }} className="space-y-2">
-            <label htmlFor="descrever-sala" className="block text-[0.8125rem] text-black/60">Descreva a sala e ela aparece desenhada</label>
-            <div className="flex items-center gap-2">
-              <input id="descrever-sala" value={frase} onChange={e => setFrase(e.target.value)} disabled={desenhando || salvando} maxLength={300} autoComplete="off" placeholder="10 fileiras de 20 com corredor e 8 mesas de 6 na frente" className="h-11 min-w-0 flex-1 rounded-xl border border-black/[.12] bg-white px-3 text-[0.875rem] text-[#282525] outline-none transition placeholder:text-black/30 focus:border-[#7259B5]/40 focus:ring-2 focus:ring-[#7259B5]/10 disabled:opacity-60" />
-              <button type="submit" disabled={!frase.trim() || desenhando || salvando} className={`h-11 flex-none ${FAZER}`}>{desenhando ? "Lendo…" : "Desenhar"}</button>
-            </div>
-            {vazia && !feito && <div className="flex flex-wrap gap-1.5">{EXEMPLOS_DE_SALA.map(x => <button key={x} type="button" disabled={desenhando} onClick={() => void descrever(x)} className={`min-h-8 rounded-full border border-black/[.12] bg-white px-3 py-1 text-left text-[0.75rem] leading-tight text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] ${FOCO}`}>{x}</button>)}</div>}
-            {feito && (
-              <div role="status" className="painel-entra text-[0.75rem]">
-                <p className="flex flex-wrap items-center gap-1 text-[#5B4596]"><span className="min-w-0 [overflow-wrap:anywhere]">{feito.texto || "Nada mudou"}</span>{podeDesfazer(versoes) && <button type="button" onClick={() => { setVersoes(desfazer(versoes)); setFeito(null); }} className={`h-7 rounded-full px-2 text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] ${FOCO}`}>Desfazer</button>}</p>
-                {feito.avisos.map(a => <p key={a} className="text-[#8A5A00]">{a}</p>)}
-              </div>
-            )}
-          </form>
-          {duvida && <DuvidaDoChat duvida={duvida} aoFechar={() => setDuvida(null)} aoResponder={t => void descrever(t)} />}
-          {erro && <Aviso texto={erro} />}
-          <div className="grid gap-4 @4xl:grid-cols-[minmax(0,1.35fr)_minmax(20rem,1fr)] @4xl:items-start">
-            <div className="sticky top-0 z-10 max-h-[45vh] min-w-0 overflow-auto rounded-xl border bg-white px-3 py-4 @4xl:top-4 @4xl:max-h-[80vh] @4xl:px-4 @4xl:py-5" style={CARTAO}>
-              {d.blocos.length === 0 && d.areas.length === 0 ? (
-                <p className="py-10 text-center text-[0.8125rem] text-black/50">A sala está vazia. Descreva-a acima ou acrescente um modelo.</p>
-              ) : (
-                <MapaPorLayout layout={d} modo="produtor" rotuloDoMapa="Desenho da sala" cores={cores} rotulos={rotulos} areas={areas}
-                  fundo={d.fundo ? { ...d.fundo, url: urlDoFundo(d.fundo.caminho, urlDoSupabase()) } : undefined}
-                  desenho={{
-                    blocoEscolhido: escolhido, onEscolher: setEscolhido,
-                    onMover: (id, x, y) => mudar({ ...d, ...moverBloco(d, id, x, y) } as DesenhoDaSala, true),
-                    onGirar: (id, angulo, fim) => { const girado = comAngulo(d, id, angulo); mudar({ ...d, ...(fim ? empurrarVizinhos(girado, id) : girado) } as DesenhoDaSala, true); },
-                    onMoverArea: (setor, x, y) => mudar(posicionarPista(d, setor, x, y), true),
-                    fundoAtivo: ajustandoFundo && !!d.fundo, onMoverFundo: (x, y) => mudar(posicionarFundoDoDesenho(d, x, y), true),
-                  }} />
-              )}
-            </div>
-            <div className="min-w-0 space-y-4">
-            <EditorDoLayout layout={d} onLayout={(l, agrupar) => { if (l) mudar({ ...d, ...l } as DesenhoDaSala, agrupar); }} blocoEscolhido={escolhido} onEscolherBloco={setEscolhido} sala={edicao}
-              historico={{ podeDesfazer: podeDesfazer(versoes), podeRefazer: podeRefazer(versoes), onDesfazer: () => setVersoes(desfazer(versoes)), onRefazer: () => setVersoes(refazer(versoes)) }} />
-
-            <div className="space-y-2 rounded-xl border bg-white px-4 py-3" style={CARTAO}>
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[0.8125rem] text-[#282525]">Setores</span>
-                <button type="button" className={BOTAO} aria-expanded={criandoSetor !== null} onClick={() => setCriandoSetor(c => (c ? null : { nome: "", lugares: "", blocos: [] }))}><Plus size={14} aria-hidden="true" className="mr-1" />Novo setor</button>
-              </div>
-              {criandoSetor && (
-                <div className="painel-entra rounded-xl bg-[#FBFAFD] p-3 ring-1 ring-[#7259B5]/25">
-                  <FraseComLacunas className="text-[0.9375rem]" aoMudar={(chave, v) => setCriandoSetor(c => (c ? { ...c, [chave]: v } : c))} partes={[
-                    "O setor ", { chave: "nome", rotulo: "Nome do setor", valor: criandoSetor.nome, opcoes: ["Plateia", "Balcão", "Pista", "Camarotes"].filter(x => !setores.some(s => s.nome === x)).map(x => ({ value: x, label: x })), vazio: "nome", campo: { tipo: "texto", exemplo: "Plateia", max: 120 } },
-                    ...(criandoSetor.blocos.length ? [" fica com o bloco escolhido"] : [" é ", { chave: "lugares", rotulo: "Quantas pessoas em pé", valor: criandoSetor.lugares, opcoes: criandoSetor.lugares ? [{ value: "", label: "com lugares, dos blocos do desenho" }] : [], vazio: "com lugares, dos blocos do desenho", opcional: true as const, campo: { tipo: "numero" as const, exemplo: "Em pé, para quantas pessoas?", max: 7, depois: " pessoas em pé" } }]),
-                  ]} />
-                  <div className="mt-2 flex justify-end gap-2">
-                    <button type="button" className={DESISTIR} onClick={() => setCriandoSetor(null)}>Desistir</button>
-                    <button type="button" className={FAZER} disabled={!criandoSetor.nome.trim()} onClick={criarSetor}>Pôr na sala</button>
-                  </div>
-                </div>
-              )}
-              {visiveis.length === 0 && !criandoSetor && <p className="text-[0.75rem] text-black/50">Esta sala ainda não tem setores. Crie o primeiro (Plateia, Balcão, Pista...).</p>}
-              <ul className="space-y-2" aria-label="Setores da sala">
-                {visiveis.map(s => {
-                  const pista = d.areas.find(a => a.setor === s.id);
-                  const comLugares = lugares.get(s.id) ?? 0;
-                  return (
-                    <li key={s.id} className={`rounded-xl border px-3.5 py-3 ${setorDaPista === s.id ? "border-[#6450D2]" : ""}`} style={setorDaPista === s.id ? undefined : CARTAO}>
-                      <div className="flex flex-wrap items-center justify-between gap-3">
-                        <span className="min-w-0 text-[0.8125rem] text-[#282525]">
-                          <span aria-hidden="true" className="mr-2 inline-block h-3 w-3 rounded-md align-middle" style={{ background: d.cores[s.id] ?? CORES_DOS_SETORES[0] }} />
-                          {s.nome}
-                          <span className="ml-2 text-[0.6875rem] text-black/45">{s.novo ? "novo · " : ""}{comLugares > 0 ? `${comLugares} lugares` : pista ? `pista · ${s.lugares} pessoas` : !s.numerado ? `em pé · ${s.lugares} pessoas` : "sem blocos"}</span>
-                        </span>
-                        <div role="radiogroup" aria-label={`Cor de ${s.nome}`} className="flex items-center gap-1.5">
-                          {CORES_DOS_SETORES.map(cor => (
-                            <button key={cor} type="button" role="radio" aria-checked={d.cores[s.id] === cor} aria-label={`Cor ${cor}`} onClick={() => mudar(comCorDoSetor(d, s.id, cor))}
-                              className={`h-5 w-5 rounded-full border-2 transition ${FOCO} ${d.cores[s.id] === cor ? "border-[#282525]" : "border-white shadow-[0_0_0_1px_rgba(0,0,0,.15)]"}`} style={{ background: cor }} />
-                          ))}
-                        </div>
-                      </div>
-                      {s.aMao && comLugares === 0 && !pista && <button type="button" className="mt-2 text-[0.75rem] text-black/55 underline underline-offset-2 hover:text-black/75" onClick={() => setSetores(l => (l ?? []).filter(x => x.id !== s.id))}>Tirar da lista</button>}
-                      {!s.numerado && comLugares === 0 && (
-                        <div className="mt-2.5 flex flex-wrap items-center gap-x-5 gap-y-2 border-t pt-2.5" style={{ borderColor: "rgba(13,13,13,.06)" }}>
-                          {!pista ? (
-                            <button type="button" className={BOTAO} onClick={() => { mudar(maisUmaPista(d, s.id, s.lugares)); setEscolhido(`area:${s.id}`); }}>Pôr na sala como pista</button>
-                          ) : (
-                            <>
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-[0.75rem] text-black/55">Largura</span>
-                                <button type="button" className={BOTAO_PASSO} aria-label={`Menos largura em ${s.nome}`} onClick={() => mudar(ajustarPista(d, s.id, -2, 0))}>−</button>
-                                <span className="min-w-8 text-center text-[0.8125rem] tabular-nums text-[#282525]" aria-live="polite">{pista.largura}</span>
-                                <button type="button" className={BOTAO_PASSO} aria-label={`Mais largura em ${s.nome}`} onClick={() => mudar(ajustarPista(d, s.id, 2, 0))}>+</button>
-                              </div>
-                              <div className="flex items-center gap-1.5">
-                                <span className="text-[0.75rem] text-black/55">Altura</span>
-                                <button type="button" className={BOTAO_PASSO} aria-label={`Menos altura em ${s.nome}`} onClick={() => mudar(ajustarPista(d, s.id, 0, -1))}>−</button>
-                                <span className="min-w-8 text-center text-[0.8125rem] tabular-nums text-[#282525]" aria-live="polite">{pista.altura}</span>
-                                <button type="button" className={BOTAO_PASSO} aria-label={`Mais altura em ${s.nome}`} onClick={() => mudar(ajustarPista(d, s.id, 0, 1))}>+</button>
-                              </div>
-                              <button type="button" className="text-[0.75rem] text-[#B23B3B] underline underline-offset-2 hover:text-[#8f2e2e]" onClick={() => { mudar(tirarPista(d, s.id)); if (setorDaPista === s.id) setEscolhido(null); }}>Tirar da sala</button>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-              {setorDaPista && (
-                <div className="flex items-center justify-between gap-3 border-t pt-2.5" style={{ borderColor: "rgba(13,13,13,.06)" }}>
-                  <span className="text-[0.8125rem] text-black/65">Mover {nomes.get(setorDaPista)}</span>
-                  <div className="flex items-center gap-1.5">
-                    <button type="button" className={BOTAO_PASSO} aria-label="Mover a pista para a esquerda" onClick={() => passoDaPista(-1, 0)}><ArrowLeft size={14} aria-hidden="true" /></button>
-                    <button type="button" className={BOTAO_PASSO} aria-label="Mover a pista para cima" onClick={() => passoDaPista(0, -1)}><ArrowUp size={14} aria-hidden="true" /></button>
-                    <button type="button" className={BOTAO_PASSO} aria-label="Mover a pista para baixo" onClick={() => passoDaPista(0, 1)}><ArrowDown size={14} aria-hidden="true" /></button>
-                    <button type="button" className={BOTAO_PASSO} aria-label="Mover a pista para a direita" onClick={() => passoDaPista(1, 0)}><ArrowRight size={14} aria-hidden="true" /></button>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="space-y-3 rounded-xl border bg-white px-4 py-3" style={CARTAO}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-[0.8125rem] text-[#282525]">Planta de fundo</span>
-                <button type="button" className={BOTAO} aria-expanded={biblioteca} onClick={() => setBiblioteca(b => !b)}><ImageIcon size={14} aria-hidden="true" className="mr-1.5" />{d.fundo ? "Trocar a planta" : "Escolher a planta"}</button>
-              </div>
-              {biblioteca && <BibliotecaDeImagens organizationId={organizationId} aceitaPdf aoEscolher={url => void escolherFundo(url)} onClose={() => setBiblioteca(false)} />}
-              {!d.fundo && <p className="text-[0.75rem] leading-relaxed text-black/50">Suba a planta da sala (um PDF ou uma imagem) para desenhar em cima dela. Ela só ajuda você e quem compra a se situar: não muda nenhum lugar.</p>}
-              {d.fundo && (
-                <div className="space-y-2.5">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[0.8125rem] text-black/65">Arrastar a planta no desenho</span>
-                    <button type="button" role="switch" aria-checked={ajustandoFundo} aria-label="Arrastar a planta no desenho" onClick={() => setAjustandoFundo(v => !v)} className={`relative h-6 w-11 shrink-0 rounded-full transition ${FOCO} ${ajustandoFundo ? "bg-[#6450D2]" : "bg-black/20"}`}>
-                      <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${ajustandoFundo ? "left-[1.375rem]" : "left-0.5"}`} />
-                    </button>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[0.8125rem] text-black/65">Tamanho</span>
-                    <div className="flex items-center gap-1.5">
-                      <button type="button" className={BOTAO_PASSO} aria-label="Diminuir a planta" onClick={() => mudar(escalarFundoDoDesenho(d, 0.9))}>−</button>
-                      <span className="min-w-[4.5rem] text-center text-[0.8125rem] tabular-nums text-[#282525]" aria-live="polite">{Math.round(d.fundo.largura)} lugares</span>
-                      <button type="button" className={BOTAO_PASSO} aria-label="Aumentar a planta" onClick={() => mudar(escalarFundoDoDesenho(d, 1.1))}>+</button>
-                    </div>
-                  </div>
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-[0.8125rem] text-black/65">Transparência</span>
-                    <div className="flex items-center gap-1.5">
-                      <button type="button" className={BOTAO_PASSO} aria-label="Planta mais transparente" disabled={d.fundo.opacidade <= 10} onClick={() => mudar(opacidadeDoFundoDoDesenho(d, d.fundo!.opacidade - 10))}>−</button>
-                      <span className="min-w-[4.5rem] text-center text-[0.8125rem] tabular-nums text-[#282525]" aria-live="polite">{d.fundo.opacidade}%</span>
-                      <button type="button" className={BOTAO_PASSO} aria-label="Planta mais visível" disabled={d.fundo.opacidade >= 100} onClick={() => mudar(opacidadeDoFundoDoDesenho(d, d.fundo!.opacidade + 10))}>+</button>
-                    </div>
-                  </div>
-                  <button type="button" className="text-[0.75rem] text-[#B23B3B] underline underline-offset-2 hover:text-[#8f2e2e]" onClick={() => { mudar(comFundoNoDesenho(d, null)); setAjustandoFundo(false); }}>Tirar a planta</button>
-                </div>
-              )}
-            </div>
-
-            {erros.length > 0 && d.blocos.length + d.areas.length > 0 && (
-              <ul role="alert" className="space-y-1 rounded-xl border border-[#B23B3B]/25 bg-[#B23B3B]/[.04] px-4 py-3 text-[0.8125rem] text-[#B23B3B]">
-                {erros.map(e => <li key={e}>{textoDoErro(e)}</li>)}
-              </ul>
-            )}
-            {foraDoDesenho.length > 0 && (
-              <p className="text-[0.75rem] leading-relaxed text-black/50">Ficam fora do desenho, por serem listas de fileiras que não cabem num bloco: {foraDoDesenho.join(", ")}. Seguem à venda com o mapa de fileiras de sempre.</p>
-            )}
-            </div>
-          </div>
-          </div>
-        )}
+    <section ref={secao} aria-label="Mapa de lugares" aria-busy={salvando || undefined} // No dedo, todo botão tem 40 px mesmo com a tela em escala menor.
+      className={`painel-entra relative min-w-0 scroll-mt-4 rounded-2xl ${EM_VOLTA} p-3 sm:p-5 pointer-coarse:[&_button]:min-h-[40px] pointer-coarse:[&_button]:min-w-[40px]`}
+      onKeyDown={e => { if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z" && !(e.target as Element).closest("input, textarea")) { e.preventDefault(); if (e.shiftKey) avancar(); else voltar(); } }}>
+      <div className="flex items-start gap-3">
+        <h2 ref={titulo} tabIndex={-1} className="min-w-0 flex-1 pt-1.5 text-[1rem] font-medium text-[#282525] outline-none [overflow-wrap:anywhere]">Mapa de lugares<span className="ml-2 text-[0.8125rem] font-normal text-black/60">{onde}</span></h2>
+        <FecharNoCanto aoFechar={() => { if (!salvando) aoFechar(); }} />
       </div>
-    </NaPagina>
+      {atual === null && (erro ? <div className="mt-3"><Aviso texto={erro} /></div> : <p role="status" className="grid h-[clamp(15rem,45svh,40rem)] place-items-center text-[0.8125rem] text-black/60">Lendo a sala…</p>)}
+      {atual && m && d && versoes && (
+        <div className="@container mt-2">
+          <div className="grid gap-3 @4xl:grid-cols-[minmax(0,1fr)_19rem] @4xl:gap-x-5">
+            <div className={`relative z-10 min-w-0 ${EM_VOLTA} [@media(min-height:44rem)]:sticky [@media(min-height:44rem)]:top-0 @4xl:static!`}>
+              <div className="flex min-h-10 items-center gap-1">
+                <p className="mr-auto min-w-0 text-[0.8125rem] text-black/60"><span className="text-[1.0625rem] tabular-nums text-[#282525]">{total.toLocaleString("pt-BR")}</span> {total === 1 ? "lugar" : "lugares"}</p>
+                <button type="button" aria-label="Desfazer" title="Desfazer" disabled={!podeDesfazer(versoes) || salvando} onClick={voltar} className={REDONDO}><Undo2 size={17} aria-hidden="true" /></button>
+                <button type="button" aria-label="Refazer" title="Refazer" disabled={!podeRefazer(versoes) || salvando} onClick={avancar} className={REDONDO}><Redo2 size={17} aria-hidden="true" /></button>
+              </div>
+              <div className="relative overflow-hidden rounded-2xl bg-[#F1F0EC]">
+                <MapaDeMontar ref={mapa} m={m} parado={previa !== null} escolha={escolha} ids={ids} guias={previa?.guias ?? null} urlDaPlanta={d.fundo ? urlDoFundo(d.fundo.caminho, urlDoSupabase()) : null} movendoPlanta={movendoFundo && !!d.fundo}
+                  aoEscolher={escolher} aoPrever={(novo, guias) => setPrevia({ m: { ...atual, d: novo }, guias })} aoSoltar={novo => { setPrevia(null); if (novo) mudar({ ...atual, d: novo }); }} aoTeclar={aoTeclar} className="h-[clamp(15rem,45svh,40rem)] @4xl:h-[clamp(20rem,54svh,46rem)]" />
+                {vazia && !previa && <SalasProntas aoEscolher={desenhar} />}
+              </div>
+            </div>
+            <div className="min-w-0 @4xl:col-start-1"><BandejaDePecas cheia={!cabeMais(d)} travada={salvando} aoTocar={pegar} aoPuxar={puxarDaBandeja} aoSoltar={soltarDaBandeja} /></div>
+            <div className="min-w-0 space-y-3 @4xl:col-start-2 @4xl:row-span-2 @4xl:row-start-1">
+              {desenhando && <p role="status" className="text-[0.8125rem] text-black/60">Desenhando o que você pediu…</p>}
+              {feito && (
+                <div role="status" className="painel-entra text-[0.8125rem] text-[#282525]">
+                  <p className="[overflow-wrap:anywhere]">{feito.texto || "Nada mudou"}</p>
+                  {feito.avisos.map(a => <p key={a} className="text-[0.75rem] text-[#8A5A00]">{a}</p>)}
+                </div>
+              )}
+              {duvida && <DuvidaDoChat duvida={duvida} aoFechar={() => setDuvida(null)} aoResponder={t => void descrever(t)} />}
+              {erro && <Aviso texto={erro} />}
+              {vendidosFora > 0 && (
+                <div role="alert" className={`${FOLHA} flex flex-wrap items-center gap-2 p-3 text-[0.8125rem] text-[#8A5A00]`}>
+                  <p className="min-w-40 flex-1">{vendidosFora === 1 ? "1 lugar já vendido saiu do desenho. Ele precisa continuar na sala" : `${vendidosFora} lugares já vendidos saíram do desenho. Eles precisam continuar na sala`}</p>
+                  {podeDesfazer(versoes) && <button type="button" onClick={voltar} className={OPCAO}>Desfazer</button>}
+                </div>
+              )}
+              {erros.length > 0 && !previa && (
+                <div role="alert" className={`${FOLHA} flex flex-wrap items-center gap-2 p-3 text-[0.8125rem] text-[#8A5A00]`}>
+                  <ul className="min-w-40 flex-1 space-y-1">{erros.map(e => <li key={e}>{textoDoErro(e)}</li>)}</ul>
+                  {ajeitavel && <button type="button" onClick={() => comD(ajeitar(d))} className={OPCAO}>Ajeitar</button>}
+                </div>
+              )}
+              {!(vazia && !d.fundo && !fundoAberto) && (
+                <div className={`${FOLHA} p-4`}>
+                  {escolha ? (
+                    <PainelDaPeca key={escolha} m={m} escolha={escolha} todas={todas} ids={ids} cheia={!cabeMais(d)} aoTodas={setTodas} aoMudar={mudar} aoCrescer={crescer} aoRepetir={() => maisUma(ids)} aoTirar={() => tirarEscolhidas(ids)} aoFechar={() => escolher(null)} />
+                  ) : fundoAberto ? (
+                    <PlantaDeFundo organizationId={organizationId} d={d} biblioteca={biblioteca || !d.fundo} movendo={movendoFundo} aoAbrir={setBiblioteca} aoEscolher={url => void escolherFundo(url)} aoMover={setMovendoFundo} aoMudar={comD} aoFechar={() => { setFundoAberto(false); setMovendoFundo(false); setBiblioteca(false); }} />
+                  ) : (
+                    <PainelDaSala m={m} aoEscolher={escolher}>
+                      <div className="flex flex-wrap gap-1">
+                        <button type="button" onClick={() => setFundoAberto(true)} className={SOLTO}>{d.fundo ? "Ajustar a planta de fundo" : "Desenhar sobre a planta da sala"}</button>
+                        <button type="button" onClick={() => { comD(tirarDoDesenho(d, { tipo: "limpar" })); }} className={SOLTO}>Começar de novo</button>
+                      </div>
+                    </PainelDaSala>
+                  )}
+                </div>
+              )}
+              {vazia && !d.fundo && !fundoAberto && <button type="button" onClick={() => setFundoAberto(true)} className={SOLTO}>Desenhar sobre a planta da sala</button>}
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                {perguntandoSaida ? (
+                  <div role="alertdialog" aria-label="Sair sem salvar o desenho?" className="painel-entra flex w-full flex-wrap items-center justify-end gap-2">
+                    <p className="mr-auto text-[0.8125rem] text-[#282525]">O desenho ainda não foi salvo</p>
+                    <button type="button" className={`${DISCRETO} text-[#B23B3B]!`} onClick={aoFechar}>Sair sem salvar</button>
+                    <button type="button" autoFocus className={FAZER_TOQUE} onClick={aoFicar}>Continuar desenhando</button>
+                  </div>
+                ) : (
+                  <>
+                    {antes?.tinhaPlanta && <span className="order-last mr-auto"><ConfirmarAqui rotulo="Tirar o mapa da sala" pergunta="Quem compra volta a ver só o mapa de cada setor. Os lugares e os ingressos ficam" sim="Tirar" ocupado={salvando} onSim={() => void tirarMapa()} className={DISCRETO} /></span>}
+                    {saindo.length > 0 && !vazia && <p role="status" className="w-full min-w-0 text-[0.75rem] text-[#8A5A00] [overflow-wrap:anywhere]">{saindo.map(s => s.nome).join(", ")} {saindo.length > 1 ? "saem" : "sai"} da sala ao salvar e {saindo.length > 1 ? "ficam arquivados" : "fica arquivado"}</p>}
+                    {!vazia && <button type="button" className={`${FAZER_TOQUE} min-h-11 w-full`} disabled={salvando || vendidosFora > 0} onClick={() => void gravar()}>{salvando ? "Salvando…" : `Salvar a sala com ${plural(total, "lugar", "lugares")}`}</button>}
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {fantasma && !previa && <span aria-hidden="true" className="pointer-events-none absolute z-20 -translate-x-1/2 -translate-y-1/2 rounded-2xl bg-white px-3 py-2 shadow-[0_8px_24px_rgba(40,37,37,.18)]" style={{ left: fantasma.x, top: fantasma.y }}><MiniDaPeca peca={fantasma.peca} /></span>}
+    </section>
+  );
+}
+
+/** A sala vazia: salas prontas em miniatura, ou as peças da bandeja logo abaixo. */
+function SalasProntas({ aoEscolher }: { aoEscolher: (frase: string) => void }) {
+  return (
+    <div className="painel-entra absolute inset-0 flex flex-col items-center justify-center gap-3 overflow-y-auto p-3 sm:p-6">
+      <p className="text-center text-[0.875rem] text-[#282525]">Comece por uma sala pronta ou puxe uma peça aqui de baixo</p>
+      <div className="grid w-full max-w-2xl grid-cols-2 gap-2 @2xl:grid-cols-4">
+        {COMECOS.map(c => (
+          <button key={c.nome} type="button" onClick={() => aoEscolher(c.frase)} className={`flex min-w-0 flex-col items-center gap-1.5 ${FOLHA} p-2.5 text-center text-[0.8125rem] text-[#282525] transition hover:-translate-y-0.5 hover:ring-black/25 motion-reduce:hover:translate-y-0 @2xl:p-3 ${FOCO}`}>
+            <MiniDaSala desenho={c.desenho} className="h-10 w-full flex-none @2xl:h-20" />
+            <span className="min-w-0">{c.nome}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** A planta de verdade por baixo do desenho: escolher, pôr no lugar e deixar mais clara. */
+function PlantaDeFundo({ organizationId, d, biblioteca, movendo, aoAbrir, aoEscolher, aoMover, aoMudar, aoFechar }: {
+  organizationId: string; d: Desenho; biblioteca: boolean; movendo: boolean; aoAbrir: (v: boolean) => void; aoEscolher: (url: string) => void; aoMover: (v: boolean) => void; aoMudar: (d: Desenho) => void; aoFechar: () => void;
+}) {
+  const f = d.fundo;
+  return (
+    <section aria-label="Planta de fundo" className="painel-entra space-y-3">
+      <div className="flex items-start gap-2">
+        <p className="min-w-0 flex-1 pt-1.5 text-[0.9375rem] text-[#282525]">Planta de fundo</p>
+        <FecharNoCanto aoFechar={aoFechar} />
+      </div>
+      {!f && <p className="text-[0.8125rem] leading-relaxed text-black/60">Suba a planta da sala, em PDF ou imagem, e desenhe em cima dela. Quem compra também a vê, bem clara, para se situar</p>}
+      {biblioteca && <BibliotecaDeImagens organizationId={organizationId} aceitaPdf aoEscolher={url => { aoAbrir(false); aoEscolher(url); }} onClose={() => (f ? aoAbrir(false) : aoFechar())} />}
+      {f && !biblioteca && (
+        <>
+          <Passo largo rotulo="Tamanho" menos="Diminuir a planta" mais="Aumentar a planta" aoMenos={() => aoMudar(escalarFundoDoDesenho(d, 0.95))} aoMais={() => aoMudar(escalarFundoDoDesenho(d, 1.05))}>{Math.round(f.largura)} lugares</Passo>
+          <Passo largo rotulo="Força" menos="Planta mais clara" mais="Planta mais forte" semMenos={f.opacidade <= 10} semMais={f.opacidade >= 100} aoMenos={() => aoMudar(opacidadeDoFundoDoDesenho(d, f.opacidade - 10))} aoMais={() => aoMudar(opacidadeDoFundoDoDesenho(d, f.opacidade + 10))}>{f.opacidade}%</Passo>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" aria-pressed={movendo} onClick={() => aoMover(!movendo)} className={`${OPCAO} ${movendo ? "ring-2! ring-[#7259B5]!" : ""}`}>{movendo ? "Arraste a planta no mapa" : "Mudar de lugar"}</button>
+            <button type="button" onClick={() => aoAbrir(true)} className={OPCAO}>Trocar</button>
+            <button type="button" onClick={() => { aoMover(false); aoMudar(comFundoNoDesenho(d, null)); aoFechar(); }} className={OPCAO}>Tirar</button>
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 

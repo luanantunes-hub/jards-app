@@ -285,7 +285,7 @@ test("toda forma que a IA pode devolver é entendida pelo leitor da tela", () =>
 test("as telas não têm janela; a IA não recebe pessoas nem confirma envio", async () => {
   const arquivos = ["RecebimentosPeloChat", "ContaDeRecebimento", "ParcelamentoDoCartao", "BilheteriaPeloChat", "BilheteirosView", "EsperaPeloChat", "ListaDeEsperaView", "PortaPeloChat", "PortaExtrasView",
     "MarketingPeloChat", "DivulgacaoView", "DatasDePico", "SimularOrcamento", "ModeloView", "HistoricoView", "CalendarioDeDivulgacaoView", "ConexoesView", "RitmoComparadoView", "ImprensaView", "PerguntasDaCompra", "PrecoDinamicoDoEvento",
-    "EspacosDaProgramacao", "DesenhoDaSala", "SetorDoLocal", "SalaDoEspaco", "AssentosView", "EditorDoLayout", "BibliotecaDeImagens", "CampoDeImagem", "FolhasDosEventos", "IntegracoesPeloChat", "IntegracoesView", "WebhooksView", "PixelsView",
+    "EspacosDaProgramacao", "DesenhoDaSala", "SetorDoLocal", "SalaDoEspaco", "AssentosView", "MapaDeMontar", "PecasDaSala", "BibliotecaDeImagens", "CampoDeImagem", "FolhasDosEventos", "IntegracoesPeloChat", "IntegracoesView", "WebhooksView", "PixelsView",
     "BlocosDoSite", "TemaDoSite", "AparenciaDoSite", "VersoesDoSite", "DominiosDoSite", "PreviaDoSite", "MelhorarTexto"].map(a => `components/ticketeria/${a}.tsx`);
   for (const a of [...arquivos, ...["recebimentos", "bilheteria", "espera", "porta", "divulgacao", "eventos", "integracoes", "site", "eventos/[id]"].map(t => `app/(dashboard)/ingressos/${t}/page.tsx`)]) assert.doesNotMatch(await readFile(a, "utf8"), /RightSheet|window\.confirm|role="dialog"|createPortal|useDeleteConfirm/, a);
   assert.doesNotMatch(await readFile("components/ticketeria/BilheteriaPeloChat.tsx", "utf8"), /nomes:/, "nome e e-mail da equipe não vão para a IA");

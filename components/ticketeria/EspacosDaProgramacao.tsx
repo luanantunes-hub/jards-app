@@ -15,6 +15,7 @@ import { COLUNAS_DO_ESPACO, COLUNAS_DO_ESPACO_PADRAO, type ColunaDoEspaco } from
 import { type LocalEditavel } from "@/components/ticketeria/FolhasDosEventos";
 import { SetorAqui, SetorNovoAqui, type SetorEditavel } from "@/components/ticketeria/SetorDoLocal";
 import { ComecarASala, SalaAqui } from "@/components/ticketeria/SalaDoEspaco";
+import { falaDoDesenho } from "@/lib/ticketeria/montar-sala";
 import { DesenhoDaSala, type AlcaDoDesenho } from "@/components/ticketeria/DesenhoDaSala";
 import { acharEvento, aplicarColunas, normalizar } from "@/lib/ticketeria/assistente";
 import { escaparTexto } from "@/lib/ticketeria/chat-de-tela";
@@ -68,10 +69,11 @@ type SessaoDoEspaco = { local_id: string; inicio: string; fim: string | null; ca
  * daqui se desenha o mapa de cada sala. O chat (na página) responde aqui: põe e tira colunas, foca um espaço (e o abre), mostra os
  * arquivados (uma peça em cima, que se tira) ou muda um dado e marca o espaço que mudou, com "Desfazer".
  */
-export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }: {
+export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar, aoAbrirMapa }: {
   ref?: Ref<AlcaDosEspacos>; lojaId: string | null; podeEditar: boolean; novo: ReactNode;
   /** O lápis e "+ Sala" põem o espaço em foco no chat, com um exemplo do que dizer; setor, sala e mapa abrem no próprio espaço. */
   aoEditar: (espaco: { id: string; nome: string }, dica: string) => void;
+  /** O mapa de lugares abriu ou fechou: a barra passa a dar exemplos de desenho. */ aoAbrirMapa?: (aberto: boolean) => void;
 }) {
   const organizationId = useOrganizationId();
   const [locais, setLocais] = useState<LocalEditavel[] | null>(null);
@@ -83,6 +85,8 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
   const desenho = useRef<AlcaDoDesenho>(null);
   const sujo = useRef(false);
   const [saida, setSaida] = useState<{ para: Aqui | null } | null>(null);
+  const mapaAberto = aqui?.tipo === "mapa";
+  useEffect(() => { aoAbrirMapa?.(mapaAberto); }, [mapaAberto, aoAbrirMapa]);
   const aoSujar = useCallback((v: boolean) => { sujo.current = v; }, []);
   const abrir = (novo: Aqui | null) => {
     if (sujo.current && aqui?.tipo === "mapa") { setSaida({ para: novo }); requestAnimationFrame(() => document.querySelector("[data-mapa-da-sala] [role=alertdialog]")?.scrollIntoView({ block: "center", behavior: "smooth" })); return; }
@@ -139,7 +143,7 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
     // "10 fileiras de 20 e 8 mesas de 6": a sala descrita no chat abre desenhada, em rascunho. Uma pista sozinha segue como sempre: é um setor por quantidade.
     desenhar(frase, focoDoChat) {
       if (aqui?.tipo === "mapa") {
-        if (!lerDescricaoDaSala(frase) && !comandoDoDesenho(frase)) return false;
+        if (!lerDescricaoDaSala(frase) && !comandoDoDesenho(frase) && !falaDoDesenho(frase)) return false;
         desenho.current?.descrever(frase);
         return true;
       }

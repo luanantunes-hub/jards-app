@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { EditorDoLayout } from "../components/ticketeria/EditorDoLayout";
 import { EditorDoMapa } from "../components/ticketeria/AssentosView";
 import { comEstadosDoMapa, lerLayout, mapaDoLayout } from "../lib/ticketeria/mapa-layout";
 import { mapaNovo } from "../lib/ticketeria/mapa";
@@ -146,51 +145,13 @@ test("todo erro do layout tem uma frase", () => {
 });
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el);
-const naoFaz = () => undefined;
 
-test("o painel do layout sem desenho: os três modelos e a frase de que o mapa segue como lista de fileiras", () => {
-  const h = html(createElement(EditorDoLayout, { layout: null, onLayout: naoFaz, blocoEscolhido: null, onEscolherBloco: naoFaz }));
-  for (const m of ["Corredor central", "Três blocos", "Leque"]) assert.ok(h.includes(m), m);
-  assert.ok(h.includes('aria-label="Modelo do desenho"') && h.includes("Sem modelo, o mapa segue como uma lista de fileiras"));
-  assert.equal(h.includes("Numeração"), false, "sem desenho, sem painel de bloco");
-});
-
-test("o painel do layout com um bloco escolhido: numeração, números, curva, ângulo, corredor, mover e apagar", () => {
-  const layout = layoutDoModelo("tres-blocos");
-  const h = html(createElement(EditorDoLayout, { layout, onLayout: naoFaz, blocoEscolhido: "centro", onEscolherBloco: naoFaz }));
-  for (const t of ["Bloco 1", "Bloco 2", "Bloco 3", "+ Bloco", "Numeração", "Primeiro número", "Fileiras", "Lugares por fileira", "Curva", "Reta", "Ângulo", "0°", "Corredor no meio", "Mover", "Apagar o bloco 2", "Voltar à lista de fileiras"]) assert.ok(h.includes(t), t);
-  assert.ok(h.includes('aria-label="Mover para a esquerda"') && h.includes('aria-label="Girar para a direita"') && h.includes('aria-label="Mais curva"'));
-  assert.ok(h.includes('aria-checked="true"'), "o bloco escolhido e a numeração aparecem marcados");
-  assert.equal(h.includes('role="alert"'), false, "layout sem erro não avisa nada");
-  const sem = html(createElement(EditorDoLayout, { layout, onLayout: naoFaz, blocoEscolhido: null, onEscolherBloco: naoFaz }));
-  assert.ok(sem.includes("Toque num bloco no desenho") && !sem.includes("Primeiro número"));
-  const umSo = html(createElement(EditorDoLayout, { layout: layoutDoModelo("corredor"), onLayout: naoFaz, blocoEscolhido: "b1", onEscolherBloco: naoFaz }));
-  assert.equal(umSo.includes("Apagar o bloco"), false, "o único bloco não se apaga");
-});
-
-test("o painel do layout avisa o que está errado, em palavras", () => {
-  const l = layoutDoModelo("corredor", { ...PARAMETROS_PADRAO, fileiras: 3 });
-  const emCima = { ...l, blocos: [l.blocos[0], { ...l.blocos[0], id: "b2", x: 1, primeiroNumero: 30 }] };
-  const h = html(createElement(EditorDoLayout, { layout: emCima, onLayout: naoFaz, blocoEscolhido: "b1", onEscolherBloco: naoFaz }));
-  assert.ok(h.includes('role="alert"') && h.includes(ERRO_DO_LAYOUT_EM_TEXTO.blocos_sobrepostos));
-});
-
-test("o editor do mapa: a ferramenta Desenho só existe com onLayout; com layout o mapa sai pelos blocos e o rodapé de lista some", () => {
-  const fileiras = comEstadosDoMapa(mapaDoLayout(layoutDoModelo("tres-blocos")), mapaNovo(1, 1));
-  const base = { fileiras, lugares: 192, bloqueados: 0, vendidos: 0 };
-  const sem = html(createElement(EditorDoMapa, { ...base, fileiras: mapaNovo(2, 4) }));
-  assert.equal(sem.includes("Desenho"), false, "o onboarding não ganha a ferramenta");
-  assert.ok(sem.includes("+ Fileira"));
-  const aberto = html(createElement(EditorDoMapa, { ...base, onLayout: naoFaz, onEscolherBloco: naoFaz, layout: null, ferramentaInicial: "desenho", fileiras: mapaNovo(2, 4) }));
-  assert.ok(aberto.includes(">Desenho<") && aberto.includes("Escolha um modelo para desenhar o mapa em blocos"));
-  assert.ok(aberto.includes("+ Fileira"), "sem layout, a lista de fileiras segue com os seus controles");
-  const layout = layoutDoModelo("tres-blocos");
-  const com = html(createElement(EditorDoMapa, { ...base, onLayout: naoFaz, onEscolherBloco: naoFaz, layout, blocoEscolhido: "centro", ferramentaInicial: "desenho" }));
-  assert.ok(com.includes('aria-label="Mapa do setor, por blocos"') && com.includes("Arraste um bloco no desenho"));
-  assert.equal((com.match(/role="img"/g) ?? []).length, 8 * 30 + 1, "no modo desenho os lugares não alternam: 240 desenhados, mais a alça de girar do bloco escolhido");
-  assert.equal(com.includes("+ Fileira"), false, "com layout, quem manda é o painel do bloco");
-  const bloquear = html(createElement(EditorDoMapa, { ...base, onLayout: naoFaz, onEscolherBloco: naoFaz, layout, blocoEscolhido: null }));
-  assert.equal((bloquear.match(/role="button"/g) ?? []).length >= 240, true, "com a ferramenta Bloquear, cada lugar é um botão");
+test("o editor do mapa: com layout os lugares saem pelos blocos, um botão cada, e o rodapé de lista some", () => {
+  const layout = layoutDoModelo("tres-blocos"), base = { lugares: 240, bloqueados: 0, vendidos: 0 };
+  assert.ok(html(createElement(EditorDoMapa, { ...base, fileiras: mapaNovo(2, 4) })).includes("+ Fileira"));
+  const com = html(createElement(EditorDoMapa, { ...base, fileiras: comEstadosDoMapa(mapaDoLayout(layout), mapaNovo(1, 1)), layout }));
+  assert.ok(com.includes('aria-label="Mapa do setor, por blocos"') && !com.includes("+ Fileira"));
+  assert.ok((com.match(/role="button"/g) ?? []).length >= 240);
 });
 
 /** Os blocos se encostam (com a folga mínima) se a distância entre os lugares mais próximos de dois blocos é menor que a folga. */
@@ -300,18 +261,6 @@ test("ida e volta: a alça de um bloco girado devolve o mesmo ângulo", () => {
     const volta = anguloParaPonto(b, posicaoDaAlca(b));
     assert.equal(volta === 180 || volta === -180 ? Math.abs(volta) : volta, Math.abs(a) === 180 ? 180 : a, `${a}°`);
   }
-});
-
-test("a alça de girar só aparece no modo Desenho, com um bloco escolhido, e na posição que a conta manda", () => {
-  const layout = layoutDoModelo("tres-blocos");
-  const fileiras = comEstadosDoMapa(mapaDoLayout(layout), mapaNovo(1, 1));
-  const base = { fileiras, lugares: 240, bloqueados: 0, vendidos: 0, layout, onLayout: naoFaz, onEscolherBloco: naoFaz };
-  const com = html(createElement(EditorDoMapa, { ...base, blocoEscolhido: "centro", ferramentaInicial: "desenho" }));
-  assert.ok(com.includes('data-alca="1"') && com.includes('aria-label="Alça para girar o bloco"') && com.includes("↻"));
-  const alca = posicaoDaAlca(layout.blocos.find(b => b.id === "centro")!);
-  assert.ok(com.includes(`cy="${alca.y}"`) || com.includes(`cy="${alca.y.toFixed(1)}"`) || com.includes(`cy="${Math.round(alca.y * 1000) / 1000}"`), "a alça está acima do pivô do bloco");
-  assert.equal(html(createElement(EditorDoMapa, { ...base, blocoEscolhido: null, ferramentaInicial: "desenho" })).includes("data-alca"), false, "sem bloco escolhido, sem alça");
-  assert.equal(html(createElement(EditorDoMapa, { ...base, blocoEscolhido: "centro" })).includes("data-alca"), false, "com a ferramenta Bloquear, sem alça");
 });
 
 test("os três modelos novos: o número certo de lugares, fileiras com nomes diferentes e nenhum erro", () => {

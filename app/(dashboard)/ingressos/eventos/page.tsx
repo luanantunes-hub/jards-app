@@ -39,6 +39,8 @@ const DICA: Record<Tela, readonly string[]> = {
 // Com o rascunho na lista, o campo ensina a descrever e a corrigir.
 const DESCREVA = ["Descreva: Hamlet no Teatro Guaíra, 20/12 às 20h, R$ 50"];
 // Com um espaço em foco (o lápis da lista), o que dá para pedir sobre ele; "Novo espaço" mostra como criar.
+/** Com o mapa de lugares aberto, a barra desenha. */
+const DICA_DO_MAPA = ["8 mesas de 6 na frente", "Balcão de 4 fileiras de 20", "Pista para 300", "4 camarotes de 8 nas laterais", "Desfaça"];
 const DICA_DO_ESPACO = ["Fica em Curitiba/PR", "Renomeie para …", "Sala Mezanino", "Setor Plateia com 300 lugares", "10 fileiras de 20 com corredor no meio", "Endereço Rua XV, 100", "Fuso do Acre", "Arquive"];
 const DICA_DE_ESPACO_NOVO = ["Crie o espaço Teatro Guaíra em Curitiba/PR"];
 const DICA_DO_RASCUNHO = ["Às 21h", "E dia 22/12", "No Teatro Guaíra", "300 lugares", "Sem meia", "O nome é Hamlet 2027", "Pode criar"];
@@ -73,6 +75,7 @@ function Programacao() {
   const casa = useCasa(organizationId, rascunho !== null), [criando, setCriando] = useState(false);
   const [erroDoRascunho, setErroDoRascunho] = useState<string | null>(null);
   const [locais, setLocais] = useState<LocalDoRascunho[]>([]);
+  const [mapaAberto, setMapaAberto] = useState(false);
   // O espaço em que o chat está (o lápis, um setor, ou o último espaço citado): as frases sem espaço são dele.
   const [focoDoEspaco, setFocoDoEspaco] = useState<{ id: string; nome: string; dica: string | null } | null>(null);
   const [espacoNovo, setEspacoNovo] = useState(false);
@@ -256,7 +259,7 @@ function Programacao() {
             )}
             <EventosDaProgramacao key={versaoDaLista} ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} />
           </div>
-          <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} aoEditar={editarEspaco} /></div>
+          <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} aoEditar={editarEspaco} aoAbrirMapa={setMapaAberto} /></div>
           {/* Aqui o chat fica sempre aberto (Luan, 24/12/2026: “deixar a barra de IA sempre aberta”), sem botão de recolher. As respostas prontas do próximo passo
               mandam a frase como se fosse escrita. */}
           <PeDoChat sangra preso acoes={acoes} etiqueta={etiquetas[tela] ?? null} aoLimpar={limpar}
@@ -265,6 +268,7 @@ function Programacao() {
             duvida={duvida && <DuvidaDoChat duvida={duvida} aoFechar={() => setDuvida(null)} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />}
             campo={podeEditar && lojaId ? visivel => (
               <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)
+                  : tela === "espacos" && mapaAberto ? DICA_DO_MAPA
                   : tela === "espacos" && focoDoEspaco ? (focoDoEspaco.dica ? [focoDoEspaco.dica, ...DICA_DO_ESPACO.filter(d => d !== focoDoEspaco.dica)] : DICA_DO_ESPACO)
                   : tela === "espacos" && espacoNovo ? DICA_DE_ESPACO_NOVO : DICA[tela]} etiqueta={etiquetas[tela] ?? null}
                 aoLimpar={limpar} aoResponder={responder} aoAtender={() => setDuvida(null)} className="w-full" acao={acoesNoCampo(acoes)} visivel={visivel} />

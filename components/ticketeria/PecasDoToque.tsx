@@ -30,7 +30,7 @@ export function Passo({ rotulo, detalhe, largo, menos, mais, aoMenos, aoMais, se
       {largo ? <span className="min-w-0 flex-1 text-[0.8125rem] text-[#282525]"><span data-nome className="line-clamp-2 break-words">{rotulo}</span>{detalhe && <span className="block truncate text-[0.75rem] tabular-nums text-black/60">{detalhe}</span>}</span>
         : <span className="w-16 flex-none text-[0.75rem] text-black/55">{rotulo}</span>}
       <button type="button" aria-label={menos} title={menos} disabled={semMenos} onClick={aoMenos} className={REDONDO}><Minus size={15} aria-hidden="true" /></button>
-      <span aria-live="polite" className="min-w-24 text-center text-[0.875rem] tabular-nums text-[#282525]">{children}</span>
+      <span aria-live="polite" className="min-w-16 text-center text-[0.875rem] tabular-nums min-[360px]:min-w-24 text-[#282525]">{children}</span>
       <button type="button" aria-label={mais} title={mais} disabled={semMais} onClick={aoMais} className={REDONDO}><Plus size={15} aria-hidden="true" /></button>
     </div>
   );
@@ -43,7 +43,7 @@ export function PassoComNumero({ rotulo, valor, passo, min, max, mostrar, ler, a
     <Passo rotulo={rotulo} menos={`Menos ${mostrar(passo)} ${unidade}`.trim()} mais={`Mais ${mostrar(passo)} ${unidade}`.trim()} aoMenos={() => aoMudar(dentro(valor - passo))} aoMais={() => aoMudar(dentro(valor + passo))} semMenos={valor <= min} semMais={valor >= max}>
       <input key={valor} aria-label={rotulo} inputMode="decimal" defaultValue={mostrar(valor)} maxLength={12} onFocus={e => e.currentTarget.select()}
         onBlur={e => { const n = ler(e.currentTarget.value); if (n === null) e.currentTarget.value = mostrar(valor); else if (dentro(n) !== valor) aoMudar(dentro(n)); else e.currentTarget.value = mostrar(valor); }} onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); e.currentTarget.blur(); } }}
-        className="h-10 w-24 rounded-lg border-0 bg-transparent text-center text-[0.875rem] tabular-nums text-[#282525] outline-none transition hover:bg-black/[.03] focus:bg-white focus:ring-2 focus:ring-[#7259B5]/40" />
+        className="h-10 w-16 rounded-lg border-0 bg-transparent min-[360px]:w-24 text-center text-[0.875rem] tabular-nums text-[#282525] outline-none transition hover:bg-black/[.03] focus:bg-white focus:ring-2 focus:ring-[#7259B5]/40" />
     </Passo>
   );
 }

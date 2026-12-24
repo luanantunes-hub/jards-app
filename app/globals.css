@@ -880,10 +880,19 @@ body.cantos-ticketeria table thead th > span > span {
   from { opacity: 0; transform: scale(0); }
 }
 .lugar-nasce { transform-box: fill-box; transform-origin: center; animation: lugar-nasce 320ms cubic-bezier(.34, 1.56, .64, 1) backwards; }
+/* A peça solta na sala assenta no lugar, e a alça cresce sob o dedo (components/ticketeria/MapaDeMontar.tsx). */
+@keyframes peca-pousa {
+  0% { transform: scale(1.03); }
+  60% { transform: scale(.992); }
+}
+.peca-pousa { transform-box: fill-box; transform-origin: center; animation: peca-pousa 240ms cubic-bezier(.22, 1, .36, 1); }
+.alca-bolinha { transition: r 140ms ease; }
+.alca-da-peca:hover .alca-bolinha, .alca-da-peca:active .alca-bolinha { r: 13px; }
+.peca-da-sala:focus-visible .peca-foco { stroke: #7259B5; stroke-width: 2px; vector-effect: non-scaling-stroke; }
 .painel-entra { animation: painel-entra 260ms cubic-bezier(.22, 1, .36, 1) both; }
 .barra-cresce { transform-origin: left center; animation: barra-cresce 520ms cubic-bezier(.22, 1, .36, 1) both; }
 @media (prefers-reduced-motion: reduce) {
-  .painel-entra, .barra-cresce, .lugar-nasce { animation: none; }
+  .painel-entra, .barra-cresce, .lugar-nasce, .peca-pousa { animation: none; }
 }
 
 /* A leitura do cartaz (components/ticketeria/CartazLido.tsx): uma faixa de luz desce pela imagem enquanto a IA lê. */

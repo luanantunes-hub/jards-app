@@ -71,7 +71,8 @@ export function MiniDaSala({ desenho, className }: { desenho: DesenhoDaSala; cla
   );
 }
 
-const COMECOS = COMECOS_DE_SALA.map(c => {
+/** As salas prontas, já desenhadas. */
+export const COMECOS = COMECOS_DE_SALA.map(c => {
   const pedido = lerDescricaoDaSala(c.frase);
   const r = pedido?.tipo === "desenhar" ? desenharPartes(desenhoVazio(), pedido, []) : null;
   return { ...c, desenho: r ? comCoresCompletas(r.desenho, r.novos) : desenhoVazio(), resumo: r?.feito ?? "" };
@@ -93,7 +94,7 @@ export function ComecarASala({ organizationId, localId, sala, outras, aoDescreve
   }
   return (
     <div className="@container">
-      <p className="mb-2 text-[0.8125rem] text-black/60">Sem setores ainda. Comece por uma destas ou descreva a sala com as suas palavras</p>
+      <p className="mb-2 text-[0.8125rem] text-black/60">Sem setores ainda. Comece por uma sala pronta e ajuste, ou monte a sua peça por peça</p>
       <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
         {COMECOS.map(c => (
           <button key={c.nome} type="button" onClick={() => aoDescrever(c.frase)} className={`flex min-w-0 flex-col rounded-xl border border-black/[.1] bg-white p-3 text-left transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.03] ${FOCO}`}>
@@ -104,7 +105,7 @@ export function ComecarASala({ organizationId, localId, sala, outras, aoDescreve
         ))}
       </div>
       <div className="mt-2 flex flex-wrap gap-2">
-        <button type="button" onClick={() => aoDescrever(null)} className={`min-h-9 rounded-full border border-black/[.12] bg-white px-3 py-1 text-[0.8125rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] ${FOCO}`}>Descrever a sala</button>
+        <button type="button" onClick={() => aoDescrever(null)} className={`min-h-9 rounded-full border border-black/[.12] bg-white px-3 py-1 text-[0.8125rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] ${FOCO}`}>Montar do zero</button>
         {outras.map(o => <button key={o.sala.id} type="button" disabled={copiando !== null} onClick={() => void copiar(o.sala)} className={`min-h-9 rounded-full border border-black/[.12] bg-white px-3 py-1 text-[0.8125rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] disabled:opacity-50 ${FOCO}`}>{copiando === o.sala.id ? "Copiando…" : `Igual a ${o.sala.nome} (${plural(o.setores, "setor", "setores")})`}</button>)}
       </div>
     </div>
