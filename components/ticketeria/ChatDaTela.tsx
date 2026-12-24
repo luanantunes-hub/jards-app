@@ -18,7 +18,7 @@ export type Marca = { texto: string; volta?: { rotulo: string; fazer: () => Prom
 export { focarChat };
 
 /**
- * O chat de uma tela da Ticketeria, igual em todas (Luan, 23/12/2026) e recolhido num botão pequeno (24/12/2026, PeDoChat). Aberto, de cima para baixo: o cartão de conferência
+ * O chat de uma tela da Ticketeria, igual em todas (Luan, 23/12/2026) e fora da vista até um botão do assunto o abrir (24/12/2026, PeDoChat). Aberto, de cima para baixo: o cartão de conferência
  * (`children`), a dúvida com respostas prontas, o que acabou de mudar com “Desfazer”, e o campo. A tela só diz o que fazer com a frase (`pedir`).
  * Pergunta de conversa (dúvida técnica, mercado, “por que caiu?”) não chega à tela: a resposta abre aqui mesmo, em cima do campo.
  */
@@ -55,7 +55,7 @@ export function ChatDaTela({ pedir, dica, etiqueta = null, aoLimpar, acoes = [],
     </p>
   );
   return (
-    <PeDoChat preso={fixa || Boolean(children)} acoes={acoes} etiqueta={etiqueta} aoLimpar={aoLimpar} temConversa={conversa.turnos.length > 0} marca={marcaNaTela} aoFecharDuvida={duvida ? aoFecharDuvida : undefined}
+    <PeDoChat preso={fixa || Boolean(children)} acoes={acoes} etiqueta={etiqueta} aoLimpar={aoLimpar} marca={marcaNaTela} aoFecharDuvida={duvida ? aoFecharDuvida : undefined}
       conversa={<ConversaDoChat conversa={conversa} aoSeguir={q => { if (pedePainel(q)) void falar(q); else conversa.perguntar(q); focarChat(); }} apertada={Boolean(children)} />}
       teto={<TetoDaIA aoRepetir={frase => { void falar(frase); focarChat(); }} />}
       duvida={duvida && <DuvidaDoChat duvida={duvida} aoFechar={aoFecharDuvida} aoResponder={frase => { void responder(frase); if (conversaAberta()) focarChat(); }} />}

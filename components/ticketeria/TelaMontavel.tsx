@@ -4,22 +4,26 @@ import { useId, type ReactNode } from "react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Arrastavel, Bloco, Numero, blocoLargo } from "@/components/ticketeria/BlocosDoPainel";
+import { Plus } from "lucide-react";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { VersoesDaTela, type VersoesAbertas } from "@/components/ticketeria/VersoesDaTela";
 import { idDoItem, nomeDoDado, nomeDoItem, type Montagem, type Tela } from "@/lib/ticketeria/montagem";
 import type { BlocoCalculado, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import type { Receita } from "@/lib/ticketeria/paineis";
 import { SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
+import { focarChat } from "@/lib/ticketeria/conversa-aberta";
 
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const idNaTela = (tela: Tela, id: string) => `${tela.id}-${id}`;
+const POR = "inline-flex min-h-10 items-center gap-1.5 rounded-xl px-3 text-[0.8125rem] text-black/55 transition hover:bg-black/[.04] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
 export const chaveDoDado = (r: Receita) => JSON.stringify(r);
 
 /**
- * Uma tela que se monta e desmonta (as regras: lib/ticketeria/montagem.ts): as peças da tela e os dados trazidos do Início, na ordem da pessoa. O chat é o jeito
- * principal; no espaço entre as peças, a alça arrasta e o × tira. A peça fixa se arrasta, mas não tem ×. `partes`: o desenho de cada peça; null = não há o que mostrar.
+ * Uma tela que se monta e desmonta (as regras: lib/ticketeria/montagem.ts): as peças da tela e os dados trazidos do Início, na ordem da pessoa. No espaço entre
+ * as peças, a alça arrasta e o × tira; depois da última, ficam o que ela tirou, para voltar com um toque, e “Número ou gráfico”, que abre o campo. A peça fixa se arrasta, mas não tem ×. `partes`: o desenho de cada peça; null = não há o que mostrar.
  */
-export function TelaMontavel({ tela, montagem, partes, dados, onTrocar, versoes = null, classeDaPeca = "" }: {
+export function TelaMontavel({ tela, montagem, partes, dados, onTrocar, versoes = null, classeDaPeca = "", semConvite = false }: {
+  /** A tela já tem o próprio campo (Início, tela nova): não precisa do “Número ou gráfico”. */ semConvite?: boolean;
   /** Como a tela já esteve, com a linha do tempo aberta. */ versoes?: VersoesAbertas | null;
   /** Só nas peças com alça: a largura delas, quando o conteúdo da tela cuida da própria. */ classeDaPeca?: string;
   tela: Tela; montagem: Montagem; partes: Record<string, ReactNode>; /** Os painéis calculados, pela receita; null = não carregou. */ dados: Record<string, PainelCalculado | null>;
@@ -27,6 +31,8 @@ export function TelaMontavel({ tela, montagem, partes, dados, onTrocar, versoes 
 }) {
   const idFixo = useId();
   const sensores = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }));
+  /** O que a pessoa tirou desta tela e ainda existe: volta com um toque. */
+  const tiradas = tela.pecas.filter(p => !p.visita && partes[p.id] && !montagem.some(i => "peca" in i && i.peca === p.id));
   const visiveis = montagem.filter(i => "dado" in i || partes[i.peca]);
   function soltar({ active, over }: DragEndEvent) {
     const de = montagem.findIndex(i => idDoItem(i) === active.id), para = montagem.findIndex(i => idDoItem(i) === over?.id);
@@ -50,6 +56,12 @@ export function TelaMontavel({ tela, montagem, partes, dados, onTrocar, versoes 
               </div>
             );
           })}
+          {!semConvite && (
+            <div className={`flex flex-wrap gap-1 ${classeDaPeca || "-ml-3"}`}>
+              {tiradas.map(p => <button key={p.id} type="button" onClick={() => onTrocar([...montagem, { peca: p.id }], `${maiuscula(p.nome)} ${/^[ao]s /.test(p.nome) ? "voltaram" : "voltou"} para a tela`)} className={POR}><Plus size={14} aria-hidden="true" /> {maiuscula(p.nome.replace(/^(?:os?|as?) /, ""))}</button>)}
+              <button type="button" onClick={focarChat} className={POR}><Plus size={14} aria-hidden="true" /> Número ou gráfico</button>
+            </div>
+          )}
         </div>
       </SortableContext>
     </DndContext>

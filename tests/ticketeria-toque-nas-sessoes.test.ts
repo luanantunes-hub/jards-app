@@ -102,6 +102,7 @@ test("a sessão a mais sai da primeira opção livre, só quando alguma esgotou;
 test("a página do evento se usa tocando: a conversa nasce recolhida e os botões não mandam para ela", () => {
   const pagina = readFileSync("app/(dashboard)/ingressos/eventos/[id]/page.tsx", "utf8"), chat = readFileSync("components/ticketeria/ChatDoEvento.tsx", "utf8");
   assert.match(pagina, /\[conversa, setConversa\] = useState\(false\)/);
-  assert.match(chat, /id="abrir-conversa"/);
+  assert.doesNotMatch(chat, /abrir-conversa/, "sem botão próprio");
+  for (const f of ["SessoesPorToque", "IngressosPorToque"]) assert.match(readFileSync(`components/ticketeria/${f}.tsx`, "utf8"), /Pedir de outro jeito/);
   assert.doesNotMatch(pagina, /onClick=\{\(\) => pedirAoChat/);
 });
