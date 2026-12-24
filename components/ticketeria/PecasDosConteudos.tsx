@@ -1,5 +1,7 @@
 "use client";
 
+import { CampoRico } from "@/components/ticketeria/CampoRico";
+import { TextoRico } from "@/components/ticketeria/TextoRico";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { AlignLeft, ArrowLeft, Calendar, ExternalLink, ImageIcon, Link2, MoveLeft, MoveRight, Plus, Type, X, type LucideIcon } from "lucide-react";
 import { BibliotecaDeImagens } from "@/components/ticketeria/BibliotecaDeImagens";
@@ -359,14 +361,14 @@ function Escrita({ campo, valor, jeito, abrirJa, travado, organizationId, onSalv
     <button ref={botao} type="button" onClick={abrir} disabled={travado} aria-label={escrito ? `Mudar ${nome.toLowerCase()}` : undefined} className={LER}>
       {!escrito ? <span className="text-[0.9375rem] text-black/40">{travado ? "Em branco" : `Escrever ${nome.toLowerCase()}`}</span>
         : jeito === "titulo" ? <span className="block text-[1.625rem] font-medium leading-tight tracking-[-.02em] text-[#282525] [overflow-wrap:anywhere] sm:text-[1.875rem]">{escrito}</span>
-          : tipo === "longo" ? <span className="block whitespace-pre-line text-[0.9375rem] leading-relaxed text-[#282525] [overflow-wrap:anywhere]">{escrito}</span>
+          : tipo === "longo" ? <TextoRico texto={escrito} semLinks className="space-y-3 text-[0.9375rem] text-[#282525]" />
             : <span className={`block text-[0.9375rem] leading-relaxed [overflow-wrap:anywhere] ${tipo === "link" ? "text-[#5B4596]" : "text-[#282525]"}`}>{tipo === "data" ? dataPorExtenso(valor as string) : escrito}</span>}
     </button>
   );
   const comum = { autoFocus: true, value: texto, disabled: salvando, "aria-label": nome, onKeyDown: teclas, maxLength: jeito === "titulo" ? MAX_TITULO : MAX_DO_CAMPO[tipo] };
   return (
     <div className="painel-entra">
-      {tipo === "longo" ? <textarea {...comum} onChange={e => setTexto(e.target.value)} rows={Math.min(18, Math.max(6, Math.ceil(texto.length / 80)))} className={`${AREA} resize-y !text-[0.9375rem] leading-relaxed`} />
+      {tipo === "longo" ? <CampoRico rotulo={nome} valor={texto} onChange={setTexto} max={MAX_DO_CAMPO.longo} linhas={10} desabilitado={salvando} focar onKeyDown={teclas} className="text-[0.9375rem]" />
         : <input {...comum} onChange={e => setTexto(e.target.value)} inputMode={tipo === "link" ? "url" : undefined} placeholder={tipo === "data" ? "24/12/2026" : tipo === "link" ? "https://" : undefined} className={`${CAMPO} ${jeito === "titulo" ? "!h-12 !text-[1.125rem]" : "!text-[0.9375rem]"} ${tipo === "data" ? "max-w-44" : ""}`} />}
       {tipo === "longo" && <MelhorarTexto texto={texto} max={MAX_DO_CAMPO.longo} aoUsar={setTexto} desabilitado={salvando} />}
       {erro && <p role="alert" className="mt-1.5 text-[0.75rem] text-[#B23B3B]">{erro}</p>}

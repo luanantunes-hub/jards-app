@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { destinoEscrito, escreverTextoRico, formatarTrecho, htmlDoTexto, lerDestino, lerTextoRico, partesDoHtml, semMarcas, type No, type Parte, type Trecho } from "../lib/ticketeria/texto-rico";
+import { dadosEstruturadosDoEvento, descricaoResumida } from "../lib/ticketeria/evento-site";
 
 const p = (...trechos: (Trecho | string)[]): Parte => ({ tipo: "paragrafo", trechos: trechos.map(t => (typeof t === "string" ? { texto: t } : t)) });
 
@@ -106,4 +107,10 @@ test("o chat muda a forma de um trecho, sem ligar para acento ou maiúscula", ()
   assert.equal(formatarTrecho("no [metrô](https://x.com/)", "metrô", { marca: "link", destino: null }).texto, "no metrô");
   assert.equal(formatarTrecho(t, "como chegar", { marca: "subtitulo", liga: true }).texto, "A Entrada Gratuita vale hoje.\n\n## Como chegar\n\nDesça no metrô. Entrada gratuita!");
   assert.equal(formatarTrecho("## Datas\n\nx", "datas", { marca: "subtitulo", liga: false }).texto, "Datas\n\nx");
+});
+
+test("fora do site (Google, listas), a descrição do evento sai sem as marcas", () => {
+  const descricao = "## Sobre\n\nUma **tragédia** de [Shakespeare](https://x.com/).\n\n- Livre";
+  const dados = JSON.stringify(dadosEstruturadosDoEvento({ titulo: "Macbeth", descricao, imagem: null, sessoes: [{ id: "s", inicio: "2027-01-10T23:00:00Z", quando: "", local: "Teatro", estado: "aberta", a_partir_de_centavos: 6000, poucos: false, url: "u" }] as never }, "https://t.com.br/macbeth", "Teatro"));
+  for (const texto of [descricaoResumida(descricao)!, dados]) { assert.match(texto, /tragédia de Shakespeare/); assert.doesNotMatch(texto, /\*\*|## |\]\(/); }
 });

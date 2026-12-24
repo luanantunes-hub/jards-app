@@ -2,6 +2,7 @@
 // a ordem, o jeito e o menu do site. O que ele não lê vai para a IA, que só reescreve o pedido (lib/ticketeria/chat-de-tela.ts) ou monta a ficha (conteudos-ia.ts). Apagar só
 // pergunta. Só lógica. Testes: tests/ticketeria-chat-dos-conteudos.test.ts.
 
+import { aplicarForma, lerPedidoDeForma } from "@/lib/ticketeria/chat-da-forma";
 import { acharPorNome, citadoNaFrase, ehNao, ehSim, escaparTexto, fraseComoVeio, juntarNomes, limparFrase, type ComumDoChat, type OpcaoDoChat } from "@/lib/ticketeria/chat-de-tela";
 import { eventoCitado, lerLigacao, separarEvento, type EventoDaCasa, type LigacaoLida } from "@/lib/ticketeria/eventos-dos-conteudos";
 import { lerLinhas, lerValor, MODELOS, montarCampos, singularDe, tipoPeloNome, type Campo, type Conteudo, type Ficha, type Imagem, type Item, type ItemLido, type Jeito, type Ordem, type TipoDeCampo } from "@/lib/ticketeria/conteudos";
@@ -100,6 +101,18 @@ export function entenderNosConteudos(frase: string, ctx: ContextoDosConteudos): 
   if (!aberto) {
     const jeitos: [RegExp, true][] = [[new RegExp(`^${PEDE}${CADASTRA}\\b`), true]];
     return pedida === "ia" || jeitos.some(([r]) => r.test(f)) ? { tipo: "ficha_ia" } : null;
+  }
+
+  // “Deixe em negrito prêmio Shell”: no item aberto ou, sem um aberto, no único que diz isso.
+  const forma = lerPedidoDeForma(frase), longos = aberto.campos.filter(c => c.tipo === "longo");
+  if (forma && longos.length) {
+    const lidos = (item ? [item] : itens).flatMap(i => longos.flatMap(c => { const t = i.valores[c.id], r = typeof t === "string" ? aplicarForma(t, forma) : null; return r?.vezes ? [{ i, c, texto: r.texto, mudou: r.texto !== t }] : []; }));
+    if (forma.semDestino) return duvida(forma.alvo ? `Para onde “${forma.alvo}” leva? Escreva, por exemplo: ponha um link em ${forma.alvo} para teatro.com.br` : "Em que palavras vai o link?");
+    if (!lidos.length || forma.alvo === null && !item) return duvida(forma.alvo ? `“${forma.alvo}” não aparece ${item ? `em ${item.titulo}` : `nos textos de ${aberto.nome}`}.` : "Em que texto?", item ? [] : opcoesDosItens(itens, i => `abra ${i.titulo}`));
+    if (lidos.length > 1 && !item) return duvida("Em qual deles?", opcoesDosItens([...new Set(lidos.map(l => l.i))], i => `abra ${i.titulo}`));
+    const um = lidos.find(l => l.mudou);
+    if (!um) return duvida("Já está assim.");
+    return lerValor(um.c, um.texto).ok ? { tipo: "valor", id: um.i.id, campo: um.c.id, valor: um.texto } : duvida("Com essa mudança, o texto passa do tamanho do campo.");
   }
 
   const eventos = ctx.eventos ?? [], todos = ctx.todos ?? itens;

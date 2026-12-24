@@ -240,6 +240,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
       }
     }
     const acao = entenderNoEvento(frase, {
+      descricao: evento.descricao,
       sessoes: sessoes.map(s => ({ id: s.id, local_id: s.local_id, inicio: s.inicio, cancelada: Boolean(s.cancelada_em), fuso: fusoDe(s.local_id) })),
       locais: locais.map(l => ({ id: l.id, titulo: l.nome, fuso: l.fuso, arquivado: l.arquivado })),
       foco: foco?.tipo === "sessao" ? foco.id : null, hoje: hojeEmBrasilia(),

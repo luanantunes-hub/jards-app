@@ -1,5 +1,6 @@
 "use client";
 
+import { TextoRico } from "@/components/ticketeria/TextoRico";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { avisouTeto } from "@/components/ticketeria/TetoDaIA";
 import { JEITOS_DO_TEXTO, MIN_PARA_REESCREVER, ROTULO_DO_JEITO, type JeitoDoTexto } from "@/lib/ticketeria/texto-do-site";
@@ -53,7 +54,7 @@ export function MelhorarTexto({ texto, max, aoUsar, desabilitado = false, jaPedi
       {sugestao && (
         <div role="group" aria-label="Sugestão da IA" className="painel-entra mt-2 rounded-xl border border-[#7259B5]/25 bg-white p-3">
           <p className="text-[0.6875rem] text-[#5B4596]">Sugestão, {ROTULO_DO_JEITO[sugestao.jeito].toLowerCase()}</p>
-          <p className="mt-1 max-h-60 overflow-y-auto whitespace-pre-wrap text-[0.8125rem] leading-relaxed text-[#282525] [overflow-wrap:anywhere]">{sugestao.texto}</p>
+          <TextoRico texto={sugestao.texto} semLinks className="mt-1 max-h-60 space-y-2 overflow-y-auto text-[0.8125rem] text-[#282525]" />
           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
             <button type="button" disabled={desabilitado} onClick={() => { setAntes(texto); aoUsar(sugestao.texto); setSugestao(null); }} className={`min-h-8 rounded-xl bg-[#1C0E33] px-3 text-[0.75rem] text-white transition hover:bg-[#2a1748] disabled:opacity-50 ${FOCO}`}>Usar a sugestão</button>
             <button type="button" disabled={desabilitado || pedindo !== null} onClick={() => pedir(sugestao.jeito)} className={JEITO}>Outra</button>

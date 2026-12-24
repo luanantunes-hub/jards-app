@@ -1,5 +1,6 @@
 "use client";
 
+import { CampoRico } from "@/components/ticketeria/CampoRico";
 import { useId, useState } from "react";
 import { WalletCards, CalendarClock, Clock, Columns2, HelpCircle, Image as IconeImagem, ImagePlus, LayoutGrid, MapPin, MousePointerClick, Newspaper, Phone, Play, Store, Ticket, Type, AlignLeft, CalendarDays, Plus, Trash2, type LucideIcon } from "lucide-react";
 import { Aviso, AREA, CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
@@ -95,7 +96,7 @@ function CamposDaColuna({ id, nome, coluna, onChange, desabilitado, organization
       {coluna.tipo === "texto"
         ? (
           <>
-            <textarea aria-label={`Texto da coluna ${nome.toLowerCase()}`} rows={4} className={AREA} value={coluna.texto} onChange={e => onChange({ ...coluna, texto: e.target.value })} maxLength={2000} disabled={desabilitado} />
+            <CampoRico rotulo={`Texto da coluna ${nome.toLowerCase()}`} valor={coluna.texto} onChange={texto => onChange({ ...coluna, texto })} max={2000} linhas={4} desabilitado={desabilitado} />
             <MelhorarTexto texto={coluna.texto} max={2000} aoUsar={texto => onChange({ ...coluna, texto })} desabilitado={desabilitado} />
           </>
         ) : (
@@ -330,7 +331,7 @@ export function FormaDoBloco({ bloco, novo = !bloco, tipo, organizationId, conte
                 <li key={i} className="space-y-1.5 rounded-xl border border-black/[.08] p-3">
                   <div className="flex items-center justify-between"><span className="text-[0.6875rem] text-black/55">Pergunta {i + 1}</span>{perguntas.length > 1 && <button type="button" onClick={() => setPerguntas(perguntas.filter((_, j) => j !== i))} disabled={salvando} aria-label={`Tirar a pergunta ${i + 1}`} className="flex h-7 w-7 items-center justify-center rounded-xl text-black/45 hover:bg-black/[.05]"><Trash2 size={13} aria-hidden="true" /></button>}</div>
                   <input aria-label={`Pergunta ${i + 1}`} className={CAMPO} value={p.pergunta} onChange={e => setPerguntas(mudar(perguntas, i, { pergunta: e.target.value }))} maxLength={200} disabled={salvando} />
-                  <textarea aria-label={`Resposta ${i + 1}`} rows={3} className={AREA} value={p.resposta} onChange={e => setPerguntas(mudar(perguntas, i, { resposta: e.target.value }))} maxLength={2000} placeholder="Resposta" disabled={salvando} />
+                  <CampoRico rotulo={`Resposta ${i + 1}`} valor={p.resposta} onChange={resposta => setPerguntas(l => mudar(l, i, { resposta }))} max={2000} linhas={3} placeholder="Resposta" desabilitado={salvando} />
                   <MelhorarTexto texto={p.resposta} max={2000} aoUsar={resposta => setPerguntas(l => mudar(l, i, { resposta }))} desabilitado={salvando} />
                 </li>
               ))}
