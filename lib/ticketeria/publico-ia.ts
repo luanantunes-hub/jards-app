@@ -44,7 +44,7 @@ const SISTEMA = [
   "- ordem (só em montar): os ids dos blocos que ficam na tela, na ordem final; o que a pessoa não citou continua onde estava. trazer (só em montar): o dado novo que ela quer ver, como uma pergunta curta. Nos outros casos, [] e \"\".",
 ].join("\n");
 
-export type PedidoDoPublico = { frase: string; hoje: string; eventos: readonly EventoDoPublico[]; sessoes: readonly SessaoDoEnvio[]; montagem: Montagem; rascunho: { canal: CanalDoEnvio; assunto: string; mensagem: string; sessao: string; quem: string } | null };
+export type PedidoDoPublico = { frase: string; hoje: string; eventos: readonly EventoDoPublico[]; sessoes: readonly SessaoDoEnvio[]; montagem: Montagem; rascunho: { canal: CanalDoEnvio; assunto: string; mensagem: string; sessao: string; quem: string } | null; /** O jeito de falar da casa, em instrução: vale para o assunto e a mensagem. */ casa?: string };
 export type ResultadoDoPublico = { tipo: "ok"; lido: LidoPelaIA } | { tipo: "montar"; ordem: string[]; trazer: string; nao_da: string } | { tipo: "fora" } | { tipo: "erro"; motivo: "desligada" | "falha" | "teto" };
 
 export async function entenderPublicoComClaude(organizacao: string, p: PedidoDoPublico): Promise<ResultadoDoPublico> {
@@ -65,7 +65,7 @@ export async function entenderPublicoComClaude(organizacao: string, p: PedidoDoP
     const resposta = await new Anthropic().messages.parse({
       model: "claude-haiku-5-5",
       max_tokens: 2500,
-      system: SISTEMA,
+      system: p.casa ? `${SISTEMA}\n\nSó para o assunto e a mensagem. ${p.casa}` : SISTEMA,
       messages: [{ role: "user", content: contexto }],
       output_config: { effort: "low", format: zodOutputFormat(PedidoZ) },
     });

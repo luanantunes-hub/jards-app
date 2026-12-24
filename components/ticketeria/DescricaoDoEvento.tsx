@@ -42,7 +42,7 @@ export function DescricaoDoEvento({ eventoId, lojaId, descricao, editavel, aoMud
   const lida = descricao && <TextoRico texto={descricao} semLinks={editavel} className="max-h-[7.5rem] space-y-2 overflow-hidden text-[0.8125rem] text-black/65" />;
   if (!editavel) return lida ? <div className="mt-3 max-w-2xl">{lida}</div> : null;
   return (
-    <button ref={botao} type="button" onClick={() => setTexto(descricao ?? "")} aria-label={descricao ? "Mudar a descrição" : undefined} className="-mx-2 mt-2 block w-[calc(100%+1rem)] max-w-2xl rounded-lg px-2 py-1 text-left transition hover:bg-[#7259B5]/[.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">
+    <button ref={botao} id="descricao-do-evento" type="button" onClick={() => setTexto(descricao ?? "")} aria-label={descricao ? "Mudar a descrição" : undefined} className="-mx-2 mt-2 block w-[calc(100%+1rem)] max-w-2xl rounded-lg px-2 py-1 text-left transition hover:bg-[#7259B5]/[.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">
       {lida || <span className="text-[0.8125rem] text-black/45">Escrever a descrição</span>}
     </button>
   );
