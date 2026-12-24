@@ -268,7 +268,12 @@ section[id] { scroll-margin-top:var(--topo); }
 .fim { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); margin-top:var(--borda); min-height:min(680px,86svh); background:linear-gradient(150deg,#1C0E33 30%,#3A1F66 78%,#684DB0); color:#fff; }
 .fim-texto { display:flex; flex-direction:column; justify-content:center; padding:clamp(40px,5vw,84px) clamp(20px,4.4vw,72px) clamp(40px,5vw,84px) max(var(--lado),calc((100vw - 1440px)/2 - var(--borda) + var(--lado))); }
 .fim h2 { font-size:clamp(40px,5.6vw,88px); line-height:1; letter-spacing:-.052em; font-weight:500; text-wrap:balance; }
+.entrada { display:flex; flex-wrap:wrap; align-items:center; gap:14px; margin-top:clamp(20px,2.2vw,32px); }
+.entrada span { color:rgba(255,255,255,.7); }
+.btn--google { gap:10px; background:#fff; color:var(--ink); } .btn--google:hover { background:var(--lil); } .btn--google svg { width:20px; height:20px; }
 .fim-texto > p { margin-top:20px; max-width:27em; font-size:clamp(17px,1.4vw,20px); color:rgba(255,255,255,.88); }
+.fim-texto > .entrada-nota { margin-top:16px; max-width:26em; font-size:14px; line-height:1.45; color:rgba(255,255,255,.72); text-wrap:balance; }
+.entrada-nota a { text-decoration:underline; text-underline-offset:3px; } .entrada-nota a:hover { color:#fff; }
 .cafe { position:relative; overflow:hidden; min-height:0; }
 .cafe picture img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; object-position:46% 38%; }
 .fala { position:absolute; max-width:min(60%,300px); padding:13px 17px; border-radius:18px; font-size:clamp(15px,1.25vw,19px); line-height:1.25; font-weight:500; letter-spacing:-.015em; transition:opacity .25s ease,transform .45s cubic-bezier(.2,1.4,.4,1); }
@@ -336,6 +341,9 @@ section[id] { scroll-margin-top:var(--topo); }
   .trilha li span { max-width:27vw; }
   .negocio { width:67%; }
   .negocio b { font-size:15px; } .negocio strong { font-size:15px; margin-top:1px; } .negocio span { font-size:13px; }
+}
+@media (max-width:480px) {
+  .entrada { flex-direction:column; align-items:stretch; gap:10px; } .entrada span { text-align:center; font-size:14px; line-height:1; }
 }
 @media (max-width:374px) {
   .painel--lei, .painel--lei .jan { padding:8px; } .abas button { padding-inline:0; font-size:11.5px; letter-spacing:-.02em; }
@@ -567,7 +575,8 @@ section[id] { scroll-margin-top:var(--topo); }
   <div class="fim-texto">
     <h2 id="t-fim" class="ap">O próximo patrocínio começa aqui</h2>
     <p class="ap">Para quem capta recursos para projetos de cultura, esporte, audiovisual e saúde.</p>
-    <div class="acoes ap"><a href="/cadastro" data-app-path="/cadastro" class="btn btn--lar">Começar grátis</a></div>
+    <div class="entrada ap"><a href="/cadastro" data-app-path="/cadastro" class="btn btn--lar">Começar grátis</a><span>ou</span><a href="/cadastro?entrar=google" data-app-path="/cadastro?entrar=google" class="btn btn--google"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.67-.22-2.45H12v4.64h6.45a5.52 5.52 0 0 1-2.39 3.62v3.01h3.87c2.26-2.09 3.57-5.16 3.57-8.82Z"/><path fill="#34A853" d="M12 24c3.24 0 5.96-1.07 7.94-2.91l-3.87-3.01c-1.07.72-2.45 1.15-4.07 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.1A12 12 0 0 0 12 24Z"/><path fill="#FBBC05" d="M5.27 14.27a7.2 7.2 0 0 1 0-4.55v-3.1H1.29a12 12 0 0 0 0 10.76l3.98-3.11Z"/><path fill="#EA4335" d="M12 4.77c1.76 0 3.35.61 4.6 1.8l3.43-3.44A11.99 11.99 0 0 0 1.29 6.62l3.98 3.1C6.22 6.88 8.87 4.77 12 4.77Z"/></svg>Entrar com Google</a></div>
+    <p class="entrada-nota ap">Ao entrar com Google, você concorda com os <a href="/termos" data-app-path="/termos">Termos de Uso</a> e a <a href="/privacidade" data-app-path="/privacidade">Política de Privacidade</a></p>
   </div>
   <div class="cafe" data-cafe>
     <picture><source media="(max-width:599px)" srcset="assets/home/cafe-600.webp" /><img src="assets/home/cafe.webp" width="960" height="1200" loading="lazy" alt="Num café, um tamanduá desenhado, de terno, conversa com uma mulher de cabelo grisalho e moletom roxo" /></picture>
