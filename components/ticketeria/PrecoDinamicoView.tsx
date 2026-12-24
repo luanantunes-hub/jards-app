@@ -10,7 +10,6 @@ type RegraOuNada = RegraDoEvento | null;
 export const pctDe = (bps: number) => String(Math.abs(bps) / 100).replace(".", ",");
 export const horasDe = (min: number) => String(min / 60).replace(".", ",");
 
-
 /** O cartão, sem busca de dados: o estado da adesão e o fator de cada sessão (roda nos testes). */
 export function PrecoDinamicoView({ regra, fatores, sessoes, acao }: { regra: RegraOuNada; fatores: FatorDaSessao[]; sessoes: { id: string; inicio: string; fuso: string }[]; /** O botão de configurar, já pronto (fica fora daqui para o cartão rodar nos testes). */ acao?: ReactNode }) {
   const ativo = regra?.ativo === true;
@@ -18,7 +17,7 @@ export function PrecoDinamicoView({ regra, fatores, sessoes, acao }: { regra: Re
   return (
     <section aria-labelledby="preco-dinamico-do-evento" className="mt-10">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="preco-dinamico-do-evento" className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Preço dinâmico</h2>
+        <h2 id="preco-dinamico-do-evento" className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Preço dinâmico</h2>
         {acao}
       </div>
       <div className="rounded-xl border bg-white px-4 py-3" style={{ borderColor: "rgba(13,13,13,.08)" }}>

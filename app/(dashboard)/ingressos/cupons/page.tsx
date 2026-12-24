@@ -12,7 +12,7 @@ import { lerDadosDosCupons, type DadosDosCupons } from "@/lib/ticketeria/cupons-
 import type { CupomDoChat, MudancaNoCupom } from "@/lib/ticketeria/chat-dos-cupons";
 import { ListPageHeader } from "@/components/list/ListPagePrimitives";
 import { CuponsPeloChat, type AcoesDosCupons } from "@/components/ticketeria/CuponsPeloChat";
-import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 
 type Tudo = DadosDosCupons & { usos: Record<string, number>; loja: string | null };
 
@@ -91,7 +91,7 @@ export default function CuponsPage() {
       <ListPageHeader title="Cupons" />
       {erro && <p role="alert" className="mx-4 mt-4 rounded border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B] md:mx-8" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
       {dados === null ? !erro && (
-        <div aria-busy="true" className="grid flex-1 place-items-center py-16"><PolvoCarregando tamanho={72} rotulo="Carregando os cupons" /></div>
+        <TelaCarregando rotulo="Carregando os cupons" />
       ) : dados.eventos.length === 0 && dados.cupons.length === 0 ? (
         <main className="px-4 py-5 md:px-8 md:py-6"><p className="rounded border bg-white px-4 py-10 text-center text-[0.8125rem] text-black/55" style={{ borderColor: "rgba(13,13,13,.08)" }}>Crie um evento primeiro: o cupom vale para os ingressos de um evento.</p></main>
       ) : (

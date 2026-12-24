@@ -12,18 +12,30 @@ import { CATALOGO, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 
 export type Criada = { id: string; titulo: string; receita: Receita; arquivada: boolean };
 export type Lembrado = { id?: string; receita?: Receita; periodo?: Periodo; evento?: string | null };
-type Estado = { orgId: string | null; lojaId: string | null; carregado: boolean; criadas: Criada[]; prontasArquivadas: string[] };
+type Estado = { /** A lista do menu da última vez, até o banco responder. */ copia: NoMenu[] | null; orgId: string | null; lojaId: string | null; carregado: boolean; /** Não deu para ler do banco. */ falhou: boolean; criadas: Criada[]; prontasArquivadas: string[] };
 
 /** A identidade de uma visualização no endereço (`/ingressos?v=…`): o id do catálogo, ou `seu:` e o id da criada. */
 export const idDoSeu = (id: string) => `seu:${id}`;
 export const PRONTAS = CATALOGO.filter(c => !c.precisaEvento).map(c => ({ id: c.id, titulo: c.receita.titulo }));
 
-const INICIAL: Estado = { orgId: null, lojaId: null, carregado: false, criadas: [], prontasArquivadas: [] };
+const INICIAL: Estado = { copia: null, orgId: null, lojaId: null, carregado: false, falhou: false, criadas: [], prontasArquivadas: [] };
 let estado = INICIAL;
 let carregando: Promise<void> | null = null;
+let pessoa = "";
 const ouvintes = new Set<() => void>();
-const definir = (parcial: Partial<Estado>) => { estado = { ...estado, ...parcial }; ouvintes.forEach(f => f()); };
+const definir = (parcial: Partial<Estado>) => {
+  estado = { ...estado, ...parcial };
+  // Só guarda o que veio do banco (com a loja lida); sem rede, a cópia antiga fica.
+  if (estado.carregado && estado.lojaId && !estado.falhou && estado.orgId && pessoa) { try { localStorage.setItem(chaveDoMenu(estado.orgId, pessoa), JSON.stringify(visualizacoesAtivas(estado).map(({ id, titulo }) => ({ id, titulo })))); } catch { /* sem armazenamento */ } }
+  ouvintes.forEach(f => f());
+};
 const ouvir = (f: () => void) => { ouvintes.add(f); return () => { ouvintes.delete(f); }; };
+// Uma cópia só da lista do menu (nome e id, sem as receitas), por pessoa: o menu abre já como ela o deixou, sem mostrar as prontas e trocar depois. O banco é quem vale.
+export type NoMenu = { id: string; titulo: string };
+const chaveDoMenu = (orgId: string, pessoa: string) => `ticketeria-visualizacoes:${orgId}:${pessoa}`;
+export function lerCopiaDoMenu(bruto: string | null): NoMenu[] | null {
+  try { const l: unknown = JSON.parse(bruto ?? "null"); return Array.isArray(l) ? l.filter((x): x is NoMenu => typeof x?.id === "string" && typeof x?.titulo === "string") : null; } catch { return null; }
+}
 const url = () => `/api/ticketeria/lojas/${estado.lojaId}/visualizacoes`;
 
 function carregar(orgId: string): Promise<void> {
@@ -31,16 +43,21 @@ function carregar(orgId: string): Promise<void> {
   definir({ ...INICIAL, orgId });
   const atual = (async () => {
     try {
-      const { data: loja } = await clienteDaTicketeria(createClient()).from("ticketeria_lojas").select("id").eq("organization_id", orgId).maybeSingle();
+      const supabase = createClient();
+      const { data: sessao } = await supabase.auth.getSession();
+      if (estado.orgId !== orgId) return;
+      pessoa = sessao.session?.user.id ?? "";
+      try { definir({ copia: lerCopiaDoMenu(localStorage.getItem(chaveDoMenu(orgId, pessoa))) }); } catch { /* sem armazenamento: o menu espera o banco */ }
+      const { data: loja } = await clienteDaTicketeria(supabase).from("ticketeria_lojas").select("id").eq("organization_id", orgId).maybeSingle();
       if (!loja?.id || estado.orgId !== orgId) return;
       definir({ lojaId: loja.id });
       const r = await fetch(url(), { cache: "no-store" });
       const j = r.ok ? ((await r.json()) as { criadas?: Criada[]; prontas_arquivadas?: string[] }) : null;
       if (estado.orgId !== orgId) return;
-      definir({ carregado: true, criadas: j?.criadas ?? [], prontasArquivadas: j?.prontas_arquivadas ?? [] });
+      definir({ carregado: true, falhou: !j, criadas: j?.criadas ?? [], prontasArquivadas: j?.prontas_arquivadas ?? [] });
     } catch { /* sem rede: a lista fica só com as prontas */ } finally {
       // Deu certo ou não, a lista está decidida (sem rede, só as prontas): o Início não fica esperando para sempre.
-      if (estado.orgId === orgId) { carregando = null; if (!estado.carregado) definir({ carregado: true }); }
+      if (estado.orgId === orgId) { carregando = null; if (!estado.carregado) definir({ carregado: true, falhou: true }); }
     }
   })();
   carregando = atual;
@@ -102,6 +119,9 @@ export async function arquivarVisualizacao(vid: string, arquivada: boolean) {
 
 export const estaArquivada = (v: Estado, vid: string) =>
   vid.startsWith("seu:") ? Boolean(v.criadas.find(c => idDoSeu(c.id) === vid)?.arquivada) : v.prontasArquivadas.includes(vid);
+
+/** O que o menu mostra: antes do banco, a cópia deste navegador (ou nada, na primeira vez); depois, a lista de verdade. */
+export const visualizacoesDoMenu = (v: Estado): NoMenu[] => (v.carregado ? visualizacoesAtivas(v) : v.copia ?? []);
 
 /** Uma visualização da lista: a pronta só com o id; a criada leva a receita. */
 export type Visualizacao = { id: string; titulo: string; receita?: Receita };

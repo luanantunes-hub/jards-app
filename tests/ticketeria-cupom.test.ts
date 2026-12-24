@@ -171,5 +171,5 @@ test("a tela do produtor: a lista e o vazio", () => {
     { id: "1", codigo: "AMIGOS20", desconto: "20% de desconto", alcance: "Hamlet · todos os ingressos", usos: 3, limite: 50, validade: "31/12/2026", situacao: "ativo" },
     { id: "2", codigo: "VELHO", desconto: "R$ 10,00 de desconto por ingresso", alcance: "Hamlet · Inteira", usos: 1, limite: null, validade: null, situacao: "vencido" },
   ] }));
-  for (const t of ["AMIGOS20", "20% de desconto", "3", "de 50", "31/12/2026", "ATIVO", "VENCIDO", "Sem prazo"]) assert.ok(lista.includes(t), `falta: ${t}`);
+  for (const t of ["AMIGOS20", "20% de desconto", "3", "de 50", "31/12/2026", "Ativo", "Vencido", "Sem prazo"]) assert.ok(lista.includes(t), `falta: ${t}`);
 });

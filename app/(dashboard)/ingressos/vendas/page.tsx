@@ -8,7 +8,7 @@ import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
 import { temRecorte } from "@/lib/ticketeria/chat-dos-pedidos";
 import { ListPageHeader } from "@/components/list/ListPagePrimitives";
 import { PedidosPeloChat, type AcoesDosPedidos, type PaginaDeCompras } from "@/components/ticketeria/PedidosPeloChat";
-import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { acoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 import type { VendasDaLoja } from "@/lib/ticketeria/vendas";
 
@@ -115,7 +115,7 @@ export default function VendasPage() {
       <ListPageHeader title="Pedidos" />
       {erro ? <p role="alert" className="mx-4 mt-4 rounded border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B] md:mx-8" style={{ borderColor: "#B23B3B47" }}>{erro}</p>
         : semLoja ? <p className="mx-4 mt-5 rounded border bg-white px-4 py-16 text-center text-[0.875rem] text-black/55 md:mx-8" style={{ borderColor: "rgba(13,13,13,.08)" }}>Nenhuma venda ainda</p>
-        : !estado ? <div aria-busy="true" className="grid flex-1 place-items-center py-16"><PolvoCarregando tamanho={72} rotulo="Carregando os pedidos" /></div>
+        : !estado ? <TelaCarregando rotulo="Carregando os pedidos" />
         : <PedidosPeloChat lojaId={estado.lojaId} pessoa={estado.pessoa} vendas={estado.vendas} haMais={Boolean(estado.vendas.ha_mais)} hoje={hojeEmBrasilia()} enderecoDoPedido={id => `${window.location.origin}/pedido/${id}`} abrirCompra={estado.abrir} acoes={acoes} />}
     </div>
   );

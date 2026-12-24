@@ -5,7 +5,7 @@ import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { ListPageHeader } from "@/components/list/ListPagePrimitives";
-import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 import type { DadosEmComum } from "@/components/ticketeria/EventosEmComumView";
 import type { PreviaDoEnvio } from "@/components/ticketeria/EnviosView";
 import { PublicoPeloChat, type AcoesDoPublico, type DadosDosEnvios } from "@/components/ticketeria/PublicoPeloChat";
@@ -259,7 +259,7 @@ export default function PublicoPage() {
       <ListPageHeader title="Público" />
       {erro ? <p role="alert" className="mx-4 mt-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B] md:mx-8" style={{ borderColor: "#B23B3B47" }}>{erro}</p>
         : semLoja ? <p className="mx-4 mt-5 rounded-xl border border-black/[.08] bg-white px-4 py-16 text-center text-[0.875rem] text-black/55 md:mx-8">Nenhum contato ainda</p>
-        : <div aria-busy="true" className="grid flex-1 place-items-center py-16"><PolvoCarregando tamanho={72} rotulo="Carregando o público" /></div>}
+        : <TelaCarregando rotulo="Carregando o público" />}
     </div>
   );
 }

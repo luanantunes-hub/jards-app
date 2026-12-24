@@ -12,7 +12,7 @@ import { ROTULO_DA_SITUACAO_DO_EVENTO, partesNoFuso, proximaSessao } from "@/lib
 import { pedirAProgramacao, type AlcaDaTela, type Foco, type Mudanca, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { ListEmptyState } from "@/components/list/ListPagePrimitives";
 import { useColunasGuardadas } from "@/components/ticketeria/colunas-guardadas";
-import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
+import { PolvoCarregando, TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 
 type Evento = { id: string; titulo: string; situacao: SituacaoDoEvento };
 type Sessao = { id: string; evento_id: string; local_id: string; sala_id: string | null; inicio: string; fim: string | null; cancelada_em: string | null };
@@ -253,13 +253,13 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       <div className="-mx-3">
         {/* Os títulos das colunas, discretos, para o olho saber o que está lendo (só no computador). */}
         {eventos !== null && linhas.length > 0 && (
-          <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.6875rem] text-black/35 sm:flex">
+          <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.75rem] text-black/50 sm:flex">
             <span className="flex-1">Evento</span>
             {visiveis.map(c => <span key={c} className={`painel-entra flex-none ${DA_COLUNA[c].direita ? "text-right" : ""}`} style={{ width: `${DA_COLUNA[c].largura}rem` }}>{DA_COLUNA[c].titulo}</span>)}
           </div>
         )}
         {eventos === null ? (
-          <div aria-busy="true" className="grid place-items-center py-16"><PolvoCarregando tamanho={72} rotulo={"Carregando os eventos"} /></div>
+          <TelaCarregando rotulo={"Carregando os eventos"} />
         ) : eventos.length === 0 ? (
           <ListEmptyState icon={Ticket} title="Nenhum evento ainda" action={novo} />
         ) : linhas.length === 0 ? (
@@ -276,9 +276,9 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
               const situacao = <span style={{ color: COR_DA_SITUACAO[evento.situacao] }}>{ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao]}</span>;
               // Cada coluna, no computador (célula alinhada) e no celular (um pedaço da linha de baixo).
               const celula = (c: Coluna): ReactNode => {
-                if (c === "quando") return proxima ? <>{proxima.dia} <span className="text-black/40">· {proxima.hora}</span>{mais > 0 && <span className="text-black/40"> · +{mais} {mais === 1 ? "data" : "datas"}</span>}</> : <span className="text-black/30">Sem data</span>;
+                if (c === "quando") return proxima ? <>{proxima.dia} <span className="text-black/40">· {proxima.hora}</span>{mais > 0 && <span className="text-black/40"> · +{mais} {mais === 1 ? "data" : "datas"}</span>}</> : <span className="text-black/45">Sem data</span>;
                 if (c === "onde") return proxima ? <>{proxima.local}{proxima.cidade && <span className="text-black/40"> · {proxima.cidade}</span>}</> : null;
-                if (c === "sessoes") return porVir.length ? nSessoes : <span className="text-black/30">Nenhuma</span>;
+                if (c === "sessoes") return porVir.length ? nSessoes : <span className="text-black/45">Nenhuma</span>;
                 if (c === "situacao") return situacao;
                 return (
                   <>

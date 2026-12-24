@@ -5,15 +5,12 @@ import { formatarReais } from "@/lib/producao/dinheiro";
 import { quandoDaSessao } from "@/lib/ticketeria/eventos";
 import { ROTULO_DO_SELO } from "@/lib/ticketeria/modelo-painel";
 import { ROTULO_DA_DIRECAO, type DirecaoDoPreco, type LinhaDoQuadro, type QuadroDoEvento } from "@/lib/ticketeria/precificacao";
+import { Etiqueta } from "@/components/ticketeria/EstiloDaTela";
 
 // O quadro de precificação do evento (plano da Ticketeria, seção 11, P1, SÓ LEITURA): por sessão por vir e por setor, o preço que vale, a ocupação, a previsão de lotação por comparação com eventos parecidos e a sugestão
 // de direção, com o motivo. Não muda preço: o preço de cada sessão se muda no lote, em "Preço por sessão". A conta está em lib/ticketeria/precificacao.ts e precificacao-servidor.ts.
 
 const COR_DA_DIRECAO: Record<DirecaoDoPreco, string> = { subir: "#2E8932", manter: "#6B6B6B", baixar: "#B07A14", sem_comparacao: "#9A9A9A" };
-
-function Etiqueta({ texto, cor }: { texto: string; cor: string }) {
-  return <span className="inline-flex shrink-0 rounded-xl border px-2 py-0.5 text-[0.6875rem]" style={{ borderColor: cor + "47", color: cor, background: cor + "0F" }}>{texto}</span>;
-}
 
 const porcento = (parte: number, total: number) => (total > 0 ? Math.round((parte / total) * 100) : 0);
 
@@ -28,7 +25,7 @@ export function QuadroView({ quadro }: { quadro: QuadroDoEvento }) {
   if (quadro.linhas.length === 0) return null;
   return (
     <section aria-labelledby="precificacao-do-evento" className="mt-10">
-      <h2 id="precificacao-do-evento" className="mb-1 text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Precificação</h2>
+      <h2 id="precificacao-do-evento" className="mb-1 text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Precificação</h2>
       <p className="mb-3 text-[0.75rem] text-black/50">Só leitura. A direção sugerida vem de eventos parecidos do seu histórico; o preço de cada sessão se muda no lote, em &quot;Preço por sessão&quot;.</p>
       <ul className="divide-y divide-black/[.06] overflow-hidden rounded-xl border bg-white" style={{ borderColor: "rgba(13,13,13,.08)" }}>
         {quadro.linhas.map(l => {

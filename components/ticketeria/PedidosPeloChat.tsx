@@ -18,6 +18,8 @@ import { TELA_DE_PEDIDOS, entenderMontagem, idDoItem, type Montagem } from "@/li
 import type { AcoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import type { VendasDaLoja } from "@/lib/ticketeria/vendas";
+import { CONTEUDO } from "@/components/ticketeria/EstiloDaTela";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 
 type Compra = VendasDaLoja["compras"][number];
 export type PaginaDeCompras = { compras: Compra[]; ha_mais: boolean; soma?: SomaDasCompras };
@@ -212,7 +214,9 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
 
   return (
     <>
-      <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${pronta ? "" : "invisible"}`}>
+      <main className={`${CONTEUDO} ${pronta ? "" : "invisible"}`}>
+        {/* A arrumação da pessoa ainda está chegando: o polvo continua até a tela poder aparecer já no lugar certo. */}
+        {!pronta && <TelaCarregando />}
         {texto ? compras : (
           <TelaMontavel versoes={tela.versoes} tela={TELA_DE_PEDIDOS} montagem={montagem} dados={dados} onTrocar={(m, t) => { limparRecados(); tela.montar(m, t); }} partes={{
             resumo: <ResumoDeVendas resumo={vendas.resumo} />,

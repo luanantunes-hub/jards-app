@@ -12,6 +12,7 @@ import { PrecoDinamicoView, horasDe, pctDe } from "@/components/ticketeria/Preco
 import { InfoDaFaixa } from "@/components/ticketeria/EvidenciasDoPrecoDinamico";
 import { FAIXAS_PRONTAS } from "@/lib/ticketeria/preco-dinamico-evidencias";
 import type { FatorDaSessao, RegraDoEvento } from "@/lib/ticketeria/preco-dinamico-servidor";
+import { SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
 
 // A adesão do evento ao preço dinâmico (plano da Ticketeria, seção 11, P2b). Só aparece quando a plataforma liberou o recurso (o texto do aceite ainda é um rascunho para o advogado).
 // O produtor liga com piso, teto, passo e intervalo, depois de ler e aceitar os pontos; desliga quando quiser (o preço volta ao preço-base). Quem move o preço é o atualizador do servidor.
@@ -104,6 +105,7 @@ export function AdesaoAoPrecoDinamico({ lojaId, eventoId, regra, onClose, onSave
 /** O cartão de um evento: lê da rota (só quem edita a Ticketeria) e some se a plataforma não liberou o recurso. `onMudou` avisa quando liga, desliga ou muda a regra. */
 export function PrecoDinamicoDoEvento({ lojaId, eventoId, sessoes, abrir = null, onMudou }: { lojaId: string; eventoId: string; sessoes: { id: string; inicio: string; fuso: string }[]; /** O chat pediu para abrir (um objeto novo a cada pedido). */ abrir?: object | null; onMudou?: () => void }) {
   const [dados, setDados] = useState<Resposta | null>(null);
+  const [falhou, setFalhou] = useState(false);
   const [versao, setVersao] = useState(0);
   const [folha, setFolha] = useState(abrir !== null);
   const [visto, setVisto] = useState(abrir);
@@ -114,15 +116,17 @@ export function PrecoDinamicoDoEvento({ lojaId, eventoId, sessoes, abrir = null,
     void (async () => {
       try {
         const resposta = await fetch(`/api/ticketeria/lojas/${lojaId}/preco-dinamico?evento=${eventoId}`, { cache: "no-store" });
-        if (!resposta.ok) return;
+        if (!resposta.ok) { if (ativo) setFalhou(true); return; }
         const corpo = (await resposta.json()) as Resposta;
-        if (ativo) setDados(corpo);
-      } catch { /* sem o cartão: o resto da página segue */ }
+        if (ativo) { setDados(corpo); setFalhou(false); }
+      } catch { if (ativo) setFalhou(true); /* sem o cartão: o resto da página segue */ }
     })();
     return () => { ativo = false; };
   }, [lojaId, eventoId, versao]);
 
-  if (!dados) return null;
+  if (!dados && falhou) return <p role="status" className="text-[0.8125rem] text-black/55">Não deu para carregar a precificação agora. Abra a página de novo em instantes.</p>;
+  // Enquanto chega, um espaço reservado: a aba nunca abre em branco.
+  if (!dados) return <div aria-busy="true" aria-label="Carregando a precificação" className={`h-40 motion-safe:animate-pulse ${SUPERFICIE}`} />;
   // Pedido no chat e sem o cartão para abrir: diz por quê, em vez de não acontecer nada.
   if (!dados.liberado || sessoes.length === 0) return abrir ? <p role="status" className="mt-6 text-[0.8125rem] text-black/55">{dados.liberado ? "O preço dinâmico vale para sessões que ainda vão acontecer. Marque uma sessão e ele aparece aqui." : "O preço dinâmico ainda não está liberado para a sua casa."}</p> : null;
   return (

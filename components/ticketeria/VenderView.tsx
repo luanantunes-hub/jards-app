@@ -12,7 +12,6 @@ const ICONES: Record<IconeDaCaixa, LucideIcon> = {
 /** Caixas que levam uma ilustração no lugar do ícone (a imagem tem o fundo transparente). */
 const ILUSTRACAO_DA_CAIXA: Partial<Record<string, string>> = { bilheteria: "/ilustracoes/ticketeria/caixa-bilheteria.webp", "site-cms": "/ilustracoes/ticketeria/caixa-site.webp", collab: "/ilustracoes/ticketeria/caixa-collab.webp", "qr-cartaz": "/ilustracoes/ticketeria/caixa-qr.webp" };
 
-const ROTULO_DO_GRUPO = "text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45";
 const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
 
 function Etiqueta({ estado }: { estado: EstadoDaCaixa }) {
@@ -50,13 +49,30 @@ function CaixaDeVenda({ caixa, onAbrir, destacada }: { caixa: Caixa & { estado: 
   );
   // A caixa que o chat apontou ganha um contorno roxo (a galeria mostra a referência da resposta).
   const realce = destacada ? " ring-2 ring-[#7259B5]/45 ring-offset-2" : "";
-  if (caixa.estado === "em_breve") return <div data-caixa={caixa.id} className={`rounded-xl border border-dashed border-black/[.14] p-5 transition-shadow${realce}`} aria-label={`${caixa.titulo}, em breve`}>{conteudo}</div>;
+  if (caixa.estado === "em_breve") return (
+    <li data-caixa={caixa.id} className={`flex min-w-0 items-start gap-2.5 rounded-xl py-1 transition-shadow${realce}`} aria-label={`${caixa.titulo}, em breve`}>
+      <Icone size={16} aria-hidden="true" className="mt-0.5 shrink-0 text-black/35" />
+      <span className="min-w-0"><span className="block text-[0.8125rem] text-black/65">{caixa.titulo}</span><span className="mt-0.5 block text-[0.75rem] leading-snug text-black/50">{caixa.descricao}</span></span>
+    </li>
+  );
   return (
     <button type="button" data-caixa={caixa.id} onClick={() => onAbrir(caixa)} className={`rounded-xl border bg-white p-5 text-left transition hover:border-[#6450D2]/50 hover:bg-[#6450D2]/[.03] ${FOCO} ${caixa.estado === "em_uso" ? "border-[#6450D2]/45" : "border-black/[.12]"}${realce}`}>
       {conteudo}
     </button>
   );
 }
+
+type ListaDeCaixas = { caixas: (Caixa & { estado: EstadoDaCaixa })[]; onAbrir: (caixa: Caixa) => void; destaque: readonly string[] };
+const Caixas = ({ caixas, onAbrir, destaque }: ListaDeCaixas) => caixas.length > 0 && (
+  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{caixas.map(caixa => <CaixaDeVenda key={caixa.id} caixa={caixa} onAbrir={onAbrir} destacada={destaque.includes(caixa.id)} />)}</div>
+);
+/** O que ainda não existe: à vista, mas sem disputar com o que já vende. */
+const EmBreve = ({ caixas, onAbrir, destaque }: ListaDeCaixas) => caixas.length > 0 && (
+  <div className="mt-4 first-of-type:mt-0">
+    <p className="mb-2 text-[0.75rem] text-black/50">Em breve</p>
+    <ul className="grid gap-x-6 gap-y-2 sm:grid-cols-2 xl:grid-cols-3">{caixas.map(caixa => <CaixaDeVenda key={caixa.id} caixa={caixa} onAbrir={onAbrir} destacada={destaque.includes(caixa.id)} />)}</ul>
+  </div>
+);
 
 /**
  * A página de Vendas: as formas de vender, em caixas, de cinco em cinco grupos. `onAbrir` leva à página da caixa (e adiciona o canal, se a loja ainda não o usava).
@@ -67,10 +83,9 @@ export function VenderView({ loja, onAbrir, destaque = [] }: { loja: EscolhasDaL
     <div className="space-y-8">
       {gruposDaLoja(loja).map(({ grupo, caixas }) => (
         <section key={grupo.id} aria-labelledby={`vender-${grupo.id}`}>
-          <h2 id={`vender-${grupo.id}`} className={`mb-3 ${ROTULO_DO_GRUPO}`}>{grupo.titulo}</h2>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-            {caixas.map(caixa => <CaixaDeVenda key={caixa.id} caixa={caixa} onAbrir={onAbrir} destacada={destaque.includes(caixa.id)} />)}
-          </div>
+          <h2 id={`vender-${grupo.id}`} className={`mb-3 text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]`}>{grupo.titulo}</h2>
+          <Caixas caixas={caixas.filter(c => c.estado !== "em_breve")} onAbrir={onAbrir} destaque={destaque} />
+          <EmBreve caixas={caixas.filter(c => c.estado === "em_breve")} onAbrir={onAbrir} destaque={destaque} />
         </section>
       ))}
     </div>

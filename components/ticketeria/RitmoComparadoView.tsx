@@ -7,6 +7,7 @@ import { SeloDePrecisao } from "@/components/ticketeria/PainelView";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { DIAS_DA_CURVA, MIN_VENDIDO_DO_PARECIDO, type Candidato, type PrevisaoPorComparacao } from "@/lib/ticketeria/ritmo-comparado";
 import type { RitmoDoEvento } from "@/lib/ticketeria/modelo-painel";
+import { CABECALHO, CELULA, LINHAS, LISTA } from "@/components/ticketeria/EstiloDaTela";
 
 // O ritmo de venda comparado com eventos parecidos (a lotação prevista), na aba Modelo: a previsão com faixa, o gráfico das vendas acumuladas contra a faixa dos parecidos, a tabela dos eventos usados e,
 // sem parecido, a expectativa do próprio produtor. Não é MMM. Só desenho: os dados e as ações chegam por props. A escolha dos parecidos e a expectativa ficam NESTE navegador (conveniência de quem usa).
@@ -14,9 +15,6 @@ import type { RitmoDoEvento } from "@/lib/ticketeria/modelo-painel";
 const BORDA = "rgba(13,13,13,.08)";
 const ROXO = "#7259B5";
 const numero = (n: number) => Math.round(n).toLocaleString("pt-BR");
-// `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-2.5 text-[0.8125rem] text-[#282525]";
 const BOTAO = "rounded-xl border bg-white px-3.5 py-2 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
 
 // ─── O que fica neste navegador ─────────────────────────────────────────────
@@ -77,13 +75,13 @@ function EventosParecidos({ ritmo, candidatos, porPublico, onEscolher, onVoltarA
   return (
     <div className="space-y-2.5">
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-        <h3 className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Marque os eventos que se parecem com este</h3>
+        <h3 className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Marque os eventos que se parecem com este</h3>
         {onVoltarASugestao && <button type="button" onClick={onVoltarASugestao} className={BOTAO} style={{ borderColor: BORDA }}>Voltar à sugestão</button>}
       </div>
-      <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+      <div className={LISTA}>
         <table className="w-full min-w-[40rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Evento</th><th className={CABECALHO}>Quando</th>{porPublico ? <th className={`${CABECALHO} text-right`}>Público em comum</th> : <><th className={CABECALHO}>Onde</th><th className={`${CABECALHO} text-right`}>Preço médio</th></>}<th className={`${CABECALHO} text-right`}>Vendido a {ritmo.diasAteASessao} dias</th><th className={`${CABECALHO} text-right`}>Vendido no fim</th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <thead><tr><th className={CABECALHO}>Evento</th><th className={CABECALHO}>Quando</th>{porPublico ? <th className={`${CABECALHO} text-right`}>Público em comum</th> : <><th className={CABECALHO}>Onde</th><th className={`${CABECALHO} text-right`}>Preço médio</th></>}<th className={`${CABECALHO} text-right`}>Vendido a {ritmo.diasAteASessao} dias</th><th className={`${CABECALHO} text-right`}>Vendido no fim</th></tr></thead>
+          <tbody className={LINHAS}>
             {candidatos.map(c => (
               <tr key={c.curva.id} className={c.usado ? "" : "text-black/35"}>
                 <td className={`${CELULA} ${c.usado ? "" : "!text-black/35"}`}><label className={`inline-flex items-center gap-2 py-1 ${onEscolher ? "cursor-pointer" : ""}`}><input type="checkbox" checked={c.usado} disabled={!onEscolher} onChange={e => onEscolher?.(c.curva.id, e.target.checked)} aria-label={`Comparar com ${c.curva.nome}`} className="size-4 flex-none accent-[#7259B5]" /><span>{c.curva.nome}</span></label>{c.curva.mesmoArtista && <span className="ml-2 rounded-xl border px-2 py-0.5 text-[0.625rem] text-[#7259B5]" style={{ borderColor: "rgba(114,89,181,.35)" }}>mesmo artista</span>}{!c.veredito.parecido && <span className="ml-2 text-[0.6875rem]">({c.veredito.motivo})</span>}</td>

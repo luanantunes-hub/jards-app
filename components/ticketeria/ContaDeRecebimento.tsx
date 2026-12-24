@@ -12,6 +12,7 @@ import {
   BANCOS, FORMULARIO_VAZIO, OUTRO_BANCO, centavosDoTexto, corpoDoCadastro, ehCpf, formatarMoeda, mascararCelular, mascararCep, mascararDocumento,
   mensagemDoErroDoCadastro, problemasDoFormulario, resumoDaContaDeSaque, somenteNumeros, type FormularioDaConta,
 } from "@/lib/ticketeria/recebimentos";
+import { Etiqueta } from "@/components/ticketeria/EstiloDaTela";
 
 // A conta que recebe o valor das vendas (cadastro da subconta no Asaas, parte 2 do cadeado do repasse). O cartão mostra a situação; cadastrar e trocar a conta de saques
 // (código por e-mail, 24 horas de espera, aviso) abrem na própria página, sem janela (23/12/2026). Os dados da conta só entram nestes campos: o chat não os lê.
@@ -20,7 +21,7 @@ const TIPOS_DE_EMPRESA = [
   { value: "MEI", label: "MEI" }, { value: "LIMITED", label: "Ltda" }, { value: "INDIVIDUAL", label: "Empresário individual" }, { value: "ASSOCIATION", label: "Associação" },
 ];
 const OPCOES_DE_BANCO = [...BANCOS.map(b => ({ value: b.codigo, label: `${b.codigo} · ${b.nome}` })), { value: OUTRO_BANCO, label: "Outro banco" }];
-const GRUPO = "mt-2 text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45";
+const GRUPO = "mt-2 text-[0.75rem] font-normal text-black/55";
 
 export type ContaCadastrada = { situacao: string; cpf_cnpj: string; banco_codigo: string | null; agencia: string | null; conta: string | null; conta_digito: string | null };
 
@@ -186,11 +187,7 @@ export function TrocaDaConta({ lojaId, retomar, onClose, onDone, onPasso }: { lo
   );
 }
 
-const ROTULO_PEQUENO = "mb-1 text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45";
-
-function Etiqueta({ cor, texto }: { cor: string; texto: string }) {
-  return <span className="shrink-0 rounded-xl border bg-white px-2 py-1 text-[0.625rem] font-normal" style={{ borderColor: cor + "47", color: cor }}>{texto}</span>;
-}
+const ROTULO_PEQUENO = "mb-1 text-[0.75rem] font-normal text-black/55";
 
 const LINK = "rounded-xl text-[0.8125rem] text-black/55 underline-offset-2 transition hover:text-black/75 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
 
@@ -206,7 +203,7 @@ export function CartaoDaConta({ conta, troca = null, podeEditar = false, onAlter
           <h2 className="text-[0.9375rem] font-normal text-[#282525]">Conta de recebimento</h2>
           {!aprovada && <p className="mt-1 max-w-xl text-[0.8125rem] text-black/60">{bloqueada ? "O Asaas pediu os documentos do titular ou não aceitou o cadastro. As vendas ficam pausadas. Fale com o suporte do Jards." : "Falta ativar a conta no Asaas: abra o e-mail que o Asaas enviou ao titular, crie a senha e envie os documentos. Se já enviou, o Asaas está conferindo. Até lá, as vendas ficam pausadas."}</p>}
         </div>
-        {aprovada ? <Etiqueta cor="#2E8932" texto="ATIVA" /> : bloqueada ? <Etiqueta cor="#D94A4A" texto="PRECISA DE ATENÇÃO" /> : <Etiqueta cor="#B07A14" texto="ATIVAR NO ASAAS" />}
+        {aprovada ? <Etiqueta cor="#2E8932" texto="Ativa" /> : bloqueada ? <Etiqueta cor="#D94A4A" texto="Precisa de atenção" /> : <Etiqueta cor="#B07A14" texto="Ativar no Asaas" />}
       </div>
       {aprovada && (
         <dl className="mt-4 grid gap-4 sm:grid-cols-3">

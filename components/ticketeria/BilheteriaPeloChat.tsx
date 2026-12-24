@@ -15,6 +15,8 @@ import { acharPorNome, juntarNomes } from "@/lib/ticketeria/chat-de-tela";
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import { TELA_DA_BILHETERIA as TELA, entenderMontagem, idDoItem, temPecaDePedidos } from "@/lib/ticketeria/montagem";
 import type { AcoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
+import { CONTEUDO } from "@/components/ticketeria/EstiloDaTela";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 
 export type AcoesDaBilheteria = AcoesDaMontagem & {
   /** null = deu certo; senão, a frase do erro. */ cadastrar: (p: PessoaNova) => Promise<string | null>; mudar: (id: string, m: { nome?: string; ativo?: boolean }) => Promise<string | null>;
@@ -128,7 +130,9 @@ export function BilheteriaPeloChat({ lojaId, pessoa, endereco, bilheteiros, pode
   return (
     <>
       <ListPageHeader title="Bilheteria" actions={podeEditar && !novas ? <PrimaryListAction onClick={() => { limpar(); abrir([]); }}><Plus size={13} aria-hidden="true" /> Nova bilheteira</PrimaryListAction> : undefined} />
-      <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${pronta ? "" : "invisible"}`}>
+      <main className={`${CONTEUDO} ${pronta ? "" : "invisible"}`}>
+        {/* A arrumação da pessoa ainda está chegando: o polvo continua até a tela poder aparecer já no lugar certo. */}
+        {!pronta && <TelaCarregando />}
         {novas && <div className="mb-12 max-w-[52rem]"><CadastroDeBilheteiros pessoas={novas} erro={erro} salvando={ocupado} onMudar={p => { setNovas(p); setErro(null); }} onClose={fechar} onCadastrar={() => void cadastrar()} /></div>}
         <TelaMontavel versoes={tela.versoes} tela={TELA} montagem={montagem} dados={tela.dados} onTrocar={(m, t) => { limpar(); tela.montar(m, t); }} partes={partes} />
       </main>

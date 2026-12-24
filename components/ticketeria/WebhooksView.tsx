@@ -8,6 +8,7 @@ import { BotaoCopiar } from "@/components/ticketeria/IntegracoesView";
 import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import { EVENTOS_DO_WEBHOOK, MAX_WEBHOOKS_POR_LOJA, ROTULO_DO_EVENTO, type EventoDoWebhook } from "@/lib/ticketeria/webhooks-eventos";
 import { AVISO_DO_SEGREDO, AVISO_DOS_DADOS_DO_COMPRADOR, enderecoCurto, eventosEmTexto, lerEntregasDaLista, linhaDoAviso, type EntregaDaLista, type WebhookDaLista } from "@/lib/ticketeria/webhooks-tela";
+import { Etiqueta } from "@/components/ticketeria/EstiloDaTela";
 
 // Os avisos para outros sistemas (webhooks), na página Integrações. Cada endereço é uma frase que se edita ali mesmo ("avisa … quando houver …"); testar, os últimos
 // avisos, o segredo e apagar abrem na própria linha (Luan, 23/12/2026: sem janelas).
@@ -17,9 +18,6 @@ const PERIGO = LINK.replace("text-black/55", "text-[#B23B3B]").replace("hover:te
 const COR_DO_RESULTADO = { verde: "text-[#2E8932]", ambar: "text-[#8A5A00]", vermelho: "text-[#B23B3B]", cinza: "text-black/50" } as const;
 const MINUSCULO = EVENTOS_DO_WEBHOOK.map(e => ({ value: e, label: ROTULO_DO_EVENTO[e].toLowerCase() }));
 
-function Etiqueta({ cor, texto }: { cor: string; texto: string }) {
-  return <span className="shrink-0 rounded-xl border bg-white px-2 py-1 text-[0.625rem] font-normal" style={{ borderColor: cor + "47", color: cor }}>{texto}</span>;
-}
 /** "O Jards avisa [endereço] quando houver [venda paga e reembolso]". */
 const fraseDoAviso = (url: string, eventos: readonly EventoDoWebhook[]): (string | Lacuna)[] => [
   "O Jards avisa ", { chave: "url", rotulo: "Endereço que recebe os avisos", valor: url, opcoes: [], vazio: "cole o endereço", ...(url ? { mostrar: enderecoCurto(url) } : {}), campo: { tipo: "texto", exemplo: "https://", max: 2000 } },
@@ -58,7 +56,7 @@ export function CartaoDosWebhooks({ lojaId, webhooks, podeEditar = false, trabal
                     }} />
                   ) : <><p className="break-all text-[0.8125rem] text-[#282525]">{enderecoCurto(w.url)}</p><p className="mt-1 text-[0.75rem] text-black/55">{eventosEmTexto(w.eventos)}</p></>}
                 </div>
-                {w.ativo ? <Etiqueta cor="#2E8932" texto="LIGADO" /> : <Etiqueta cor="#B07A14" texto="DESLIGADO" />}
+                {w.ativo ? <Etiqueta cor="#2E8932" texto="Ligado" /> : <Etiqueta cor="#B07A14" texto="Desligado" />}
               </div>
               {podeEditar && (
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1.5">

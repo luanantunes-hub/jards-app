@@ -9,7 +9,7 @@ import { FUSOS_DO_BRASIL, capacidadeDoLocal } from "@/lib/ticketeria/eventos";
 import { ListEmptyState } from "@/components/list/ListPagePrimitives";
 import { Peca } from "@/components/ticketeria/EventosDaProgramacao";
 import { useColunasGuardadas } from "@/components/ticketeria/colunas-guardadas";
-import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { COLUNAS_DO_ESPACO, COLUNAS_DO_ESPACO_PADRAO, type ColunaDoEspaco } from "@/lib/ticketeria/assistente-espacos";
 import { type LocalEditavel } from "@/components/ticketeria/FolhasDosEventos";
 import { SetorAqui, SetorNovoAqui, type SetorEditavel } from "@/components/ticketeria/SetorDoLocal";
@@ -274,14 +274,14 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
         {/* A lista ocupa toda a largura da área (Luan, 18/12/2026): o nome cresce, as outras colunas mantêm a largura delas. */}
         <div className="-mx-3">
           {locais !== null && visiveis.length > 0 && (
-            <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.6875rem] text-black/35 sm:flex">
+            <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.75rem] text-black/50 sm:flex">
               <span className="flex-1">Espaço</span>
               {colunas.map(c => <span key={c} className={`painel-entra flex-none ${DA_COLUNA[c].direita ? "text-right" : ""}`} style={{ width: `${DA_COLUNA[c].largura}rem` }}>{DA_COLUNA[c].titulo}</span>)}
               <span className={`flex-none ${podeEditar ? "w-[4.375rem]" : "w-[2.625rem]"}`} />
             </div>
           )}
         {locais === null ? (
-          <div aria-busy="true" className="grid place-items-center py-16"><PolvoCarregando tamanho={72} rotulo={"Carregando os espaços"} /></div>
+          <TelaCarregando rotulo={"Carregando os espaços"} />
         ) : visiveis.length === 0 ? (
           <ListEmptyState icon={MapPin} title={locais.length === 0 ? "Nenhum espaço ainda" : "Nenhum espaço aqui"} action={locais.length === 0 ? novo : undefined} />
         ) : (

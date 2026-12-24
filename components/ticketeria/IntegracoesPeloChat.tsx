@@ -14,6 +14,7 @@ import { codigoDoWidget } from "@/lib/ticketeria/integracao";
 import { REDES_DO_PIXEL, nomeDaRede, type Pixels, type RedeDoPixel } from "@/lib/ticketeria/pixels";
 import { ROTULO_DO_EVENTO, type EventoDoWebhook } from "@/lib/ticketeria/webhooks-eventos";
 import { frasesDoErroDeRota, nomeDoEndereco, type WebhookDaLista } from "@/lib/ticketeria/webhooks-tela";
+import { CONTEUDO } from "@/components/ticketeria/EstiloDaTela";
 
 type Pergunta = { tipo: "girar_chave" } | { tipo: "apagar_aviso" | "girar_segredo"; id: string };
 const SAIDAS = [{ rotulo: "Ligar um pixel de anúncio", frase: "ligue um pixel" }, { rotulo: "Avisar outro sistema das vendas", frase: "avise outro sistema quando houver venda" }, { rotulo: "Pôr os ingressos no meu site", frase: "copie o código dos ingressos" }];
@@ -183,7 +184,7 @@ export function IntegracoesPeloChat({ lojaId, chave: chaveInicial, webhooks: lis
   return (
     <>
       <ListPageHeader title="Integrações" />
-      <main className="min-w-0 max-w-[68rem] flex-1 px-4 pb-5 pt-5 md:px-8 md:pb-6">
+      <main className={CONTEUDO}>
         {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
         {chave && (
           <>

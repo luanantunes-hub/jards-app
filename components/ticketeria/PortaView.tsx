@@ -10,7 +10,7 @@ import { BuscaDaPorta, DesfazerEntrada, type IngressoAchado } from "@/components
 // o resultado da conferência ocupa a largura toda e se lê de longe (verde pode entrar, âmbar já usado, vermelho não vale).
 
 const BORDA = "rgba(13,13,13,.08)";
-const ROTULO = "text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45";
+const ROTULO = "text-[0.75rem] font-normal text-black/55";
 const CAMPO = "h-12 w-full rounded-xl border border-black/15 bg-white px-3.5 text-[1.0625rem] font-normal uppercase tracking-[.14em] text-[#282525] placeholder:font-normal placeholder:normal-case placeholder:tracking-normal placeholder:text-black/30 focus:border-[#7259B5] focus:outline-none";
 
 export type SessaoDaPorta = { id: string; rotulo: string };
@@ -144,7 +144,7 @@ export function PortaView({ sessoes, sessaoId, onSessao, entraram, lugares, codi
             return (
               <div key={indice}>
               <section aria-label="Últimas entradas">
-                <h2 className={`mb-2 ${ROTULO}`}>Últimas entradas</h2>
+                <h2 className={`mb-2 text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]`}>Últimas entradas</h2>
                 {recentes.length === 0 ? (
                   <p className="rounded-xl border bg-white px-4 py-5 text-[0.8125rem] text-black/45" style={{ borderColor: BORDA }}>Ninguém entrou ainda.</p>
                 ) : (

@@ -58,11 +58,11 @@ export function PolvoCarregando({ tamanho = 72, claro = false, rotulo = "Carrega
   );
 }
 
-/** O lugar do conteúdo enquanto a tela da Ticketeria abre: o polvo no centro da área visível. */
+/** O lugar do conteúdo enquanto a tela da Ticketeria abre: o polvo sempre no mesmo ponto, o centro da área ao lado do menu, para não pular de uma etapa do carregamento para a outra. */
 export function TelaCarregando({ rotulo = "Carregando" }: { rotulo?: string }) {
   return (
-    <div aria-busy="true" className="grid min-h-[60vh] place-items-center">
-      <PolvoCarregando tamanho={112} rotulo={rotulo} />
+    <div aria-busy="true" className="pointer-events-none visible fixed inset-0 grid place-items-center md:left-[var(--menu-ticketeria,0px)]">
+      <PolvoCarregando tamanho={72} rotulo={rotulo} />
     </div>
   );
 }

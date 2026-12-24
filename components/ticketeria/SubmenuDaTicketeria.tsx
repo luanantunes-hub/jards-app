@@ -14,8 +14,8 @@ const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visib
 export function SubmenuDaTicketeria() {
   const volta = voltaDaRota(usePathname());
   return volta ? (
-    <nav aria-label="Voltar" className="px-5 pt-4 md:px-10">
-      <Link href={volta.href} prefetch={false} className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[0.8125rem] font-normal text-black/50 transition hover:bg-black/[.04] hover:text-black/75 ${FOCO}`}>
+    <nav aria-label="Voltar" className="px-4 pt-4 md:px-8">
+      <Link href={volta.href} prefetch={false} className={`-ml-2.5 inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-[0.8125rem] font-normal text-black/50 transition hover:bg-black/[.04] hover:text-black/75 ${FOCO}`}>
         <ArrowLeft size={13} aria-hidden="true" /> {volta.rotulo}
       </Link>
     </nav>

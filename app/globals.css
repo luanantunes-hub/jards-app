@@ -810,6 +810,24 @@ table thead th > span > span {
    variações (rounded-t, rounded-sm...) não entram. */
 body.cantos-ticketeria .rounded { border-radius: 0.75rem; }
 
+/* Ticketeria: o título da página sem linha embaixo, no peso do Início, e as ações na mesma largura do conteúdo e do chat (68rem). O resto do Jards não muda. */
+body.cantos-ticketeria .cabecalho-da-lista { border-bottom-width: 0; padding-bottom: 0; }
+body.cantos-ticketeria .cabecalho-da-lista > div { max-width: 68rem; }
+body.cantos-ticketeria .cabecalho-da-lista h1 { font-weight: 500; letter-spacing: -.03em; }
+/* Os títulos das colunas em letra normal, como na lista da Programação (a regra geral de `table thead th` usa !important). */
+body.cantos-ticketeria table thead th,
+body.cantos-ticketeria table thead th > button,
+body.cantos-ticketeria table thead th > span,
+body.cantos-ticketeria table thead th > div,
+body.cantos-ticketeria table thead th > button > span,
+body.cantos-ticketeria table thead th > span > span {
+  color: rgba(13, 13, 13, .55) !important;
+  letter-spacing: 0 !important;
+  text-transform: none !important;
+  font-size: .75rem !important;
+  font-weight: 400 !important;
+}
+
 /* Ticketeria, Início (components/ticketeria/PaineisView.tsx): o painel novo sobe de leve ao abrir e as barras crescem da esquerda. */
 @keyframes painel-entra {
   from { opacity: 0; transform: translateY(.5rem); }

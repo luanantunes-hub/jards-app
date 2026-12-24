@@ -110,9 +110,9 @@ test("as contas da tela: poucos na sessão, a chave resumida e o código do widg
 
 test("a tela Integrações: a chave resumida, o código e os botões só para quem edita", () => {
   const cartao = (podeEditar: boolean, ativa = true) => renderToStaticMarkup(createElement(CartaoDaChave, { chave: { chave: CHAVE, ativa }, podeEditar }));
-  assert.ok(cartao(true).includes("tkp_abab…abab") && cartao(true).includes("LIGADA") && cartao(true).includes("Desligar") && cartao(true).includes("Gerar outra chave") && cartao(true).includes("Copiar"));
+  assert.ok(cartao(true).includes("tkp_abab…abab") && cartao(true).includes("Ligada") && cartao(true).includes("Desligar") && cartao(true).includes("Gerar outra chave") && cartao(true).includes("Copiar"));
   assert.equal(cartao(true).includes(CHAVE), false, "a chave inteira não aparece na tela");
-  assert.ok(cartao(true, false).includes("DESLIGADA") && cartao(true, false).includes("Ligar") && cartao(true, false).includes("não mostram os seus ingressos"));
+  assert.ok(cartao(true, false).includes("Desligada") && cartao(true, false).includes("Ligar") && cartao(true, false).includes("não mostram os seus ingressos"));
   assert.equal(cartao(false).includes("Desligar") || cartao(false).includes("Gerar outra chave"), false, "quem só lê não muda a chave");
   const codigo = renderToStaticMarkup(createElement(CartaoDoCodigo, { chave: CHAVE, origem: "https://app.jards.com.br" }));
   assert.ok(codigo.includes("Mostrar os ingressos no seu site") && codigo.includes("Copiar código") && codigo.includes(CHAVE) && codigo.includes("/widget/ingressos.js"), "o código mostra a chave inteira, para copiar");

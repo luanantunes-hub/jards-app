@@ -111,14 +111,14 @@ test("as telas: resumo com os quatro valores, sessões, compras com filtro e o c
   for (const t of ["Vendido", "R$ 210,00", "3 ingressos em 2 compras", "Seu repasse", "Liberado para saque", "R$ 10,00", "Retido", "Liberado às 18h do dia seguinte ao evento"]) assert.ok(resumo.includes(t), `resumo sem: ${t}`);
   assert.match(html(createElement(ResumoDeVendas, { resumo: { ...v.resumo, vendido_centavos: 0 } })), /text-black\/30/, "valor zerado fica apagado");
   const sessoes = html(createElement(SessoesDeVendas, { sessoes: v.sessoes }));
-  for (const t of ["Por sessão", "Hamlet", "CANCELADA", "ESGOTADA", "À VENDA", "ENCERRADA", "de 4"]) assert.ok(sessoes.includes(t), `sessões sem: ${t}`);
+  for (const t of ["Por sessão", "Hamlet", "Cancelada", "Esgotada", "À venda", "Encerrada", "de 4"]) assert.ok(sessoes.includes(t), `sessões sem: ${t}`);
   const lista = html(createElement(ComprasDeVendas, { compras: v.compras, filtro: "todas" }));
-  for (const t of ["Compras", "Todas", "Pagas", "Aguardando", "PAGO", "AGUARDANDO", "CANCELADO", "Ainda não pago"]) assert.ok(lista.includes(t), `compras sem: ${t}`);
+  for (const t of ["Compras", "Todas", "Pagas", "Aguardando", "Pago", "Aguardando", "Cancelado", "Ainda não pago"]) assert.ok(lista.includes(t), `compras sem: ${t}`);
   assert.match(lista, /aria-pressed="true"[^>]*>Todas/);
   assert.match(html(createElement(ComprasDeVendas, { compras: [], filtro: "pagas" })), /Nenhuma compra aqui/);
   const detalhe = { ...v.compras[1].detalhe, endereco_do_pedido: "https://jards.com.br/pedido/x" };
   const cartao = html(createElement(IngressosDaCompra, { compra: detalhe })) + camposDaCompra(detalhe).map(c => `${c.rotulo}: ${c.texto}`).join("|");
-  for (const t of ["Hamlet", "AAAAAAAAA2", "USADO", "R$ 150,00", "Taxa do Jards: R$ 3,75", "Custo do pagamento: R$ 0,99", "Seu repasse: R$ 145,26", "Ver a página do pedido"]) assert.ok(cartao.includes(t), `cartão sem: ${t}`);
+  for (const t of ["Hamlet", "AAAAAAAAA2", "Usado", "R$ 150,00", "Taxa do Jards: R$ 3,75", "Custo do pagamento: R$ 0,99", "Seu repasse: R$ 145,26", "Ver a página do pedido"]) assert.ok(cartao.includes(t), `cartão sem: ${t}`);
   const recortada = html(createElement(ComprasDeVendas, { compras: v.compras, filtro: "todas", recorte: "Hamlet · 22/12", soma: { compras: 2, valor_centavos: 21000, cortada: false } }));
   assert.ok(recortada.includes("Hamlet · 22/12") && recortada.includes("2 compras, R$ 210,00"), "o recorte do chat, com o total");
   const semColunas = html(createElement(ComprasDeVendas, { compras: v.compras, filtro: "todas", sem: ["sessao", "valor"] }));
@@ -151,7 +151,7 @@ test("a seção Reembolsos: situação e frase de cada um; só o que falhou ganh
     { id: "r3", codigo: "H2D5FJ6G", remetente: "ana@exemplo.com", recebido: "19/11 às 11:40", situacao: "fora_do_prazo" as const, motivo: null, valor_centavos: null },
   ];
   const h = html(createElement(ReembolsosDeVendas, { reembolsos: lista, onTentarDeNovo: () => {} }));
-  for (const t of ["Reembolsos", "ABCD2345", "FALHOU", "O Asaas não conseguiu estornar", "REEMBOLSADO", "R$ 120,00", "O Pix foi devolvido ao comprador.", "FORA DO PRAZO", "mais de 7 dias"]) assert.ok(h.includes(t), `falta: ${t}`);
+  for (const t of ["Reembolsos", "ABCD2345", "Falhou", "O Asaas não conseguiu estornar", "Reembolsado", "R$ 120,00", "O Pix foi devolvido ao comprador.", "Fora do prazo", "mais de 7 dias"]) assert.ok(h.includes(t), `falta: ${t}`);
   assert.equal((h.match(/Tentar de novo/g) ?? []).length, 1, "só o que falhou");
   assert.match(html(createElement(ReembolsosDeVendas, { reembolsos: lista, onTentarDeNovo: () => {}, tentando: "r1" })), /Tentando…/);
   assert.doesNotMatch(html(createElement(ReembolsosDeVendas, { reembolsos: lista })), /Tentar de novo/, "sem ação, sem botão");

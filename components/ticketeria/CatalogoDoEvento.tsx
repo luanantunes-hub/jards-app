@@ -11,6 +11,7 @@ import { quandoDaSessao } from "@/lib/ticketeria/eventos";
 import { ROTULO_DA_CATEGORIA, loteDaVez, precoParaMostrar, situacaoDoLote } from "@/lib/ticketeria/catalogo";
 import type { FocoDoCatalogo } from "@/lib/ticketeria/chat-dos-ingressos";
 import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
+import { SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
 
 // O catálogo do evento (T3): os ingressos por setor e os lotes de cada um. Sem janelas ("tudo vira chat", 18/12/2026): Novo ingresso,
 // Editar, + Lote e cada lote põem o foco no chat do evento (components/ticketeria/ChatDoEvento.tsx), que grava com Desfazer.
@@ -104,30 +105,30 @@ export function CatalogoDoEvento({ dados, erro, podeEditar, foco, aoPedir }: {
   return (
     <section aria-labelledby="ingressos-do-evento" className="mt-10">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="ingressos-do-evento" className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Ingressos</h2>
+        <h2 id="ingressos-do-evento" className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Ingressos</h2>
         {podeEditar && dados && <SecondaryListAction onClick={() => aoPedir(DICA_DE_INGRESSO_NOVO, null)}><Plus size={13} aria-hidden="true" /> Novo ingresso</SecondaryListAction>}
       </div>
       {erro && <div className="mb-3"><Aviso texto={erro} /></div>}
       {dados === null ? (
-        <div className="h-24 rounded-xl border bg-black/[.02] motion-safe:animate-pulse" style={{ borderColor: "rgba(13,13,13,.06)" }} />
+        <div className={`h-24 motion-safe:animate-pulse ${SUPERFICIE}`} />
       ) : grupos.length === 0 ? (
-        <div className="rounded-xl border bg-white px-5 py-8 text-center" style={{ borderColor: "rgba(13,13,13,.08)" }}>
+        <div className={`px-5 py-8 text-center ${SUPERFICIE}`}>
           <p className="text-[0.8125rem] font-normal text-black/55">Nenhum ingresso ainda</p>
           <p className="mx-auto mt-1 max-w-sm text-[0.75rem] text-black/45">Cada ingresso é de um setor (Inteira na Plateia, Meia no Balcão) e tem lotes com preço, quantidade por sessão e período de venda.</p>
         </div>
       ) : (
-        <div className="space-y-3">
+        <div className="space-y-8">
           {grupos.map(({ setor, local, lugares, ingressos }) => (
-            <div key={setor?.id ?? "sem-setor"} className="overflow-hidden rounded-xl border bg-white" style={{ borderColor: "rgba(13,13,13,.08)" }}>
-              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b bg-black/[.015] px-4 py-2.5" style={{ borderColor: "rgba(13,13,13,.06)" }}>
-                <p className="text-[0.75rem] font-normal text-[#282525]">{rotuloDoSetor({ espaco: local?.nome, sala: dados.salas.find(sala => sala.id === setor?.sala_id)?.nome, setor: setor?.nome ?? "Setor", variasSalas: temVariasSalas(dados.salas, setor?.local_id ?? "") })}</p>
+            <div key={setor?.id ?? "sem-setor"}>
+              <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 pb-1">
+                <p className="text-[0.75rem] text-black/55">{rotuloDoSetor({ espaco: local?.nome, sala: dados.salas.find(sala => sala.id === setor?.sala_id)?.nome, setor: setor?.nome ?? "Setor", variasSalas: temVariasSalas(dados.salas, setor?.local_id ?? "") })}</p>
                 {lugares !== null && <p className="text-[0.6875rem] tabular-nums text-black/50">{numero(lugares)} lugares para todos os ingressos</p>}
               </div>
-              <ul className="divide-y divide-black/[.06]">
+              <ul className="-mx-3">
                 {ingressos.map(({ ingresso, lotes, meia, precoDaMeia: precoDaMeiaNaVez }) => {
                   const fuso = fusoDo(ingresso);
                   return (
-                    <li key={ingresso.id} className={`px-4 py-3 transition-colors ${foco?.tipo === "ingresso" && foco.id === ingresso.id ? "bg-[#7259B5]/[.06]" : ""}`}>
+                    <li key={ingresso.id} className={`rounded-xl px-3 py-3 transition-colors ${foco?.tipo === "ingresso" && foco.id === ingresso.id ? "bg-[#7259B5]/[.06]" : ""}`}>
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                         <span className="min-w-0 flex-1 basis-48">
                           <span className={`block text-[0.8125rem] font-normal ${ingresso.arquivado ? "text-black/40 line-through" : "text-[#282525]"}`}>{ingresso.nome}</span>
@@ -150,7 +151,7 @@ export function CatalogoDoEvento({ dados, erro, podeEditar, foco, aoPedir }: {
                         <ul className="mt-2 flex flex-wrap gap-2">
                           {lotes.map(lote => (
                             <li key={lote.id}>
-                              <button type="button" disabled={!podeEditar} onClick={() => aoPedir(dicaDoLote(dados.sessoes.filter(s => !s.cancelada_em).length > 1), { tipo: "lote", id: lote.id })} className={`rounded-xl border ${foco?.tipo === "lote" && foco.id === lote.id ? "border-[#7259B5]/50 bg-[#7259B5]/[.06]" : "border-black/[.12] bg-white"} px-2.5 py-1.5 text-left text-[0.6875rem] transition enabled:hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-[#7259B5] ${situacaoDoLote(lote) === "encerrado" ? "text-black/40" : "text-black/65"}`}>
+                              <button type="button" disabled={!podeEditar} onClick={() => aoPedir(dicaDoLote(dados.sessoes.filter(s => !s.cancelada_em).length > 1), { tipo: "lote", id: lote.id })} className={`rounded-xl border ${foco?.tipo === "lote" && foco.id === lote.id ? "border-[#7259B5]/50 bg-[#7259B5]/[.06]" : "border-transparent bg-[#F7F7F5]"} px-3 py-2 text-left text-[0.6875rem] transition enabled:hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-[#7259B5] ${situacaoDoLote(lote) === "encerrado" ? "text-black/40" : "text-black/65"}`}>
                                 <span className="block font-normal text-[#282525]">{lote.nome} · {precoParaMostrar(lote.preco_centavos)}</span>
                                 <span className="block tabular-nums">{numero(lote.quantidade)} por sessão · {janela(lote, fuso)}{(() => { const n = dados.precos.filter(p => p.lote_id === lote.id).length; return n > 0 ? ` · preço próprio em ${n} ${n === 1 ? "sessão" : "sessões"}` : ""; })()}</span>
                               </button>

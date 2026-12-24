@@ -24,6 +24,8 @@ import { TELA_DO_PUBLICO, entenderMontagem, idDoItem, temPecaDePedidos, type Mon
 import type { AcoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 import { FILTROS_DO_PUBLICO, filtrarPublico, type ContatoDoPublico, type FiltroDoPublico, type PublicoDaLoja } from "@/lib/ticketeria/publico";
 import type { RemetenteParaATela } from "@/lib/ticketeria/remetente";
+import { CONTEUDO } from "@/components/ticketeria/EstiloDaTela";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 
 export type DadosDosEnvios = { ligado: boolean; email: RemetenteParaATela; segmentos: Segmento[]; segmentos_whatsapp?: Segmento[]; sessoes: SessaoDoEnvio[]; envios: EnvioParaLista[]; para_quem?: ParaQuemFunciona | null; limite_por_semana?: number };
 type Feito = { ok: true } | { erro: string };
@@ -292,7 +294,9 @@ export function PublicoPeloChat({ lojaId, lojaNome, pessoa, origem, publico, env
   return (
     <>
       <ListPageHeader title="Público" actions={<><SecondaryListAction onClick={abrirImportar}><FileUp size={13} aria-hidden="true" /> Importar planilha</SecondaryListAction><PrimaryListAction onClick={() => { limpar(); if (aberto === "envio") irPara("publico-aberto"); else abrirEnvio(rascunhoNovo(opcoes)); }}><Send size={13} aria-hidden="true" /> Novo envio</PrimaryListAction></>} />
-      <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${pronta ? "" : "invisible"}`}>
+      <main className={`${CONTEUDO} ${pronta ? "" : "invisible"}`}>
+        {/* A arrumação da pessoa ainda está chegando: o polvo continua até a tela poder aparecer já no lugar certo. */}
+        {!pronta && <TelaCarregando />}
         {(aberto || lista) && (
           <div id="publico-aberto" className="mb-12 max-w-[60rem] scroll-mt-8">
             {aberto === "importar" && <ImportarContatos loja={lojaNome} erro={erro} importando={ocupado === "importar"} onClose={fechar} onImportar={c => void importar(c)} />}

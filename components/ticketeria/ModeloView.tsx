@@ -15,6 +15,7 @@ import { NaPagina } from "@/components/ticketeria/NaPagina";
 import { PreviaDoCalendario } from "@/components/ticketeria/CalendarioDeDivulgacaoView";
 import { faltaAtraso } from "@/lib/ticketeria/modelo-calendario";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
+import { CABECALHO, CELULA, LINHAS, LISTA } from "@/components/ticketeria/EstiloDaTela";
 
 // A aba Modelo da Divulgação (fatia M-A): se já há dado para o modelo de marketing rodar, e o que falta. Ainda não há o cálculo do modelo (é a fatia seguinte). Só desenho: os dados
 // e as ações chegam por props. Segue o DESIGN.md da Ticketeria: rótulos pequenos, cantos de 12px, cor só de estado.
@@ -65,7 +66,6 @@ export function ModeloDaLoja({ prontidao, onImportar, onConexoes, onDatas, onCur
   );
 }
 
-
 // ─── O que o modelo leva em conta além dos anúncios ─────────────────────────
 
 function PilulaDoControle({ c, texto: forcado }: { c: ControleDaTela; texto?: string }) {
@@ -74,7 +74,6 @@ function PilulaDoControle({ c, texto: forcado }: { c: ControleDaTela; texto?: st
   const [texto, cor] = c.estado === "em_uso" ? [c.acao === "curva" ? "Em uso · curva da casa" : "Em uso", VERDE] : c.estado === "entra_depois" ? [`Entra com ${SEMANAS_DOS_CONTROLES_EXTRAS} semanas · ${c.faltam === 1 ? "falta 1" : `faltam ${c.faltam}`}`, AMBAR] : c.estado === "opcional" ? ["Opcional", "rgba(13,13,13,.55)"] : ["Sem dado ainda", "rgba(13,13,13,.55)"];
   return <span className="inline-flex shrink-0 rounded-xl border bg-white px-2 py-0.5 text-[0.625rem] font-normal" style={{ borderColor: c.estado === "em_uso" ? `${VERDE}4D` : c.estado === "entra_depois" ? "rgba(176,122,20,.3)" : BORDA, color: cor }}>{texto}</span>;
 }
-
 
 /** O que a última rodada disse de um controle que só pesa se os dados mostrarem (férias, imprensa, boca a boca, urgência): a pílula e a frase, ou null se não há rodada com ele. */
 export function medidaDoControle(partes: ParteDaBase[] | undefined, chave: "ferias" | "imprensa" | "boca" | "urgencia", marcacoes = 0): { pilula: string; detalhe: string; pesa: boolean } | null {
@@ -128,7 +127,7 @@ export function ControlesDoModelo({ controles, partes, permanente = false, seman
   return (
     <section className="space-y-2.5" aria-label="O que o modelo leva em conta além dos anúncios">
       {permanente && <p className="rounded-xl border px-4 py-3 text-[0.8125rem] text-black/55" style={{ borderColor: "rgba(114,89,181,.28)", background: "#FAF8FE" }}><span className="text-[#282525]">Atração aberta o ano todo.</span> O Jards percebeu que esta loja tem um evento com sessões o ano inteiro (como um zoológico ou um parque). O que olha para a data de uma sessão sai da conta; as épocas do ano ganham peso.</p>}
-      <h3 className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">O que o modelo leva em conta além dos anúncios</h3>
+      <h3 className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">O que o modelo leva em conta além dos anúncios</h3>
       <div className="divide-y divide-black/[.08] rounded-xl border bg-white" style={{ borderColor: BORDA }}>
         {controles.map(c => {
           const chave = (MEDIDOS as Record<string, keyof typeof MEDIDOS | undefined>)[c.grupo];
@@ -246,13 +245,9 @@ export function ConfiancaDoModelo({ resultado, sessoes = null, eventos = null }:
 
 // ─── O resultado do modelo (M-B) ────────────────────────────────────────────
 
-// `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
 const dataBr = (iso: string) => new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso));
 const pontos = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1).replace(".", ","));
 const margem = margemMostrada;
-
 
 // ─── De onde vale investir mais (previsão) ──────────────────────────────────
 
@@ -297,11 +292,11 @@ export function RecomendacaoDeInvestimento({ canais, gastoSemanal, confianca = "
         </div>
       </div>
       )}
-      <h3 className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Onde vale investir mais</h3>
-      <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+      <h3 className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Onde vale investir mais</h3>
+      <div className={LISTA}>
         <table className="w-full min-w-[46rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Gasto por semana</th><th className={`${CABECALHO} text-right`}>Ingressos por R$ 100 a mais</th><th className={`${CABECALHO} text-right`}>Custo do ingresso extra</th><th className={CABECALHO}>Perto do limite</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <thead><tr><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Gasto por semana</th><th className={`${CABECALHO} text-right`}>Ingressos por R$ 100 a mais</th><th className={`${CABECALHO} text-right`}>Custo do ingresso extra</th><th className={CABECALHO}>Perto do limite</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
+          <tbody className={LINHAS}>
             {linhas.map(l => (
               <tr key={l.canal}>
                 <td className={CELULA}>{rotulo(l.canal)}</td>
@@ -405,11 +400,11 @@ export function ResultadoDoModelo({ resultado, gastoSemanal, sessoes = null, eve
       {ultimaFalha && <p role="alert" className="rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-black/55" style={{ borderColor: "rgba(176,122,20,.25)" }}>A rodada de {dataBr(ultimaFalha.created_at)} não deu: {ultimaFalha.motivo} Esta tela mostra a anterior.</p>}
       {tamanho.aberto && tamanho.selo ? (
         <div className="space-y-4">
-          <div className="flex items-center gap-2.5"><h3 className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Quanto cada canal vendeu</h3><SeloDePrecisao selo={tamanho.selo} /></div>
-      <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+          <div className="flex items-center gap-2.5"><h3 className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Quanto cada canal vendeu</h3><SeloDePrecisao selo={tamanho.selo} /></div>
+      <div className={LISTA}>
         <table className="w-full min-w-[46rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Gasto</th>{comTotal ? <><th className={`${CABECALHO} text-right`}>Sozinho</th><th className={`${CABECALHO} text-right`} style={{ background: "#FAF8FE" }}>No total</th></> : <th className={`${CABECALHO} text-right`}>Ingressos, segundo o modelo</th>}<th className={`${CABECALHO} text-right`}>{comTotal ? "Segundo os links" : "Ingressos, segundo os links"}</th><th className={`${CABECALHO} text-right`}>Custo por ingresso</th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <thead><tr><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Gasto</th>{comTotal ? <><th className={`${CABECALHO} text-right`}>Sozinho</th><th className={`${CABECALHO} text-right`} style={{ background: "#FAF8FE" }}>No total</th></> : <th className={`${CABECALHO} text-right`}>Ingressos, segundo o modelo</th>}<th className={`${CABECALHO} text-right`}>{comTotal ? "Segundo os links" : "Ingressos, segundo os links"}</th><th className={`${CABECALHO} text-right`}>Custo por ingresso</th></tr></thead>
+          <tbody className={LINHAS}>
             <tr>
               <td className={CELULA}>Venderia de qualquer jeito</td><td className={`${CELULA} text-right text-black/30`}>—</td>
               <td className={`${CELULA} text-right tabular-nums`}>{pontos(e.base.porcento)}% <span className="text-black/35">±{margem(e.base.baixo, e.base.alto, e.base.porcento)}</span></td>

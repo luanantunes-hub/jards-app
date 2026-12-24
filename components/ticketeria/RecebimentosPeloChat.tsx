@@ -17,6 +17,8 @@ import { TELA_DE_RECEBIMENTOS as TELA, entenderMontagem, idDoItem, temPecaDePedi
 import type { EstadoDaTroca } from "@/lib/ticketeria/pagamento/troca-de-conta-textos";
 import type { AcoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 import { ESCOLHAS_DE_PARCELAS, rotuloDaEscolha } from "@/lib/ticketeria/parcelas";
+import { CONTEUDO, SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 
 export type AcoesDosRecebimentos = AcoesDaMontagem & {
   /** Grava em até quantas vezes; null = deu certo. */ parcelar: (n: number) => Promise<string | null>;
@@ -147,14 +149,16 @@ export function RecebimentosPeloChat({ lojaId, pessoa, conta, troca, parcelasMax
           </div>
         )}
       </>
-    ) : aberto === "cadastro" ? null : <SemConta />,
+    ) : aberto === "cadastro" ? null : <SemConta aoCadastrar={podeEditar ? () => { limpar(); abrir("cadastro"); } : undefined} />,
     parcelamento: aprovada ? <CartaoDoParcelamento parcelasMax={parcelas} podeEditar={podeEditar} onEscolher={n => void parcelar(n)} /> : null,
   };
 
   return (
     <>
-      <ListPageHeader title="Recebimentos" actions={podeEditar && !conta && aberto !== "cadastro" ? <PrimaryListAction onClick={() => { limpar(); abrir("cadastro"); }}><Plus size={13} aria-hidden="true" /> Cadastrar conta</PrimaryListAction> : undefined} />
-      <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${pronta ? "" : "invisible"}`}>
+      <ListPageHeader title="Recebimentos" />
+      <main className={`${CONTEUDO} ${pronta ? "" : "invisible"}`}>
+        {/* A arrumação da pessoa ainda está chegando: o polvo continua até a tela poder aparecer já no lugar certo. */}
+        {!pronta && <TelaCarregando />}
         {aberto && (
           <div className="mb-12 max-w-[44rem] scroll-mt-8">
             {aberto === "cadastro"
@@ -170,7 +174,7 @@ export function RecebimentosPeloChat({ lojaId, pessoa, conta, troca, parcelasMax
   );
 }
 
-const SemConta = () => <section aria-label="Conta de recebimento" className="rounded-xl border border-black/[.1] bg-white"><ListEmptyState icon={Wallet} title="Receba o valor das suas vendas" /></section>;
+const SemConta = ({ aoCadastrar }: { aoCadastrar?: () => void }) => <section aria-label="Conta de recebimento" className={SUPERFICIE}><ListEmptyState icon={Wallet} title="Receba o valor das suas vendas" description="Cadastre a conta da casa. O dinheiro de cada sessão fica disponível no dia seguinte ao evento." action={aoCadastrar && <PrimaryListAction onClick={aoCadastrar}><Plus size={13} aria-hidden="true" /> Cadastrar conta</PrimaryListAction>} /></section>;
 
 /** A organização que ainda não tem casa na Ticketeria: só o cadastro, que cria a casa junto. */
 export function RecebimentosSemCasa({ podeEditar, organizationId, nomeDaOrganizacao, recarregar }: { podeEditar: boolean; organizationId: string; nomeDaOrganizacao: string; recarregar: () => void }) {
@@ -188,9 +192,9 @@ export function RecebimentosSemCasa({ podeEditar, organizationId, nomeDaOrganiza
   }
   return (
     <>
-      <ListPageHeader title="Recebimentos" actions={podeEditar && !aberto ? <PrimaryListAction onClick={() => { setDuvida(null); setAberto(true); }}><Plus size={13} aria-hidden="true" /> Cadastrar conta</PrimaryListAction> : undefined} />
-      <main className="min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6">
-        {aberto ? <div className="max-w-[44rem]"><CadastroDaConta organizationId={organizationId} nomeDaOrganizacao={nomeDaOrganizacao} onClose={() => setAberto(false)} onSaved={recarregar} /></div> : <SemConta />}
+      <ListPageHeader title="Recebimentos" />
+      <main className={CONTEUDO}>
+        {aberto ? <div className="max-w-[44rem]"><CadastroDaConta organizationId={organizationId} nomeDaOrganizacao={nomeDaOrganizacao} onClose={() => setAberto(false)} onSaved={recarregar} /></div> : <SemConta aoCadastrar={podeEditar ? () => { setDuvida(null); setAberto(true); } : undefined} />}
       </main>
       <ChatDaTela pedir={pedir} conversa={{ lojaId: null, tela: "Recebimentos", guardar: temDadoDeConta }} dica={["Cadastrar a conta", "Quando o dinheiro cai?"]} aoLimpar={() => setDuvida(null)} duvida={duvida} aoFecharDuvida={() => setDuvida(null)} marca={null} aoMudarMarca={() => undefined} />
     </>

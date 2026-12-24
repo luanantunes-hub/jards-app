@@ -9,6 +9,7 @@ import { AJUDAR, DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPag
 import { CANAIS_DE_DIVULGACAO, CANAL_DA_IMPRENSA, ROTULO_SEM_ORIGEM, SEM_ORIGEM, enderecoDeDivulgacao, nomeDaAcaoNoLink, resumirDivulgacao, serieDoGrafico, type AcaoComResultado, type CamposDaAcao, type LinhaDaDivulgacao, type SessaoParaDivulgar } from "@/lib/ticketeria/divulgacao";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
+import { CABECALHO, CELULA, Indicador, LINHAS, LISTA, Numeros, SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
 
 // O painel Divulgação (a tela do produtor): de onde vieram as vendas, por canal, o link de divulgação e as ações com gasto. Só desenho: os dados e as ações chegam por props.
 // Segue o DESIGN.md da Ticketeria: rótulos pequenos em caixa alta, valores em tinta e tabulares, cantos de 12px, sem cor fora de estado e de gráfico.
@@ -17,20 +18,7 @@ const BORDA = "rgba(13,13,13,.08)";
 /** O canal como ele entra na frase. */
 const ONDE: Record<string, string> = { instagram: "no Instagram", whatsapp: "no WhatsApp", email: "por e-mail", "anuncio-pago": "em anúncio pago", parceiro: "com parceiro ou influenciador", imprensa: "na imprensa", outro: "em outro lugar" };
 const opcoesDeOnde = (canal: string) => [...CANAIS_DE_DIVULGACAO.map(c => ({ value: c.valor as string, label: ONDE[c.valor] })), ...(CANAIS_DE_DIVULGACAO.some(c => c.valor === canal) || !canal ? [] : [{ value: canal, label: `em ${canal}` }])];
-// `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
-const ROTULO_PEQUENO = "text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45";
-
-function Indicador({ rotulo, valor, apoio }: { rotulo: string; valor: string; apoio?: string }) {
-  return (
-    <div className="min-w-0 rounded-xl border bg-white px-5 py-4" style={{ borderColor: BORDA }}>
-      <p className={ROTULO_PEQUENO}>{rotulo}</p>
-      <p className="mt-1.5 text-[1.5rem] font-medium tabular-nums tracking-[-.02em] text-[#282525]">{valor}</p>
-      {apoio && <p className="mt-1 text-[0.6875rem] text-black/40">{apoio}</p>}
-    </div>
-  );
-}
+const ROTULO_PEQUENO = "text-[0.75rem] font-normal text-black/55";
 
 /** O painel: o filtro de sessão, os três números e a tabela por canal. `sessaoId` nulo é "todas as sessões". */
 export function DivulgacaoDaLoja({ linhas, sessoes, sessaoId, onSessao, onCriarLink }: {
@@ -40,32 +28,32 @@ export function DivulgacaoDaLoja({ linhas, sessoes, sessaoId, onSessao, onCriarL
   const maior = Math.max(1, ...resumo.canais.map(c => c.porcento));
   const total = resumo.canais.length;
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       <div className="w-full max-w-sm">
         <Dropdown ariaLabel="Sessão" value={sessaoId ?? ""} onChange={v => onSessao?.(v === "" ? null : v)} options={[{ value: "", label: "Todas as sessões" }, ...sessoes.map(s => ({ value: s.id, label: `${s.evento} · ${s.quando}` }))]} />
       </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Indicador rotulo="Ingressos vendidos" valor={String(resumo.ingressos)} />
+      <Numeros rotulo="Resumo da divulgação">
+        <Indicador rotulo="Ingressos vendidos" valor={resumo.ingressos.toLocaleString("pt-BR")} />
         <Indicador rotulo="Vendido" valor={formatarMoeda(resumo.vendido_centavos)} apoio="já com os descontos de cupom" />
         <Indicador rotulo={ROTULO_SEM_ORIGEM} valor={`${resumo.sem_origem_porcento}%`} apoio="quem entrou por um link sem identificação" />
-      </div>
+      </Numeros>
       {total === 0 ? (
-        <div className="rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+        <div className={SUPERFICIE}>
           <div className="flex flex-col items-center px-4 py-16 text-center">
             <Megaphone size={28} className="mb-3 text-black/15" aria-hidden="true" />
-            <p className="text-[0.875rem] font-medium text-black/55">Nenhuma venda ainda</p>
-            <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/35">Crie um link de divulgação e cole onde for divulgar. Quando alguém comprar por ele, o canal aparece aqui.</p>
+            <p className="text-[0.875rem] font-medium text-[#282525]">Nenhuma venda ainda</p>
+            <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/55">Crie um link de divulgação e cole onde for divulgar. Quando alguém comprar por ele, o canal aparece aqui.</p>
           </div>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+        <div className={LISTA}>
           <table className="w-full min-w-[40rem] border-collapse">
-            <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Ingressos</th><th className={`${CABECALHO} text-right`}>Vendido</th><th className={CABECALHO}><span className="sr-only">Parte do total</span></th><th className={`${CABECALHO} text-right`}>Do total</th></tr></thead>
-            <tbody className="divide-y divide-black/[.08]">
+            <thead><tr><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Ingressos</th><th className={`${CABECALHO} text-right`}>Vendido</th><th className={CABECALHO}><span className="sr-only">Parte do total</span></th><th className={`${CABECALHO} text-right`}>Do total</th></tr></thead>
+            <tbody className={LINHAS}>
               {resumo.canais.map(c => (
                 <tr key={c.chave}>
                   <td className={`${CELULA} ${c.chave === SEM_ORIGEM ? "text-black/50" : ""}`}>{c.rotulo}</td>
-                  <td className={`${CELULA} text-right tabular-nums`}>{c.ingressos}</td>
+                  <td className={`${CELULA} text-right tabular-nums`}>{c.ingressos.toLocaleString("pt-BR")}</td>
                   <td className={`${CELULA} text-right tabular-nums`}>{formatarMoeda(c.vendido_centavos)}</td>
                   <td className={CELULA}><div className="h-2 w-44 rounded bg-[#EFECF6]" aria-hidden="true"><div className="h-2 rounded" style={{ width: `${(c.porcento / maior) * 100}%`, background: c.chave === SEM_ORIGEM ? "#CFCAD9" : "#7259B5" }} /></div></td>
                   <td className={`${CELULA} text-right tabular-nums`}>{c.porcento}%</td>
@@ -75,7 +63,7 @@ export function DivulgacaoDaLoja({ linhas, sessoes, sessaoId, onSessao, onCriarL
           </table>
         </div>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3.5" style={{ borderColor: "rgba(176,122,20,.25)", background: "#FFFBF2" }}>
+      <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
         <p className="max-w-2xl text-[0.8125rem] text-black/60">Sempre que divulgar, use um link criado aqui. Assim cada venda chega com o nome do canal e você vê o que realmente trouxe gente.</p>
         <button type="button" onClick={onCriarLink} className="rounded-xl border bg-white px-3.5 py-2 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]" style={{ borderColor: BORDA }}>Criar link</button>
       </div>
@@ -160,11 +148,11 @@ export function AcoesDaLoja({ acoes, por_dia, hoje, aberta = null, editor, onAbr
   const temVenda = Object.keys(por_dia).length > 0;
   if (acoes.length === 0 && !temVenda) {
     return (
-      <div className="rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+      <div className={SUPERFICIE}>
         <div className="flex flex-col items-center px-4 py-20 text-center">
           <Megaphone size={28} className="mb-3 text-black/15" aria-hidden="true" />
-          <p className="text-[0.875rem] font-medium text-black/55">Nenhuma ação registrada</p>
-          <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/35">Anote o que você fez para vender (um anúncio, os stories, um e-mail) e quanto gastou. Aqui você vê se as vendas subiram e quanto custou cada ingresso.</p>
+          <p className="text-[0.875rem] font-medium text-[#282525]">Nenhuma ação registrada</p>
+          <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/55">Anote o que você fez para vender (um anúncio, os stories, um e-mail) e quanto gastou. Aqui você vê se as vendas subiram e quanto custou cada ingresso.</p>
           <button type="button" onClick={onRegistrar} className="mt-4 rounded-xl border bg-white px-3.5 py-2 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]" style={{ borderColor: BORDA }}>Registrar ação</button>
         </div>
       </div>
@@ -181,8 +169,8 @@ export function AcoesDaLoja({ acoes, por_dia, hoje, aberta = null, editor, onAbr
       </div>
       <div className="@container overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
         <table className="w-full min-w-[44rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Ação</th><th className={CABECALHO}>Canal</th><th className={CABECALHO}>Período</th><th className={`${CABECALHO} text-right`}>Gasto</th><th className={`${CABECALHO} text-right`}>Ingressos</th><th className={`${CABECALHO} text-right`}>Custo por ingresso</th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <thead><tr><th className={CABECALHO}>Ação</th><th className={CABECALHO}>Canal</th><th className={CABECALHO}>Período</th><th className={`${CABECALHO} text-right`}>Gasto</th><th className={`${CABECALHO} text-right`}>Ingressos</th><th className={`${CABECALHO} text-right`}>Custo por ingresso</th></tr></thead>
+          <tbody className={LINHAS}>
             {acoes.map(a => (
               <Fragment key={a.id}>
               {aberta === a.id && editor

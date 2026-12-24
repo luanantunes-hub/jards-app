@@ -48,7 +48,7 @@ export function PerguntasDaCompra({ eventoId, editavel, pedido = null }: { event
   return (
     <section aria-labelledby="perguntas-da-compra" className="mt-8 max-w-[34rem]">
       <div className="mb-3 flex items-center justify-between gap-3">
-        <h2 id="perguntas-da-compra" className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Perguntas na compra</h2>
+        <h2 id="perguntas-da-compra" className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Perguntas na compra</h2>
         {editavel && !cheia && aberta !== "nova" && <button type="button" onClick={() => setAberta("nova")} className={`inline-flex items-center gap-1 ${LINK}`}><Plus size={13} aria-hidden="true" />Nova pergunta</button>}
       </div>
       {perguntas.length === 0 && aberta !== "nova" && (

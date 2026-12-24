@@ -68,14 +68,14 @@ test("o número em texto", () => {
 test("a tela: números, tabela com etiquetas, e os estados vazios", () => {
   const { contatos, resumo } = montarPublico(entrada);
   const h = renderToStaticMarkup(createElement(NumerosDoPublico, { resumo })) + renderToStaticMarkup(createElement(ContatosDoPublico, { vazio: false, contatos, filtro: "todos", busca: "" }));
-  for (const t of ["Contatos", "Aceitaram novidades", "33% dos contatos", "Com WhatsApp", "Rita Almeida", "rita@email.com · (15) 99712-4410", "Compra · Hamlet", "Lista de espera · Hamlet", "ACEITOU", "SEM ACEITE", "SÓ AVISO DA ESPERA", "Saíram da lista", "12/11"]) assert.ok(h.includes(t), t);
+  for (const t of ["Contatos", "Aceitaram novidades", "33% dos contatos", "Com WhatsApp", "Rita Almeida", "rita@email.com · (15) 99712-4410", "Compra · Hamlet", "Lista de espera · Hamlet", "Aceitou", "Sem aceite", "Só aviso da espera", "Saíram da lista", "12/11"]) assert.ok(h.includes(t), t);
   assert.ok(h.includes('aria-pressed="true"'), "um filtro marcado");
   const vazio = renderToStaticMarkup(createElement(ContatosDoPublico, { vazio: true, contatos: [], filtro: "todos", busca: "" }));
   assert.ok(vazio.includes("Nenhum contato ainda"));
   const semResultado = renderToStaticMarkup(createElement(ContatosDoPublico, { vazio: false, contatos: [], filtro: "espera", busca: "zzz" }));
   assert.ok(semResultado.includes("Nenhum contato aqui"));
   const semColunas = renderToStaticMarkup(createElement(ContatosDoPublico, { vazio: false, contatos, filtro: "todos", busca: "", sem: ["veio_de", "ultima"] }));
-  assert.ok(!semColunas.includes("Última compra") && !semColunas.includes("Veio de") && semColunas.includes("ACEITOU"), "o aceite de novidades nunca sai da lista");
+  assert.ok(!semColunas.includes("Última compra") && !semColunas.includes("Veio de") && semColunas.includes("Aceitou"), "o aceite de novidades nunca sai da lista");
   const muitos = Array.from({ length: 23 }, (_, i) => ({ ...contatos[0], email: `p${i}@x.com` }));
   const curta = renderToStaticMarkup(createElement(ContatosDoPublico, { vazio: false, contatos: muitos, filtro: "todos", busca: "" }));
   assert.ok(curta.includes("p9@x.com") && !curta.includes("p10@x.com") && curta.includes("Ver mais 13 de 13"));

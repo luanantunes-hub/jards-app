@@ -11,7 +11,7 @@ export function EvidenciasDoPrecoDinamico({ faixa }: { faixa: Pick<RegraDinamica
   return (
     <div className="space-y-3 rounded-xl border border-black/[.08] px-4 py-3">
       {faixa && <p className="text-[0.75rem] text-[#282525]">{textoDaExposicao(faixa)}</p>}
-      <p className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">O que a literatura registra</p>
+      <p className="text-[0.75rem] font-normal text-black/55">O que a literatura registra</p>
       {ORDEM.map(tipo => {
         const itens = EVIDENCIAS.filter(e => e.tipo === tipo);
         if (itens.length === 0) return null;

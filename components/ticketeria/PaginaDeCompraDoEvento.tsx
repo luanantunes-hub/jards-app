@@ -78,7 +78,7 @@ export function PaginaDeCompraDoEvento({ lojaId, eventoId, versao, editavel, aoM
   return (
     <section aria-labelledby="pagina-de-compra" className="max-w-[34rem]">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="pagina-de-compra" className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">O que o comprador vê</h2>
+        <h2 id="pagina-de-compra" className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">O que o comprador vê</h2>
         {editavel && padrao && (
           <button type="button" onClick={() => void montar()} disabled={montando} className="inline-flex h-8 items-center gap-1.5 rounded bg-[#1C0E33] px-3 text-[0.75rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_1px_2px_rgba(28,14,51,.25)] transition hover:bg-[#2a1748] disabled:opacity-60">
             <Sparkles size={13} aria-hidden="true" />{montando ? "Montando…" : "Montar com a IA"}

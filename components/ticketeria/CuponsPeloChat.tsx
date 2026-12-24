@@ -15,6 +15,7 @@ import {
 import type { DadosDosCupons } from "@/lib/ticketeria/cupons-dados";
 import { descontoEmTexto, type SituacaoDoCupom } from "@/lib/ticketeria/cupom";
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
+import { CONTEUDO } from "@/components/ticketeria/EstiloDaTela";
 
 /** O que a página sabe fazer com os cupons; aqui não se fala com o banco. */
 export type AcoesDosCupons = {
@@ -159,7 +160,7 @@ export function CuponsPeloChat({ lojaId, dados, usos, situacaoDe, hoje, podeEdit
 
   return (
     <>
-      <main className="flex-1 px-4 py-5 md:px-8 md:py-6">
+      <main className={CONTEUDO}>
         <div className="w-full max-w-[68rem]">
           <CuponsDaLoja cupons={lista} onEditar={podeEditar ? abrir : undefined} marcado={aberto?.id ?? mudado} recortada={cupons.length > 0}
             convite={podeEditar && cupons.length === 0 && !rascunho ? <PrimaryListAction onClick={novo}><Plus size={13} aria-hidden="true" /> Novo cupom</PrimaryListAction> : undefined} />

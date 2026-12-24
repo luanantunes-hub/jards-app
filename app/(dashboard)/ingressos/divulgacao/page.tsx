@@ -41,6 +41,7 @@ import type { ProntidaoDoModelo } from "@/lib/ticketeria/modelo";
 import type { CorpoDaImportacao, ImportacaoDaLista, TipoDeHistorico } from "@/lib/ticketeria/historico";
 import { CARTOES, ConexoesDaLoja, EscolherConta, type ContaParaEscolher, type EstadoDeMidia, type ProvedorDoCartao } from "@/components/ticketeria/ConexoesView";
 import { CANAL_DA_IMPRENSA, assuntoDoNome, gastoParaCampo, lerAcao, resumirDivulgacao, type AcaoDaLoja, type CamposDaAcao, type DivulgacaoDaLoja as DadosDaDivulgacao } from "@/lib/ticketeria/divulgacao";
+import { Escolhas } from "@/components/ticketeria/EstiloDaTela";
 
 type Aba = "origem" | "acoes" | "conexoes" | "historico" | "modelo";
 const ABAS: { valor: Aba; rotulo: string }[] = [{ valor: "origem", rotulo: "De onde vieram" }, { valor: "acoes", rotulo: "Ações e gasto" }, { valor: "conexoes", rotulo: "Conexões" }, { valor: "historico", rotulo: "Histórico" }, { valor: "modelo", rotulo: "Modelo" }];
@@ -565,13 +566,7 @@ export default function DivulgacaoPage() {
   );
   const conteudo = dados && (
       <div className="space-y-4">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="O que ver">
-          {ABAS.map(a => (
-            <button key={a.valor} type="button" onClick={() => { setMarca(null); setAba(a.valor); }} aria-pressed={aba === a.valor}
-              className={`rounded-xl border px-3.5 py-1.5 text-[0.8125rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${aba === a.valor ? "border-[#7259B5] bg-[#F5F2FB] font-normal text-[#1C0E33]" : "bg-white text-black/60 hover:bg-black/[.03]"}`}
-              style={aba === a.valor ? undefined : { borderColor: "rgba(13,13,13,.08)" }}>{a.rotulo}</button>
-          ))}
-        </div>
+        <Escolhas rotulo="O que ver" itens={ABAS.map(a => ({ id: a.valor, rotulo: a.rotulo }))} ativo={aba} aoEscolher={a => { setMarca(null); setAba(a); }} />
         {criando && <LinkDeDivulgacao sessoes={dados.sessoes} origem={window.location.origin} pedido={criando} onClose={() => setCriando(null)} onRegistrar={(canal, nome) => { setCriando(null); setAba("acoes"); abrirNova({ inicio: dados.hoje, canal, nome }); }} />}
         {aba === "origem"
           ? <DivulgacaoDaLoja linhas={dados.linhas} sessoes={dados.sessoes} sessaoId={sessaoId} onSessao={setSessaoId} onCriarLink={() => setCriando({ sessao: sessaoId })} />
@@ -594,7 +589,7 @@ export default function DivulgacaoPage() {
                 {resultadoDoModelo && <ResultadoDoModelo onPlanejar={podePlanejar ? () => setPlanejando({}) : undefined} resultado={resultadoDoModelo} gastoSemanal={gastoSemanal} sessoes={prontidao.resumo?.sessoes ?? null} eventos={prontidao.resumo?.eventos ?? null} onImportar={() => abrirImportar()} />}
                 {!resultadoDoModelo && (
                   <div className="space-y-3">
-                    <h3 className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">O que abre com mais dados (prévia com exemplo)</h3>
+                    <h3 className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">O que abre com mais dados (prévia com exemplo)</h3>
                     <PreviaComExemplo tipo="canais" motivo={blocoDoTamanhoDosCanais(prontidao.semanas, "baixa").motivo ?? ""} acao="Conectar o Meta e o Google Ads" onAcao={() => setAba("conexoes")} />
                     <PreviaComExemplo tipo="investir" motivo={blocoDeInvestir("baixa", prontidao.semanas, false).motivo ?? ""} acao="Importar vendas anteriores encurta isso." onAcao={() => abrirImportar()} />
                     <PreviaDoCalendario motivo={blocoDeInvestir("baixa", prontidao.semanas, false).motivo ?? ""} acao="Importar vendas anteriores encurta isso." onAcao={() => abrirImportar()} />

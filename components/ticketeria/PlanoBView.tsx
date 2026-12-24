@@ -5,6 +5,7 @@ import { MIN_INGRESSOS_DO_CUSTO, acaoDoExperimento, custoMedidoPorCanal, sugerir
 import type { AcaoComResultado, CamposDaAcao } from "@/lib/ticketeria/divulgacao";
 import type { ResumoDoCanal } from "@/lib/ticketeria/modelo";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
+import { CABECALHO, CELULA, LINHAS, LISTA } from "@/components/ticketeria/EstiloDaTela";
 
 // O plano B da aba Modelo para quem tem pouco histórico: o custo por ingresso que já dá para medir e um experimento PEQUENO e SEGURO para o produtor descobrir onde o dinheiro rende mais. O
 // experimento é do produtor, não do nosso modelo: mesmo total gasto, nada pausado, fora das semanas de sessão, e ele decide. Só desenho: os dados e as ações chegam por props.
@@ -12,10 +13,7 @@ import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 const BORDA = "rgba(13,13,13,.08)";
 const AMBAR = "#B07A14";
 const VERDE = "#2E8932";
-// `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
-const TITULO = "text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45";
+const TITULO = "text-[0.75rem] font-normal text-black/55";
 const diaMes = (iso: string) => iso.split("-").reverse().slice(0, 2).join("/");
 const DIAS = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
 const comDiaDaSemana = (iso: string) => `${DIAS[new Date(`${iso}T12:00:00Z`).getUTCDay()]} (${diaMes(iso)})`;
@@ -27,10 +25,10 @@ export function CustoMedido({ acoes }: { acoes: AcaoComResultado[] }) {
   return (
     <section className="space-y-2.5" aria-label="O que já dá para medir">
       <div className="flex items-center gap-2.5"><h3 className={TITULO}>O que já dá para medir: custo por ingresso</h3><SeloDePrecisao selo="medido" /></div>
-      <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+      <div className={LISTA}>
         <table className="w-full min-w-[34rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Gasto nas ações</th><th className={`${CABECALHO} text-right`}>Ingressos medidos</th><th className={`${CABECALHO} text-right`}>Custo por ingresso</th><th className={`${CABECALHO} text-right`}>Ações</th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <thead><tr><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Gasto nas ações</th><th className={`${CABECALHO} text-right`}>Ingressos medidos</th><th className={`${CABECALHO} text-right`}>Custo por ingresso</th><th className={`${CABECALHO} text-right`}>Ações</th></tr></thead>
+          <tbody className={LINHAS}>
             {linhas.map(l => (
               <tr key={l.canal}>
                 <td className={CELULA}>{l.rotulo}</td>
@@ -68,10 +66,10 @@ export function ExperimentoPequeno({ canais, hoje, proximaSessao, onRegistrar }:
       {situacao.tipo === "poucos_canais" && <p className="rounded-xl border bg-white px-4 py-3 text-[0.8125rem] text-black/60" style={{ borderColor: BORDA }}>Quando você tiver gasto em dois canais por pelo menos 8 semanas, o Jards sugere um experimento pequeno para comparar os dois.</p>}
       {situacao.tipo === "nao_precisa" && <p className="rounded-xl border bg-white px-4 py-3 text-[0.8125rem] text-black/60" style={{ borderColor: BORDA }}>O gasto dos seus canais já varia o bastante. Não há nada a ajustar.</p>}
       {variacao.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+        <div className={LISTA}>
           <table className="w-full min-w-[32rem] border-collapse">
-            <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Gasto por semana</th><th className={CABECALHO}>O quanto o gasto varia</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
-            <tbody className="divide-y divide-black/[.08]">
+            <thead><tr><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Gasto por semana</th><th className={CABECALHO}>O quanto o gasto varia</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
+            <tbody className={LINHAS}>
               {variacao.map(l => (
                 <tr key={l.canal}>
                   <td className={CELULA}>{l.rotulo}</td>

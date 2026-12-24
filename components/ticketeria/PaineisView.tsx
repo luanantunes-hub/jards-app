@@ -24,7 +24,7 @@ import { TELA_DO_INICIO, montagemPadrao, temPecaDePedidos } from "@/lib/ticketer
 import { acoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 import { AcompanhamentoDoPainel, type Acompanhamento } from "@/components/ticketeria/AcompanhamentoDoPainel";
 import { AVISOS_DA_CONTA } from "@/components/ticketeria/InicioView";
-import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
+import { PolvoCarregando, TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { useDitado } from "@/lib/ticketeria/ditado";
 import { useOrganizationName } from "@/contexts/OrganizationContext";
@@ -534,7 +534,7 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar, acompa
 }
 
 function PainelCarregando() {
-  return <div className="mx-auto grid max-w-[72.5rem] place-items-center px-[clamp(1rem,4vw,2.5rem)] py-[clamp(3rem,8vw,5rem)]"><PolvoCarregando tamanho={84} rotulo="Carregando o painel" /></div>;
+  return <TelaCarregando rotulo="Carregando o painel" />;
 }
 
 /** Uma visualização na lista do Início: o título (com o arquivar ao lado), os filtros e os blocos. Antes do cálculo, o título e o polvo. */

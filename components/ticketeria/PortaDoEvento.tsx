@@ -8,7 +8,7 @@ import { ajustarPagina, desfazerPagina } from "@/components/ticketeria/PaginaDeC
 // A aba "Porta" do evento: o que a equipe da entrada vê no celular (em /ingressos/porta e no link da equipe), bloco a bloco. A IA
 // monta ("Montar com a IA") e o chat do evento ajusta ("lembra a equipe de pedir o documento da meia"); grava na hora com Desfazer.
 
-const ROTULO = "text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45";
+const ROTULO = "text-[0.75rem] font-normal text-black/55";
 const MOLDE = "rounded-xl border border-dashed border-black/15 px-4 py-4 text-[0.8125rem] text-black/45";
 
 function BlocoNaPrevia({ bloco }: { bloco: BlocoDaPorta }) {
@@ -77,7 +77,7 @@ export function PortaDoEvento({ lojaId, eventoId, versao, editavel, aoMudar }: {
   return (
     <section aria-labelledby="porta-do-evento" className="max-w-[34rem]">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="porta-do-evento" className={ROTULO}>O que a equipe da entrada vê</h2>
+        <h2 id="porta-do-evento" className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">O que a equipe da entrada vê</h2>
         {editavel && padrao && (
           <button type="button" onClick={() => void montar()} disabled={montando} className="inline-flex h-8 items-center gap-1.5 rounded bg-[#1C0E33] px-3 text-[0.75rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_1px_2px_rgba(28,14,51,.25)] transition hover:bg-[#2a1748] disabled:opacity-60">
             <Sparkles size={13} aria-hidden="true" />{montando ? "Montando…" : "Montar com a IA"}

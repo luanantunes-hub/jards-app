@@ -11,6 +11,8 @@ import { entenderNoMarketing, pareceFato, type AbertoNoMarketing, type ContextoD
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import { TELA_DE_DIVULGACAO, temPecaDePedidos } from "@/lib/ticketeria/montagem";
 import type { AcoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
+import { CONTEUDO } from "@/components/ticketeria/EstiloDaTela";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 
 /** O que a tela responde a um pedido: nada (feito), uma pergunta com saídas, ou uma pergunta que espera o sim da pessoa (`confirmar`). */
 export type RespostaDoMarketing = { pergunta: string; opcoes: Duvida["opcoes"]; confirmar?: true } | null;
@@ -62,7 +64,9 @@ export function MarketingPeloChat({ lojaId, pessoa, acoes, conteudo, contexto, f
   }
   return (
     <>
-      <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${tela.pronta ? "" : "invisible"}`}>
+      <main className={`${CONTEUDO} ${tela.pronta ? "" : "invisible"}`}>
+        {/* A arrumação da pessoa ainda está chegando: o polvo continua até a tela poder aparecer já no lugar certo. */}
+        {!tela.pronta && <TelaCarregando />}
         <TelaMontavel versoes={tela.versoes} tela={TELA_DE_DIVULGACAO} montagem={tela.montagem} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} partes={{ ...pecas, conteudo }} />
       </main>
       <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Marketing", titulos, respondendo: contexto.aberto !== null, daTela: f => ["simular", "planejar"].includes(entenderNoMarketing(f, contexto)?.tipo ?? "") }} dica={contexto.aberto ? DICAS_DO_ABERTO[contexto.aberto] : ["Gastei R$ 50 no Instagram ontem", "Ingressos por canal no mês", titulos[0] ? `Crie um link de ${titulos[0]}` : "Crie um link de divulgação", "Traga as sessões de Pedidos", "Quanto as casas gastam com divulgação no mercado?"]}

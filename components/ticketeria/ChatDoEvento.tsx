@@ -278,8 +278,8 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
   }
 
   return (
-    <div className="sticky bottom-0 z-20 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:px-10">
-      <div className="mx-auto max-w-pagina">
+    <div className="sticky bottom-0 z-20 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:px-8">
+      <div className="w-full max-w-[68rem]">
         {confirmar ? (
           <div role="alert" className="painel-entra mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-[#282525]">
             <span>{confirmar.tipo === "cancelar-evento" ? `Cancelar “${evento.titulo}”? Não volta; as sessões ficam registradas.` : confirmar.tipo === "apagar-ingresso" ? `Apagar “${confirmar.nome}”? Leva a meia, os lotes e os cupons dele.` : `Apagar “${evento.titulo}” e as sessões dele?`}</span>
@@ -306,8 +306,8 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
             ))}
           </div>
         )}
-        <TetoDaIA aoRepetir={frase => void pedir(frase).then(r => { if (r.aviso) setMarca({ texto: r.aviso }); })} className="mb-2 rounded border border-black/10 sm:max-w-2xl" />
-        <AssistentePequeno pedir={pedir} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimparFoco} aoResponder={() => undefined} aoAtender={() => setMarca(null)} className="sm:max-w-2xl" />
+        <TetoDaIA aoRepetir={frase => void pedir(frase).then(r => { if (r.aviso) setMarca({ texto: r.aviso }); })} className="mb-2 rounded border border-black/10" />
+        <AssistentePequeno pedir={pedir} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimparFoco} aoResponder={() => undefined} aoAtender={() => setMarca(null)} className="w-full" />
       </div>
     </div>
   );

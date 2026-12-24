@@ -12,14 +12,12 @@ import {
 } from "@/lib/ticketeria/historico";
 import { escolherAba, lerPlanilhaDoExcel, type AbaLida } from "@/lib/ticketeria/historico-xlsx";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
+import { CABECALHO, CELULA, LINHAS, LISTA } from "@/components/ticketeria/EstiloDaTela";
 
 // A aba Histórico da Divulgação: as planilhas importadas (vendas e gastos de eventos antigos) e o trecho de importar, que abre ali mesmo. Só desenho: os dados e as ações chegam por props. O arquivo é lido e
 // somado AQUI, no navegador: o que sai é só o total por dia e canal. Segue o DESIGN.md da Ticketeria: rótulos pequenos em caixa alta, cantos de 12px.
 
 const BORDA = "rgba(13,13,13,.08)";
-// `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
 const TEXTO = "rounded-xl px-3 py-2 text-[0.75rem] font-normal text-black/40 transition hover:text-black/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const dataBr = (dia: string) => { const [a, m, d] = dia.split("-"); return `${d}/${m}/${a}`; };
 const numero = (n: number) => n.toLocaleString("pt-BR");
@@ -35,17 +33,17 @@ export function HistoricoDaLoja({ importacoes, semanas, onDesfazer, onImportar, 
         <div className="rounded-xl border bg-white" style={{ borderColor: BORDA }}>
           <div className="flex flex-col items-center px-4 py-16 text-center">
             <Upload size={28} className="mb-3 text-black/15" aria-hidden="true" />
-            <p className="text-[0.875rem] font-medium text-black/55">Nenhuma planilha importada</p>
-            <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/35">Importe as vendas e os gastos de eventos antigos para o modelo começar com história.</p>
+            <p className="text-[0.875rem] font-medium text-[#282525]">Nenhuma planilha importada</p>
+            <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/55">Importe as vendas e os gastos de eventos antigos para o modelo começar com história.</p>
             <button type="button" onClick={onImportar} className="mt-4 rounded-xl border bg-white px-3.5 py-2 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]" style={{ borderColor: BORDA }}>Importar planilha</button>
           </div>
         </div>
       ) : (
         <>
-          <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+          <div className={LISTA}>
             <table className="w-full min-w-[44rem] border-collapse">
-              <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Importação</th><th className={CABECALHO}>O que é</th><th className={CABECALHO}>Período</th><th className={`${CABECALHO} text-right`}>Linhas</th><th className={`${CABECALHO} text-right`}>Total</th><th className={CABECALHO}><span className="sr-only">Ações</span></th></tr></thead>
-              <tbody className="divide-y divide-black/[.08]">
+              <thead><tr><th className={CABECALHO}>Importação</th><th className={CABECALHO}>O que é</th><th className={CABECALHO}>Período</th><th className={`${CABECALHO} text-right`}>Linhas</th><th className={`${CABECALHO} text-right`}>Total</th><th className={CABECALHO}><span className="sr-only">Ações</span></th></tr></thead>
+              <tbody className={LINHAS}>
                 {importacoes.map(i => (
                   <tr key={i.id}>
                     <td className={CELULA}>{i.arquivo}<span className="block text-[0.6875rem] text-black/40">importada em {new Intl.DateTimeFormat("pt-BR").format(new Date(i.created_at))}</span></td>
@@ -180,7 +178,7 @@ export function ImportarPlanilha({ existentes, erro, importando, arquivoInicial 
                 <div className="overflow-x-auto rounded-xl border bg-white px-4" style={{ borderColor: BORDA }}>
                 <table className="w-full min-w-[22rem] border-collapse text-[0.8125rem]">
                   <thead><tr>{(tipo === "vendas" ? ["Dia", "Ingressos", "Valor", "Canal"] : ["Dia", "Gasto", "Canal"]).map(h => <th key={h} className="py-1.5 pr-3 text-left text-[0.5625rem] font-normal uppercase tracking-[.08em] text-black/35">{h}</th>)}</tr></thead>
-                  <tbody className="divide-y divide-black/[.08]">
+                  <tbody className={LINHAS}>
                     {resumo.linhas.slice(0, 3).map((l, i) => (
                       <tr key={i} className="tabular-nums text-[#282525]">
                         <td className="py-1.5 pr-3">{dataBr(l.dia)}</td>

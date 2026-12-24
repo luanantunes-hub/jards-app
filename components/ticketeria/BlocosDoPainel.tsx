@@ -8,13 +8,13 @@ import { tetoDoEixo } from "@/components/ticketeria/InicioView";
 import type { BlocoCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { formatar, formatarCurto, formatarGrande } from "@/lib/ticketeria/paineis-formato";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
+import { SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
 
 // As peças dos painéis: o número, os gráficos e as listas já calculados, e a alça que arrasta e tira. O Início (PaineisView.tsx) e as telas que se montam
 // (TelaMontavel.tsx) desenham com as mesmas.
 
 const TINTA = "text-[#282525]";
-const ROTULO = "text-[0.625rem] font-medium uppercase tracking-[.08em] text-black/45";
-const SUPERFICIE = "rounded-3xl bg-[#F7F7F5]";
+const ROTULO = "text-[0.75rem] text-black/65";
 const ROXO = "#7259B5";
 const variacao = (d: number) => (Math.abs(d) > 999 ? `${d > 0 ? "+" : "−"}999%` : `${d > 0 ? "+" : ""}${d}%`);
 

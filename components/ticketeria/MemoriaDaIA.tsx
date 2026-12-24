@@ -8,6 +8,7 @@ import { ConfirmarAqui } from "@/components/ticketeria/ConfirmarAqui";
 import { ehPergunta } from "@/lib/ticketeria/conversa";
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import { MAX_DA_LEMBRANCA, quandoFoi, temDadoSensivel, type Lembranca } from "@/lib/ticketeria/meu-espaco";
+import { CONTEUDO, SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
 
 export type AcoesDaMemoria = {
   mudar: (memoria: Lembranca[], texto: string) => Promise<boolean>;
@@ -24,10 +25,10 @@ const Parte = ({ titulo, apoio, acao, children }: { titulo: string; apoio: strin
       <div className="min-w-0 flex-1 basis-64"><h2 className="m-0 text-[0.9375rem] font-medium text-[#282525]">{titulo}</h2><p className="m-0 mt-1 max-w-[44rem] text-[0.8125rem] leading-relaxed text-black/55">{apoio}</p></div>
       {acao}
     </div>
-    <div className="overflow-hidden rounded-xl border border-black/[.08] bg-white">{children}</div>
+    <div className={`overflow-hidden ${SUPERFICIE}`}>{children}</div>
   </section>
 );
-const Vazio = ({ children }: { children: ReactNode }) => <div className="px-5 py-8 text-center text-[0.8125rem] text-black/55">{children}</div>;
+const Vazio = ({ children }: { children: ReactNode }) => <div className="px-6 py-6 text-[0.8125rem] text-black/60">{children}</div>;
 const LINHA = "flex min-w-0 items-center gap-1 border-b border-black/[.06] py-1.5 pl-5 pr-2 last:border-b-0";
 
 /**
@@ -61,7 +62,7 @@ export function MemoriaDaIA({ lojaId, memoria, perguntas, arrumadas, acoes }: { 
   return (
     <>
       <ListPageHeader title="Memória da IA" description="Só você vê o que está aqui, e nada é guardado sem você pedir" />
-      <main className="min-w-0 flex-1 px-4 pb-8 pt-6 md:px-8">
+      <main className={CONTEUDO}>
         <div className="flex max-w-[52rem] flex-col gap-10">
           <Parte titulo="O que você pediu para lembrar" apoio="A IA lê estas frases quando responde a uma pergunta sua. Elas não vão para as buscas na internet." acao={memoria.length > 0 && <button type="button" onClick={focarChat} className={`max-sm:-ml-2.5 ${TEXTO}`}>Guardar outra</button>}>
             {memoria.length === 0 ? (

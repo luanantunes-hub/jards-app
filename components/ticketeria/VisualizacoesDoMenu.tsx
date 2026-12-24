@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useId } from "react";
 import { Archive, ChevronDown } from "lucide-react";
-import { arquivarVisualizacao, irAoPainel, useListaAberta, useVisualizacoes, visualizacoesAtivas } from "@/lib/ticketeria/visualizacoes";
+import { arquivarVisualizacao, irAoPainel, useListaAberta, useVisualizacoes, visualizacoesDoMenu } from "@/lib/ticketeria/visualizacoes";
 
 /**
  * As visualizações do Início no menu lateral da Ticketeria, alinhadas como subitens de "Início" (pedido do dono, 18/12/2026),
@@ -23,7 +23,7 @@ export function VisualizacoesDoMenu({ orgId }: { orgId: string | null }) {
   // Já no Início, o clique rola até o painel na hora (todos estão na página, um embaixo do outro); vindo de outra página, o Início rola ao abrir.
   const aoAbrir = (id: string) => { if (caminho === "/ingressos") irAoPainel(id); };
 
-  const ativas = visualizacoesAtivas(v);
+  const ativas = visualizacoesDoMenu(v);
   const arquivar = (id: string) => void arquivarVisualizacao(id, true);
 
   return (

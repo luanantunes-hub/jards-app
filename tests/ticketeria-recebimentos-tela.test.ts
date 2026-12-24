@@ -11,15 +11,15 @@ const ativa: Parameters<typeof CartaoDaConta>[0]["conta"] = { situacao: "aprovad
 test("o cartão da conta: em análise, ativa e com atenção, cada um com a sua etiqueta e o seu texto", () => {
   const html = (situacao: string) => renderToStaticMarkup(createElement(CartaoDaConta, { conta: { ...ativa, situacao } }));
   const analise = html("pendente");
-  assert.match(analise, /ATIVAR NO ASAAS/);
+  assert.match(analise, /Ativar no Asaas/);
   assert.match(analise, /Falta ativar a conta no Asaas: abra o e-mail que o Asaas enviou ao titular/);
   assert.match(analise, /as vendas ficam pausadas/);
   assert.doesNotMatch(analise, /Conta para saques/, "em análise não mostra a conta de saque");
   const ok = html("aprovada");
-  assert.match(ok, /ATIVA/);
+  assert.match(ok, /Ativa/);
   for (const texto of ["CNPJ 12.345.678/0001-95", "Banco do Brasil · 0001 · 123456-7", "18h do dia seguinte ao evento", "Titular", "Conta para saques", "Liberação"]) assert.ok(ok.includes(texto), texto);
   const atencao = html("bloqueada");
-  assert.match(atencao, /PRECISA DE ATENÇÃO/);
+  assert.match(atencao, /Precisa de atenção/);
   assert.match(atencao, /As vendas ficam pausadas/);
   assert.doesNotMatch(ok + analise + atencao, /Alterar conta/, "sem permissão de editar, não há botão de alterar a conta de saques");
 });

@@ -9,8 +9,8 @@ import { VersoesDaTela, type VersoesAbertas } from "@/components/ticketeria/Vers
 import { idDoItem, nomeDoDado, nomeDoItem, type Montagem, type Tela } from "@/lib/ticketeria/montagem";
 import type { BlocoCalculado, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import type { Receita } from "@/lib/ticketeria/paineis";
+import { SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
 
-const SUPERFICIE = "rounded-xl border border-black/[.08] bg-white";
 const maiuscula = (t: string) => t.charAt(0).toUpperCase() + t.slice(1);
 export const idNaTela = (tela: Tela, id: string) => `${tela.id}-${id}`;
 export const chaveDoDado = (r: Receita) => JSON.stringify(r);
@@ -76,7 +76,7 @@ function DadoDaTela({ receita, painel }: { receita: Receita; painel: PainelCalcu
   if (outros.length === 1 && numeros.length === 0) return <Bloco b={outros[0]} titulo={titulo} superficie={SUPERFICIE} />;
   return (
     <section aria-label={titulo} className="min-w-0">
-      <h2 className="mb-2 text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">{titulo}</h2>
+      <h2 className="mb-2 text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">{titulo}</h2>
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
         {numeros.length > 0 && <div className={`col-span-full grid grid-cols-[repeat(auto-fit,minmax(min(10rem,100%),1fr))] gap-x-6 gap-y-5 px-6 py-6 ${SUPERFICIE}`}>{numeros.map((b, i) => <Numero key={i} b={comoNumero(b)} />)}</div>}
         {outros.map((b, i) => <div key={i} className={`min-w-0 ${blocoLargo(b) || outros.length === 1 ? "col-span-full" : ""}`}><Bloco b={b} superficie={SUPERFICIE} /></div>)}

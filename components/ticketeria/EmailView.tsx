@@ -6,13 +6,11 @@ import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import { PRECO_DO_EMAIL_CENTAVOS, textoParaQuemCuidaDoSite, type RegistroDeDns, type RemetenteParaATela } from "@/lib/ticketeria/remetente";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { Aviso, CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
+import { CABECALHO, CELULA, LINHAS } from "@/components/ticketeria/EstiloDaTela";
 
 // O bloco E-mail da casa, do Público: ativar o e-mail (assinatura no cartão), escolher o domínio do produtor, adicionar os registros de DNS e acompanhar o consumo do mês. Só desenho: os dados e as ações chegam por props.
 
 const BORDA = "rgba(13,13,13,.08)";
-// `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
 const CANCELAR = "rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const SECUNDARIO = "rounded-xl border bg-white px-3.5 py-2.5 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const CTA = "rounded-xl bg-[#6450D2] px-4 py-2.5 text-[0.75rem] font-normal text-white transition hover:bg-[#5342BA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-[.98] disabled:opacity-50";
@@ -126,7 +124,7 @@ function RegistrosDeDns({ email, ocupado, onVerificar, onTrocar }: { email: Reme
       <div className="mt-3 overflow-x-auto">
         <table className="w-full min-w-[40rem] border-collapse">
           <thead><tr className="border-y" style={{ borderColor: BORDA }}><th className={CABECALHO}>Tipo</th><th className={CABECALHO}>Nome</th><th className={CABECALHO}>Valor</th><th className={CABECALHO}>Situação</th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <tbody className={LINHAS}>
             {email.registros.map((r, i) => {
               const s = SITUACAO_DO_REGISTRO[r.situacao] ?? { texto: "Pendente", cor: "#B7791F" };
               return (

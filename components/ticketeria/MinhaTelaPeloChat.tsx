@@ -11,6 +11,8 @@ import { useTelaPeloChat } from "@/components/ticketeria/useTelaPeloChat";
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import type { Tela } from "@/lib/ticketeria/montagem";
 import type { AcoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
+import { CONTEUDO } from "@/components/ticketeria/EstiloDaTela";
+import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 
 const ACAO = "min-h-9 rounded-xl px-3 py-1.5 text-[0.8125rem] text-black/55 transition hover:bg-black/[.04] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
 
@@ -33,7 +35,9 @@ export function MinhaTelaPeloChat({ tela, nome, lojaId, pessoa, acoes, aoApagar 
         <button type="button" onClick={() => (t.versoes ? t.versoes.fechar() : void t.pedir("mostre as versões", null, limpar))} aria-expanded={Boolean(t.versoes)} className={ACAO}>Versões</button>
         <ConfirmarAqui rotulo="Apagar tela" pergunta={`Apagar a tela ${nome}? As vendas e os outros dados continuam onde estão.`} sim="Apagar" onSim={aoApagar} className={ACAO} />
       </div>} />
-      <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${t.pronta ? "" : "invisible"}`}>
+      <main className={`${CONTEUDO} ${t.pronta ? "" : "invisible"}`}>
+        {/* A arrumação da pessoa ainda está chegando: o polvo continua até a tela poder aparecer já no lugar certo. */}
+        {!t.pronta && <TelaCarregando />}
         <TelaMontavel versoes={t.versoes} tela={tela} montagem={t.montagem} dados={t.dados} onTrocar={(m, texto) => { limpar(); t.montar(m, texto); }} partes={partes} />
       </main>
       <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: nome }} dica={["Ponha as vendas por hora", "Tire o último bloco", "Chame esta tela de Fechamento", "Volte como estava ontem", "Leve as sessões para o topo"]} aoLimpar={limpar}

@@ -7,12 +7,13 @@ import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { diaCurtoEHora } from "@/lib/ticketeria/vendas";
+import { Etiqueta } from "@/components/ticketeria/EstiloDaTela";
 
 // As conexões de mídia (a aba "Conexões" da Divulgação): o Meta Ads e o Google Ads (de onde o Jards lê o gasto todo dia) e o Google Analytics 4 (as visitas ao site), e a escolha da conta, que abre embaixo do cartão. Só desenho: os dados e as ações
 // chegam por props. Segue o DESIGN.md da Ticketeria: rótulos pequenos em caixa alta, cantos de 12px, sem cor fora de estado.
 
 const BORDA = "rgba(13,13,13,.08)";
-const ROTULO = "text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45";
+const ROTULO = "text-[0.75rem] font-normal text-black/55";
 const BOTAO = "rounded-xl border bg-white px-3.5 py-2 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const TEXTO = "rounded-xl px-3 py-2 text-[0.75rem] font-normal text-black/40 transition hover:text-black/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 
@@ -34,10 +35,6 @@ export const CARTOES: Record<ProvedorDoCartao, { nome: string; subtitulo: string
 export type ContaParaEscolher = { id: string; nome: string; moeda: string; ativa: boolean; suportada: boolean };
 
 const dataBr = (dia: string) => { const [a, m, d] = dia.split("-"); return `${d}/${m}/${a}`; };
-
-function Etiqueta({ texto, cor }: { texto: string; cor: string }) {
-  return <span className="inline-flex shrink-0 rounded-xl border bg-white px-2 py-1 text-[0.625rem] font-normal" style={{ borderColor: cor + "47", color: cor }}>{texto}</span>;
-}
 
 function Dado({ rotulo, valor, apoio }: { rotulo: string; valor: string; apoio?: string }) {
   return <div className="min-w-0"><p className={ROTULO}>{rotulo}</p><p className="mt-1.5 text-[0.8125rem] text-[#282525]">{valor}</p>{apoio && <p className="mt-0.5 text-[0.6875rem] text-black/40">{apoio}</p>}</div>;
@@ -73,7 +70,7 @@ export function CartaoDeAnuncios({ provedor, estado, ocupado = false, onConectar
   if (c.situacao === "erro") {
     return (
       <div className="rounded-xl border bg-white px-5 py-4" style={{ borderColor: BORDA }}>
-        {cabecalho(<Etiqueta texto="PRECISA CONECTAR DE NOVO" cor="#B07A14" />)}
+        {cabecalho(<Etiqueta texto="Precisa conectar de novo" cor="#B07A14" />)}
         <p role="alert" className="mt-3 text-[0.75rem] text-black/55">{c.ultimo_erro ?? `O acesso ao ${fonte} venceu ou foi retirado.`}</p>
         <div className="mt-3 flex justify-end gap-2">{desconectar}<button type="button" onClick={onConectar} disabled={ocupado} className={BOTAO} style={{ borderColor: BORDA }}>Conectar de novo</button></div>
       </div>
@@ -82,7 +79,7 @@ export function CartaoDeAnuncios({ provedor, estado, ocupado = false, onConectar
   const ga4 = provedor === "ga4";
   return (
     <div className="rounded-xl border bg-white px-5 py-4" style={{ borderColor: BORDA }}>
-      {cabecalho(<Etiqueta texto="CONECTADO" cor="#2E8932" />)}
+      {cabecalho(<Etiqueta texto="Conectado" cor="#2E8932" />)}
       <div className="mt-4 grid gap-4 border-t pt-4 sm:grid-cols-3" style={{ borderColor: BORDA }}>
         {ga4
           ? <Dado rotulo="Site" valor={c.conta_nome ?? "—"} />

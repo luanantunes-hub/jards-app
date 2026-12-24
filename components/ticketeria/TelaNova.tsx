@@ -17,6 +17,7 @@ import { MAX_DO_NOME, nomeDeTela } from "@/lib/ticketeria/meu-espaco";
 import type { Montagem } from "@/lib/ticketeria/montagem";
 import type { AcoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 import { RASCUNHO, TODOS_OS_MODELOS, lerNaTelaNova, lerPedidoDeTela, montar, paraPor, propostasDaqui, somarNaTela, type Proposta } from "@/lib/ticketeria/telas-proprias";
+import { CONTEUDO } from "@/components/ticketeria/EstiloDaTela";
 
 export type Onde = "menu" | "alto" | "fora";
 export type AcoesDaTelaNova = AcoesDaMontagem & {
@@ -123,7 +124,7 @@ export function TelaNova({ lojaId, pessoa, pedido, nomesUsados, acoes }: { lojaI
     <>
       <ListPageHeader title="Tela nova" description={descricao ? `“${descricao.charAt(0).toUpperCase()}${descricao.slice(1)}”` : "Diga embaixo para que ela serve, ou comece por um destes modelos"}
         actions={<button type="button" onClick={acoes.desistir} className={`-ml-3 min-h-9 lg:ml-0 rounded-xl px-3 py-1.5 text-[0.8125rem] text-black/55 transition hover:bg-black/[.04] hover:text-[#282525] ${FOCO}`}>Desistir</button>} />
-      <main className="min-w-0 flex-1 px-4 pb-5 pt-6 md:px-8 md:pb-6">
+      <main className={CONTEUDO}>
         {pensando ? <div className="grid place-items-center gap-3 py-16 text-[0.8125rem] text-black/55"><PolvoCarregando tamanho={72} rotulo="Montando as propostas" /><span aria-hidden="true">Montando as propostas</span></div> : (
           <div role="group" aria-label={propostas === TODOS_OS_MODELOS ? "Modelos" : "Propostas"} className="grid max-w-[68rem] grid-cols-1 gap-3 min-[30rem]:grid-cols-2 lg:grid-cols-3">
             {propostas.map(p => {

@@ -14,13 +14,11 @@ import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { SeloDePrecisao } from "@/components/ticketeria/PainelView";
 import type { EfeitoDoEnvio } from "@/lib/ticketeria/envios-controle";
 import type { ParaQuemFunciona } from "@/lib/ticketeria/envios-controle-servidor";
+import { CABECALHO, CELULA, LINHAS, LISTA } from "@/components/ticketeria/EstiloDaTela";
 
 // Os envios do Público (a tela do produtor): a lista com o resultado em vendas e, na própria página, um novo envio: uma frase com lacunas, o e-mail como ele chega e o plano antes de sair. Só desenho: os dados e as ações chegam por props.
 
 const BORDA = "rgba(13,13,13,.08)";
-// `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
 const SECUNDARIO = "rounded-xl border bg-white px-3.5 py-2.5 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 
 export type EnvioParaLista = { /** O que o envio trouxe a mais (grupo de comparação) e os ingressos de quem recebeu em 90 dias (lib/ticketeria/envios-controle.ts). */ efeito?: EfeitoDoEnvio | null; de_quem_recebeu?: number | null; id: string; assunto: string; canal: string; quando: string; destinatarios: number; enviados: number; falhas: number; abertos?: number; cliques?: number; devolvidos?: number; situacao: string; ingressos: number; vendido_centavos: number };
@@ -38,16 +36,16 @@ function Taxa({ canal, parte, total }: { canal: string; parte: number; total: nu
 /** Os envios feitos, do mais novo ao mais antigo, com o que cada um vendeu. */
 export function EnviosDaLoja({ envios, onContinuar }: { envios: EnvioParaLista[]; onContinuar?: (id: string) => void }) {
   return (
-    <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+    <div className={LISTA}>
       {envios.length === 0 ? (
         <div className="flex flex-col items-center px-4 py-10 text-center">
           <Send size={28} className="mb-3 text-black/15" aria-hidden="true" />
-          <p className="text-[0.875rem] font-medium text-black/55">Nenhum envio ainda</p>
+          <p className="text-[0.875rem] font-medium text-[#282525]">Nenhum envio ainda</p>
         </div>
       ) : (
         <table className="w-full min-w-[52rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Envio</th><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Enviados</th><th className={`${CABECALHO} text-right`}>Abriram</th><th className={`${CABECALHO} text-right`}>Clicaram</th><th className={`${CABECALHO} text-right`}>Ingressos de quem recebeu</th><th className={`${CABECALHO} text-right`}>Trouxe a mais</th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <thead><tr><th className={CABECALHO}>Envio</th><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Enviados</th><th className={`${CABECALHO} text-right`}>Abriram</th><th className={`${CABECALHO} text-right`}>Clicaram</th><th className={`${CABECALHO} text-right`}>Ingressos de quem recebeu</th><th className={`${CABECALHO} text-right`}>Trouxe a mais</th></tr></thead>
+          <tbody className={LINHAS}>
             {envios.map(e => (
               <tr key={e.id}>
                 <td className={CELULA}><p>{e.assunto}</p><p className="text-[0.6875rem] text-black/45">{dia(e.quando)}</p></td>

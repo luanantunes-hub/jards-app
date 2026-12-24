@@ -67,10 +67,10 @@ test("as entregas da rota são lidas com cuidado, e o erro da rota vira frase", 
 test("o cartão: cada endereço é uma frase que se edita; as ações só para quem edita; limite de 5", () => {
   const html = (podeEditar: boolean, lista = [w(), w({ id: "w2", url: "https://erp.exemplo.com.br/x", ativo: false, eventos: ["pedido.pago"] })], extra: object = {}) => renderToStaticMarkup(createElement(CartaoDosWebhooks, { lojaId: "l1", webhooks: lista, podeEditar, onNovo: () => {}, ...extra }));
   const a = html(true);
-  for (const t of ["Avisos para outros sistemas", "Novo endereço", "LIGADO", "DESLIGADO", "O Jards avisa ", "venda paga, reembolso e ingresso lido na porta", "Testar", "Últimos avisos", "Desligar", "Gerar outro segredo", "Apagar", "Até 5 endereços", "hooks.zapier.com/hooks/catch/123/jards", "nome e o e-mail de quem comprou"]) assert.ok(a.includes(t), t);
+  for (const t of ["Avisos para outros sistemas", "Novo endereço", "Ligado", "Desligado", "O Jards avisa ", "venda paga, reembolso e ingresso lido na porta", "Testar", "Últimos avisos", "Desligar", "Gerar outro segredo", "Apagar", "Até 5 endereços", "hooks.zapier.com/hooks/catch/123/jards", "nome e o e-mail de quem comprou"]) assert.ok(a.includes(t), t);
   const b = html(false);
   assert.equal(["Novo endereço", "Testar", "Apagar", "<button"].some(t => b.includes(t)), false, "quem só lê não vê as ações");
-  assert.ok(b.includes("LIGADO") && b.includes("Venda paga · Reembolso · Ingresso lido na porta"), "mas vê a lista");
+  assert.ok(b.includes("Ligado") && b.includes("Venda paga · Reembolso · Ingresso lido na porta"), "mas vê a lista");
   assert.equal(html(true, Array.from({ length: 5 }, (_, i) => w({ id: `w${i}` }))).includes("Novo endereço"), false, "com 5 endereços, não cabe outro");
   assert.ok(html(true, undefined, { testado: { id: "w1", texto: "Aviso de teste na fila" } }).includes("Aviso de teste na fila"));
   assert.ok(html(true, undefined, { segredo: { id: "w2", valor: "whsec_abc" } }).includes("whsec_abc"), "o segredo novo aparece uma vez, na linha do endereço");

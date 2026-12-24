@@ -6,17 +6,11 @@ import { Aviso, CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
 import { AJUDAR, DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import type { PessoaNova } from "@/lib/ticketeria/chat-da-bilheteria";
 import type { BilheteiroParaLista } from "@/lib/ticketeria/bilheteria";
+import { CABECALHO, CELULA, Etiqueta, LINHAS, LISTA, SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
 
 // Quem vende na porta (a tela do produtor): a lista de contas da bilheteria, com o nome e o acesso mudados na própria linha, e os campos de cadastrar. Só desenho: os dados e as ações chegam por props.
 
 const BORDA = "rgba(13,13,13,.08)";
-// `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
-
-function Etiqueta({ texto, cor }: { texto: string; cor: string }) {
-  return <span className="inline-flex shrink-0 rounded-xl border bg-white px-2 py-1 text-[0.625rem] font-normal" style={{ borderColor: cor + "47", color: cor }}>{texto}</span>;
-}
 
 /** O endereço por onde a equipe entra, com o botão de copiar. `endereco` vem do navegador; nas imagens e nos testes, passado à mão. */
 export function EnderecoDaBilheteria({ endereco }: { endereco: string }) {
@@ -58,26 +52,26 @@ export function BilheteirosDaLoja({ bilheteiros, vazio = bilheteiros.length === 
   const tem = (coluna: string) => !sem.includes(coluna);
   if (bilheteiros.length === 0) {
     return (
-      <div className="rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+      <div className={SUPERFICIE}>
         <div className="flex flex-col items-center px-4 py-16 text-center">
           <UserRound size={28} className="mb-3 text-black/15" aria-hidden="true" />
-          <p className="text-[0.875rem] font-medium text-black/55">{vazio ? "Ninguém cadastrado ainda" : "Ninguém aqui"}</p>
-          {vazio && <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/35">Cadastre quem vai vender ingressos na porta. A pessoa só vende e confere ingressos: não vê relatórios, repasses nem configurações.</p>}
+          <p className="text-[0.875rem] font-medium text-[#282525]">{vazio ? "Ninguém cadastrado ainda" : "Ninguém aqui"}</p>
+          {vazio && <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/55">Cadastre quem vai vender ingressos na porta. A pessoa só vende e confere ingressos: não vê relatórios, repasses nem configurações.</p>}
         </div>
       </div>
     );
   }
   return (
-    <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+    <div className={LISTA}>
       <table className={`w-full border-collapse ${sem.length > 1 ? "" : sem.length ? "min-w-[30rem]" : "min-w-[38rem]"}`}>
-        <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Nome</th>{tem("email") && <th className={CABECALHO}>E-mail</th>}{tem("desde") && <th className={CABECALHO}>Desde</th>}<th className={`${CABECALHO} text-right`}>Acesso</th></tr></thead>
-        <tbody className="divide-y divide-black/[.08]">
+        <thead><tr><th className={CABECALHO}>Nome</th>{tem("email") && <th className={CABECALHO}>E-mail</th>}{tem("desde") && <th className={CABECALHO}>Desde</th>}<th className={`${CABECALHO} text-right`}>Acesso</th></tr></thead>
+        <tbody className={LINHAS}>
           {bilheteiros.map(b => (
             <tr key={b.id}>
               <td className={CELULA}>{editando === b.id ? <NomeNaLinha nome={b.nome} onSalvar={n => onRenomear?.(b, n)} onFechar={() => setEditando(null)} /> : onRenomear ? <button type="button" title="Trocar o nome" aria-label={`Trocar o nome de ${b.nome}`} onClick={() => setEditando(b.id)} className="rounded-xl text-left font-normal underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">{b.nome}</button> : b.nome}</td>
               {tem("email") && <td className={`${CELULA} text-black/70`}>{b.email ?? "—"}</td>}
               {tem("desde") && <td className={`${CELULA} tabular-nums text-black/70`}>{b.criadoEm ? new Date(b.criadoEm).toLocaleDateString("pt-BR", { timeZone: "America/Sao_Paulo" }) : "—"}</td>}
-              <td className={`${CELULA} whitespace-nowrap text-right`}>{b.ativo ? <Etiqueta texto="LIGADO" cor="#2E8932" /> : <Etiqueta texto="DESLIGADO" cor="#6b6767" />}{onAcesso && <button type="button" onClick={() => onAcesso(b, !b.ativo)} aria-label={`${b.ativo ? "Desligar" : "Ligar"} o acesso de ${b.nome}`} className={`ml-1 ${ACAO}`}>{b.ativo ? "Desligar" : "Ligar"}</button>}</td>
+              <td className={`${CELULA} whitespace-nowrap text-right`}>{b.ativo ? <Etiqueta texto="Ligado" cor="#2E8932" /> : <Etiqueta texto="Desligado" cor="#6b6767" />}{onAcesso && <button type="button" onClick={() => onAcesso(b, !b.ativo)} aria-label={`${b.ativo ? "Desligar" : "Ligar"} o acesso de ${b.nome}`} className={`ml-1 ${ACAO}`}>{b.ativo ? "Desligar" : "Ligar"}</button>}</td>
             </tr>
           ))}
         </tbody>

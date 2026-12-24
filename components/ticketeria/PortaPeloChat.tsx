@@ -12,6 +12,7 @@ import { acharPorNome } from "@/lib/ticketeria/chat-de-tela";
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import { normalizarCodigo, type ResumoDaPorta } from "@/lib/ticketeria/porta";
 import { lerPortaBlocos, type BlocoDaPorta } from "@/lib/ticketeria/porta-blocos";
+import { CONTEUDO } from "@/components/ticketeria/EstiloDaTela";
 
 export type SessaoDaTela = { id: string; rotulo: string; eventoId: string };
 type Erro = { erro: string };
@@ -212,10 +213,10 @@ export function PortaPeloChat({ lojaId, hoje, sessoes, inicial, acoes }: { lojaI
   return (
     <>
       <ListPageHeader title="Controle de entrada" />
-      <main className="min-w-0 flex-1 px-4 pb-5 pt-5 md:px-8 md:pb-6">
-        {(erro ?? erroDoLeitor) && <p role="alert" className="mx-auto mb-4 max-w-[34rem] rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro ?? erroDoLeitor}</p>}
-        {linksAbertos && <div className="mx-auto mb-6 max-w-[34rem]"><LinksDaEquipe sessao={sessao?.rotulo ?? ""} links={links ?? []} carregando={links === null && !erroDoLink} erro={erroDoLink} trabalhando={criandoLink} copiado={copiado} onCriar={() => void criarLink()} onCopiar={id => void copiarLink(id)} onRevogar={id => void desligarLink(id)} onClose={() => setLinksAbertos(false)} /></div>}
-        <PortaView
+      <main className={CONTEUDO}>
+        {(erro ?? erroDoLeitor) && <p role="alert" className="mb-4 max-w-[34rem] rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro ?? erroDoLeitor}</p>}
+        {linksAbertos && <div className="mb-6 max-w-[34rem]"><LinksDaEquipe sessao={sessao?.rotulo ?? ""} links={links ?? []} carregando={links === null && !erroDoLink} erro={erroDoLink} trabalhando={criandoLink} copiado={copiado} onCriar={() => void criarLink()} onCopiar={id => void copiarLink(id)} onRevogar={id => void desligarLink(id)} onClose={() => setLinksAbertos(false)} /></div>}
+        <div className="max-w-[34rem]"><PortaView
           sessoes={sessoes as SessaoDaTela[]} sessaoId={sessaoId} onSessao={mudarSessao} blocos={blocos} guardarMarcas={sessaoId}
           entraram={resumo?.entraram ?? 0} lugares={resumo?.validos ?? 0} recentes={resumo?.recentes ?? []}
           codigo={codigo} onCodigo={setCodigo} onConferir={() => void conferir(codigo)} onLerQr={lerQr} lendo={lendo} conferindo={conferindo} semCamera={semCamera}
@@ -226,7 +227,7 @@ export function PortaPeloChat({ lojaId, hoje, sessoes, inicial, acoes }: { lojaI
           relatorioHref={`/ingressos/porta/relatorio?sessao=${sessaoId}`}
           acoes={!linksAbertos && <button type="button" onClick={() => { limpar(); void abrirLinks(); }} className="rounded-xl text-black/55 underline underline-offset-2 hover:text-black/75">Links da equipe</button>}
           previa={lendo ? <video ref={video} muted playsInline className="mb-3 aspect-video w-full rounded-xl border border-black/10 bg-[#1C0E33] object-cover" aria-label="Câmera lendo o QR Code" /> : undefined}
-        />
+        /></div>
       </main>
       <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Controle de entrada", titulos: sessoes.map(s => s.rotulo.split(" · ")[0]), respondendo: Boolean(desfazer) }} dica={["Dê entrada para Ana Souza", "Quantos entraram", "Crie um link para a equipe", "Lembre a equipe de pedir o documento da meia"]}
         etiqueta={null} aoLimpar={limpar} duvida={duvida} aoFecharDuvida={() => setDuvida(null)} marca={marca} aoMudarMarca={setMarca} />

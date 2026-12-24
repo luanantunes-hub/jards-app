@@ -69,7 +69,7 @@ test("a busca na tela: dica, buscando, ninguém achado e a lista com 'Dar entrad
     { codigo: "A2", ingresso: "Meia", comprador: "Marina Souza", situacao: "entrou", hora: "19:58" },
     { codigo: "A3", ingresso: "Pista", comprador: "Mariana Prates", situacao: "cancelado" },
   ] }));
-  for (const t of ["Marina Prado", "Inteira · Plateia · Fileira C · lugar 7", "ENTROU 19:58", "CANCELADO"]) assert.ok(lista.includes(t), `falta: ${t}`);
+  for (const t of ["Marina Prado", "Inteira · Plateia · Fileira C · lugar 7", "Entrou 19:58", "Cancelado"]) assert.ok(lista.includes(t), `falta: ${t}`);
   assert.equal((lista.match(/Dar entrada/g) ?? []).length, 1, "só quem ainda não entrou");
 });
 
@@ -107,6 +107,6 @@ test("os links da equipe, na página: sem links, com link ligado e desligado", (
     { id: "l1", rotulo: "Porta principal", endereco: "https://jards.com.br/porta/abc", valido_ate: "dom., 30/11 às 20:00", ativo: true },
     { id: "l2", rotulo: "Camarote", endereco: "https://jards.com.br/porta/def", valido_ate: "dom., 30/11 às 20:00", ativo: false },
   ] }));
-  for (const t of ["Porta principal", "https://jards.com.br/porta/abc", "Copiado", "Desligar", "DESLIGADO"]) assert.ok(com.includes(t), `falta: ${t}`);
+  for (const t of ["Porta principal", "https://jards.com.br/porta/abc", "Copiado", "Desligar", "Desligado"]) assert.ok(com.includes(t), `falta: ${t}`);
   assert.equal((com.match(/Copiar link|Copiado/g) ?? []).length, 1, "o link desligado não tem ações");
 });

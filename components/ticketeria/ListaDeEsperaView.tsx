@@ -7,6 +7,7 @@ import { FraseComLacunas } from "@/components/ticketeria/FraseComLacunas";
 import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import { Moldura, type EventoParaComprar } from "@/components/ticketeria/CompraView";
 import type { IngressoComEspera, PessoaNaEspera, SessaoComEspera } from "@/lib/ticketeria/espera";
+import { CABECALHO, CELULA, LINHAS, SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
 
 // A lista de espera da Ticketeria, desenhada: quem compra entra na lista quando o ingresso esgota (sem pagar e sem reservar lugar) e o produtor avisa por
 // e-mail, na ordem de chegada, quando voltam lugares. Só desenho: os dados e as ações chegam por props.
@@ -69,9 +70,6 @@ export function TelaNaListaDeEspera({ site, evento, ingresso, email, quantidade,
 // Lado do produtor (Ticketeria > Lista de espera).
 
 const BORDA = "rgba(13,13,13,.08)";
-// `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-2.5 text-[0.8125rem] text-[#282525]";
 
 export type { IngressoComEspera, PessoaNaEspera, SessaoComEspera };
 
@@ -85,11 +83,11 @@ export function EsperaDaLoja({ sessoes, vazio = sessoes.length === 0, sem = [], 
   const tem = (coluna: string) => !sem.includes(coluna);
   if (sessoes.length === 0) {
     return (
-      <div className="rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+      <div className={SUPERFICIE}>
         <div className="flex flex-col items-center px-4 py-16 text-center">
           <Hourglass size={28} className="mb-3 text-black/15" aria-hidden="true" />
-          <p className="text-[0.875rem] font-medium text-black/55">{vazio ? "Ninguém na lista de espera" : "Ninguém aqui"}</p>
-          {vazio && <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/35">Quando um ingresso esgotar, o comprador vê &ldquo;Avise-me se voltar&rdquo; e entra aqui. Você avisa quando voltarem lugares.</p>}
+          <p className="text-[0.875rem] font-medium text-[#282525]">{vazio ? "Ninguém na lista de espera" : "Ninguém aqui"}</p>
+          {vazio && <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/55">Quando um ingresso esgotar, o comprador vê &ldquo;Avise-me se voltar&rdquo; e entra aqui. Você avisa quando voltarem lugares.</p>}
         </div>
       </div>
     );
@@ -115,7 +113,7 @@ export function EsperaDaLoja({ sessoes, vazio = sessoes.length === 0, sem = [], 
                 <div className="overflow-x-auto">
                   <table className={`w-full border-collapse ${sem.length > 1 ? "" : sem.length ? "min-w-[32rem]" : "min-w-[40rem]"}`}>
                     <thead><tr className="border-y" style={{ borderColor: BORDA }}><th className={CABECALHO}>Nome</th>{tem("email") && <th className={CABECALHO}>E-mail</th>}{tem("quer") && <th className={`${CABECALHO} text-right`}>Quer</th>}{tem("entrou") && <th className={CABECALHO}>Entrou em</th>}<th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
-                    <tbody className="divide-y divide-black/[.08]">
+                    <tbody className={LINHAS}>
                       {i.pessoas.map(p => (
                         <tr key={p.id}>
                           <td className={CELULA}>{p.nome}</td>{tem("email") && <td className={`${CELULA} text-black/70`}>{p.email}</td>}{tem("quer") && <td className={`${CELULA} text-right tabular-nums`}>{p.quantidade}</td>}{tem("entrou") && <td className={`${CELULA} tabular-nums text-black/70`}>{p.entrou}</td>}

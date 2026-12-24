@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Check } from "lucide-react";
 import { ConfirmarAqui } from "@/components/ticketeria/ConfirmarAqui";
 import { chaveResumida, codigoDoWidget } from "@/lib/ticketeria/integracao";
+import { Etiqueta } from "@/components/ticketeria/EstiloDaTela";
 
 // A tela Integrações: a chave pública da loja (para os sites que mostram os ingressos) e o código do widget para colar no site. Desenho aprovado pelo dono em 20/11/2026.
 
@@ -13,10 +14,6 @@ const CARTAO = "rounded-xl border border-black/[.1] bg-white px-5 py-4";
 /** A antiga deixa de valer na hora: os sites que a usam ficam sem os ingressos até receberem o código novo. */
 export const PERGUNTA_DA_CHAVE = "A chave atual deixa de valer na hora: os sites que a usam param de mostrar os ingressos até você colar o código novo";
 export type ChaveDaLoja = { chave: string; ativa: boolean };
-
-function Etiqueta({ cor, texto }: { cor: string; texto: string }) {
-  return <span className="shrink-0 rounded-xl border bg-white px-2 py-1 text-[0.625rem] font-normal" style={{ borderColor: cor + "47", color: cor }}>{texto}</span>;
-}
 
 /** Copia um texto e mostra "copiado" por 3 segundos; sem permissão do navegador, diz que não foi possível. */
 export function BotaoCopiar({ texto, rotulo }: { texto: string; rotulo: string }) {
@@ -46,7 +43,7 @@ export function CartaoDaChave({ chave, podeEditar = false, trabalhando = false, 
           <h2 className="text-[0.9375rem] font-normal text-[#282525]">Chave da loja</h2>
           <p className="mt-1 max-w-xl text-[0.8125rem] text-black/60">Identifica a sua loja nos sites que mostram os seus ingressos. Não dá acesso a vendas nem a dados de quem comprou.</p>
         </div>
-        {chave.ativa ? <Etiqueta cor="#2E8932" texto="LIGADA" /> : <Etiqueta cor="#B07A14" texto="DESLIGADA" />}
+        {chave.ativa ? <Etiqueta cor="#2E8932" texto="Ligada" /> : <Etiqueta cor="#B07A14" texto="Desligada" />}
       </div>
       <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-black/[.1] px-3 py-2">
         <span className="font-mono text-[0.75rem] text-[#282525]">{chaveResumida(chave.chave)}</span>

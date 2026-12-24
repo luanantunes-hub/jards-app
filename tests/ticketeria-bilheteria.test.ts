@@ -98,8 +98,8 @@ test("a lista do produtor: vazia explica o que a bilheteira faz; cheia mostra no
   const cheia = html(createElement(BilheteirosDaLoja, { bilheteiros: [{ id: "b1", nome: "Marina Lopes", email: "marina@x.co", ativo: true, criadoEm: "2026-11-20T15:00:00Z" }, { id: "b2", nome: "Carlos Dias", email: null, ativo: false, criadoEm: "" }] }));
   assert.match(cheia, /Marina Lopes/);
   assert.match(cheia, /marina@x\.co/);
-  assert.match(cheia, /LIGADO/);
-  assert.match(cheia, /DESLIGADO/);
+  assert.match(cheia, /Ligado/);
+  assert.match(cheia, /Desligado/);
   assert.match(cheia, /20\/11\/2026/);
 });
 

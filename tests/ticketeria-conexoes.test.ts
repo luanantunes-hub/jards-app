@@ -15,9 +15,9 @@ test("o cartão do Meta em cada situação", () => {
   const escolher = html(createElement(CartaoDoMeta, { meta: { disponivel: true, conexao: { ...ativa, situacao: "escolher_conta", conta_nome: null } } }));
   assert.ok(escolher.includes("Escolher a conta") && escolher.includes("Falta escolher"));
   const erro = html(createElement(CartaoDoMeta, { meta: { disponivel: true, conexao: { ...ativa, situacao: "erro", ultimo_erro: "O acesso ao Meta venceu ou foi retirado. Conecte de novo." } } }));
-  assert.ok(erro.includes("PRECISA CONECTAR DE NOVO") && erro.includes("Conectar de novo") && erro.includes("venceu"));
+  assert.ok(erro.includes("Precisa conectar de novo") && erro.includes("Conectar de novo") && erro.includes("venceu"));
   const ok = html(createElement(CartaoDoMeta, { meta: { disponivel: true, conexao: ativa } }));
-  for (const t of ["CONECTADO", "Cia Atores de Mar", "Moeda: real (BRL)", "R$ 1.842,30", "desde 20/11/2025", "Ler agora", "Trocar conta", "Desconectar"]) assert.ok(ok.includes(t), `falta: ${t}`);
+  for (const t of ["Conectado", "Cia Atores de Mar", "Moeda: real (BRL)", "R$ 1.842,30", "desde 20/11/2025", "Ler agora", "Trocar conta", "Desconectar"]) assert.ok(ok.includes(t), `falta: ${t}`);
   assert.ok(html(createElement(CartaoDoMeta, { meta: { disponivel: true, conexao: ativa }, ocupado: true })).includes("Lendo…"));
   assert.ok(html(createElement(CartaoDoMeta, { meta: { disponivel: true, conexao: { ...ativa, ultima_leitura_em: null } } })).includes("ainda não leu"));
   assert.ok(html(createElement(CartaoDoMeta, { meta: { disponivel: true, conexao: { ...ativa, ultimo_erro: "A Meta pediu para esperar um pouco." } } })).includes("pediu para esperar"));
@@ -60,7 +60,7 @@ test("a folha de escolher a conta: só real e ativa pode ser escolhida; carregan
 test("o cartão do GA4: visitas em vez de gasto, a origem que mais trouxe e as frases da propriedade", () => {
   const ga4: ConexaoMeta = { ...ativa, conta_nome: "Cia Atores de Mar · Site", moeda: null, visitas_30_dias: 4210, principal_origem: { nome: "Instagram", porcento: 38 }, gasto_30_dias_centavos: 0 };
   const ok = html(createElement(CartaoDeAnuncios, { provedor: "ga4", estado: { disponivel: true, conexao: ga4 } }));
-  for (const t of ["Google Analytics 4", "Visitas ao seu site", "CONECTADO", "Site", "Cia Atores de Mar · Site", "Visitas lidas nos últimos 30 dias", "4.210", "principal origem: Instagram (38%)", "Trocar site", "Ler agora"]) assert.ok(ok.includes(t), `falta: ${t}`);
+  for (const t of ["Google Analytics 4", "Visitas ao seu site", "Conectado", "Site", "Cia Atores de Mar · Site", "Visitas lidas nos últimos 30 dias", "4.210", "principal origem: Instagram (38%)", "Trocar site", "Ler agora"]) assert.ok(ok.includes(t), `falta: ${t}`);
   assert.ok(!ok.includes("Gasto lido") && !ok.includes("Moeda"), "o GA4 não tem gasto nem moeda");
   assert.ok(html(createElement(CartaoDeAnuncios, { provedor: "ga4", estado: { disponivel: true, conexao: { ...ga4, principal_origem: null, visitas_30_dias: 0 } } })).includes("ainda sem visitas lidas"));
   assert.ok(html(createElement(CartaoDeAnuncios, { provedor: "ga4", estado: { disponivel: true, conexao: { ...ga4, situacao: "escolher_conta" } } })).includes("Escolher o site"));

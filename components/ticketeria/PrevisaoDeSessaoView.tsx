@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { SeloDePrecisao } from "@/components/ticketeria/PainelView";
 import { type DiaEHorario, type ProcuraSobrando } from "@/lib/ticketeria/previsao-sessao";
 import type { PrevisaoDaLoja } from "@/lib/ticketeria/previsao-sessao-servidor";
+import { Etiqueta } from "@/components/ticketeria/EstiloDaTela";
 
 // A previsão por sessão (lib/ticketeria/previsao-sessao.ts): o aviso de procura sobrando na página do evento, e o gráfico de como cada dia
 // vende na casa (página Eventos). Os dados vêm de GET /api/ticketeria/lojas/{id}/previsao-sessao; só quem edita a Ticketeria lê (para os outros, nada aparece).
@@ -49,7 +50,7 @@ export function VendaDaSessao({ vendidos, lugares, esgotou }: { vendidos: number
   return (
     <span className="inline-flex items-center gap-2 text-[0.6875rem] tabular-nums text-black/50">
       {Math.min(vendidos, lugares)} de {lugares}
-      {esgotou && <span className="rounded-xl border px-2 py-0.5 text-[0.625rem] text-[#2E8932]" style={{ borderColor: "#2E893247" }}>esgotou</span>}
+      {esgotou && <Etiqueta texto="Esgotou" cor="#2E8932" />}
     </span>
   );
 }

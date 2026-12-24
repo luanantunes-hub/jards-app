@@ -12,13 +12,13 @@ import { canaisDoCalendario, eventosParaPlanejar, lerPedidoDoCalendario, montarC
 import type { CanalDoResultado } from "@/lib/ticketeria/modelo-resultado";
 import type { SessaoParaDivulgar } from "@/lib/ticketeria/divulgacao";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
+import { CELULA, LINHAS, LISTA } from "@/components/ticketeria/EstiloDaTela";
 
 // O calendário de divulgação de um evento (aba Modelo): a frase do plano (evento, quanto gastar até a sessão, a partir de quando, canais) com os passos que ela dá, para aprovar; o calendário semana a semana com a
 // comparação e o gráfico, e a prévia com exemplo enquanto o modelo não tem histórico para isso. O cálculo é lib/ticketeria/modelo-calendario.ts. Só desenho: os dados chegam por props.
 
 const BORDA = "rgba(13,13,13,.08)";
 const CABECALHO = "relative px-4 py-2.5 text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-2.5 text-[0.8125rem] text-[#282525]";
 const CANCELAR = "rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const SECUNDARIO = "rounded-xl border bg-white px-3 py-1.5 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
 const CORES = ["#7259B5", "#B9A9E0", "#E4DCF5", "#9C8BC9", "#D3C8EE"];
@@ -176,11 +176,11 @@ export function CalendarioDeDivulgacao({ plano, canais, semanasDoModelo, bocaABo
           <button type="button" onClick={onFechar} className={CANCELAR}>Fechar</button>
         </div>
       </div>
-      <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+      <div className={LISTA}>
         <div className="flex items-center justify-between px-4 pb-1 pt-3.5"><p className="text-[0.875rem] text-[#282525]">O calendário que o modelo aponta</p><SeloDePrecisao selo="razoavel" /></div>
         <table className="w-full min-w-[40rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={`${CABECALHO} text-left`}>Semana</th>{nomes.map(c => <th key={c} className={`${CABECALHO} text-right`}>{rotuloDoCanalDeGasto(c)}</th>)}<th className={`${CABECALHO} text-right`}>Total da semana</th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <thead><tr><th className={`${CABECALHO} text-left`}>Semana</th>{nomes.map(c => <th key={c} className={`${CABECALHO} text-right`}>{rotuloDoCanalDeGasto(c)}</th>)}<th className={`${CABECALHO} text-right`}>Total da semana</th></tr></thead>
+          <tbody className={LINHAS}>
             {cal.semanas.map(s => (
               <tr key={s.inicio} className={plano.tipo !== "sessao_unica" && s.emCartaz ? "bg-[#FAF8FE]" : undefined}>
                 <td className={CELULA}>Semana de {diaMes(s.inicio)}{plano.tipo === "sessao_unica" ? (s.daSessao ? " (a da sessão)" : "") : s.emCartaz && <span className="ml-2 rounded-xl border px-2 py-0.5 text-[0.625rem] text-[#7259B5]" style={{ borderColor: "rgba(114,89,181,.35)" }}>em cartaz</span>}</td>

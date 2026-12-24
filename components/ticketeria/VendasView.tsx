@@ -4,27 +4,23 @@ import { Ticket } from "lucide-react";
 import type { CampoDoCartao } from "@/lib/ticketeria/cartao";
 import type { SituacaoDoRecorte } from "@/lib/ticketeria/chat-dos-pedidos";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
+import { CABECALHO, CELULA, Escolhas, Etiqueta, Indicador, LINHAS, LISTA, Numeros } from "@/components/ticketeria/EstiloDaTela";
 
 // A tela do produtor (passo C3 da T5): as vendas da loja. Só desenho: os dados e as ações chegam por props (a página busca no banco e no servidor).
 // Segue o DESIGN.md: rótulos pequenos em caixa alta, valores em tinta e tabulares, etiquetas de borda leve, sem cor fora de estado e de gráfico.
 
-const BORDA = "rgba(13,13,13,.08)";
 
 // A superfície das tabelas e o estado vazio, iguais aos de ListPagePrimitives (que puxa a fonte do título e não roda fora do Next, nem nos testes das telas).
-function ListTableSurface({ children }: { children: React.ReactNode }) { return <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>{children}</div>; }
+function ListTableSurface({ children }: { children: React.ReactNode }) { return <div className={LISTA}>{children}</div>; }
 function ListEmptyState({ title, description }: { title: string; description?: string }) {
   return (
     <div className="flex flex-col items-center px-4 py-20 text-center">
       <Ticket size={28} className="mb-3 text-black/15" aria-hidden="true" />
-      <p className="text-[0.875rem] font-medium text-black/55">{title}</p>
-      {description && <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/35">{description}</p>}
+      <p className="text-[0.875rem] font-medium text-[#282525]">{title}</p>
+      {description && <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/55">{description}</p>}
     </div>
   );
 }
-const ROTULO = "text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45";
-const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
-// `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
 const LINK = "rounded-xl text-[0.8125rem] text-black/55 underline-offset-2 transition hover:text-black/75 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
 
 export type ResumoDasVendas = {
@@ -44,49 +40,33 @@ export type SituacaoDaCompra = "pago" | "aguardando_pagamento" | "cancelado";
 export type CompraDaLista = { id: string; codigo: string; comprador: string; email: string; evento: string; quando: string; quantidade: number; valor_centavos: number; situacao: SituacaoDaCompra; pago_em: string | null };
 
 const ETIQUETA_DA_SESSAO: Record<SituacaoDaSessao, { texto: string; cor: string }> = {
-  a_venda: { texto: "À VENDA", cor: "#2E8932" }, esgotada: { texto: "ESGOTADA", cor: "#B07A14" }, encerrada: { texto: "ENCERRADA", cor: "#6b6767" }, cancelada: { texto: "CANCELADA", cor: "#D94A4A" },
+  a_venda: { texto: "À venda", cor: "#2E8932" }, esgotada: { texto: "Esgotada", cor: "#B07A14" }, encerrada: { texto: "Encerrada", cor: "#6b6767" }, cancelada: { texto: "Cancelada", cor: "#D94A4A" },
 };
 const ETIQUETA_DA_COMPRA: Record<SituacaoDaCompra, { texto: string; cor: string }> = {
-  pago: { texto: "PAGO", cor: "#2E8932" }, aguardando_pagamento: { texto: "AGUARDANDO", cor: "#B07A14" }, cancelado: { texto: "CANCELADO", cor: "#6b6767" },
+  pago: { texto: "Pago", cor: "#2E8932" }, aguardando_pagamento: { texto: "Aguardando", cor: "#B07A14" }, cancelado: { texto: "Cancelado", cor: "#6b6767" },
 };
-
-function Etiqueta({ texto, cor }: { texto: string; cor: string }) {
-  return <span className="inline-flex shrink-0 rounded-xl border bg-white px-2 py-1 text-[0.625rem] font-normal" style={{ borderColor: cor + "47", color: cor }}>{texto}</span>;
-}
-
-function Indicador({ rotulo, valor, apoio }: { rotulo: string; valor: number; apoio: string }) {
-  return (
-    <div className="min-w-0">
-      <p className={ROTULO}>{rotulo}</p>
-      <p className={`mt-1.5 text-[1.5rem] font-medium tabular-nums tracking-[-.02em] ${valor === 0 ? "text-black/30" : "text-[#282525]"}`}>{formatarMoeda(valor)}</p>
-      <p className="mt-1 text-[0.6875rem] leading-snug text-black/45">{apoio}</p>
-    </div>
-  );
-}
 
 const plural = (n: number, um: string, varios: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : varios}`;
 
 export function ResumoDeVendas({ resumo }: { resumo: ResumoDasVendas }) {
   return (
-    <section aria-label="Resumo das vendas" className="rounded-xl border bg-white px-5 py-5" style={{ borderColor: BORDA }}>
-      <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-4">
-        <Indicador rotulo="Vendido" valor={resumo.vendido_centavos} apoio={`${plural(resumo.ingressos, "ingresso", "ingressos")} em ${plural(resumo.compras, "compra", "compras")}`} />
-        <Indicador rotulo="Seu repasse" valor={resumo.repasse_centavos} apoio="Já descontadas a taxa do Jards e o custo do Pix" />
-        <Indicador rotulo="Liberado para saque" valor={resumo.liberado_centavos} apoio="Você pode sacar agora" />
-        <Indicador rotulo="Retido" valor={resumo.retido_centavos} apoio="Liberado às 18h do dia seguinte ao evento" />
-      </div>
-    </section>
+    <Numeros rotulo="Resumo das vendas">
+      <Indicador rotulo="Vendido" valor={formatarMoeda(resumo.vendido_centavos)} zerado={resumo.vendido_centavos === 0} apoio={`${plural(resumo.ingressos, "ingresso", "ingressos")} em ${plural(resumo.compras, "compra", "compras")}`} />
+      <Indicador rotulo="Seu repasse" valor={formatarMoeda(resumo.repasse_centavos)} zerado={resumo.repasse_centavos === 0} apoio="Já descontadas a taxa do Jards e o custo do Pix" />
+      <Indicador rotulo="Liberado para saque" valor={formatarMoeda(resumo.liberado_centavos)} zerado={resumo.liberado_centavos === 0} apoio="Você pode sacar agora" />
+      <Indicador rotulo="Retido" valor={formatarMoeda(resumo.retido_centavos)} zerado={resumo.retido_centavos === 0} apoio="Liberado às 18h do dia seguinte ao evento" />
+    </Numeros>
   );
 }
 
 export function SessoesDeVendas({ sessoes }: { sessoes: SessaoDeVendas[] }) {
   return (
     <section aria-label="Vendas por sessão">
-      <h2 className={`mb-2 ${ROTULO}`}>Por sessão</h2>
+      <h2 className={`mb-2 text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]`}>Por sessão</h2>
       <ListTableSurface>
         <table className="w-full min-w-[40rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Sessão</th><th className={CABECALHO}>Vendidos</th><th className={`${CABECALHO} text-right`}>Receita</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <thead><tr><th className={CABECALHO}>Sessão</th><th className={CABECALHO}>Vendidos</th><th className={`${CABECALHO} text-right`}>Receita</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
+          <tbody className={LINHAS}>
             {sessoes.map(s => {
               const pct = s.lugares > 0 ? Math.min(100, Math.round((s.vendidos / s.lugares) * 100)) : 0;
               const etiqueta = ETIQUETA_DA_SESSAO[s.situacao];
@@ -120,20 +100,16 @@ export function ComprasDeVendas({ compras, filtro, onFiltrar, onAbrir, haMais = 
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         {recorte ? (
           <h2 className="min-w-0 text-[0.8125rem] text-[#282525] [overflow-wrap:anywhere]">{recorte}{soma && !carregando && <span className="text-black/55 tabular-nums"> · {soma.cortada ? "mais de " : ""}{plural(soma.compras, "compra", "compras")}, {formatarMoeda(soma.valor_centavos)}</span>}</h2>
-        ) : <h2 className={ROTULO}>Compras</h2>}
-        <div className="flex gap-2" role="group" aria-label="Filtrar compras">
-          {FILTROS.map(([id, rotulo]) => (
-            <button key={id} type="button" aria-pressed={filtro === id} onClick={() => onFiltrar?.(id)} className={`h-8 rounded-xl border px-3 text-[0.75rem] font-normal transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${filtro === id ? "border-[#7259B5]/40 text-[#7259B5]" : "border-black/[.12] text-black/55 hover:bg-black/[.04]"}`}>{rotulo}</button>
-          ))}
-        </div>
+        ) : <h2 className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Compras</h2>}
+        <Escolhas rotulo="Filtrar compras" itens={FILTROS.map(([id, rotulo]) => ({ id, rotulo }))} ativo={filtro} aoEscolher={onFiltrar} />
       </div>
       <ListTableSurface>
         {compras.length === 0 ? (
           <ListEmptyState title={carregando ? "Buscando…" : "Nenhuma compra aqui"} />
         ) : (
           <table className={`w-full ${sem.length >= 2 ? "min-w-[30rem]" : "min-w-[46rem]"} border-collapse transition-opacity ${carregando ? "opacity-60" : ""}`} aria-busy={carregando}>
-            <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Compra</th><th className={CABECALHO}>Comprador</th>{!sem.includes("sessao") && <th className={CABECALHO}>Sessão</th>}{!sem.includes("ingressos") && <th className={`${CABECALHO} text-right`}>Ingressos</th>}{!sem.includes("valor") && <th className={`${CABECALHO} text-right`}>Valor</th>}<th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
-            <tbody className="divide-y divide-black/[.08]">
+            <thead><tr><th className={CABECALHO}>Compra</th><th className={CABECALHO}>Comprador</th>{!sem.includes("sessao") && <th className={CABECALHO}>Sessão</th>}{!sem.includes("ingressos") && <th className={`${CABECALHO} text-right`}>Ingressos</th>}{!sem.includes("valor") && <th className={`${CABECALHO} text-right`}>Valor</th>}<th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
+            <tbody className={LINHAS}>
               {compras.map(c => (
                 <tr key={c.id} aria-current={c.id === marcada || undefined} className={`transition ${c.id === marcada ? "bg-[#7259B5]/[.06]" : "hover:bg-black/[.02]"}`}>
                   <td className={CELULA}><button type="button" onClick={() => onAbrir?.(c.id)} className="rounded-xl font-normal tabular-nums tracking-[.04em] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">{c.codigo}</button><p className="text-[0.6875rem] text-black/45">{c.pago_em ?? "Ainda não pago"}</p></td>
@@ -178,7 +154,7 @@ export function IngressosDaCompra({ compra }: { compra: DetalheDaCompra }) {
           {compra.ingressos.map(i => (
             <li key={i.codigo} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-1.5">
               <span className="min-w-0 [overflow-wrap:anywhere]">{i.nome}{i.assento && <span className="text-black/50"> · {i.assento}</span>}{i.titular && <span className="text-black/50"> · passado para {i.titular}</span>}</span>
-              <span className="flex items-center gap-2"><span className="tabular-nums tracking-[.08em]">{i.codigo}</span>{i.cancelado ? <Etiqueta texto="CANCELADO" cor="#6b6767" /> : i.usado ? <Etiqueta texto="USADO" cor="#6b6767" /> : null}</span>
+              <span className="flex items-center gap-2"><span className="tabular-nums tracking-[.08em]">{i.codigo}</span>{i.cancelado ? <Etiqueta texto="Cancelado" cor="#6b6767" /> : i.usado ? <Etiqueta texto="Usado" cor="#6b6767" /> : null}</span>
             </li>
           ))}
         </ul>
@@ -209,8 +185,8 @@ export type SituacaoDoReembolso = "estornado" | "estornando" | "falhou" | "fora_
 export type ReembolsoDaLista = { id: string; codigo: string; remetente: string; recebido: string; situacao: SituacaoDoReembolso; motivo: string | null; valor_centavos: number | null; /** De onde veio o pedido: o e-mail, ou o botão da página do pedido (o comprador confirmou pelo link). */ origem?: "email" | "pagina" };
 
 const ETIQUETA_DO_REEMBOLSO: Record<SituacaoDoReembolso, { texto: string; cor: string }> = {
-  estornado: { texto: "REEMBOLSADO", cor: "#2E8932" }, estornando: { texto: "ESTORNANDO", cor: "#B07A14" }, falhou: { texto: "FALHOU", cor: "#D94A4A" },
-  fora_do_prazo: { texto: "FORA DO PRAZO", cor: "#6b6767" }, remetente_diferente: { texto: "E-MAIL DIFERENTE", cor: "#6b6767" }, nao_elegivel: { texto: "EM ANÁLISE", cor: "#B07A14" }, ja_reembolsado: { texto: "JÁ REEMBOLSADO", cor: "#6b6767" },
+  estornado: { texto: "Reembolsado", cor: "#2E8932" }, estornando: { texto: "Estornando", cor: "#B07A14" }, falhou: { texto: "Falhou", cor: "#D94A4A" },
+  fora_do_prazo: { texto: "Fora do prazo", cor: "#6b6767" }, remetente_diferente: { texto: "E-MAIL DIFERENTE", cor: "#6b6767" }, nao_elegivel: { texto: "Em análise", cor: "#B07A14" }, ja_reembolsado: { texto: "Já reembolsado", cor: "#6b6767" },
 };
 const FRASE_DO_REEMBOLSO: Record<SituacaoDoReembolso, string> = {
   estornado: "O Pix foi devolvido ao comprador.", estornando: "O estorno começou e ainda não terminou. Se passar de alguns minutos, fale com o suporte do Jards.", falhou: "O Asaas não conseguiu estornar. Você pode tentar de novo.",
@@ -222,11 +198,11 @@ const FRASE_DO_REEMBOLSO: Record<SituacaoDoReembolso, string> = {
 export function ReembolsosDeVendas({ reembolsos, onTentarDeNovo, tentando }: { reembolsos: ReembolsoDaLista[]; onTentarDeNovo?: (id: string) => void; tentando?: string | null }) {
   return (
     <section aria-label="Reembolsos">
-      <h2 className={`mb-2 ${ROTULO}`}>Reembolsos</h2>
+      <h2 className={`mb-2 text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]`}>Reembolsos</h2>
       <ListTableSurface>
         <table className="w-full min-w-[40rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Pedido</th><th className={CABECALHO}>Pedido de reembolso</th><th className={`${CABECALHO} text-right`}>Valor</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <thead><tr><th className={CABECALHO}>Pedido</th><th className={CABECALHO}>Pedido de reembolso</th><th className={`${CABECALHO} text-right`}>Valor</th><th className={CABECALHO}><span className="sr-only">Situação</span></th></tr></thead>
+          <tbody className={LINHAS}>
             {reembolsos.map(r => (
               <tr key={r.id}>
                 <td className={CELULA}><p className="font-normal tabular-nums tracking-[.04em]">{r.codigo}</p><p className="text-[0.6875rem] text-black/45">{r.recebido}</p></td>

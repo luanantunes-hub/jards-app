@@ -111,7 +111,7 @@ test("importar na página: o arquivo, a frase com as colunas, a amostra e a decl
 test("a tela do Público: origem Importado e a etiqueta de declarado; a rota só para quem edita e a migration só do servidor", async () => {
   const { contatos } = montarPublico(entrada);
   const h = renderToStaticMarkup(createElement(ContatosDoPublico, { vazio: false, contatos, filtro: "todos", busca: "" }));
-  for (const t of ["Importado · lista.xlsx", "DECLARADO POR VOCÊ", "SEM ACEITE", "SAIU DA LISTA", "Importados"]) assert.ok(h.includes(t), t);
+  for (const t of ["Importado · lista.xlsx", "Declarado por você", "Sem aceite", "Saiu da lista", "Importados"]) assert.ok(h.includes(t), t);
   const rota = await readFile("app/api/ticketeria/lojas/[id]/publico/importar/route.ts", "utf8");
   assert.match(rota, /autorizarLoja/);
   assert.match(rota, /VERSAO_DA_DECLARACAO/);
