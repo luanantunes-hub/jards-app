@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { FraseComLacunas, type Lacuna } from "@/components/ticketeria/FraseComLacunas";
-import { FAZER_TOQUE, Grupo, PassoComNumero, SOLTO } from "@/components/ticketeria/PecasDoToque";
+import { FAZER_TOQUE, FOLHA, Grupo, PassoComNumero, SOLTO } from "@/components/ticketeria/PecasDoToque";
 import { ReguaDePreco } from "@/components/ticketeria/ReguaDePreco";
 import type { QuadroDoEvento } from "@/lib/ticketeria/precificacao";
 import { partesDoLote } from "@/lib/ticketeria/regua-de-preco";
@@ -22,9 +22,9 @@ import { rotuloDoSetor, temVariasSalas } from "@/lib/ticketeria/salas";
 type Ambiente = {
   dados: DadosDoCatalogo; /** A previsão e as noites passadas, para a régua de preço. */ quadro: QuadroDoEvento | null; organizationId: string; eventoId: string; /** Gravou: a página lê de novo e mostra o Desfazer. */ aoFazer: (m: Marca) => void;
   /** Apagar um ingresso leva os lotes e os cupons: pergunta antes. */ aoConfirmar: (c: { tipo: "apagar-ingresso"; id: string; nome: string }) => void;
-  aoConversar: (foco: FocoDoCatalogo | null) => void; aoFechar: () => void;
+  /** Sem ela (na lista de eventos), não há "Pedir de outro jeito". */ aoConversar?: (foco: FocoDoCatalogo | null) => void; aoFechar: () => void;
 };
-const PAINEL = "painel-entra mt-2 space-y-3 rounded-2xl bg-[#FAF8FE] px-3 py-3 ring-1 ring-inset ring-[#7259B5]/20 sm:px-4";
+const PAINEL = `painel-entra mt-2 space-y-3 px-3 py-3 sm:px-4 ${FOLHA}`;
 const ERRO = "text-[0.75rem] text-[#B23B3B]";
 const inteiro = (t: string) => { const n = t.replace(/\D/g, ""); return n ? Number(n) : null; };
 const centavosDoCampo = (t: string) => { const r = lerValorEmReais(t); return r === null || r <= 0 ? null : emCentavos(r); };
@@ -81,7 +81,7 @@ export function LoteAberto({ lote, ingresso, novo = false, ...ambiente }: Ambien
           ? <button type="button" disabled={ocupado} onClick={() => void gravar({ tipo: "mudar-lote", lote: lote.id, fim: null })} className={SOLTO}>Vender de novo até a sessão</button>
           : <button type="button" disabled={ocupado} onClick={() => void gravar({ tipo: "mudar-lote", lote: lote.id, fim: agora() })} className={SOLTO}>Encerrar a venda agora</button>)}
         {lote && <button type="button" disabled={ocupado} onClick={() => void gravar({ tipo: "apagar-lote", lote: lote.id }).then(ok => { if (ok) aoFechar(); })} className={SOLTO}>Apagar</button>}
-        <button type="button" onClick={() => aoConversar(lote ? { tipo: "lote", id: lote.id } : { tipo: "ingresso", id: ingresso.id })} className={SOLTO}>Pedir de outro jeito</button>
+        {aoConversar && <button type="button" onClick={() => aoConversar(lote ? { tipo: "lote", id: lote.id } : { tipo: "ingresso", id: ingresso.id })} className={SOLTO}>Pedir de outro jeito</button>}
         <button type="button" onClick={aoFechar} className={SOLTO}>Fechar</button>
       </div>
       {erro && <p role="alert" className={ERRO}>{erro}</p>}
@@ -103,7 +103,7 @@ export function IngressoAberto({ ingresso, aoNovoLote, ...ambiente }: Ambiente &
       <div className="-ml-2 flex flex-wrap items-center gap-x-1">
         <button type="button" onClick={aoNovoLote} className={SOLTO}>Novo lote</button>
         <button type="button" disabled={ocupado} onClick={() => void gravar({ tipo: "apagar-ingresso", ingresso: ingresso.id })} className={SOLTO}>Apagar</button>
-        <button type="button" onClick={() => aoConversar({ tipo: "ingresso", id: ingresso.id })} className={SOLTO}>Pedir de outro jeito</button>
+        {aoConversar && <button type="button" onClick={() => aoConversar({ tipo: "ingresso", id: ingresso.id })} className={SOLTO}>Pedir de outro jeito</button>}
         <button type="button" onClick={aoFechar} className={SOLTO}>Fechar</button>
       </div>
       {erro && <p role="alert" className={ERRO}>{erro}</p>}
@@ -143,7 +143,7 @@ export function NovoIngresso(ambiente: Ambiente) {
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={ocupado || falta !== null} onClick={() => void criar()} className={FAZER_TOQUE}>{falta ?? "Criar o ingresso"}</button>
         <button type="button" onClick={aoFechar} className={SOLTO}>Agora não</button>
-        <button type="button" onClick={() => aoConversar(null)} className={SOLTO}>Pedir de outro jeito</button>
+        {aoConversar && <button type="button" onClick={() => aoConversar(null)} className={SOLTO}>Pedir de outro jeito</button>}
       </div>
       {erro && <p role="alert" className={ERRO}>{erro}</p>}
     </Painel>

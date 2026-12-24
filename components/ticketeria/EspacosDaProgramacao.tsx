@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
+import { ouvirLugares } from "@/components/ticketeria/lugares-mudaram";
 import { ChevronDown, MapPin, Pencil } from "lucide-react";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
@@ -94,6 +95,7 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
   const [salva, setSalva] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
   const recarregar = () => setVersao(atual => atual + 1);
+  useEffect(() => ouvirLugares(() => setVersao(atual => atual + 1)), []);
   const [foco, setFoco] = useState<FocoDoEspaco | null>(null);
   const [marca, setMarca] = useState<MudancaDoEspaco | null>(null);
   const [desfazendo, setDesfazendo] = useState(false);
@@ -212,7 +214,7 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
   const botaoDoSetor = (setor: Setor) => {
     const aberto = aqui?.tipo === "setor" && aqui.setor === setor.id;
     return (
-      <button key={setor.id} type="button" disabled={!podeEditar} aria-expanded={aberto} onClick={() => abrir(aberto ? null : { espaco: setor.local_id, sala: setor.sala_id, tipo: "setor", setor: setor.id })} className={`min-w-0 rounded-xl border px-2.5 py-1 text-left text-[0.75rem] font-normal transition [overflow-wrap:anywhere] enabled:hover:bg-black/[.04] ${FOCO} ${aberto ? "border-[#7259B5]/60 bg-[#7259B5]/[.08]" : "border-black/[.12] bg-white"} ${setor.arquivado ? "text-black/35 line-through" : "text-black/65"}`}>
+      <button key={setor.id} type="button" disabled={!podeEditar} aria-expanded={aberto} onClick={() => abrir(aberto ? null : { espaco: setor.local_id, sala: setor.sala_id, tipo: "setor", setor: setor.id })} className={`min-w-0 rounded-xl border px-2.5 py-1 text-left text-[0.75rem] font-normal transition [overflow-wrap:anywhere] enabled:hover:bg-black/[.04] ${FOCO} ${aberto ? "border-[#7259B5] bg-white" : "border-black/[.12] bg-white"} ${setor.arquivado ? "text-black/35 line-through" : "text-black/65"}`}>
         {setor.nome} · {numero(setor.lugares)}{setor.numerado ? " · lugar marcado" : ""}
       </button>
     );
@@ -254,7 +256,7 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
           {dela.map(botaoDoSetor)}
           {mexe && dela.length > 0 && <button type="button" onClick={() => abrir({ espaco: local.id, sala: sala.id, tipo: "setor-novo" })} className={ACAO}>+ Setor</button>}
           {mexe && dela.length > 0 && !desenhando && <button type="button" onClick={() => abrir({ espaco: local.id, sala: sala.id, tipo: "mapa", comecar: null })} className={ACAO}>Mapa de lugares</button>}
-          {salva === sala.id && !desenhando && <span role="status" className="painel-entra text-[0.75rem] text-[#5B4596]">Sala salva</span>}
+          {salva === sala.id && !desenhando && <span role="status" className="painel-entra text-[0.75rem] text-[#282525]">Sala salva</span>}
         </div>
         {abertoAqui(local, sala, varias)}
       </>
@@ -308,7 +310,7 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
               };
               const pedacos = colunas.map(c => [c, celula(c)[1]] as const).filter(([, v]) => v);
               return (
-                <li key={local.id} data-marcado={marcado || undefined} className={`rounded-lg transition-colors duration-200 ${marcado ? "bg-[#7259B5]/[.07]" : aberto ? "bg-black/[.02]" : ""}`}>
+                <li key={local.id} data-marcado={marcado || undefined} className={`rounded-lg transition-colors duration-200 ${marcado ? "bg-[#F7F7F5]" : aberto ? "bg-black/[.02]" : ""}`}>
                   <div className="group flex items-center rounded-lg transition-colors hover:bg-black/[.035]">
                     <button type="button" onClick={() => alternar(local.id)} aria-expanded={aberto} className="flex min-w-0 flex-1 items-center gap-4 rounded-lg py-2.5 pl-3 text-left focus-visible:outline-2 focus-visible:outline-[#7259B5]">
                       <span className="min-w-0 flex-1">
@@ -334,7 +336,7 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
                   {/* O que mudou e o Desfazer numa linha própria, embaixo: as colunas não se mexem. */}
                   {marcado && marca && (
                     <div className="painel-entra -mt-2 flex items-center gap-1 px-3 pb-1.5 text-[0.75rem]">
-                      <span className="min-w-0 truncate text-[#5B4596]">{textoDaMarca(marca)}</span>
+                      <span className="min-w-0 truncate text-[#282525]">{textoDaMarca(marca)}</span>
                       <button type="button" onClick={() => void desfazer()} disabled={desfazendo} className="h-6 flex-none rounded-full px-2 text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50">Desfazer</button>
                     </div>
                   )}

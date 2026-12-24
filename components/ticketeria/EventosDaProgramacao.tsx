@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from "react";
-import { ArrowDownUp, CalendarDays, Plus, Ticket, X } from "lucide-react";
-import { useOrganizationId } from "@/contexts/OrganizationContext";
+import { ArrowDownUp, CalendarDays, ChevronRight, Plus, Ticket, X } from "lucide-react";
+import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
@@ -14,9 +14,16 @@ import { focarChat } from "@/lib/ticketeria/conversa-aberta";
 import { ListEmptyState } from "@/components/list/ListPagePrimitives";
 import { useColunasGuardadas } from "@/components/ticketeria/colunas-guardadas";
 import { PolvoCarregando, TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
+import { CampoNoLugar } from "@/components/ticketeria/DadosDoEvento";
+import { EventoNaLista, usePrecosDaLista, type EventoDaLista, type ParteDaLinha, type SessaoDaLista } from "@/components/ticketeria/EventoNaLista";
+import { executarNoEvento, type Marca } from "@/components/ticketeria/acoes-do-evento";
+import { catalogoDoEvento, precoNaLista, prontoParaPublicar } from "@/lib/ticketeria/evento-na-lista";
+import { EM_VOLTA } from "@/components/ticketeria/PecasDoToque";
+import { emPaginas } from "@/lib/ticketeria/paginas";
+import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 
-type Evento = { id: string; titulo: string; situacao: SituacaoDoEvento };
-type Sessao = { id: string; evento_id: string; local_id: string; sala_id: string | null; inicio: string; fim: string | null; cancelada_em: string | null };
+type Evento = EventoDaLista;
+type Sessao = SessaoDaLista;
 type Vendas = { vendidos: number; lugares: number };
 type Local = { id: string; nome: string; cidade: string | null; fuso: string };
 
@@ -30,6 +37,7 @@ const SEM_RECORTE: Recorte = { situacao: null, quando: null, ordem: null };
 const DA_COLUNA: Record<Coluna, { titulo: string; largura: number; direita?: boolean }> = {
   quando: { titulo: "Próxima sessão", largura: 14.5 },
   onde: { titulo: "Onde", largura: 12 },
+  preco: { titulo: "Preço", largura: 8.5 },
   sessoes: { titulo: "Sessões", largura: 6, direita: true },
   vendidos: { titulo: "Vendidos", largura: 8, direita: true },
   situacao: { titulo: "Situação", largura: 6 },
@@ -69,6 +77,14 @@ export function Peca({ rotulo, icone, aoTrocar, aoTirar }: { rotulo: string; ico
     </span>
   );
 }
+/** O que se toca para mudar: no computador é o próprio texto da coluna; no celular, uma peça com área para o dedo. O amarelo é o que ainda falta. */
+const TOCAVEL = "rounded-lg text-left transition-colors hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5] aria-expanded:bg-white aria-expanded:text-[#282525] aria-expanded:ring-2 aria-expanded:ring-inset aria-expanded:ring-[#7259B5]";
+const NA_COLUNA = `-mx-2 block h-9 w-[calc(100%+1rem)] truncate px-2 ${TOCAVEL}`;
+const NO_CELULAR = `min-h-10 max-w-full truncate px-3 text-[0.8125rem] ${TOCAVEL}`;
+const FALTA = "bg-[#B07A14]/[.1] text-[#8A5A00]";
+/** Cabe tudo em colunas a partir desta largura da própria lista (não da janela: o menu do lado também ocupa). */
+const COLUNA_FLEX = (largura: number) => ({ flex: `0 1 ${largura}rem`, minWidth: "4.5rem" });
+type Aberta = { evento: string; parte: ParteDaLinha };
 const COR_DA_SITUACAO: Record<SituacaoDoEvento, string> = { rascunho: "#6B6767", publicado: "#2E8932", cancelado: "#B23B3B" };
 
 /** Leva a linha que o chat mudou para a vista (a lista pode ser longa e a tela pode ter acabado de trocar). */
@@ -86,9 +102,11 @@ function textoDaMarca(m: Mudanca): string {
  * lista (o recorte: situação, quando e ordem, mostrado em peças em cima dela que a pessoa tira ou troca), foca um evento (com os
  * números dele) ou muda um dado e marca a linha que mudou, com "Desfazer". O que responde ao pedido vem para frente: pedindo vendas,
  * cada linha mostra quanto vendeu; pedindo datas, a data da próxima sessão fica em destaque. Depois de mudar, a lista é lida de novo.
+ * O nome, a data, o lugar e o preço também se mudam tocando neles, na própria linha (components/ticketeria/EventoNaLista.tsx).
  */
 export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref<AlcaDaTela<RespostaDosEventos>>; lojaId: string | null; novo: ReactNode; aoCriar: () => void }) {
   const organizationId = useOrganizationId();
+  const podeEditar = podeEditarATicketeria(useOrganizationRole());
   const [eventos, setEventos] = useState<Evento[] | null>(null);
   const [sessoes, setSessoes] = useState<Sessao[]>([]);
   const [locais, setLocais] = useState<Local[]>([]);
@@ -103,6 +121,11 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
   const [marca, setMarca] = useState<Mudanca | null>(null);
   const [desfazendo, setDesfazendo] = useState(false);
   const [versao, setVersao] = useState(0);
+  // Mudar na própria linha: o que está aberto embaixo dela, e a última mudança tocada, com o Desfazer.
+  const [aberta, setAberta] = useState<Aberta | null>(null);
+  const [feita, setFeita] = useState<{ evento: string; marca: Marca } | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const precos = usePrecosDaLista(organizationId, sessoes, agora);
 
   useImperativeHandle(ref, () => ({
     responder(r) {
@@ -115,10 +138,12 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       setFiltro(r.filtro ?? SEM_RECORTE);
       setFoco(r.foco ?? null);
       setMarca(r.mudanca ?? null);
+      setFeita(null);
+      setAberta(null);
       const m = r.mudanca;
       if (m) {
         // A lista muda na hora; a leitura de novo (versao) confirma com o banco.
-        if (m.tipo === "criar") setEventos(lista => [{ id: m.evento, titulo: m.titulo, situacao: "rascunho" }, ...(lista ?? [])]);
+        if (m.tipo === "criar") setEventos(lista => [{ id: m.evento, loja_id: lojaId ?? "", titulo: m.titulo, situacao: "rascunho" }, ...(lista ?? [])]);
         if (m.tipo === "renomear") setEventos(lista => (lista ?? []).map(e => (e.id === m.evento ? { ...e, titulo: m.depois } : e)));
         setVersao(v => v + 1);
         rolarAteAMarca();
@@ -128,7 +153,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
     },
     limpar() { setFiltro(SEM_RECORTE); setFoco(null); },
     novo: aoCriar,
-  }), [eventos, aoCriar, mudarColunas]);
+  }), [eventos, lojaId, aoCriar, mudarColunas]);
 
   const desfazer = async () => {
     if (!marca || !lojaId) return;
@@ -143,19 +168,58 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
     setVersao(v => v + 1);
   };
 
+  /** Fecha a faixa e devolve o foco à parte da linha que a abriu. */
+  const fechar = () => {
+    if (!aberta) return;
+    const alvo = `${aberta.evento}|${aberta.parte}`;
+    // Enquanto gravava, pode ter aberto outra parte: essa fica.
+    setAberta(atual => (atual === aberta ? null : atual));
+    requestAnimationFrame(() => document.activeElement === document.body && [...document.querySelectorAll<HTMLElement>("[data-parte]")].find(e => e.dataset.parte === alvo && e.getClientRects().length > 0)?.focus({ preventScroll: true }));
+  };
+  const abrir = (evento: string, parte: ParteDaLinha) => { setErro(null); if (aberta?.evento === evento && aberta.parte === parte) fechar(); else setAberta({ evento, parte }); };
+  /** Mudou: a linha diz o que foi, com o Desfazer, e a lista é lida de novo. A data nova pode levar a linha para outro lugar da lista. */
+  const feito = (evento: string, m: Marca, continua = false) => {
+    setErro(null);
+    setMarca(null);
+    setFeita({ evento, marca: m });
+    if (!continua) fechar();
+    setVersao(v => v + 1);
+    rolarAteAMarca();
+  };
+  const mudarEvento = async (evento: Evento, acao: { tipo: "renomear"; titulo: string } | { tipo: "situacao"; situacao: "publicado" }) => {
+    if (!organizationId) return;
+    setOcupado(true);
+    const r = await executarNoEvento(acao, { organizationId, evento: { ...evento, descricao: null, imagem_url: null, classificacao: null }, sessoes: [], locais: [], salas: [] });
+    setOcupado(false);
+    if ("aviso" in r) setErro(r.aviso);
+    else if ("texto" in r) {
+      setEventos(lista => (lista ?? []).map(e => (e.id !== evento.id ? e : acao.tipo === "renomear" ? { ...e, titulo: acao.titulo } : { ...e, situacao: acao.situacao })));
+      feito(evento.id, r);
+    }
+  };
+  const desfazerFeita = async () => {
+    if (!feita?.marca.desfazer) return;
+    setDesfazendo(true);
+    const aviso = await feita.marca.desfazer();
+    setDesfazendo(false);
+    if (aviso) { setErro(aviso); return; }
+    setFeita(null);
+    setVersao(v => v + 1);
+  };
+
   useEffect(() => {
     if (!organizationId) return;
     let ativo = true;
     void (async () => {
       const ticketeria = clienteDaTicketeria(createClient());
       const [ev, se, lo] = await Promise.all([
-        ticketeria.from("ticketeria_eventos").select("id, titulo, situacao").eq("organization_id", organizationId).order("created_at", { ascending: false }),
-        ticketeria.from("ticketeria_sessoes").select("id, evento_id, local_id, sala_id, inicio, fim, cancelada_em").eq("organization_id", organizationId).order("inicio"),
+        emPaginas<Evento>((de, ate) => ticketeria.from("ticketeria_eventos").select("id, loja_id, titulo, situacao").eq("organization_id", organizationId).order("created_at", { ascending: false }).order("id").range(de, ate)),
+        emPaginas<Sessao>((de, ate) => ticketeria.from("ticketeria_sessoes").select("id, evento_id, local_id, sala_id, inicio, fim, abertura_portas, cancelada_em").eq("organization_id", organizationId).order("inicio").order("id").range(de, ate)),
         ticketeria.from("ticketeria_locais").select("id, nome, cidade, fuso").eq("organization_id", organizationId),
       ]);
       if (!ativo) return;
-      setEventos((ev.data ?? []) as Evento[]);
-      setSessoes((se.data ?? []) as Sessao[]);
+      setEventos(ev.data);
+      setSessoes(se.data);
       setLocais((lo.data ?? []) as Local[]);
       setErro(ev.error || se.error || lo.error ? "Não foi possível carregar os eventos. Recarregue a página." : null);
     })();
@@ -207,8 +271,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       const local = proxima ? locais.find(item => item.id === proxima.local_id) : undefined;
       const porVir = delas.filter(s => !s.cancelada_em && Date.parse(s.fim ?? s.inicio) >= agora);
       return {
-        evento, porVir, inicioDaProxima: proxima ? Date.parse(proxima.inicio) : null, venda: vendas?.get(evento.id) ?? { vendidos: 0, lugares: 0 },
-
+        evento, delas, porVir, lugares: new Set(porVir.map(s => s.local_id)).size, preco: precos && precoNaLista(porVir, catalogoDoEvento(precos, evento.id), agora), inicioDaProxima: proxima ? Date.parse(proxima.inicio) : null, venda: vendas?.get(evento.id) ?? { vendidos: 0, lugares: 0 },
         proxima: proxima && local ? { dia: diaCurto(proxima.inicio, local.fuso), hora: partesNoFuso(proxima.inicio, local.fuso).hora, local: local.nome, cidade: local.cidade && local.cidade !== local.nome ? local.cidade : null } : null,
       };
     }).filter(({ porVir }) => {
@@ -222,7 +285,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
     if (filtro.ordem === "data" || !filtro.ordem) lista.sort((a, b) => (a.inicioDaProxima ?? Infinity) - (b.inicioDaProxima ?? Infinity));
     if (filtro.ordem === "vendas") lista.sort((a, b) => b.venda.vendidos - a.venda.vendidos);
     return lista;
-  }, [eventos, sessoes, locais, filtro, foco, vendas, agora]);
+  }, [eventos, sessoes, locais, filtro, foco, vendas, precos, agora]);
 
   const temRecorte = !recorteVazio(filtro);
   const trocar = (parte: Partial<Recorte>) => setFiltro(atual => ({ ...atual, ...parte }));
@@ -251,12 +314,13 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       )}
       {/* Estilo solto (Luan, 18/12/2026): sem caixa nem divisórias; título maior e o resto numa linha só. O cinza só ao passar o mouse. */}
       {/* A lista ocupa toda a largura da área (Luan, 18/12/2026): o nome cresce, as outras colunas mantêm a largura delas. */}
-      <div className="-mx-3">
+      <div className="@container -mx-3">
         {/* Os títulos das colunas, discretos, para o olho saber o que está lendo (só no computador). */}
         {eventos !== null && linhas.length > 0 && (
-          <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.75rem] text-black/50 min-[900px]:flex">
-            <span className="flex-1">Evento</span>
-            {visiveis.map(c => <span key={c} className={`painel-entra flex-none ${DA_COLUNA[c].direita ? "text-right" : ""}`} style={{ width: `${DA_COLUNA[c].largura}rem` }}>{DA_COLUNA[c].titulo}</span>)}
+          <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.75rem] text-black/50 @min-[56rem]:flex">
+            <span className="min-w-56 flex-1">Evento</span>
+            {visiveis.map(c => <span key={c} className={`painel-entra truncate ${DA_COLUNA[c].direita ? "text-right" : ""}`} style={COLUNA_FLEX(DA_COLUNA[c].largura)}>{DA_COLUNA[c].titulo}</span>)}
+            {podeEditar && <span className="w-14 flex-none" />}
           </div>
         )}
         {eventos === null ? (
@@ -267,20 +331,29 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
           <ListEmptyState icon={Ticket} title="Nenhum evento aqui" />
         ) : (
           <ul key={`${filtro.situacao}-${filtro.quando}-${filtro.ordem}`} className="painel-entra space-y-0.5">
-            {linhas.map(({ evento, proxima, venda, porVir }) => {
-              const marcada = marca?.evento === evento.id;
-              const focado = foco?.evento === evento.id ? foco : null;
+            {linhas.map(({ evento, delas, proxima, venda, porVir, preco, lugares }) => {
+              const editavel = podeEditar && evento.situacao !== "cancelado";
+              const mudou = marca?.evento === evento.id ? { texto: textoDaMarca(marca), desfazer } : feita?.evento === evento.id ? { texto: feita.marca.texto, desfazer: feita.marca.desfazer ? desfazerFeita : null } : null;
+              const focado = foco?.evento === evento.id ? foco : null, parte = aberta?.evento === evento.id && editavel ? aberta.parte : null;
               const mais = visiveis.includes("sessoes") ? 0 : porVir.length - 1;
               const situacaoAVista = evento.situacao !== "publicado" && !visiveis.includes("situacao");
               const nSessoes = `${porVir.length} ${porVir.length === 1 ? "sessão" : "sessões"}`;
               const textoVendido = vendas === null ? "…" : venda.vendidos === 0 && venda.lugares === 0 ? "" : venda.lugares > 0 ? `${venda.vendidos.toLocaleString("pt-BR")} de ${venda.lugares.toLocaleString("pt-BR")}` : `${venda.vendidos.toLocaleString("pt-BR")} vendidos`;
               const situacao = <span style={{ color: COR_DA_SITUACAO[evento.situacao] }}>{ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao]}</span>;
-              // Cada coluna, no computador (célula alinhada) e no celular (um pedaço da linha de baixo).
-              const celula = (c: Coluna): ReactNode => {
-                if (c === "quando") return proxima ? <>{proxima.dia} <span className="text-black/40">· {proxima.hora}</span>{mais > 0 && <span className="text-black/40"> · +{mais} {mais === 1 ? "data" : "datas"}</span>}</> : <span className="text-black/45">Sem data</span>;
-                if (c === "onde") return proxima ? <>{proxima.local}{proxima.cidade && <span className="text-black/40"> · {proxima.cidade}</span>}</> : null;
-                if (c === "sessoes") return porVir.length ? nSessoes : <span className="text-black/45">Nenhuma</span>;
+              // Falta de verdade é nunca ter tido data: o que já aconteceu só está sem data nova.
+              const faltaData = editavel && delas.length === 0;
+              /** O texto de cada coluna, igual no computador e no celular; null quando não há o que dizer. */
+              const texto = (c: Coluna): ReactNode => {
+                if (c === "quando") return proxima ? <>{proxima.dia} <span className="opacity-85">· {proxima.hora}</span>{mais > 0 && <span className="opacity-85"> · +{mais} {mais === 1 ? "data" : "datas"}</span>}</> : faltaData ? "Que dia?" : "Sem data";
+                if (c === "onde") return proxima ? <>{proxima.local}{lugares > 1 ? <span className="opacity-85"> · +{lugares - 1} {lugares === 2 ? "lugar" : "lugares"}</span> : proxima.cidade && <span className="opacity-85"> · {proxima.cidade}</span>}</> : null;
+                if (c === "preco") return preco ? (preco.falta && !editavel ? "Sem preço" : preco.texto) : null;
+                if (c === "sessoes") return porVir.length ? nSessoes : null;
                 if (c === "situacao") return situacao;
+                return textoVendido || null;
+              };
+              const celula = (c: Coluna): ReactNode => {
+                if (c === "sessoes") return texto(c) ?? <span className="text-black/45">Nenhuma</span>;
+                if (c !== "vendidos") return texto(c);
                 return (
                   <>
                     <span className="block text-[#282525]">{vendas === null ? <PolvoCarregando tamanho={24} rotulo="Contando as vendas" className="justify-end" /> : textoVendido || <span className="text-black/30">Nenhum</span>}</span>
@@ -288,46 +361,84 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                   </>
                 );
               };
-              const noCelular = (c: Coluna): ReactNode => {
-                if (c === "quando") return proxima ? <span className={destacaData ? "text-[#282525]" : undefined}>{proxima.dia} · {proxima.hora}</span> : "Sem data";
-                if (c === "onde") return proxima?.local ?? null;
-                if (c === "sessoes") return nSessoes;
-                if (c === "situacao") return situacao;
-                return textoVendido ? <span className="text-[#282525]">{venda.lugares > 0 ? `${textoVendido} vendidos` : textoVendido}</span> : null;
+              /** O que se muda tocando nesta coluna, com o que ela é para quem ouve a tela. */
+              const toque = (c: Coluna) => {
+                if (!editavel || texto(c) === null) return null;
+                const t = c === "quando" || c === "sessoes" ? { parte: "quando" as const, rotulo: "Mudar a data", falta: c === "quando" && faltaData } : c === "onde" ? { parte: "onde" as const, rotulo: "Mudar o lugar", falta: false } : c === "preco" ? { parte: "preco" as const, rotulo: preco?.falta ? "Pôr o preço" : "Mudar o preço", falta: Boolean(preco?.falta) } : null;
+                return t && { falta: t.falta, props: { type: "button" as const, "data-parte": `${evento.id}|${t.parte}`, "aria-expanded": parte === t.parte, title: t.rotulo, onClick: () => abrir(evento.id, t.parte) } };
               };
-              const pedacos = visiveis.map(c => [c, noCelular(c)] as const).filter(([, v]) => v !== null);
+              const publicar = editavel && prontoParaPublicar(evento.situacao, preco) && (
+                <button type="button" disabled={ocupado} onClick={() => void mudarEvento(evento, { tipo: "situacao", situacao: "publicado" })} className="min-h-10 flex-none rounded-lg bg-white px-3 text-[0.8125rem] text-[#282525] ring-1 ring-inset ring-black/[.16] transition hover:ring-black/40 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#7259B5] @min-[56rem]:min-h-9 @min-[56rem]:px-2.5 @min-[56rem]:text-[0.75rem]">Publicar</button>
+              );
+              const cor = (c: Coluna) => (c === "quando" && destacaData ? "text-[#282525]" : "text-black/60");
+              const doFoco = focado && (
+                <span className="painel-entra mt-0.5 block truncate text-[0.75rem] tabular-nums text-[#282525]">
+                  {focado.porVir === 0 ? "Sem sessão por vir" : `${focado.porVir} ${focado.porVir === 1 ? "sessão por vir" : "sessões por vir"} · ${focado.lugares > 0 ? `${focado.vendidos.toLocaleString("pt-BR")} de ${focado.lugares.toLocaleString("pt-BR")} lugares vendidos` : `${focado.vendidos.toLocaleString("pt-BR")} vendidos`}`}
+                </span>
+              );
+              const colunasAlinhadas = visiveis.map(c => {
+                const t = toque(c);
+                return (
+                  <span key={c} className={`painel-entra hidden min-w-0 text-[0.8125rem] tabular-nums @min-[56rem]:block ${t ? "" : "truncate"} ${DA_COLUNA[c].direita ? "text-right" : ""} ${cor(c)}`} style={COLUNA_FLEX(DA_COLUNA[c].largura)}>
+                    {t ? <button {...t.props} className={`${NA_COLUNA} ${t.falta ? FALTA : ""} ${DA_COLUNA[c].direita ? "text-right" : ""}`}>{celula(c)}</button> : celula(c)}
+                  </span>
+                );
+              });
+              const pedacos = visiveis.filter(c => texto(c) !== null);
               return (
-                <li key={evento.id} data-marcado={marcada || undefined} className={`flex flex-wrap items-center rounded-lg transition-colors duration-200 ${marcada ? "bg-[#7259B5]/[.07]" : ""}`}>
-                  {/* Como uma lista de compras (Luan, 18/12/2026): o nome manda; ao lado, em colunas alinhadas, o que a pessoa pediu ao
-                      chat (data, onde, sessões, vendidos, situação). No celular, as colunas descem para uma linha só. */}
-                  <Link href={`/ingressos/eventos/${evento.id}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-lg px-3 py-2.5 transition-colors hover:bg-black/[.035] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
-                    <span className="min-w-0 flex-1">
-                      <span className="flex min-w-0 items-baseline gap-2">
-                        <span className="truncate text-[0.9375rem] font-normal text-[#282525]">{evento.titulo}</span>
-                        {situacaoAVista && <span className="flex-none text-[0.75rem]">{situacao}</span>}
-                      </span>
-                      {pedacos.length > 0 && (
-                        <span className="mt-0.5 block truncate text-[0.75rem] text-black/45 min-[900px]:hidden">
-                          {pedacos.map(([c, v], k) => <span key={c}>{k > 0 && " · "}{v}</span>)}
+                <li key={evento.id} data-marcado={mudou ? true : undefined} onKeyDown={e => { if (e.key === "Escape" && parte) { e.stopPropagation(); fechar(); } }} className={`rounded-lg transition-colors duration-200 ${mudou || parte ? EM_VOLTA : ""}`}>
+                  {/* Como uma lista de compras (Luan, 18/12/2026): o nome manda; ao lado, em colunas alinhadas, o que a pessoa pediu ao chat. Cada parte se muda
+                      tocando nela (Luan, 24/12/2026), e "Abrir" leva à página do evento. Quem só lê toca na linha inteira. */}
+                  {editavel ? (
+                    <div className="flex items-start gap-4 rounded-lg px-3 py-1.5 transition-colors hover:bg-black/[.025] @min-[56rem]:items-center">
+                      <div className="min-w-0 flex-1 @min-[56rem]:min-w-56">
+                        {parte === "nome" ? (
+                          <CampoNoLugar rotulo="Nome do evento" antes={evento.titulo} max={200} ocupado={ocupado} classe="-mx-2 h-10 px-2 text-[0.9375rem] text-[#282525] @min-[56rem]:h-9" aoFechar={fechar}
+                            aoGravar={novo => { if (!novo || novo === evento.titulo) fechar(); else void mudarEvento(evento, { tipo: "renomear", titulo: novo }); }} />
+                        ) : (
+                          <span className="flex min-w-0 items-center gap-2">
+                            <button type="button" data-parte={`${evento.id}|nome`} title="Trocar o nome" onClick={() => abrir(evento.id, "nome")} className={`-ml-2 h-10 min-w-24 truncate px-2 text-[0.9375rem] text-[#282525] @min-[56rem]:h-9 ${TOCAVEL}`}>{evento.titulo}</button>
+                            {situacaoAVista && <span className="flex-none text-[0.75rem]">{situacao}</span>}
+                            {publicar && <span className="hidden @min-[56rem]:contents">{publicar}</span>}
+                          </span>
+                        )}
+                        {doFoco}
+                      </div>
+                      {colunasAlinhadas}
+                      <Link href={`/ingressos/eventos/${evento.id}`} aria-label={`Abrir ${evento.titulo}`} onMouseDown={e => { if (parte === "nome") e.preventDefault(); }} onClick={() => { if (parte === "nome") (document.activeElement as HTMLElement | null)?.blur(); }}
+                        className="-mr-2 flex h-10 w-16 flex-none items-center justify-end gap-0.5 rounded-lg px-2 text-[0.75rem] text-black/60 transition-colors hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5] @min-[56rem]:h-9">Abrir<ChevronRight size={13} aria-hidden="true" /></Link>
+                    </div>
+                  ) : (
+                    <Link href={`/ingressos/eventos/${evento.id}`} className="flex min-w-0 items-center gap-4 rounded-lg px-3 py-2.5 transition-colors hover:bg-black/[.035] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
+                      <span className="min-w-0 flex-1 @min-[56rem]:min-w-56">
+                        <span className="flex min-w-0 items-baseline gap-2">
+                          <span className="truncate text-[0.9375rem] font-normal text-[#282525]">{evento.titulo}</span>
+                          {situacaoAVista && <span className="flex-none text-[0.75rem]">{situacao}</span>}
                         </span>
-                      )}
-                      {focado && (
-                        <span className="painel-entra mt-0.5 block truncate text-[0.75rem] tabular-nums text-[#282525]">
-                          {focado.porVir === 0 ? "Sem sessão por vir" : `${focado.porVir} ${focado.porVir === 1 ? "sessão por vir" : "sessões por vir"} · ${focado.lugares > 0 ? `${focado.vendidos.toLocaleString("pt-BR")} de ${focado.lugares.toLocaleString("pt-BR")} lugares vendidos` : `${focado.vendidos.toLocaleString("pt-BR")} vendidos`}`}
-                        </span>
-                      )}
-                    </span>
-                    {visiveis.map(c => (
-                      <span key={c} className={`painel-entra hidden flex-none truncate text-[0.8125rem] min-[900px]:block ${DA_COLUNA[c].direita ? "text-right tabular-nums" : ""} ${c === "quando" ? `tabular-nums ${destacaData ? "text-[#282525]" : "text-black/60"}` : "text-black/60"}`} style={{ width: `${DA_COLUNA[c].largura}rem` }}>
-                        {celula(c)}
+                        {pedacos.length > 0 && <span className="mt-0.5 block truncate text-[0.75rem] text-black/55 @min-[56rem]:hidden">{pedacos.map((c, k) => <span key={c}>{k > 0 && " · "}{texto(c)}{c === "vendidos" && venda.lugares > 0 && " vendidos"}</span>)}</span>}
+                        {doFoco}
                       </span>
-                    ))}
-                  </Link>
+                      {colunasAlinhadas}
+                      {podeEditar && <span aria-hidden="true" className="hidden w-14 flex-none @min-[56rem]:block" />}
+                    </Link>
+                  )}
+                  {/* No celular, as colunas descem e cada uma é uma peça para o dedo. */}
+                  {editavel && (pedacos.length > 0 || publicar) && (
+                    <div className="flex flex-wrap items-center gap-1.5 px-3 pb-2.5 text-[0.8125rem] tabular-nums text-black/60 @min-[56rem]:hidden">
+                      {pedacos.map(c => { const t = toque(c); return t ? <button key={c} {...t.props} className={`${NO_CELULAR} ${t.falta ? FALTA : `bg-black/[.04] ${cor(c)}`}`}>{texto(c)}</button> : <span key={c} className="px-1.5">{texto(c)}{c === "vendidos" && venda.lugares > 0 && " vendidos"}</span>; })}
+                      {publicar}
+                    </div>
+                  )}
                   {/* O que mudou e o Desfazer numa linha própria, embaixo: as colunas não se mexem. */}
-                  {marcada && marca && (
-                    <div className="painel-entra -mt-2 flex basis-full items-center gap-1 px-3 pb-1.5 text-[0.75rem]">
-                      <span className="min-w-0 truncate text-[#5B4596]">{textoDaMarca(marca)}</span>
-                      <button type="button" onClick={() => void desfazer()} disabled={desfazendo} className="h-6 flex-none rounded-full px-2 text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50">Desfazer</button>
+                  {mudou && (
+                    <div className="painel-entra flex items-center gap-1 px-3 pb-1.5 text-[0.75rem]">
+                      <span role="status" className="min-w-0 truncate text-[#282525]">{mudou.texto}</span>
+                      {mudou.desfazer && <button type="button" onClick={() => void mudou.desfazer!()} disabled={desfazendo} className="min-h-8 flex-none rounded-full px-2 text-black/60 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#7259B5]">Desfazer</button>}
+                    </div>
+                  )}
+                  {parte && parte !== "nome" && organizationId && (
+                    <div data-faixa-da-linha="" className="scroll-mb-36 scroll-mt-28 px-1 pb-2 pt-0.5 sm:px-3">
+                      <EventoNaLista key={parte} parte={parte} evento={evento} sessoes={delas} organizationId={organizationId} versao={versao} aoFazer={(m, continua) => feito(evento.id, m, continua)} aoTrocar={p => setAberta({ evento: evento.id, parte: p })} aoFechar={fechar} />
                     </div>
                   )}
                 </li>

@@ -140,7 +140,7 @@ export function CatalogoDoEvento({ dados, quadro = null, erro, podeEditar, foco,
                 {ingressos.map(({ ingresso, lotes, meia, precoDaMeia: precoDaMeiaNaVez }) => {
                   const fuso = fusoDo(ingresso);
                   return (
-                    <li key={ingresso.id} className={`rounded-xl px-3 py-3 transition-colors ${foco?.tipo === "ingresso" && foco.id === ingresso.id ? "bg-[#7259B5]/[.06]" : ""}`}>
+                    <li key={ingresso.id} className={`rounded-xl px-3 py-3 transition-colors ${foco?.tipo === "ingresso" && foco.id === ingresso.id ? "bg-[#F7F7F5]" : ""}`}>
                       {(() => {
                         const conteudo = (
                           <>
@@ -152,7 +152,7 @@ export function CatalogoDoEvento({ dados, quadro = null, erro, podeEditar, foco,
                           </>
                         );
                         return podeEditar
-                          ? <button type="button" aria-expanded={aberto?.tipo === "ingresso" && aberto.id === ingresso.id} onClick={() => abrir("ingresso", ingresso.id)} className="-mx-2 block w-[calc(100%+1rem)] rounded-lg px-2 py-1 text-left transition hover:bg-black/[.03] focus-visible:outline-2 focus-visible:outline-[#7259B5] aria-expanded:bg-[#7259B5]/[.08]">{conteudo}</button>
+                          ? <button type="button" aria-expanded={aberto?.tipo === "ingresso" && aberto.id === ingresso.id} onClick={() => abrir("ingresso", ingresso.id)} className="-mx-2 block w-[calc(100%+1rem)] rounded-lg px-2 py-1 text-left transition hover:bg-black/[.03] focus-visible:outline-2 focus-visible:outline-[#7259B5] aria-expanded:bg-black/[.05]">{conteudo}</button>
                           : <div>{conteudo}</div>;
                       })()}
                       {ambiente && aberto?.tipo === "ingresso" && aberto.id === ingresso.id && <IngressoAberto key={ingresso.limite_por_pedido} {...ambiente} ingresso={ingresso} aoNovoLote={() => abrir("lote-novo", ingresso.id)} />}
@@ -165,7 +165,7 @@ export function CatalogoDoEvento({ dados, quadro = null, erro, podeEditar, foco,
                         <ul className="mt-2 flex flex-wrap gap-2">
                           {lotes.map(lote => (
                             <li key={lote.id}>
-                              <button type="button" disabled={!podeEditar} aria-expanded={podeEditar ? aberto?.tipo === "lote" && aberto.id === lote.id : undefined} onClick={() => abrir("lote", lote.id)} className={`rounded-xl border ${(foco?.tipo === "lote" && foco.id === lote.id) || (aberto?.tipo === "lote" && aberto.id === lote.id) ? "border-[#7259B5]/50 bg-[#7259B5]/[.06]" : "border-transparent bg-[#F7F7F5]"} px-3 py-2 text-left text-[0.6875rem] transition enabled:hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-[#7259B5] ${situacaoDoLote(lote) === "encerrado" ? "text-black/40" : "text-black/65"}`}>
+                              <button type="button" disabled={!podeEditar} aria-expanded={podeEditar ? aberto?.tipo === "lote" && aberto.id === lote.id : undefined} onClick={() => abrir("lote", lote.id)} className={`rounded-xl border ${(foco?.tipo === "lote" && foco.id === lote.id) || (aberto?.tipo === "lote" && aberto.id === lote.id) ? "border-[#7259B5] bg-white" : "border-transparent bg-[#F7F7F5]"} px-3 py-2 text-left text-[0.6875rem] transition enabled:hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-[#7259B5] ${situacaoDoLote(lote) === "encerrado" ? "text-black/40" : "text-black/65"}`}>
                                 <span className="block font-normal text-[#282525]">{lote.nome} · {precoParaMostrar(lote.preco_centavos)}</span>
                                 <span className="block tabular-nums">{numero(lote.quantidade)} por sessão · {janela(lote, fuso)}{(() => { const n = dados.precos.filter(p => p.lote_id === lote.id).length; return n > 0 ? ` · preço próprio em ${n} ${n === 1 ? "sessão" : "sessões"}` : ""; })()}</span>
                               </button>
