@@ -20,14 +20,22 @@ const diasEntre = (de: string, ate: string) => Math.round((Date.parse(`${ate}T00
  * evento não é da loja. Lido com a chave de serviço; quem chama já conferiu que a pessoa edita a Ticketeria da loja.
  */
 export async function quadroDoEvento(admin: Admin, lojaId: string, eventoId: string, agora: number = Date.now()): Promise<QuadroDoEvento | null> {
+  return (await quadrosDaLoja(admin, lojaId, [eventoId], agora)).get(eventoId) ?? null;
+}
+
+/** O quadro de vários eventos da loja, lendo as vendas uma vez só (as decisões do Início olham todos). Evento que não é da loja fica fora do mapa. */
+export async function quadrosDaLoja(admin: Admin, lojaId: string, eventosPedidos: readonly string[], agora: number = Date.now()): Promise<Map<string, QuadroDoEvento>> {
   const t = clienteDaTicketeria(admin);
+  const quadros = new Map<string, QuadroDoEvento>();
   const { data: eventos } = await t.from("ticketeria_eventos").select("id, titulo").eq("loja_id", lojaId);
-  if (!(eventos ?? []).some(e => e.id === eventoId)) return null;
+  const pedidosDaLoja = eventosPedidos.filter(id => (eventos ?? []).some(e => e.id === id));
+  if (!pedidosDaLoja.length) return quadros;
   const idsDosEventos = (eventos ?? []).map(e => e.id);
-  const { data: sessoesBrutas } = await t.from("ticketeria_sessoes").select("id, evento_id, local_id, sala_id, inicio, cancelada_em").in("evento_id", idsDosEventos);
-  const validas = (sessoesBrutas ?? []).filter(s => !s.cancelada_em);
-  const futuras = validas.filter(s => s.evento_id === eventoId && Date.parse(s.inicio) > agora).sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
-  if (futuras.length === 0) return { linhas: [], referencia: null, noites: [] };
+  const sessoesBrutas = await todas(async (de, ate) => t.from("ticketeria_sessoes").select("id, evento_id, local_id, sala_id, inicio, cancelada_em").in("evento_id", idsDosEventos).order("id").range(de, ate));
+  const validas = sessoesBrutas.filter(s => !s.cancelada_em);
+  const futurasDe = (eventoId: string) => validas.filter(s => s.evento_id === eventoId && Date.parse(s.inicio) > agora).sort((a, b) => Date.parse(a.inicio) - Date.parse(b.inicio));
+  const comFuturas = pedidosDaLoja.filter(id => { const tem = futurasDe(id).length > 0; if (!tem) quadros.set(id, { linhas: [], referencia: null, noites: [] }); return tem; });
+  if (!comFuturas.length) return quadros;
 
   // As vendas: pedidos pagos da loja e os itens de cada um. O quadro é POR SETOR (cada setor tem a sua demanda): cada item entra no setor do ingresso dele.
   const pagos = (await todas(async (de, ate) => t.from("ticketeria_pedidos").select("id, sessao_id, pago_em").eq("loja_id", lojaId).eq("situacao", "pago").order("created_at", { ascending: true }).range(de, ate))).filter(p => p.pago_em);
@@ -94,47 +102,51 @@ export async function quadroDoEvento(admin: Admin, lojaId: string, eventoId: str
     }
   }
 
-  // Os preços: o lote da vez de cada ingresso pago do evento (que não é a meia), com o setor dele, e o preço próprio de cada sessão.
-  const doPreco = (todosIngressos ?? []).filter(i => i.evento_id === eventoId && podeTerMeia(i.categoria) && i.publico && !i.arquivado && i.meia_de === null);
-  const idsDosIngressos = doPreco.map(i => i.id);
-  const { data: lotes } = idsDosIngressos.length > 0
-    ? await t.from("ticketeria_lotes").select("id, ingresso_id, ordem, preco_centavos, espelho_de, vendas_inicio, vendas_fim").in("ingresso_id", idsDosIngressos)
-    : { data: [] };
-  const dasVez = doPreco.flatMap(i => { const l = loteDaVez((lotes ?? []).filter(x => x.ingresso_id === i.id), agora); return l !== null && l.preco_centavos > 0 ? [{ ...l, setorId: i.setor_id }] : []; });
-  const { data: proprios } = dasVez.length > 0
-    ? await t.from("ticketeria_precos_da_sessao").select("sessao_id, lote_id, preco_centavos").in("lote_id", dasVez.map(l => l.id))
-    : { data: [] };
+  await Promise.all(comFuturas.map(async eventoId => {
+    const futuras = futurasDe(eventoId);
+    // Os preços: o lote da vez de cada ingresso pago do evento (que não é a meia), com o setor dele, e o preço próprio de cada sessão.
+    const doPreco = (todosIngressos ?? []).filter(i => i.evento_id === eventoId && podeTerMeia(i.categoria) && i.publico && !i.arquivado && i.meia_de === null);
+    const idsDosIngressos = doPreco.map(i => i.id);
+    const { data: lotes } = idsDosIngressos.length > 0
+      ? await t.from("ticketeria_lotes").select("id, ingresso_id, ordem, preco_centavos, espelho_de, vendas_inicio, vendas_fim").in("ingresso_id", idsDosIngressos)
+      : { data: [] };
+    const dasVez = doPreco.flatMap(i => { const l = loteDaVez((lotes ?? []).filter(x => x.ingresso_id === i.id), agora); return l !== null && l.preco_centavos > 0 ? [{ ...l, setorId: i.setor_id }] : []; });
+    const { data: proprios } = dasVez.length > 0
+      ? await t.from("ticketeria_precos_da_sessao").select("sessao_id, lote_id, preco_centavos").in("lote_id", dasVez.map(l => l.id))
+      : { data: [] };
 
-  const usados = new Map<string, CurvaDoEvento>();
-  const linhas: LinhaDoQuadro[] = futuras.flatMap(s => setoresDaSala(s.sala_id).flatMap(setor => {
-    const doSetor = dasVez.filter(l => l.setorId === setor.id);
-    if (doSetor.length === 0) return []; // sem ingresso pago neste setor, não há preço para mover
-    const v = vendasDoSetor(s, setor.id);
-    const fuso = v.fuso ?? "America/Sao_Paulo";
-    const precosDaSessao = new Map((proprios ?? []).filter(p => p.sessao_id === s.id).map(p => [p.lote_id, p.preco_centavos] as const));
-    const candidatas = doSetor.map(l => ({ base: l.preco_centavos, vigente: precoDoLoteNaSessao(l, precosDaSessao), proprio: precosDaSessao.has(l.id) })).sort((a, b) => a.vigente - b.vigente);
-    const menor = candidatas[0] ?? null;
-    // O que cada ingresso que ainda sair deve render ao preço de hoje: a mistura de meias e cortesias desta sessão; com poucas vendas, a das noites passadas do setor.
-    const precoHoje = (ingresso: string): number | null => {
-      const inteira = meiaDe.get(ingresso), l = doSetor.find(x => x.ingresso_id === (inteira ?? ingresso));
-      return l ? (inteira ? metadeDoPreco(precoDoLoteNaSessao(l, precosDaSessao)) : precoDoLoteNaSessao(l, precosDaSessao)) : null;
-    };
-    const doPassado = rendeCadaIngresso(pesos.get(setor.id) ?? []);
-    const rende = rendeCadaIngresso(v.itens.map(i => ({ quantidade: i.quantidade, centavos: i.centavos === 0 ? 0 : (precoHoje(i.ingresso) ?? i.centavos) }))) ?? (doPassado !== null && menor ? doPassado * menor.vigente : null);
-    const precoMedioAtual = v.precoMedioCentavos > 0 ? v.precoMedioCentavos : (menor?.vigente ?? 0);
-    const diasAteASessao = Math.max(0, diasEntre(diaNoFuso(new Date(agora), fuso), v.diaDaSessao));
-    const chave = `${s.id}|${setor.id}`;
-    const parecidos = candidatosDoEvento({ id: chave, localId: setor.id, precoMedioCentavos: precoMedioAtual }, curvas).filter(c => c.usado).map(c => c.curva);
-    for (const c of parecidos) usados.set(c.id, c);
-    const previsao = preverPorComparacao({ vendidos: v.total, lugares: setor.lugares, diasAteASessao, parecidos });
-    return [{
-      sessaoId: s.id, setorId: setor.id, setor: setor.nome, inicio: s.inicio, fuso, lugares: setor.lugares, vendidos: v.total, diasAteASessao,
-      precoBaseCentavos: menor?.base ?? null, precoVigenteCentavos: menor?.vigente ?? null, precoProprio: menor?.proprio ?? false,
-      previsaoPorcento: previsao?.porcento ?? null, faixaBaixo: previsao?.baixo ?? null, faixaAlto: previsao?.alto ?? null, parecidos: previsao?.n ?? 0, selo: previsao?.selo ?? null,
-      sugestao: sugestaoDePreco({ vendidos: v.total, lugares: setor.lugares, previsao }),
-      arrecadadoCentavos: v.valor, rendePorIngressoCentavos: rende === null ? null : Math.round(rende),
-    }];
+    const usados = new Map<string, CurvaDoEvento>();
+    const linhas: LinhaDoQuadro[] = futuras.flatMap(s => setoresDaSala(s.sala_id).flatMap(setor => {
+      const doSetor = dasVez.filter(l => l.setorId === setor.id);
+      if (doSetor.length === 0) return []; // sem ingresso pago neste setor, não há preço para mover
+      const v = vendasDoSetor(s, setor.id);
+      const fuso = v.fuso ?? "America/Sao_Paulo";
+      const precosDaSessao = new Map((proprios ?? []).filter(p => p.sessao_id === s.id).map(p => [p.lote_id, p.preco_centavos] as const));
+      const candidatas = doSetor.map(l => ({ base: l.preco_centavos, vigente: precoDoLoteNaSessao(l, precosDaSessao), proprio: precosDaSessao.has(l.id) })).sort((a, b) => a.vigente - b.vigente);
+      const menor = candidatas[0] ?? null;
+      // O que cada ingresso que ainda sair deve render ao preço de hoje: a mistura de meias e cortesias desta sessão; com poucas vendas, a das noites passadas do setor.
+      const precoHoje = (ingresso: string): number | null => {
+        const inteira = meiaDe.get(ingresso), l = doSetor.find(x => x.ingresso_id === (inteira ?? ingresso));
+        return l ? (inteira ? metadeDoPreco(precoDoLoteNaSessao(l, precosDaSessao)) : precoDoLoteNaSessao(l, precosDaSessao)) : null;
+      };
+      const doPassado = rendeCadaIngresso(pesos.get(setor.id) ?? []);
+      const rende = rendeCadaIngresso(v.itens.map(i => ({ quantidade: i.quantidade, centavos: i.centavos === 0 ? 0 : (precoHoje(i.ingresso) ?? i.centavos) }))) ?? (doPassado !== null && menor ? doPassado * menor.vigente : null);
+      const precoMedioAtual = v.precoMedioCentavos > 0 ? v.precoMedioCentavos : (menor?.vigente ?? 0);
+      const diasAteASessao = Math.max(0, diasEntre(diaNoFuso(new Date(agora), fuso), v.diaDaSessao));
+      const chave = `${s.id}|${setor.id}`;
+      const parecidos = candidatosDoEvento({ id: chave, localId: setor.id, precoMedioCentavos: precoMedioAtual }, curvas).filter(c => c.usado).map(c => c.curva);
+      for (const c of parecidos) usados.set(c.id, c);
+      const previsao = preverPorComparacao({ vendidos: v.total, lugares: setor.lugares, diasAteASessao, parecidos });
+      return [{
+        sessaoId: s.id, setorId: setor.id, setor: setor.nome, inicio: s.inicio, fuso, lugares: setor.lugares, vendidos: v.total, diasAteASessao,
+        precoBaseCentavos: menor?.base ?? null, precoVigenteCentavos: menor?.vigente ?? null, precoProprio: menor?.proprio ?? false,
+        previsaoPorcento: previsao?.porcento ?? null, faixaBaixo: previsao?.baixo ?? null, faixaAlto: previsao?.alto ?? null, parecidos: previsao?.n ?? 0, selo: previsao?.selo ?? null,
+        sugestao: sugestaoDePreco({ vendidos: v.total, lugares: setor.lugares, previsao }),
+        arrecadadoCentavos: v.valor, rendePorIngressoCentavos: rende === null ? null : Math.round(rende),
+      }];
+    }));
+    const daqui = new Set(linhas.map(l => l.setorId));
+    quadros.set(eventoId, { linhas, referencia: referenciaDePreco([...usados.values()]), noites: noites.filter(n => daqui.has(n.setorId)) });
   }));
-  const daqui = new Set(linhas.map(l => l.setorId));
-  return { linhas, referencia: referenciaDePreco([...usados.values()]), noites: noites.filter(n => daqui.has(n.setorId)) };
+  return quadros;
 }

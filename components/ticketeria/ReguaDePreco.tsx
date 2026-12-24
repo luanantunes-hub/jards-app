@@ -129,7 +129,7 @@ function Mover({ alvo, partes, noites, quantas, sugestao, ocupado, mudancas, aoG
       {valor !== alvo.de ? (
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <button type="button" disabled={ocupado} onClick={e => gravar(e.currentTarget, mudancas(valor), efeito)} className={FAZER_TOQUE}>{um ? `Mudar para ${precoParaMostrar(valor)}` : `Mudar todos ${variacao(alvo.de, valor)}`}</button>
-          <button type="button" disabled={ocupado} onClick={() => setValor(alvo.de)} className={SOLTO}>Deixar como está</button>
+          <button type="button" disabled={ocupado} onClick={() => setValor(alvo.de)} className={`${SOLTO} min-h-10`}>Deixar como está</button>
         </div>
       ) : sugestao && (
         <button type="button" disabled={ocupado} onClick={e => gravar(e.currentTarget, sugestao.mudancas, sugestao.efeito)} className={`${FAZER_TOQUE} mt-3 py-2 text-left`}>{sugestao.rotulo} <span className="tabular-nums text-white/85">· {sugestao.efeito}</span></button>
