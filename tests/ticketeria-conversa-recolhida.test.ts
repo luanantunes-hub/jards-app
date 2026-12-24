@@ -78,6 +78,14 @@ test("nenhuma tela põe o campo do chat no pé por conta própria", () => {
   for (const f of arquivos().filter(f => !/\/(PeDoChat|ChatDoEvento)\.tsx$/.test(f))) assert.doesNotMatch(ler(f), /sticky bottom-0[^"]*bg-white/, f);
 });
 
+test("em Eventos a barra fica sempre aberta, sem botão de recolher", () => {
+  assert.match(ler(PAG + "eventos/page.tsx"), /<PeDoChat sangra preso acoes=/);
+  const pe = ler(COMP + "PeDoChat.tsx");
+  assert.match(pe, /campo !== null && \(aberta \|\| preso/);
+  assert.match(pe, /\{!preso && <button type="button" onClick=\{recolher\}/);
+  assert.match(pe, /visivel && !preso && e\.key === "Escape"/);
+});
+
 test("o foco no campo passa por conversa-aberta: direto, ele não abriria a conversa", () => {
   for (const f of arquivos().filter(f => !/ChatDoEvento\.tsx$|eventos\/\[id\]\/page\.tsx$/.test(f))) assert.doesNotMatch(ler(f), /getElementById\("assistente-programacao"\)/, f);
 });

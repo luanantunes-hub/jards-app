@@ -29,7 +29,7 @@ export function ExemploDoChat({ frase, children }: { /** Sem frase, só abre o c
  * “Desfazer”, o recorte da lista com o × e o limite de tokens. Um cartão para preencher (`preso`) ou uma pergunta da tela (`duvida`) a mostra aberta sozinha.
  */
 export function PeDoChat({ preso = false, children, conversa, teto, duvida, aoFecharDuvida, marca, etiqueta = null, aoLimpar, campo, acoes = [], lado, sangra = false }: {
-  /** Há um cartão que se preenche escrevendo: não dá para recolher. */ preso?: boolean; children?: ReactNode;
+  /** O campo fica sempre à vista, sem botão de recolher: em Eventos, ou enquanto há um cartão que se preenche escrevendo. */ preso?: boolean; children?: ReactNode;
   conversa: ReactNode; teto: ReactNode; duvida?: ReactNode; aoFecharDuvida?: () => void; marca?: ReactNode;
   /** O recorte que o chat fez na lista. */ etiqueta?: string | null; aoLimpar?: () => void;
   /** O campo. Sem ele (só leitura), não há ações. */ campo: ((visivel: boolean) => ReactNode) | null;
@@ -38,7 +38,7 @@ export function PeDoChat({ preso = false, children, conversa, teto, duvida, aoFe
 }) {
   const aberta = useSyncExternalStore(ouvirConversa, conversaAberta, () => false);
   const recado = useRecadoDoApp();
-  // Cada tela começa com a conversa recolhida.
+  // Cada tela começa com a conversa recolhida, menos a que a deixa sempre aberta (`preso`).
   useEffect(() => recolherConversa, []);
   const visivel = campo !== null && (aberta || preso || Boolean(duvida));
   const recolher = () => { aoFecharDuvida?.(); recolherConversa(); voltarAoLugar(); };
