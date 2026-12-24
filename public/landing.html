@@ -137,10 +137,11 @@ section[id] { scroll-margin-top:var(--topo); }
 .marcas ul { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:18px; }
 .marcas a { display:flex; flex-direction:column; align-items:center; height:100%; padding:14px 10px 18px; border-radius:4px; color:var(--ink); transition:background-color .2s ease; }
 .marcas a:hover { background:var(--lil); }
-.marcas img { width:clamp(72px,7vw,104px); height:auto; transition:transform .4s cubic-bezier(.2,1.4,.4,1); }
-.marcas a:hover img { transform:translateY(-3px) rotate(-3deg); }
-.marcas span { margin-top:8px; font-size:clamp(15px,1.2vw,17px); line-height:1.25; text-wrap:balance; }
-.marcas strong { margin-top:auto; padding-top:6px; font-size:clamp(24px,2.5vw,38px); line-height:1.1; letter-spacing:-.045em; font-weight:500; white-space:nowrap; color:var(--vio); font-variant-numeric:tabular-nums; }
+.selo { display:flex; align-items:center; justify-content:center; height:clamp(76px,6.4vw,96px); }
+.selo img { width:auto; height:auto; max-width:min(100%,170px); max-height:100%; }
+.marcas strong { margin-top:16px; font-size:clamp(24px,2.5vw,38px); line-height:1.1; letter-spacing:-.045em; font-weight:500; white-space:nowrap; color:var(--vio); font-variant-numeric:tabular-nums; }
+.marcas span { margin-top:6px; font-size:clamp(14px,1.1vw,16px); line-height:1.3; text-wrap:balance; }
+.marcas .sem-vinculo { margin-top:14px; font-size:13px; }
 
 /* blocos: texto de um lado, produto do outro */
 .bloco { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1fr); gap:clamp(36px,6vw,104px); align-items:center; }
@@ -155,8 +156,10 @@ section[id] { scroll-margin-top:var(--topo); }
 /* quem patrocina cada lei */
 .painel--lei { background:var(--fundo,#EFEBFA); transition:background-color .6s ease; }
 .abas { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin-bottom:18px; }
-.abas button { display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 2px; border-radius:4px; font-size:15px; font-weight:500; transition:background-color .2s ease; }
+.abas button { display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 2px 10px; border-radius:4px; font-size:15px; font-weight:500; transition:background-color .2s ease; }
+.abas img { width:54px; height:54px; transition:transform .4s cubic-bezier(.2,1.4,.4,1); }
 .abas button:hover { background:var(--sup); }
+.abas button:hover img { transform:translateY(-3px) rotate(-3deg); }
 .abas button[aria-selected=true] { background:var(--lil); color:var(--vio); }
 .total { margin-top:22px; }
 .total strong { display:block; font-size:clamp(52px,6vw,92px); line-height:1; letter-spacing:-.06em; font-weight:500; white-space:nowrap; font-variant-numeric:tabular-nums; padding-right:.06em; width:max-content; max-width:100%; background:linear-gradient(100deg,#5B2FC4,#A66BF2); -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -313,7 +316,7 @@ section[id] { scroll-margin-top:var(--topo); }
   .site-nav .fim-nav { gap:2px; }
   .abre .acoes .btn { flex:1 1 auto; padding:0 12px; font-size:15px; }
   .demo li { grid-template-columns:auto minmax(0,1fr) auto; } .demo li em { display:none; } .demo li .lg { --g:36px; }
-  .abas button { font-size:clamp(11.5px,3.55vw,13.5px); letter-spacing:-.01em; } .abas { gap:2px; }
+  .abas button { font-size:clamp(11.5px,3.55vw,13.5px); letter-spacing:-.01em; } .abas { gap:2px; } .abas img { width:46px; height:46px; }
   .fala { font-size:15px; padding:10px 14px; } .fala--t { left:4%; top:5%; } .fala--m { right:4%; top:12%; }
   .pessoas li { grid-template-columns:44px minmax(0,1fr) auto; gap:10px; padding:10px; } .pessoas img { width:44px; height:44px; }
   .trilha li { font-size:15px; padding:12px; align-items:flex-start; }
@@ -421,11 +424,12 @@ section[id] { scroll-margin-top:var(--topo); }
 <div class="marcas">
   <p>Quanto as empresas investiram por lei de incentivo em 2025</p>
   <ul>
-    <li><a href="#leis" data-ir-lei="cultura"><img src="/illustrations/leis/cultura.png?v=2" width="192" height="192" alt="" /><span>Lei Rouanet</span><strong>R$&nbsp;3,4&nbsp;bi</strong></a></li>
-    <li><a href="#leis" data-ir-lei="esporte"><img src="/illustrations/leis/esporte.png?v=2" width="192" height="192" alt="" /><span>Lei de Incentivo ao Esporte</span><strong>R$&nbsp;1,2&nbsp;bi</strong></a></li>
-    <li><a href="#leis" data-ir-lei="saude"><img src="/illustrations/leis/saude.png?v=2" width="192" height="192" alt="" /><span>Pronon e Pronas</span><strong>R$&nbsp;376&nbsp;mi</strong></a></li>
-    <li><a href="#leis" data-ir-lei="audiovisual"><img src="/illustrations/leis/audiovisual.png?v=3" width="192" height="192" alt="" /><span>Lei do Audiovisual</span><strong>R$&nbsp;363&nbsp;mi</strong></a></li>
+    <li><a href="#leis" data-ir-lei="cultura"><i class="selo"><img src="assets/home/lei-cultura.webp" width="520" height="144" alt="" /></i><strong>R$&nbsp;3,4&nbsp;bi</strong><span>Lei Rouanet</span></a></li>
+    <li><a href="#leis" data-ir-lei="esporte"><i class="selo"><img src="assets/home/lei-esporte.webp" width="364" height="260" alt="" /></i><strong>R$&nbsp;1,2&nbsp;bi</strong><span>Lei de Incentivo ao Esporte</span></a></li>
+    <li><a href="#leis" data-ir-lei="saude"><i class="selo"><img src="assets/home/lei-saude.webp" width="181" height="260" alt="" /></i><strong>R$&nbsp;376&nbsp;mi</strong><span>Pronon e Pronas</span></a></li>
+    <li><a href="#leis" data-ir-lei="audiovisual"><i class="selo"><img src="assets/home/lei-audiovisual.webp" width="361" height="260" alt="" /></i><strong>R$&nbsp;363&nbsp;mi</strong><span>Lei do Audiovisual</span></a></li>
   </ul>
+  <p class="sem-vinculo">O Jards é independente e não tem vínculo com o governo</p>
 </div>
 
 <!-- ═══ QUEM PATROCINA CADA LEI ═══ -->
@@ -438,10 +442,10 @@ section[id] { scroll-margin-top:var(--topo); }
   </div>
   <div class="painel painel--lei ap"><div class="jan">
       <div class="abas" role="tablist" aria-label="Lei de incentivo">
-        <button type="button" role="tab" id="aba-cultura" data-lei="cultura" aria-selected="true" aria-controls="painel-lei">Cultura</button>
-        <button type="button" role="tab" id="aba-esporte" data-lei="esporte" aria-selected="false" aria-controls="painel-lei" tabindex="-1">Esporte</button>
-        <button type="button" role="tab" id="aba-audiovisual" data-lei="audiovisual" aria-selected="false" aria-controls="painel-lei" tabindex="-1">Audiovisual</button>
-        <button type="button" role="tab" id="aba-saude" data-lei="saude" aria-selected="false" aria-controls="painel-lei" tabindex="-1">Saúde</button>
+        <button type="button" role="tab" id="aba-cultura" data-lei="cultura" aria-selected="true" aria-controls="painel-lei"><img src="/illustrations/leis/cultura.png?v=2" width="192" height="192" alt="" />Cultura</button>
+        <button type="button" role="tab" id="aba-esporte" data-lei="esporte" aria-selected="false" aria-controls="painel-lei" tabindex="-1"><img src="/illustrations/leis/esporte.png?v=2" width="192" height="192" alt="" />Esporte</button>
+        <button type="button" role="tab" id="aba-audiovisual" data-lei="audiovisual" aria-selected="false" aria-controls="painel-lei" tabindex="-1"><img src="/illustrations/leis/audiovisual.png?v=3" width="192" height="192" alt="" />Audiovisual</button>
+        <button type="button" role="tab" id="aba-saude" data-lei="saude" aria-selected="false" aria-controls="painel-lei" tabindex="-1"><img src="/illustrations/leis/saude.png?v=2" width="192" height="192" alt="" />Saúde</button>
       </div>
     <div id="painel-lei" role="tabpanel" aria-labelledby="aba-cultura"><ol class="ranking" data-ranking><li><span class="lg" data-l="P" aria-hidden="true"><img src="https://img.logo.dev/petrobras.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><span>Petrobras</span><b>R$ 318,6 mi</b><i style="--w:100.0%;--d:0ms"></i></li><li><span class="lg" data-l="V" aria-hidden="true"><img src="https://img.logo.dev/vale.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><span>Vale</span><b>R$ 250,7 mi</b><i style="--w:78.7%;--d:70ms"></i></li><li><span class="lg" data-l="I" aria-hidden="true"><img src="https://img.logo.dev/itau.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><span>Itaú</span><b>R$ 155,7 mi</b><i style="--w:48.9%;--d:140ms"></i></li><li><span class="lg" data-l="N" aria-hidden="true"><img src="https://img.logo.dev/nubank.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><span>Nubank</span><b>R$ 152,1 mi</b><i style="--w:47.7%;--d:210ms"></i></li><li><span class="lg" data-l="B" aria-hidden="true"><img src="https://img.logo.dev/bradesco.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><span>Bradesco</span><b>R$ 76,0 mi</b><i style="--w:23.9%;--d:280ms"></i></li></ol><p class="nota">Valores de 2025 na base do Jards</p></div>
   </div></div>
