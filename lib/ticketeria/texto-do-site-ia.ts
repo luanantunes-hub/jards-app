@@ -25,7 +25,7 @@ const SISTEMA = [
 ].join("\n");
 
 export type ResultadoDoTexto = { tipo: "texto"; texto: string } | { tipo: "erro"; motivo: "desligada" | "falha" | "teto" | "nao_serviu" };
-export async function reescreverTextoDoSite(organizacao: string, p: { texto: string; jeito: JeitoDoTexto; max: number }): Promise<ResultadoDoTexto> {
+export async function reescreverTextoDoSite(organizacao: string, p: { texto: string; jeito: JeitoDoTexto; max: number; /** O jeito de falar da casa, em instrução. */ casa?: string }): Promise<ResultadoDoTexto> {
   if (!process.env.ANTHROPIC_API_KEY) return { tipo: "erro", motivo: "desligada" };
   const gasto = await abrirGasto(organizacao, "leitura");
   if (typeof gasto === "string") return { tipo: "erro", motivo: gasto };
@@ -33,7 +33,8 @@ export async function reescreverTextoDoSite(organizacao: string, p: { texto: str
     const resposta = await new Anthropic().messages.parse({
       model: "claude-haiku-5-5",
       max_tokens: 4000,
-      system: SISTEMA,
+      // Corrigir o português não muda o jeito de quem escreveu.
+      system: p.casa && p.jeito !== "corrigir" ? `${SISTEMA}\n\n${p.casa}` : SISTEMA,
       messages: [{ role: "user", content: `${PEDIDO[p.jeito]} Até ${p.max} letras.\n<texto>\n${p.texto}\n</texto>` }],
       output_config: { effort: "low", format: zodOutputFormat(TextoZ) },
     });

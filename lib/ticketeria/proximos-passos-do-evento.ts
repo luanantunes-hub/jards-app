@@ -21,5 +21,5 @@ export function proximosPassosDoEvento(e: {
   if (e.sessoesAtivas === 0) return { motivo: "Ainda sem sessão.", opcoes: [{ rotulo: "Pôr uma sessão", dica: "Sessão sábado às 20h" }, OUTRO_EVENTO] };
   if (e.ingressos === 0) return { motivo: "Ainda sem ingresso.", opcoes: [{ rotulo: "Criar o ingresso", dica: `Ingresso inteira${umSetor}, R$ 50, com meia` }, { rotulo: "Pôr outra sessão", dica: "Sessão domingo às 18h" }, OUTRO_EVENTO] };
   if (e.situacao === "rascunho") return { motivo: "Tudo pronto para vender.", opcoes: [{ rotulo: "Abrir as vendas", frase: "publique" }, { rotulo: "Pôr outra sessão", dica: "Sessão domingo às 18h" }, OUTRO_EVENTO] };
-  return { motivo: "À venda.", opcoes: [{ rotulo: "Ver as vendas", href: "/ingressos?v=vendas" }, { rotulo: "Pôr outra sessão", dica: "Sessão domingo às 18h" }, OUTRO_EVENTO] };
+  return { motivo: "À venda.", opcoes: [{ rotulo: "Divulgar", frase: "divulgue o evento" }, { rotulo: "Ver as vendas", href: "/ingressos?v=vendas" }, OUTRO_EVENTO] };
 }

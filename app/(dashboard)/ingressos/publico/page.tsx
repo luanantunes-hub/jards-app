@@ -10,6 +10,7 @@ import type { DadosEmComum } from "@/components/ticketeria/EventosEmComumView";
 import type { PreviaDoEnvio } from "@/components/ticketeria/EnviosView";
 import { PublicoPeloChat, type AcoesDoPublico, type DadosDosEnvios } from "@/components/ticketeria/PublicoPeloChat";
 import { quemRecebe } from "@/lib/ticketeria/chat-do-publico";
+import { CHAVE_DO_ENVIO_TRAZIDO, lerEnvioTrazido } from "@/lib/ticketeria/divulgar";
 import { mensagemDoErroDoEnvio, type PessoaDoWhatsapp } from "@/lib/ticketeria/envios";
 import { acoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
 import { COTA_PADRAO_DE_EMAILS, MOTIVOS_DO_REMETENTE, PRECO_DO_EMAIL_CENTAVOS, type RemetenteParaATela } from "@/lib/ticketeria/remetente";
@@ -62,6 +63,9 @@ export default function PublicoPage() {
   const [avisoDoEmail, setAvisoDoEmail] = useState<string | null>(null);
   const [abrirEmail, setAbrirEmail] = useState(false);
   const lojaId = estado?.lojaId ?? "";
+  // Veio de “Divulgar” (?envio=1) com um texto pronto: abre como envio, e o endereço volta ao normal.
+  const [trazido] = useState(() => (typeof window === "undefined" || !new URLSearchParams(window.location.search).has("envio") ? null : lerEnvioTrazido(sessionStorage.getItem(CHAVE_DO_ENVIO_TRAZIDO))));
+  useEffect(() => { if (trazido) { sessionStorage.removeItem(CHAVE_DO_ENVIO_TRAZIDO); window.history.replaceState(null, "", window.location.pathname); } }, [trazido]);
 
   const carregarEnvios = useCallback(async (loja: string) => {
     try {
@@ -240,7 +244,7 @@ export default function PublicoPage() {
       : `${envios.email.assinatura !== "ativa" ? MOTIVOS_DO_REMETENTE.sem_assinatura : envios.email.situacao === "sem_dominio" ? MOTIVOS_DO_REMETENTE.sem_dominio : MOTIVOS_DO_REMETENTE.dominio_nao_verificado} Veja o bloco E-mail da casa.`;
     return (
       <div className="flex min-h-full flex-col">
-        <PublicoPeloChat lojaId={estado.lojaId} lojaNome={estado.lojaNome} pessoa={estado.pessoa} origem={window.location.origin} publico={estado.publico} envios={envios} bloqueio={bloqueio} acoes={acoes} abrirEmail={abrirEmail}
+        <PublicoPeloChat lojaId={estado.lojaId} lojaNome={estado.lojaNome} pessoa={estado.pessoa} origem={window.location.origin} publico={estado.publico} envios={envios} bloqueio={bloqueio} acoes={acoes} abrirEmail={abrirEmail} trazido={trazido}
           email={{
             ocupado: trabalhandoEmail, aviso: avisoDoEmail, erro: erroDoEmail, onAtivar: () => void assinarEmail(), onVerificar: () => void verificarDominio(), onGerenciar: () => void gerenciarAssinatura(), onTeste: () => void testeDoEmail(),
             salvarDominio: async d => {

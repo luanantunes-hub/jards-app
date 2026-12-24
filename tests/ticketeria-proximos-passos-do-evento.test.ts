@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { proximosPassosDoEvento } from "../lib/ticketeria/proximos-passos-do-evento";
-import { entenderNoEvento } from "../lib/ticketeria/chat-do-evento";
+import { abreNaPagina, entenderNoEvento } from "../lib/ticketeria/chat-do-evento";
 import { entenderNoCatalogo } from "../lib/ticketeria/chat-dos-ingressos";
 
 // Os próximos passos da página do evento: o que falta agora, com o motivo, e sempre "Criar outro evento" como saída.
@@ -16,7 +16,7 @@ test("a ordem: sessão, ingresso, abrir as vendas, e à venda leva às vendas", 
   assert.equal(proximosPassosDoEvento({ ...base, sessoesAtivas: 0, ingressos: 0 })?.motivo, "Ainda sem sessão.");
   assert.equal(proximosPassosDoEvento({ ...base, sessoesAtivas: 1, ingressos: 0 })?.motivo, "Ainda sem ingresso.");
   assert.deepEqual(rotulos(proximosPassosDoEvento({ ...base, sessoesAtivas: 1, ingressos: 2 })), ["Abrir as vendas", "Pôr outra sessão", "Criar outro evento"]);
-  assert.deepEqual(rotulos(proximosPassosDoEvento({ ...base, situacao: "publicado", sessoesAtivas: 1, ingressos: 2 })), ["Ver as vendas", "Pôr outra sessão", "Criar outro evento"]);
+  assert.deepEqual(rotulos(proximosPassosDoEvento({ ...base, situacao: "publicado", sessoesAtivas: 1, ingressos: 2 })), ["Divulgar", "Ver as vendas", "Criar outro evento"]);
   assert.equal(proximosPassosDoEvento({ ...base, situacao: "cancelado", sessoesAtivas: 1, ingressos: 2 }), null);
 });
 
@@ -33,7 +33,8 @@ test("toda frase e todo exemplo sugeridos são entendidos pelo chat do evento", 
     proximosPassosDoEvento({ situacao: situacao as "rascunho", sessoesAtivas, ingressos, setores: ["Plateia", "Balcão"] })!.opcoes)));
   for (const o of todas) {
     const texto = o.frase ?? o.dica;
-    if (!texto) continue;
+    // “Divulgar” abre a parte dele na página.
+    if (!texto || abreNaPagina(texto)?.tipo === "divulgar") continue;
     const doCatalogo = /^ingresso/i.test(texto)
       ? entenderNoCatalogo(texto, { ingressos: [], lotes: [], setores: [{ id: "pl", nome: "Plateia", arquivado: false }, { id: "ba", nome: "Balcão", arquivado: false }], foco: null, hoje: HOJE })
       : null;

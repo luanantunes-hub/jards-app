@@ -47,9 +47,9 @@ function textoDosDias(r: EventoExtraido): string | null {
 }
 
 /** "1h30", "2h", "45 min". */
-const textoDaDuracao = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, "0") : ""}`);
+export const textoDaDuracao = (min: number) => (min < 60 ? `${min} min` : `${Math.floor(min / 60)}h${min % 60 ? String(min % 60).padStart(2, "0") : ""}`);
 /** A hora do fim: o início mais a duração (passando da meia-noite, a sessão termina no dia seguinte). */
-const horaDoFim = (hora: string, min: number) => { const [h, m] = hora.split(":").map(Number); const t = (h * 60 + m + min) % 1440; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+export const horaDoFim = (hora: string, min: number) => { const [h, m] = hora.split(":").map(Number); const t = (h * 60 + m + min) % 1440; return `${String(Math.floor(t / 60)).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
 
 /** O que dá para criar com o rascunho, e a próxima coisa a dizer no chat. */
 export function planoDoRascunho(r: EventoExtraido, locais: readonly LocalDoRascunho[]) {

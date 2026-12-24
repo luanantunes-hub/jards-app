@@ -3,6 +3,7 @@
 import { useRef, useState, type ReactNode } from "react";
 import { Pencil, X } from "lucide-react";
 import { ListPageHeader } from "@/components/list/ListPagePrimitives";
+import { ExemploDoChat } from "@/components/ticketeria/PeDoChat";
 import { ChatDaTela, focarChat, type Marca } from "@/components/ticketeria/ChatDaTela";
 import { ConfirmarAqui } from "@/components/ticketeria/ConfirmarAqui";
 import { ehPergunta } from "@/lib/ticketeria/conversa";
@@ -66,7 +67,7 @@ export function MemoriaDaIA({ lojaId, memoria, perguntas, arrumadas, acoes }: { 
         <div className="flex max-w-[52rem] flex-col gap-10">
           <Parte titulo="O que você pediu para lembrar" apoio="A IA lê estas frases quando responde a uma pergunta sua. Elas não vão para as buscas na internet." acao={memoria.length > 0 && <button type="button" onClick={focarChat} className={`max-sm:-ml-2.5 ${TEXTO}`}>Guardar outra</button>}>
             {memoria.length === 0 ? (
-              <Vazio><p className="m-0">Nada guardado ainda. Escreva no chat, em qualquer página: “guarde que a casa fecha às segundas”.</p></Vazio>
+              <Vazio><p className="m-0">Nada guardado ainda. Peça assim, em qualquer página: <ExemploDoChat frase="Guarde que a casa fecha às segundas" /></p></Vazio>
             ) : (
               <ul className="m-0 list-none p-0">
                 {memoria.map(l => (

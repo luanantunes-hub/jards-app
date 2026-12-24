@@ -213,6 +213,44 @@ body.cantos-ticketeria .acao-principal:disabled { box-shadow: none; text-shadow:
 @media (min-width: 2400px) and (min-height: 1150px) { html { font-size: 125%; --escala-icones: 1.25; } }
 @media (min-width: 3200px) and (min-height: 1700px) { html { font-size: 137.5%; --escala-icones: 1.375; } }
 
+/* Ticketeria: a tela se reproporciona com a largura da janela (Luan, 24/12/2026: "ele simplesmente reposiciona o workspace em vez de reproporcionar").
+   A fonte base acompanha a janela, e com ela menu, letras, espaços e botões, que estão em rem: 14px em 1024, 16px em 1440, 18,3px em 1920, até 22px.
+   A altura segura o crescimento nas janelas largas e baixas. No celular (até 767px) nada muda: a base é a de sempre.
+   `data-ticketeria` vem pronto do servidor; a classe do body só entra depois, e sozinha faria a tela pular ao abrir. */
+@media (min-width: 768px) {
+  html:has(body.cantos-ticketeria, [data-ticketeria]) { font-size: clamp(84.375%, min(56.8% + .48vw, max(100%, 2.2vh)), 137.5%); --escala-icones: .875; }
+  /* A letra pequena tem um mínimo: abaixo dele o resto encolhe e ela não. */
+  body.cantos-ticketeria .text-\[0\.625rem\] { font-size: max(.625rem, 10px); }
+  body.cantos-ticketeria .text-\[0\.6875rem\] { font-size: max(.6875rem, 11px); }
+  body.cantos-ticketeria .text-\[0\.75rem\] { font-size: max(.75rem, 11.5px); }
+  body.cantos-ticketeria .text-\[0\.8125rem\] { font-size: max(.8125rem, 12px); }
+}
+@media (min-width: 1160px) { html:has(body.cantos-ticketeria, [data-ticketeria]) { --escala-icones: .9375; } }
+@media (min-width: 1340px) { html:has(body.cantos-ticketeria, [data-ticketeria]) { --escala-icones: 1; } }
+@media (min-width: 1600px) { html:has(body.cantos-ticketeria, [data-ticketeria]) { --escala-icones: 1.0625; } }
+@media (min-width: 1800px) { html:has(body.cantos-ticketeria, [data-ticketeria]) { --escala-icones: 1.125; } }
+@media (min-width: 2200px) and (min-height: 900px) { html:has(body.cantos-ticketeria, [data-ticketeria]) { --escala-icones: 1.3125; } }
+
+/* Lista da Ticketeria no celular e no tablet em pé: cada linha da tabela vira um bloco (o nome e a situação em cima, o resto embaixo), em vez de a tabela sair pela lateral.
+   `data-situacao` marca a célula da situação; `data-rotulo` diz o nome do dado que ficaria sem cabeçalho; `data-larga` ocupa a linha toda; `data-acao` fica no fim, à direita. */
+@media (max-width: 899px) {
+  .lista-em-bloco { display: block; min-width: 0; }
+  .lista-em-bloco thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .lista-em-bloco tbody { display: block; }
+  .lista-em-bloco tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: .375rem 1rem; padding: .75rem; border-radius: .75rem; }
+  .lista-em-bloco td { display: block; order: 2; padding: 0; text-align: left; overflow-wrap: anywhere; }
+  .lista-em-bloco td:first-child { order: 0; flex: 1 1 55%; min-width: 0; }
+  .lista-em-bloco td[data-situacao] { order: 1; margin-left: auto; }
+  .lista-em-bloco td[data-larga] { flex: 1 1 100%; }
+  .lista-em-bloco td[data-acao] { order: 3; width: auto; margin-left: auto; }
+  .lista-em-bloco td[data-rotulo]::before { content: attr(data-rotulo) " "; color: rgb(0 0 0 / .5); }
+}
+
+/* Largura do miolo da Ticketeria, o mesmo do chat: enche a tela até as bem largas, em vez de parar em 68rem e deixar um vazio à direita. */
+@utility max-w-miolo { max-width: 106rem; }
+/* O mesmo miolo, já com a margem da página dos dois lados. */
+@utility max-w-miolo-com-margem { max-width: 110rem; }
+
 /* Ícones com tamanho numérico (size={14}, Lucide e Phosphor) saem com largura
    em px e ficariam parados enquanto o resto cresce; o zoom os leva na mesma
    proporção da fonte base. Os que têm w-/h-/size- já estão em rem e ficam de fora. */
@@ -810,9 +848,9 @@ table thead th > span > span {
    variações (rounded-t, rounded-sm...) não entram. */
 body.cantos-ticketeria .rounded { border-radius: 0.75rem; }
 
-/* Ticketeria: o título da página sem linha embaixo, no peso do Início, e as ações na mesma largura do conteúdo e do chat (68rem). O resto do Jards não muda. */
+/* Ticketeria: o título da página sem linha embaixo, no peso do Início, e as ações na mesma largura do conteúdo e do chat. O resto do Jards não muda. */
 body.cantos-ticketeria .cabecalho-da-lista { border-bottom-width: 0; padding-bottom: 0; }
-body.cantos-ticketeria .cabecalho-da-lista > div { max-width: 68rem; }
+body.cantos-ticketeria .cabecalho-da-lista > div { max-width: 106rem; }
 body.cantos-ticketeria .cabecalho-da-lista h1 { font-weight: 500; letter-spacing: -.03em; }
 /* Os títulos das colunas em letra normal, como na lista da Programação (a regra geral de `table thead th` usa !important). */
 body.cantos-ticketeria table thead th,
@@ -841,6 +879,16 @@ body.cantos-ticketeria table thead th > span > span {
 .barra-cresce { transform-origin: left center; animation: barra-cresce 520ms cubic-bezier(.22, 1, .36, 1) both; }
 @media (prefers-reduced-motion: reduce) {
   .painel-entra, .barra-cresce { animation: none; }
+}
+
+/* A leitura do cartaz (components/ticketeria/CartazLido.tsx): uma faixa de luz desce pela imagem enquanto a IA lê. */
+@keyframes cartaz-varre {
+  from { transform: translateY(-100%); }
+  to { transform: translateY(300%); }
+}
+.cartaz-varre { background: linear-gradient(to bottom, transparent, rgb(114 89 181 / .38)); animation: cartaz-varre 1.6s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .cartaz-varre { animation: none; opacity: 0; }
 }
 
 /* Os tentáculos do polvo que carrega (components/ticketeria/PolvoCarregando.tsx): o movimento é do próprio SVG; quem pede menos movimento vê o desenho parado. */

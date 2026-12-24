@@ -10,6 +10,7 @@ import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { COLUNAS, COLUNAS_PADRAO, ORDENS, QUANDOS, aplicarColunas, recorteVazio, type Coluna, type Ordem, type Quando, type Recorte } from "@/lib/ticketeria/assistente";
 import { ROTULO_DA_SITUACAO_DO_EVENTO, partesNoFuso, proximaSessao } from "@/lib/ticketeria/eventos";
 import { pedirAProgramacao, type AlcaDaTela, type Foco, type Mudanca, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
+import { focarChat } from "@/lib/ticketeria/conversa-aberta";
 import { ListEmptyState } from "@/components/list/ListPagePrimitives";
 import { useColunasGuardadas } from "@/components/ticketeria/colunas-guardadas";
 import { PolvoCarregando, TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
@@ -27,7 +28,7 @@ const SEM_RECORTE: Recorte = { situacao: null, quando: null, ordem: null };
 
 /** As colunas: o título, a largura (rem, no computador) e se o número fica à direita. A escolha (pelo chat) fica guardada neste aparelho. */
 const DA_COLUNA: Record<Coluna, { titulo: string; largura: number; direita?: boolean }> = {
-  quando: { titulo: "Próxima sessão", largura: 13 },
+  quando: { titulo: "Próxima sessão", largura: 14.5 },
   onde: { titulo: "Onde", largura: 12 },
   sessoes: { titulo: "Sessões", largura: 6, direita: true },
   vendidos: { titulo: "Vendidos", largura: 8, direita: true },
@@ -227,7 +228,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
   const trocar = (parte: Partial<Recorte>) => setFiltro(atual => ({ ...atual, ...parte }));
   const destacaData = filtro.quando !== null && filtro.quando !== "sem_sessao" || filtro.ordem === "data";
   // Mais um pedaço: leva ao chat (o recorte nasce de uma frase).
-  const pedirMais = () => document.getElementById("assistente-programacao")?.focus();
+  const pedirMais = focarChat;
 
   return (
     <>
@@ -253,7 +254,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
       <div className="-mx-3">
         {/* Os títulos das colunas, discretos, para o olho saber o que está lendo (só no computador). */}
         {eventos !== null && linhas.length > 0 && (
-          <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.75rem] text-black/50 sm:flex">
+          <div aria-hidden="true" className="hidden items-center gap-4 px-3 pb-1 text-[0.75rem] text-black/50 min-[900px]:flex">
             <span className="flex-1">Evento</span>
             {visiveis.map(c => <span key={c} className={`painel-entra flex-none ${DA_COLUNA[c].direita ? "text-right" : ""}`} style={{ width: `${DA_COLUNA[c].largura}rem` }}>{DA_COLUNA[c].titulo}</span>)}
           </div>
@@ -306,7 +307,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                         {situacaoAVista && <span className="flex-none text-[0.75rem]">{situacao}</span>}
                       </span>
                       {pedacos.length > 0 && (
-                        <span className="mt-0.5 block truncate text-[0.75rem] text-black/45 sm:hidden">
+                        <span className="mt-0.5 block truncate text-[0.75rem] text-black/45 min-[900px]:hidden">
                           {pedacos.map(([c, v], k) => <span key={c}>{k > 0 && " · "}{v}</span>)}
                         </span>
                       )}
@@ -317,7 +318,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                       )}
                     </span>
                     {visiveis.map(c => (
-                      <span key={c} className={`painel-entra hidden flex-none truncate text-[0.8125rem] sm:block ${DA_COLUNA[c].direita ? "text-right tabular-nums" : ""} ${c === "quando" ? `tabular-nums ${destacaData ? "text-[#282525]" : "text-black/60"}` : "text-black/60"}`} style={{ width: `${DA_COLUNA[c].largura}rem` }}>
+                      <span key={c} className={`painel-entra hidden flex-none truncate text-[0.8125rem] min-[900px]:block ${DA_COLUNA[c].direita ? "text-right tabular-nums" : ""} ${c === "quando" ? `tabular-nums ${destacaData ? "text-[#282525]" : "text-black/60"}` : "text-black/60"}`} style={{ width: `${DA_COLUNA[c].largura}rem` }}>
                         {celula(c)}
                       </span>
                     ))}

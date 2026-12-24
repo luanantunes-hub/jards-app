@@ -201,7 +201,7 @@ export function NovoEnvio({ rascunho, onMudar, opcoes, ligado, motivoDoBloqueio,
                 {onEscrever && <button type="button" onClick={onEscrever} disabled={travado || escrevendo} className="flex-none rounded-full px-2.5 py-1 text-[0.75rem] text-[#7259B5] max-sm:-ml-2.5 transition hover:bg-[#7259B5]/[.08] focus-visible:outline-2 focus-visible:outline-[#7259B5] disabled:opacity-50">{escrevendo ? "Escrevendo…" : "Escrever para mim"}</button>}
               </div>
               <input aria-label={whatsapp ? "Nome do envio" : "Assunto"} placeholder={whatsapp ? "Nome do envio, só para você achar depois" : "Assunto"} className={`${NO_LUGAR} py-1.5 text-[1rem] font-medium`} value={assunto} onChange={e => mudar({ assunto: e.target.value })} maxLength={MAX_ASSUNTO} disabled={travado || escrevendo} />
-              <textarea aria-label="Mensagem" placeholder="Escreva a mensagem, ou peça ao chat" className={`${NO_LUGAR} mt-1 min-h-[7rem] resize-none py-1.5 text-[0.9375rem] leading-relaxed [field-sizing:content]`} rows={5} value={mensagem} onChange={e => mudar({ mensagem: e.target.value })} maxLength={MAX_MENSAGEM} disabled={travado || escrevendo} />
+              <textarea aria-label="Mensagem" placeholder="Escreva a mensagem" className={`${NO_LUGAR} mt-1 min-h-[7rem] resize-none py-1.5 text-[0.9375rem] leading-relaxed [field-sizing:content]`} rows={5} value={mensagem} onChange={e => mudar({ mensagem: e.target.value })} maxLength={MAX_MENSAGEM} disabled={travado || escrevendo} />
               {whatsapp
                 ? <p className="mt-2 text-[0.8125rem] leading-relaxed text-black/50 [overflow-wrap:anywhere]">{link ?? "O link de compra entra aqui"}<br />Para sair da lista de novidades de {loja}: o link de cada pessoa</p>
                 : <>

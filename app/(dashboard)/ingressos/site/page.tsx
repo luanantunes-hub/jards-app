@@ -253,7 +253,7 @@ export default function SiteDaLojaPage() {
 
   if (!site) {
     return (
-      <>
+      <div className="flex min-h-full flex-col">
         <ListPageHeader title="Loja online" />
         <main className="min-w-0 flex-1 px-4 pb-5 pt-5 md:px-8 md:pb-6">
           {alerta}
@@ -261,13 +261,13 @@ export default function SiteDaLojaPage() {
             : <ListTableSurface><ListEmptyState icon={Globe} title="Nenhum site ainda" /></ListTableSurface>}
         </main>
         {chat}
-      </>
+      </div>
     );
   }
 
   const a = lerAparencia(site.aparencia), nomeNoAlto = site.titulo ?? site.nome, corAtual = corDoTema(site.cor);
   return (
-    <>
+    <div className="flex min-h-full flex-col">
       <ListPageHeader
         title={site.nome}
         actions={podeEditar ? (site.situacao === "publicado"
@@ -277,7 +277,7 @@ export default function SiteDaLojaPage() {
       <main className="min-w-0 flex-1 px-4 pb-5 pt-5 md:px-8 md:pb-6">
         {alerta}
         <div className={aberto ? "grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_466px]" : ""}>
-          <div className="min-w-0 max-w-[68rem]">
+          <div className="min-w-0 max-w-miolo">
             <section aria-label="Aparência do site">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[1rem]">
                 {podeEditar ? <FraseComLacunas travada={salvando} className="text-[1rem] sm:text-[1.0625rem]" partes={["No alto do site aparece ", { chave: "titulo", rotulo: "Título no cabeçalho", valor: nomeNoAlto, opcoes: [], vazio: site.nome, campo: { tipo: "texto", exemplo: site.nome, max: 120 } }]} aoMudar={(_, v) => { const t = v.trim(); if (t && t !== nomeNoAlto) void mudar({ titulo: t }, `Título no alto: ${t}`); }} /> : <p className="text-[#282525]">No alto do site aparece {nomeNoAlto}</p>}
@@ -320,7 +320,7 @@ export default function SiteDaLojaPage() {
       </main>
       {chat}
       {editando && lojaId && <EditorDoSite lojaId={lojaId} siteId={site.id} nomeDoSite={nomeNoAlto} organizationId={organizationId} podeEditar={podeEditar} espacos={espacos} eventos={eventos} fraseInicial={fraseDoEditor} versaoDoSite={mudou} conversa={{ marca, duvida, esperando: pergunta !== null, setMarca, setDuvida, limpar, perguntar, responderSim, aplicarNoSite }} onFechar={() => { limpar(); setEditando(false); }} />}
-    </>
+    </div>
   );
 }
 

@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 // A API da Anthropic recusa o esquema de saída com mais de 16 campos que podem ser null: o chat da Programação inteiro para de
 // entender (aconteceu em 18/12/2026, com 19). O arquivo importa "server-only", por isso a conta é feita no texto.
 test("os esquemas da IA do chat ficam dentro do limite de campos opcionais", () => {
-  for (const [arquivo, nome] of [["assistente-ia", "RespostaZ"], ["assistente-ia", "EventoZ"], ["cupons-ia", "CupomZ"], ["pedidos-ia", "PedidoZ"]]) {
+  for (const [arquivo, nome] of [["assistente-ia", "RespostaZ"], ["assistente-ia", "EventoZ"], ["cupons-ia", "CupomZ"], ["pedidos-ia", "PedidoZ"], ["cartaz-formato", "CartazZ"]]) {
     const fonte = readFileSync(new URL(`../lib/ticketeria/${arquivo}.ts`, import.meta.url), "utf8");
     const inicio = fonte.indexOf(`const ${nome} = z.object({`);
     assert.ok(inicio >= 0, nome);

@@ -59,5 +59,5 @@ export default function IntegracoesPage() {
         : <ListTableSurface><ListEmptyState icon={Plug} title="Crie a loja da Ticketeria para ligar o seu site" /></ListTableSurface>}</ListContent>
     </>
   );
-  return <IntegracoesPeloChat key={estado.lojaId} lojaId={estado.lojaId} chave={estado.chave} webhooks={estado.webhooks} pixels={estado.pixels} erro={estado.erro} origem={window.location.origin} podeEditar={podeEditar} reler={reler} gravarPixels={gravarPixels} />;
+  return <div className="flex min-h-full flex-col"><IntegracoesPeloChat key={estado.lojaId} lojaId={estado.lojaId} chave={estado.chave} webhooks={estado.webhooks} pixels={estado.pixels} erro={estado.erro} origem={window.location.origin} podeEditar={podeEditar} reler={reler} gravarPixels={gravarPixels} /></div>;
 }

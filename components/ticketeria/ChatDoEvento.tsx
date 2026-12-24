@@ -206,7 +206,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
 
   if (!aberto) return (
     <div className="pointer-events-none sticky bottom-0 z-20 mt-auto px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:px-8">
-      <div className="w-full max-w-[68rem]">
+      <div className="w-full max-w-miolo">
         {teto}
         <div className={`flex items-end justify-end gap-2 sm:gap-3 ${confirmar || comPassos ? "max-sm:flex-col" : ""}`}>
           {avisos}
@@ -217,7 +217,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
   );
   return (
     <div className="sticky bottom-0 z-20 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:px-8" onKeyDown={e => { if (e.key === "Escape" && !(e.target instanceof HTMLInputElement && e.target.value)) recolher(); }}>
-      <div className="w-full max-w-[68rem]">
+      <div className="w-full max-w-miolo">
         {avisos}
         {teto}
         <div className="flex items-end gap-1.5">

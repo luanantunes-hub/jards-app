@@ -3,8 +3,8 @@ import type { ReactNode } from "react";
 // O estilo comum das telas da Ticketeria (Luan, 23/12/2026: “queria uma UX agradável nas páginas”): o estilo solto da Programação e o cinza do Início, num lugar só.
 // Lista sem caixa nem divisória, cinza só ao passar o mouse; números juntos numa superfície clara, o valor antes do rótulo; situação em palavra, sem moldura.
 
-/** A largura do conteúdo, a mesma do chat (68rem) já com a margem da página: tudo alinha dos dois lados. */
-export const CONTEUDO = "min-w-0 w-full max-w-[72rem] flex-1 px-4 pb-8 pt-6 md:px-8";
+/** A largura do conteúdo, a mesma do chat (max-w-miolo, em globals.css) já com a margem da página: tudo alinha dos dois lados. */
+export const CONTEUDO = "min-w-0 w-full max-w-miolo-com-margem flex-1 px-4 pb-8 pt-6 md:px-8";
 
 /** O que é um grupo de dados sem ser lista: números, gráficos e vazios. */
 export const SUPERFICIE = "rounded-3xl bg-[#F7F7F5]";

@@ -9,6 +9,9 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { RespostaDoApp, useRecadoDoApp } from "@/components/ticketeria/RespostaDoApp";
 import { tentarNoApp } from "@/lib/ticketeria/pedir-ao-app";
+import { Decidir, ID_DAS_DECISOES } from "@/components/ticketeria/Decidir";
+import { useDecisoes } from "@/components/ticketeria/useDecisoes";
+import { pedeDecisoes } from "@/lib/ticketeria/decisoes";
 import { normalizar, painelPronto, PERIODOS, reordenarBlocos, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 import type { BlocoCalculado, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { Arrastavel, Bloco, Numero, blocoLargo } from "@/components/ticketeria/BlocosDoPainel";
@@ -96,6 +99,9 @@ function useFraseDoDia(): string {
   return frase;
 }
 const saudacao = () => { const h = new Date().getHours(); return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite"; };
+function irAsDecisoes() {
+  document.getElementById(ID_DAS_DECISOES)?.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+}
 /** Para useSyncExternalStore com valores que só existem no navegador e não avisam quando mudam. */
 const semAviso = () => () => {};
 const MENSAGENS: Record<string, string> = {
@@ -137,6 +143,8 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
   const pedindo = useRef(new Set<string>());
   const jaCalculados = useRef(new Map<string, Aberto>());
   const rolarPara = useRef<string | null>(null);
+  // O que o Jards deixou pronto para a pessoa decidir, um assunto por vez, logo abaixo da foto.
+  const decisoes = useDecisoes(lojaId);
   const url = `/api/ticketeria/lojas/${lojaId}/paineis`;
 
   // O aviso some sozinho depois de alguns segundos ("Montando…" fica até a resposta chegar).
@@ -250,6 +258,12 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
     if (!q || perguntando) return false;
     setAcompanhamento(null); setDuvida(null); fecharTeto();
     if (await tentarNoApp(q)) { setEstado({ texto: "" }); return true; }
+    if (pedeDecisoes(q)) {
+      const prontas = decisoes.lista?.length ? decisoes.lista : await decisoes.ler();
+      setEstado({ texto: prontas?.length ? "" : prontas ? "Nada para decidir agora" : "Não foi possível olhar agora. Tente de novo.", erro: prontas === null });
+      if (prontas?.length) requestAnimationFrame(irAsDecisoes);
+      return true;
+    }
     if (conversa.tentar(q, titulosDosEventos, Boolean(eventoNovo.bloco))) { setEstado({ texto: "" }); return true; }
     conversa.fechar();
     const desfazer = estado.desfazer;
@@ -292,7 +306,7 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
     if (!id) { setEstado({ texto: MENSAGENS.nao_guardou, erro: true }); return true; }
     mostrar(id, calculado);
     return true;
-  }, [calculados, conversa, estado, eventoNovo, titulosDosEventos, mostrar, perguntando, orgId, pedir, tela, visualizacoes]);
+  }, [calculados, conversa, decisoes, estado, eventoNovo, titulosDosEventos, mostrar, perguntando, orgId, pedir, tela, visualizacoes]);
 
   /** Arrastar ou tirar um bloco: a tela muda na hora (sem recalcular) e a visualização guarda a nova ordem. Tirar pode ser desfeito. */
   const editar = useCallback(async (vid: string, ordem: number[], aviso?: string) => {
@@ -337,19 +351,22 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
     setEstado({ texto: "Painel arquivado", desfazer: () => { void arquivarVisualizacao(vid, false); setEstado({ texto: "" }); } });
   }, []);
 
+  const paraDecidir = decisoes.lista?.length ?? 0;
   const exemplos = [
+    ...(paraDecidir ? ["O que eu tenho para decidir?"] : []),
     ...(inicio?.eventos[0] ? [`Como está ${inicio.eventos[0].titulo}?`] : []),
     "Minha lotação está boa para o mercado?", "Vendas por canal no mês", "Por que as vendas caíram?", "Traga os reembolsos para cá", "Pix e cartão mês a mês", "A que horas compram em cada dia da semana", "Compradores novos e os que voltaram", "Gasto com divulgação por semana", "Novo evento: Hamlet no sábado às 20h, R$ 50 com meia", "Comparecimento por sessão", "Aberturas dos e-mails de divulgação", "Pix parados", "Quem mais compra", "Meia e inteira",
   ];
 
   return (
     <div className="pb-28">
-      <Topo capa={inicio ? inicio.capa ?? null : undefined} nome={inicio?.nome ?? null} exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })}
+      <Topo capa={inicio ? inicio.capa ?? null : undefined} nome={inicio?.nome ?? null} exemplos={exemplos} paraDecidir={paraDecidir} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })}
         acompanhamento={recado && <RespostaDoApp className="mx-auto w-full max-w-[52rem] rounded-[1.75rem] bg-white px-6 py-3 shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5" /> || teto && <CartaoDoTeto key={teto.frase} frase={teto.frase} aoRepetir={q => void perguntar(q)} className="mx-auto w-full max-w-[52rem] rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5 sm:!px-6" /> || conversa.turnos.length > 0 && !eventoNovo.bloco && <ConversaDoChat conversa={conversa} className="mx-auto w-full max-w-[52rem] overflow-hidden rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5" aoSeguir={q => { if (pedePainel(q)) void perguntar(q); else conversa.perguntar(q); }} /> || eventoNovo.bloco || duvida && <div className="mx-auto max-w-[52rem] text-left"><DuvidaDoChat duvida={duvida} aoResponder={q => void perguntar(q)} aoFechar={() => setDuvida(null)} /></div> || acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
       {inicio && inicio.conta_situacao !== "aprovada" && (
-        <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
+        <div className="mx-auto mt-6 max-w-miolo-com-margem px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
-      <TelaMontavel versoes={tela.versoes} tela={TELA_DO_INICIO} montagem={tela.pronta ? tela.montagem : montagemPadrao(TELA_DO_INICIO)} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} classeDaPeca="mx-auto w-full max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)] first:pt-12"
+      <Decidir lojaId={lojaId} organizationId={orgId} decisoes={decisoes} />
+      <TelaMontavel versoes={tela.versoes} tela={TELA_DO_INICIO} montagem={tela.pronta ? tela.montagem : montagemPadrao(TELA_DO_INICIO)} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} classeDaPeca="mx-auto w-full max-w-miolo-com-margem px-[clamp(1rem,4vw,2.5rem)] first:pt-12"
         partes={{
           ...pecas,
           paineis: inicio && visualizacoes.carregado
@@ -447,7 +464,7 @@ function BotaoMicrofone({ ouvindo, comecar, parar }: { ouvindo: boolean; comecar
 }
 
 /** O alto da página: a saudação e o campo arredondado, com exemplos que se revezam. Ao rolar, o campo flutuante aparece embaixo. */
-function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar, acompanhamento }: { capa?: { imagem: string } | null; nome: string | null; exemplos: string[]; ocupado: boolean; estado: Estado; perguntar: (q: string) => Promise<boolean>; avisar: (texto: string) => void; acompanhamento?: React.ReactNode }) {
+function Topo({ capa, nome, exemplos, paraDecidir, ocupado, estado, perguntar, avisar, acompanhamento }: { capa?: { imagem: string } | null; nome: string | null; exemplos: string[]; /** Quantas decisões esperam a pessoa, logo abaixo da foto. */ paraDecidir: number; ocupado: boolean; estado: Estado; perguntar: (q: string) => Promise<boolean>; avisar: (texto: string) => void; acompanhamento?: React.ReactNode }) {
   const [texto, setTexto] = useState("");
   const [texto2, setTexto2] = useState("");
   // Um microfone para cada campo: o do alto e o flutuante.
@@ -514,7 +531,11 @@ function Topo({ capa, nome, exemplos, ocupado, estado, perguntar, avisar, acompa
         </form>
         {acompanhamento && !doca
           ? <div className="mt-3">{acompanhamento}</div>
-          : <p role="status" aria-live="polite" className={`mx-auto mb-0 mt-4 min-h-[1.375rem] max-w-[52rem] text-[0.9375rem] ${estado.erro ? "text-[#FFD2D2]" : "text-white/85"}`}>{doca ? "" : estado.texto}{!doca && estado.desfazer && <button type="button" onClick={estado.desfazer} className="ml-2 font-medium text-white underline-offset-4 hover:underline">Desfazer</button>}</p>}
+          : <><p role="status" aria-live="polite" className={`mx-auto mb-0 mt-4 min-h-[1.375rem] max-w-[52rem] text-[0.9375rem] ${estado.erro ? "text-[#FFD2D2]" : "text-white/85"}`}>{doca ? "" : estado.texto}{!doca && estado.desfazer && <button type="button" onClick={estado.desfazer} className="ml-2 font-medium text-white underline-offset-4 hover:underline">Desfazer</button>}</p>
+            {/* O lugar do botão é reservado mesmo sem ele: o chat não pula quando a lista chega. */}
+            <div className="mt-1 flex min-h-11 justify-center">
+              {paraDecidir > 0 && <button type="button" onClick={irAsDecisoes} className="painel-entra min-h-11 rounded-full bg-white/90 px-5 text-[0.875rem] text-[#282525] transition hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">{paraDecidir === 1 ? "1 coisa para decidir" : `${paraDecidir} coisas para decidir`}</button>}
+            </div></>}
         </div>
         </div>
       </section>
@@ -543,7 +564,7 @@ function SecaoDoPainel({ vid, titulo, calculado, eventos, ocupado, filtrar, edit
   const painel = aberto?.painel;
   const nome = painel?.titulo ?? titulo;
   return (
-    <section id={idDoPainel(vid)} data-visualizacao={vid} aria-label={nome} aria-busy={ocupado || !calculado} className="mx-auto max-w-[72.5rem] scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2.5rem,6vw,4.5rem)]">
+    <section id={idDoPainel(vid)} data-visualizacao={vid} aria-label={nome} aria-busy={ocupado || !calculado} className="mx-auto max-w-miolo-com-margem scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2.5rem,6vw,4.5rem)]">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className={`m-0 min-w-0 break-words text-balance text-[clamp(1.875rem,4vw,2.875rem)] font-medium leading-[1.02] tracking-[-.035em] ${TINTA}`}>{nome}</h2>

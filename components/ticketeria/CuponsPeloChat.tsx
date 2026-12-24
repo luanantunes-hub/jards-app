@@ -152,22 +152,16 @@ export function CuponsPeloChat({ lojaId, dados, usos, situacaoDe, hoje, podeEdit
   }
 
   const etiqueta = aberto ? aberto.codigo : recorteEmTexto(recorte, eventos);
-  const botaoNovo = (
-    <button type="button" onClick={novo} aria-label="Novo cupom" title="Novo cupom" className="flex h-7 flex-none items-center gap-1 rounded-full px-1.5 text-[0.8125rem] text-black/45 transition-colors hover:bg-black/[.04] hover:text-black/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5] sm:px-3">
-      <Plus size={14} aria-hidden="true" /><span className="max-sm:hidden">Novo cupom</span>
-    </button>
-  );
-
   return (
     <>
       <main className={CONTEUDO}>
-        <div className="w-full max-w-[68rem]">
+        <div className="w-full max-w-miolo">
           <CuponsDaLoja cupons={lista} onEditar={podeEditar ? abrir : undefined} marcado={aberto?.id ?? mudado} recortada={cupons.length > 0}
             convite={podeEditar && cupons.length === 0 && !rascunho ? <PrimaryListAction onClick={novo}><Plus size={13} aria-hidden="true" /> Novo cupom</PrimaryListAction> : undefined} />
         </div>
       </main>
       {podeEditar && (
-        <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Cupons", titulos: eventos.map(e => e.titulo), respondendo: rascunho !== null }} dica={rascunho ? DICAS_DO_RASCUNHO : aberto ? DICAS_DO_CUPOM : DICAS} etiqueta={etiqueta} aoLimpar={() => { setFoco(null); if (!aberto) setRecorte(SEM_RECORTE); }} acao={botaoNovo}
+        <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Cupons", titulos: eventos.map(e => e.titulo), respondendo: rascunho !== null }} dica={rascunho ? DICAS_DO_RASCUNHO : aberto ? DICAS_DO_CUPOM : DICAS} etiqueta={etiqueta} aoLimpar={() => { setFoco(null); if (!aberto) setRecorte(SEM_RECORTE); }} acoes={[{ rotulo: "Novo cupom", icone: <Plus size={14} aria-hidden="true" />, fazer: novo }]}
           duvida={duvida} aoFecharDuvida={() => setDuvida(null)} marca={marca} aoMudarMarca={setMarca}>
           {rascunho ? (
             <CartaoDeConferencia titulo="Cupom novo" campos={camposDoCartao(rascunho, ctx)} pergunta={duvida ? null : proximaPergunta(rascunho, ctx)} nota={nota} erro={erro} ocupado={ocupado}

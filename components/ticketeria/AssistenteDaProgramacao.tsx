@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { CornerDownLeft, Mic, Square, X } from "lucide-react";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
+import { ouvirFrase } from "@/lib/ticketeria/conversa-aberta";
 import { RespostaDoApp } from "@/components/ticketeria/RespostaDoApp";
 import { tentarNoApp } from "@/lib/ticketeria/pedir-ao-app";
 import { useDitado } from "@/lib/ticketeria/ditado";
@@ -47,18 +48,21 @@ export async function pedirAProgramacao(lojaId: string, corpo: { pergunta: strin
  * pedido leva a uma tela, filtra, foca um item ou muda um dado, e a linha que mudou fica marcada (na página). O filtro ou o item em
  * foco aparece como etiqueta dentro do campo; o que não deu aparece no lugar do texto de exemplo. `pedir` fala com a rota.
  */
-export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder, aoAtender, className = "sm:w-[19rem]", acao, aoColar }: { /** Um texto de várias linhas colado no campo: true = a tela ficou com ele. */ aoColar?: (texto: string) => boolean; /** O pedido foi do menu, de uma tela criada ou da memória: o que a tela dizia em cima do campo já não vale. */ aoAtender?: () => void; pedir: (pergunta: string) => Promise<R>; /** Um exemplo, ou vários que se revezam no campo vazio (o chat não é só filtro: cria, edita, informa, molda a lista). */ dica: string | readonly string[]; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void; className?: string; /** Botão que mora dentro do campo, à esquerda do microfone (o "Novo evento" da Programação). */ acao?: ReactNode }) {
+export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder, aoAtender, className = "sm:w-[19rem]", acao, aoColar, visivel = true }: { /** Falso com a conversa recolhida: o microfone não fica ouvindo escondido. */ visivel?: boolean; /** Um texto de várias linhas colado no campo: true = a tela ficou com ele. */ aoColar?: (texto: string) => boolean; /** O pedido foi do menu, de uma tela criada ou da memória: o que a tela dizia em cima do campo já não vale. */ aoAtender?: () => void; pedir: (pergunta: string) => Promise<R>; /** Um exemplo, ou vários que se revezam no campo vazio (o chat não é só filtro: cria, edita, informa, molda a lista). */ dica: string | readonly string[]; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void; className?: string; /** Botão que mora dentro do campo, à esquerda do microfone (o "Novo evento" da Programação). */ acao?: ReactNode }) {
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const ditado = useDitado(t => { setTexto(t); setAviso(null); }, setAviso);
+  const { ouvindo, parar } = ditado;
+  useEffect(() => { if (!visivel && ouvindo) parar(); }, [visivel, ouvindo, parar]);
+  useEffect(() => ouvirFrase(f => { setTexto(f); setAviso(null); }), []);
   const exemplos = typeof dica === "string" ? [dica] : dica;
   const [vez, setVez] = useState(0);
   useEffect(() => {
-    if (exemplos.length < 2) return;
+    if (exemplos.length < 2 || !visivel) return;
     const t = setInterval(() => setVez(v => v + 1), 4500);
     return () => clearInterval(t);
-  }, [exemplos.length]);
+  }, [exemplos.length, visivel]);
 
   async function enviar(e: FormEvent) {
     e.preventDefault();

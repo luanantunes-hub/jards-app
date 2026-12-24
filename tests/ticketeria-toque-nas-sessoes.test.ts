@@ -7,7 +7,7 @@ const AGORA = Date.parse("2026-12-24T12:00:00Z"), F = "America/Sao_Paulo";
 const s = (id: string, dia: string, mais: Partial<SessaoTocavel> = {}): SessaoTocavel => ({ id, local_id: "t", sala_id: "sala", inicio: `${dia}T23:00:00.000Z`, fim: null, abertura_portas: null, fuso: F, situacao: "agendada", vendidos: 0, lugares: 200, esgotou: false, direcao: null, motivo: null, ...mais });
 const lote = (id: string, ingresso_id: string, preco_centavos: number, ordem = 0, mais = {}) => ({ id, ingresso_id, ordem, preco_centavos, vendas_inicio: null, vendas_fim: null, ...mais });
 const C: CatalogoDoToque = {
-  setores: [{ id: "plateia", local_id: "t", sala_id: "sala" }, { id: "outro", local_id: "x", sala_id: "y" }],
+  setores: [{ id: "plateia", local_id: "t", sala_id: "sala", nome: "Plateia" }, { id: "outro", local_id: "x", sala_id: "y", nome: "Outro" }],
   ingressos: [{ id: "i", setor_id: "plateia", categoria: "inteira", arquivado: false, meia_de: null }, { id: "m", setor_id: "plateia", categoria: "meia", arquivado: false, meia_de: "i" }, { id: "c", setor_id: "plateia", categoria: "cortesia", arquivado: false, meia_de: null }, { id: "longe", setor_id: "outro", categoria: "inteira", arquivado: false, meia_de: null }],
   lotes: [lote("l0", "i", 4000, 0, { vendas_fim: "2026-12-01T00:00:00Z" }), lote("l1", "i", 6000, 1), lote("lm", "m", 3000, 1), lote("lc", "c", 0), lote("lx", "longe", 9000)],
   precos: [{ sessao_id: "sab", lote_id: "l1", preco_centavos: 8000 }],

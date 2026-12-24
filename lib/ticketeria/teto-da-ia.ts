@@ -32,7 +32,7 @@ const PRECO_DESCONHECIDO = { entrada: 10, saida: 50 };
 const PRECO_DA_BUSCA = 0.01;
 
 /** O que se separa antes de cada chamada (em dólares), para duas ao mesmo tempo não passarem do teto juntas. Acima do maior custo medido. */
-export const RESERVA_EM_DOLARES = { leitura: 0.06, conversa: 0.3 } as const;
+export const RESERVA_EM_DOLARES = { leitura: 0.06, cartaz: 0.15, conversa: 0.3 } as const;
 export type TipoDeUso = keyof typeof RESERVA_EM_DOLARES;
 
 export type UsoDaIA = {

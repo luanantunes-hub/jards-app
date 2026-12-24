@@ -74,6 +74,13 @@ export type LinhaDoQuadro = {
   parecidos: number;
   selo: Selo | null;
   sugestao: Sugestao;
+  /** O que o setor já rendeu nesta sessão. */
+  arrecadadoCentavos: number;
+  /** Quanto rende, em média, cada ingresso que ainda sair ao preço de hoje, com as meias e as cortesias na proporção de sempre; null sem venda que baste para saber. */
+  rendePorIngressoCentavos: number | null;
 };
 
-export type QuadroDoEvento = { linhas: LinhaDoQuadro[]; referencia: ReferenciaDePreco | null };
+/** Uma sessão que já aconteceu, num setor: o preço cheio que ela cobrou e quanto lotou. */
+export type NoiteDaCasa = { setorId: string; precoCentavos: number; vendidos: number; lugares: number };
+
+export type QuadroDoEvento = { linhas: LinhaDoQuadro[]; referencia: ReferenciaDePreco | null; /** As noites passadas da casa nos setores deste evento, para a régua de preço. */ noites: NoiteDaCasa[] };

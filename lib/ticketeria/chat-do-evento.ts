@@ -2,6 +2,7 @@
 // (nome, artista, classificação, descrição, imagem, publicar, cancelar, apagar) ou sobre as sessões (criar, mudar, portas, fim,
 // cancelar, apagar). Só lógica, sem banco: quem grava é components/ticketeria/ChatDoEvento.tsx. Testes: tests/ticketeria-chat-do-evento.test.ts.
 
+import { pedeDivulgacao } from "@/lib/ticketeria/divulgar";
 import { acharEvento, lerDia, lerHora, normalizar } from "@/lib/ticketeria/assistente";
 import { aplicarForma, lerPedidoDeForma } from "@/lib/ticketeria/chat-da-forma";
 import { extrairEvento } from "@/lib/ticketeria/extrair-evento";
@@ -31,14 +32,15 @@ const diaDa = (s: SessaoDoChat) => partesNoFuso(s.inicio, s.fuso).dia;
 const PORTAS = /\bportas?\b[^,;]*/;
 const FIM = /\b(?:fim|termin\w*|acab\w*|ate as)\b[^,;]*/;
 
-/** O que se abre na própria página do evento, já preenchido: uma pergunta para quem compra, ou o preço dinâmico. Null = não é disso que a frase fala. */
-export type AbrirNaPagina = { tipo: "pergunta"; /** O que perguntar, como vai aparecer. */ texto: string } | { tipo: "preco-dinamico" };
+/** O que se abre na própria página do evento, já preenchido: uma pergunta para quem compra, o preço dinâmico ou as peças de divulgação. Null = não é disso que a frase fala. */
+export type AbrirNaPagina = { tipo: "pergunta"; /** O que perguntar, como vai aparecer. */ texto: string } | { tipo: "preco-dinamico" }
+  | { tipo: "divulgar"; /** O que a frase pede às peças de divulgação. */ quer: NonNullable<ReturnType<typeof pedeDivulgacao>> };
 export function abreNaPagina(frase: string): AbrirNaPagina | null {
   const original = frase.normalize("NFC").replace(/\s+/g, " ").trim(), f = normalizar(original);
   if (/\bprecos?\s+dinamicos?\b/.test(f) && !/^(?:o\s+que|como|por\s?que|qual|quais|quanto|vale|devo|me\s+explique)\b/.test(f)) return { tipo: "preco-dinamico" };
   if (/\bperguntas?\s+frequentes\b|\bfaq\b/.test(f)) return null;
   const pede = /^(?:quero\s+|preciso\s+)?(?:pergunt(?:e|ar)\b|(?:cri|adicion|inclu|coloc|ponh|poe|faz|faca|nova|mais)[a-z]*\s+(?:uma?\s+|a\s+|outra\s+|nova\s+)*pergunta\b|pergunta\s+nova\b|nova\s+pergunta\b)/.exec(f);
-  if (!pede) return null;
+  if (!pede) { const quer = pedeDivulgacao(original); return quer && { tipo: "divulgar", quer }; }
   const texto = original.slice(pede[0].length)
     .replace(/^\s*(?:(?:para|pra|a|ao?s?)\s+)?(?:(?:cada\s+)?(?:quem\s+(?:compra|for comprar|vai comprar)|compradora?e?s?|p[úu]blico|pessoas?|clientes?))\b/i, "").replace(/\s+(?:para|pra|a|ao)\s+(?:quem\s+compra|comprador(?:a|es)?|cada\s+pessoa)\s*[.!]?$/i, "")
     .replace(/^\s*(?:na\s+(?:hora\s+da\s+)?compra)?\s*[:,–-]?\s*(?:sobre\s+|se\s+(?=.+)|qual\s+(?:é|e)\s+)?/i, m => (/\bqual\b/i.test(m) ? "Qual é " : ""))

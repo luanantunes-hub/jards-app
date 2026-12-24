@@ -18,5 +18,5 @@ export const metadata: Metadata = { title: tituloDaPagina("/ingressos") };
 // transborda e a área rola como antes.
 export default async function Layout({ children }: { children: React.ReactNode }) {
   await exigirModulo("ticketeria");
-  return <div className={`${CLASSE_FONTE_TICKETERIA} h-full`}><PermissoesDoAparelho /><SubmenuDaTicketeria />{children}</div>;
+  return <div data-ticketeria="" className={`${CLASSE_FONTE_TICKETERIA} h-full`}><PermissoesDoAparelho /><SubmenuDaTicketeria />{children}</div>;
 }

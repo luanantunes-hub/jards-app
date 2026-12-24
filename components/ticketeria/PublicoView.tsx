@@ -72,18 +72,18 @@ export function ContatosDoPublico({ contatos, vazio, filtro, busca, sem = [], on
             <p className="text-[0.875rem] font-medium text-[#282525]">{vazio ? "Nenhum contato ainda" : "Nenhum contato aqui"}</p>
           </div>
         ) : (
-          <table className={`w-full border-collapse ${sem.length > 1 ? "min-w-[30rem]" : "min-w-[46rem]"}`}>
+          <table className={`lista-em-bloco w-full border-collapse ${sem.length > 1 ? "min-w-[30rem]" : "min-w-[46rem]"}`}>
             <thead><tr><th className={CABECALHO}>Contato</th>{tem("veio_de") && <th className={CABECALHO}>Veio de</th>}{tem("ingressos") && <th className={`${CABECALHO} text-right`}>Ingressos</th>}{tem("ultima") && <th className={CABECALHO}>Última compra</th>}<th className={CABECALHO}><span className="sr-only">Novidades</span></th>{onApagar && <th className={CABECALHO}><span className="sr-only">Apagar dados</span></th>}</tr></thead>
             <tbody className={LINHAS}>
               {contatos.slice(0, quantos).map(c => (
                 <tr key={c.email} className="group">
                   <td className={CELULA}><p>{c.nome}</p><p className="text-[0.6875rem] text-black/45">{c.email}{c.whatsapp ? ` · ${whatsappEmTexto(c.whatsapp)}` : ""}</p></td>
-                  {tem("veio_de") && <td className={CELULA}>{c.veio_de === "compra" ? "Compra" : c.veio_de === "espera" ? "Lista de espera" : "Importado"}{c.evento ? ` · ${c.evento}` : ""}</td>}
-                  {tem("ingressos") && <td className={`${CELULA} text-right tabular-nums ${c.ingressos === 0 ? "text-black/30" : ""}`}>{c.ingressos}</td>}
-                  {tem("ultima") && <td className={`${CELULA} tabular-nums text-black/70`}>{c.ultima_compra ? diaEMes(c.ultima_compra) : "—"}</td>}
-                  <td className={`${CELULA} text-right`}><Etiqueta {...ETIQUETA[c.novidades]} /></td>
+                  {tem("veio_de") && <td data-rotulo="Veio de" data-larga="" className={CELULA}>{c.veio_de === "compra" ? "Compra" : c.veio_de === "espera" ? "Lista de espera" : "Importado"}{c.evento ? ` · ${c.evento}` : ""}</td>}
+                  {tem("ingressos") && <td data-rotulo="Ingressos" className={`${CELULA} text-right tabular-nums ${c.ingressos === 0 ? "text-black/30" : ""}`}>{c.ingressos}</td>}
+                  {tem("ultima") && <td data-rotulo="Última compra" className={`${CELULA} tabular-nums text-black/70`}>{c.ultima_compra ? diaEMes(c.ultima_compra) : "—"}</td>}
+                  <td data-situacao="" className={`${CELULA} text-right`}><Etiqueta {...ETIQUETA[c.novidades]} /></td>
                   {onApagar && (
-                    <td className="w-10 pr-3 text-right">
+                    <td data-acao="" className="w-10 pr-3 text-right">
                       <button type="button" onClick={() => onApagar(c)} aria-label={`Apagar os dados de ${c.nome}`} title="Apagar os dados da pessoa" className="inline-flex size-7 items-center justify-center rounded text-black/15 transition hover:bg-black/[.04] hover:text-black/70 focus-visible:text-black/70 focus-visible:outline-2 focus-visible:outline-[#7259B5]"><UserX size={14} aria-hidden="true" /></button>
                     </td>
                   )}
