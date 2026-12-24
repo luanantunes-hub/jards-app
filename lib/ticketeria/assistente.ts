@@ -39,14 +39,15 @@ export function lerRecorte(f: string): Recorte {
 }
 
 /** As colunas da lista de eventos, ao lado do nome (Luan, 18/12/2026: "as colunas deveriam ser editáveis… tudo pelo chat"). */
-export type Coluna = "quando" | "onde" | "sessoes" | "vendidos" | "situacao";
-export const COLUNAS: readonly Coluna[] = ["quando", "onde", "sessoes", "vendidos", "situacao"];
-export const COLUNAS_PADRAO: readonly Coluna[] = ["quando", "onde"];
+export type Coluna = "quando" | "onde" | "preco" | "sessoes" | "vendidos" | "situacao";
+export const COLUNAS: readonly Coluna[] = ["quando", "onde", "preco", "sessoes", "vendidos", "situacao"];
+export const COLUNAS_PADRAO: readonly Coluna[] = ["quando", "onde", "preco"];
 /** Pôr e tirar colunas; `so` = deixar só as citadas ("deixa só a data"). Vale para a lista de eventos e para a de espaços. */
 export type PedidoDeColunas<C extends string = Coluna> = { mostrar: C[]; tirar: C[]; so: boolean };
 
 const PALAVRAS_DA_COLUNA: readonly [Coluna, RegExp][] = [
   ["sessoes", /\b(?:quantas sess\w*|numero de sess\w*|sess(?:ao|oes))\b/],
+  ["preco", /\b(?:precos?|valor(?:es)?|quanto custa\w*)\b/],
   ["vendidos", /\b(?:vendid\w*|vendas?|ocupacao|ingressos)\b/],
   ["situacao", /\b(?:situac\w*|status)\b/],
   ["onde", /\b(?:onde|local|lugar|cidades?)\b/],

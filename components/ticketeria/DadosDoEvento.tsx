@@ -71,7 +71,7 @@ export function DadosDoEvento({ contexto, editavel, aoFazer }: { contexto: Conte
 }
 
 /** Escrever no lugar do que se lia: grava com Enter ou ao sair; Esc desiste. */
-function CampoNoLugar({ rotulo, antes, max, ocupado, classe, aoGravar, aoFechar }: { rotulo: string; antes: string; max: number; ocupado: boolean; classe: string; aoGravar: (v: string) => void; aoFechar: () => void }) {
+export function CampoNoLugar({ rotulo, antes, max, ocupado, classe, aoGravar, aoFechar }: { rotulo: string; antes: string; max: number; ocupado: boolean; classe: string; aoGravar: (v: string) => void; aoFechar: () => void }) {
   const desistiu = useRef(false);
   return (
     <input autoFocus aria-label={rotulo} defaultValue={antes} maxLength={max} readOnly={ocupado} onFocus={e => e.currentTarget.select()} onBlur={e => { if (!desistiu.current && !ocupado) aoGravar(e.currentTarget.value.trim()); }}

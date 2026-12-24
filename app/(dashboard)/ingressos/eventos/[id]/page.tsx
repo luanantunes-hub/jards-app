@@ -8,22 +8,23 @@ import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
-import { mensagemDoErroDoEvento, partesNoFuso, situacaoDaSessao } from "@/lib/ticketeria/eventos";
+import { mensagemDoErroDoEvento } from "@/lib/ticketeria/eventos";
+import { linhasDeSessao } from "@/lib/ticketeria/evento-na-lista";
 import { DescricaoDoEvento } from "@/components/ticketeria/DescricaoDoEvento";
 import { ConteudosDoEvento } from "@/components/ticketeria/ConteudosDoEvento";
 import { PaginaDoEventoNoSite } from "@/components/ticketeria/PaginaDoEventoNoSite";
 import { DetailBackLink, DetailNotFound, DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
 import { SecondaryListAction } from "@/components/list/ListPagePrimitives";
 import { CatalogoDoEvento, useCatalogoDoEvento } from "@/components/ticketeria/CatalogoDoEvento";
-import { temVariasSalas, type SalaDoEspaco } from "@/lib/ticketeria/salas";
+import { type SalaDoEspaco } from "@/lib/ticketeria/salas";
 import { QuadroDePrecificacao, useQuadroDePrecificacao } from "@/components/ticketeria/QuadroDePrecificacao";
 import { PrecoDinamicoDoEvento } from "@/components/ticketeria/PrecoDinamicoDoEvento";
-import { SessoesPorToque, type LinhaDeSessao } from "@/components/ticketeria/SessoesPorToque";
+import { SessoesPorToque } from "@/components/ticketeria/SessoesPorToque";
 import { NovasSessoes } from "@/components/ticketeria/NovasSessoes";
 import { DivulgarOEvento } from "@/components/ticketeria/DivulgarOEvento";
 import { DadosDoEvento } from "@/components/ticketeria/DadosDoEvento";
 import { executarNoEvento, type Marca } from "@/components/ticketeria/acoes-do-evento";
-import { direcaoDaSessao, sessaoAMais } from "@/lib/ticketeria/toque-nas-sessoes";
+import { sessaoAMais } from "@/lib/ticketeria/toque-nas-sessoes";
 import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
 import { abaDoEndereco, abasDoEvento, type AbaDoEvento } from "@/lib/ticketeria/abas-do-evento";
 import { Aviso, type EventoEditavel, type LocalDaSessao, type SessaoEditavel } from "@/components/ticketeria/FolhasDosEventos";
@@ -94,7 +95,6 @@ export default function EventoPage() {
   // A previsão por sessão (procura sobrando, "e se", a venda de cada sessão): só quem edita a Ticketeria lê.
   const previsao = usePrevisaoDaSessao(podeEditar && evento ? evento.loja_id : null, id, versao)?.evento ?? null;
   const { quadro, erro: erroDoQuadro } = useQuadroDePrecificacao(podeEditar && evento ? evento.loja_id : null, id, versaoDoCatalogo);
-  const vendaDaSessao = useMemo(() => new Map((previsao?.sessoes ?? []).map(s => [s.id, s])), [previsao]);
 
   useEffect(() => {
     if (!organizationId) return;
@@ -119,16 +119,7 @@ export default function EventoPage() {
     return () => { ativo = false; };
   }, [id, organizationId, versao]);
 
-  const linhas = useMemo((): LinhaDeSessao[] => sessoes.map(sessao => {
-    const local = locais.find(item => item.id === sessao.local_id);
-    const sala = temVariasSalas(salas, sessao.local_id) ? salas.find(item => item.id === sessao.sala_id) : undefined;
-    const fuso = local?.fuso ?? "America/Sao_Paulo", venda = vendaDaSessao.get(sessao.id);
-    return {
-      ...sessao, fuso, situacao: situacaoDaSessao(sessao, agora), vendidos: venda?.vendidos ?? null, lugares: venda?.lugares ?? null, esgotou: venda?.esgotou ?? false,
-      ...direcaoDaSessao(quadro?.linhas.filter(l => l.sessaoId === sessao.id) ?? []),
-      onde: [local?.nome ?? "Local", sala?.nome, sessao.abertura_portas ? `portas às ${partesNoFuso(sessao.abertura_portas, fuso).hora}` : null, sessao.fim ? `até ${partesNoFuso(sessao.fim, fuso).hora}` : null].filter(Boolean).join(" · "),
-    };
-  }), [sessoes, locais, salas, agora, vendaDaSessao, quadro]);
+  const linhas = useMemo(() => linhasDeSessao({ sessoes, locais, salas, vendas: previsao?.sessoes ?? [], quadro, agora }), [sessoes, locais, salas, previsao, quadro, agora]);
 
   /** Mudou alguma coisa: mostra o que foi, com o Desfazer, e lê de novo. */
   const feito = (m: Marca) => { setErro(null); setConfirmar(null); setMarca(m); recarregar(); setVersaoDoCatalogo(v => v + 1); };

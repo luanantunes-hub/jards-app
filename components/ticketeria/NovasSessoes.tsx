@@ -16,7 +16,7 @@ import { partesNoFuso } from "@/lib/ticketeria/eventos";
  */
 export function NovasSessoes({ linhas, locais, salas, organizationId, eventoId, agora, hoje, opcoes, aoFazer, aoFechar, aoConversar }: {
   linhas: readonly SessaoTocavel[]; locais: readonly { id: string; nome: string; fuso: string; arquivado: boolean }[]; salas: readonly SalaDoEspaco[]; organizationId: string; eventoId: string; agora: number; hoje: string;
-  opcoes: readonly { dia: string; hora: string; baixo: number; alto: number; lugares: number }[]; aoFazer: (m: Marca) => void; aoFechar: () => void; aoConversar: () => void;
+  opcoes: readonly { dia: string; hora: string; baixo: number; alto: number; lugares: number }[]; aoFazer: (m: Marca) => void; aoFechar: () => void; aoConversar?: () => void;
 }) {
   const ativos = locais.filter(l => !l.arquivado), ultima = linhas.at(-1);
   const [dias, setDias] = useState<string[]>([]), [hora, setHora] = useState(() => horaDeSempre(linhas));
@@ -70,7 +70,7 @@ export function NovasSessoes({ linhas, locais, salas, organizationId, eventoId, 
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button type="button" disabled={ocupado || novas.length === 0} onClick={() => void criar()} className={FAZER_TOQUE}>{novas.length === 0 ? "Toque nos dias" : novas.length === 1 ? `Criar ${quandoCurto(novas[0].inicio, fuso)}` : `Criar ${novas.length} sessões`}</button>
             <button type="button" onClick={aoFechar} className={SOLTO}>Agora não</button>
-            <button type="button" onClick={aoConversar} className={SOLTO}>Pedir de outro jeito</button>
+            {aoConversar && <button type="button" onClick={aoConversar} className={SOLTO}>Pedir de outro jeito</button>}
           </div>
           {aviso && <p role="status" className="text-[0.75rem] text-[#8A5A0B] first-letter:uppercase">{aviso}</p>}
           {erro && <p role="alert" className="text-[0.75rem] text-[#B23B3B]">{erro}</p>}

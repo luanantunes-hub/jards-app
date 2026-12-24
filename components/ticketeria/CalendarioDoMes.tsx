@@ -33,7 +33,7 @@ export function CalendarioDoMes({ valores, hoje, onChange }: { valores: readonly
           return (
             <button key={dia.data} type="button" disabled={dia.passou} aria-pressed={escolhido} aria-label={dataPorExtenso(dia.data)} aria-current={dia.hoje ? "date" : undefined}
               onClick={e => { onChange(alternarDia(valores, dia.data, { ate: e.shiftKey && ultimo ? ultimo : undefined, hoje })); setUltimo(dia.data); }}
-              className={`mx-auto flex h-11 w-11 items-center justify-center rounded-full text-[0.9375rem] tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-95 disabled:pointer-events-none disabled:text-black/20 ${
+              className={`mx-auto flex h-11 w-full max-w-11 items-center justify-center rounded-full text-[0.9375rem] tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-95 disabled:pointer-events-none disabled:text-black/20 ${
                 escolhido ? "bg-[#7259B5] text-white" : dia.hoje ? "text-[#1C0E33] ring-1 ring-inset ring-black/25 hover:bg-black/[.05]" : "text-[#282525] hover:bg-black/[.05]"}`}>
               {dia.dia}
             </button>

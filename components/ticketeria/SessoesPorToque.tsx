@@ -10,15 +10,16 @@ import type { QuadroDoEvento } from "@/lib/ticketeria/precificacao";
 import { VendaDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
 import { apagarSessoes, criarSessoes, gravarPrecos, mudarSessoes, type ResultadoDoToque } from "@/components/ticketeria/acoes-do-toque";
 import type { Marca } from "@/components/ticketeria/acoes-do-evento";
+import { semIngressoLa, type LinhaDeSessao } from "@/lib/ticketeria/evento-na-lista";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { partesNoFuso, quandoDaSessao } from "@/lib/ticketeria/eventos";
 import { salaDaSessao, type SalaDoEspaco } from "@/lib/ticketeria/salas";
 import {
   AJUSTE_ZERADO, acoesDoToque, ajustarQuando, ajusteMexeu, horaCurta, juntarAoToque, nomeDoToque, precoDaSessao, quandoCurto, quemJaComprou,
-  type AcaoDoToque, type AjusteDeQuando, type CatalogoDoToque, type SessaoNova, type SessaoTocavel,
+  type AcaoDoToque, type AjusteDeQuando, type CatalogoDoToque, type SessaoNova,
 } from "@/lib/ticketeria/toque-nas-sessoes";
 
-export type LinhaDeSessao = SessaoTocavel & { cancelada_em: string | null; /** "Teatro Guaíra · portas às 19h". */ onde: string };
+export type { LinhaDeSessao };
 const ROTULO = { agendada: "Por vir", realizada: "Realizada", cancelada: "Cancelada" } as const;
 const DIA_MS = 86_400_000;
 /** O espaço do botão da conversa, preso ao pé da tela. */
@@ -34,11 +35,12 @@ function quemRola(e: HTMLElement): Element {
  * As sessões do evento, por toque (Luan, 24/12/2026): toca-se numa ou em várias e, logo abaixo da última, aparecem só as ações que servem a elas, com o efeito no
  * botão. A mais indicada pelos números vem em destaque, com o motivo. Vale na hora, com Desfazer; o que atinge quem já comprou pede confirmação ali mesmo.
  */
-export function SessoesPorToque({ linhas, catalogo, quadro, situacaoDoEvento, extra, editavel, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar }: {
+export function SessoesPorToque({ linhas, catalogo, quadro, situacaoDoEvento, extra, editavel, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar, comecaMudando = false, limite = Infinity }: {
   linhas: readonly LinhaDeSessao[]; catalogo: CatalogoDoToque | null; /** O que a previsão e as noites passadas dizem, para a régua de preço. */ quadro: QuadroDoEvento | null; situacaoDoEvento: SituacaoDoEvento; extra: (SessaoNova & { fuso: string; previsao: string }) | null; editavel: boolean;
   organizationId: string; eventoId: string; locais: readonly { id: string; nome: string; fuso: string; arquivado: boolean }[]; salas: readonly SalaDoEspaco[]; agora: number; hoje: string; /** O preço dinâmico está ligado: o que se muda aqui é o valor de que ele parte. */ dinamico: boolean;
   tocadas: readonly string[]; setTocadas: (ids: string[]) => void; /** Mudou: a página lê de novo e mostra o que foi feito, com o Desfazer. */ aoFazer: (m: Marca) => void;
-  /** "Pedir de outro jeito": abre a conversa, já nesta sessão quando é uma só. */ aoConversar: (sessao: string | null) => void;
+  /** "Pedir de outro jeito": abre a conversa, já nesta sessão quando é uma só. */ aoConversar?: (sessao: string | null) => void;
+  /** Quem tocou veio mudar a data: as ações já abrem no dia, na hora e no lugar. */ comecaMudando?: boolean; /** Quantas mostrar (as tocadas aparecem sempre). */ limite?: number;
 }) {
   const escolhidas = tocadas.flatMap(id => linhas.find(l => l.id === id) ?? []);
   const ultima = escolhidas.at(-1)?.id ?? null;
@@ -63,7 +65,7 @@ export function SessoesPorToque({ linhas, catalogo, quadro, situacaoDoEvento, ex
   };
   return (
     <ul ref={lista} className="-mx-3 space-y-0.5">
-      {linhas.map(l => {
+      {linhas.filter((l, i) => i < limite || tocadas.includes(l.id)).map(l => {
         const marcada = tocadas.includes(l.id), preco = l.situacao === "agendada" && catalogo ? precoDaSessao(l, catalogo, agora) : null;
         const conteudo = (
           <>
@@ -86,7 +88,7 @@ export function SessoesPorToque({ linhas, catalogo, quadro, situacaoDoEvento, ex
               ? <button type="button" aria-pressed={marcada} onClick={e => tocar(l.id, e.currentTarget.parentElement!)} className={`${caixa} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#7259B5] ${marcada ? "bg-[#7259B5]/[.08]" : "hover:bg-black/[.03]"}`}>{conteudo}</button>
               : <div className={caixa}>{conteudo}{situacaoDoEvento === "publicado" && l.situacao === "agendada" && <LinkDeVenda sessaoId={l.id} />}</div>}
             {editavel && ultima === l.id && (
-              <FaixaDoToque key={[...tocadas].sort().join()} {...{ escolhidas, linhas, catalogo, quadro, situacaoDoEvento, extra, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar }} />
+              <FaixaDoToque key={[...tocadas].sort().join()} {...{ escolhidas, linhas, catalogo, quadro, situacaoDoEvento, extra, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar, comecaMudando }} />
             )}
           </li>
         );
@@ -95,10 +97,10 @@ export function SessoesPorToque({ linhas, catalogo, quadro, situacaoDoEvento, ex
   );
 }
 
-type Faixa = Omit<Parameters<typeof SessoesPorToque>[0], "editavel"> & { escolhidas: LinhaDeSessao[] };
+type Faixa = Omit<Parameters<typeof SessoesPorToque>[0], "editavel" | "limite"> & { escolhidas: LinhaDeSessao[] };
 
-function FaixaDoToque({ escolhidas, linhas, catalogo, quadro, situacaoDoEvento, extra, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar }: Faixa) {
-  const [mudando, setMudando] = useState(false), [confirmando, setConfirmando] = useState<"cancelar" | "apagar" | null>(null);
+export function FaixaDoToque({ escolhidas, linhas, catalogo, quadro, situacaoDoEvento, extra, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar, comecaMudando = false }: Faixa) {
+  const [mudando, setMudando] = useState(() => comecaMudando && situacaoDoEvento !== "cancelado" && escolhidas.every(s => s.situacao === "agendada")), [confirmando, setConfirmando] = useState<"cancelar" | "apagar" | null>(null);
   const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState<string | null>(null);
   const { acoes, porque } = acoesDoToque({ tocadas: escolhidas, todas: linhas, catalogo, situacaoDoEvento, extra, agora });
   const juntar = juntarAoToque(escolhidas, linhas), nome = nomeDoToque(escolhidas), uma = escolhidas.length === 1 ? escolhidas[0] : null, varias = !uma;
@@ -128,10 +130,10 @@ function FaixaDoToque({ escolhidas, linhas, catalogo, quadro, situacaoDoEvento, 
   const precos = acoes.filter(a => a.tipo === "preco"), grandes = acoes.filter(a => a.tipo === "quando" || a.tipo === "reabrir" || (a.tipo === "criar" && a.forte)), pequenas = acoes.filter(a => a.tipo !== "preco" && !grandes.includes(a));
 
   return (
-    <div data-faixa tabIndex={-1} role="group" aria-label={`O que fazer com ${nome}`} aria-busy={ocupado || undefined} onKeyDown={e => { if (e.key !== "Escape") return; e.stopPropagation(); if (mudando) setMudando(false); else if (confirmando) setConfirmando(null); else setTocadas([]); }} className="painel-entra mb-2 mt-1 rounded-2xl bg-[#FAF8FE] px-3 outline-none py-3 ring-1 ring-inset ring-[#7259B5]/20 sm:px-4">
+    <div data-faixa tabIndex={-1} role="group" aria-label={`O que fazer com ${nome}`} aria-busy={ocupado || undefined} onKeyDown={e => { if (e.key !== "Escape") return; e.stopPropagation(); if (mudando && !comecaMudando) setMudando(false); else if (confirmando) setConfirmando(null); else setTocadas([]); }} className="painel-entra mb-2 mt-1 rounded-2xl bg-[#FAF8FE] px-3 outline-none py-3 ring-1 ring-inset ring-[#7259B5]/20 sm:px-4">
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 pt-1 text-[0.8125rem] text-[#282525]"><span className="font-medium">{nome}</span>{porque && !mudando && !confirmando && <span className="text-black/60"> · {porque}</span>}</p>
-        <button type="button" onClick={() => setTocadas([])} aria-label="Soltar o que foi tocado" title="Soltar" className="grid size-8 flex-none place-items-center rounded-full text-black/45 transition hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5]"><X size={15} aria-hidden="true" /></button>
+        <button type="button" onClick={() => setTocadas([])} aria-label="Soltar o que foi tocado" title="Soltar" className="grid size-9 max-sm:size-10 flex-none place-items-center rounded-full text-black/45 transition hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5]"><X size={15} aria-hidden="true" /></button>
       </div>
       {confirmando ? (
         <div role="alert" className="mt-2">
@@ -142,7 +144,7 @@ function FaixaDoToque({ escolhidas, linhas, catalogo, quadro, situacaoDoEvento, 
           </div>
         </div>
       ) : mudando ? (
-        <MudarQuando {...{ escolhidas, locais, salas, agora, hoje, comprou, ocupado }} aoVoltar={() => setMudando(false)} aoMudar={(novas, texto) => void fazer(mudarSessoes(escolhidas.map((s, i) => ({ id: s.id, antes: { local_id: s.local_id, ...(s.sala_id ? { sala_id: s.sala_id } : {}), inicio: s.inicio, fim: s.fim, abertura_portas: s.abertura_portas }, depois: novas[i] })), texto))} />
+        <MudarQuando {...{ escolhidas, locais, salas, agora, hoje, catalogo, comprou, ocupado }} voltar={comecaMudando ? "Outras mudanças" : "Voltar"} aoVoltar={() => setMudando(false)} aoMudar={(novas, texto) => void fazer(mudarSessoes(escolhidas.map((s, i) => ({ id: s.id, antes: { local_id: s.local_id, ...(s.sala_id ? { sala_id: s.sala_id } : {}), inicio: s.inicio, fim: s.fim, abertura_portas: s.abertura_portas }, depois: novas[i] })), texto))} />
       ) : (
         <>
           {catalogo && precos.length > 0 && <ReguaDasSessoes tocadas={escolhidas} catalogo={catalogo} quadro={quadro} agora={agora} sugestao={precos.find(a => a.forte) ?? null} ocupado={ocupado} aoGravar={(m, efeito) => void fazer(gravarPrecos(organizationId, m, `${nome}: ${efeito}`), false)} />}
@@ -169,7 +171,7 @@ function FaixaDoToque({ escolhidas, linhas, catalogo, quadro, situacaoDoEvento, 
           <div className="-mx-2 mt-2 flex flex-wrap items-center gap-x-1">
             {pequenas.map(a => <button key={a.rotulo} type="button" disabled={ocupado} onClick={() => tocar(a)} title={"efeito" in a ? a.efeito : undefined} className={SOLTO}>{a.rotulo}{"efeito" in a && <span className="text-black/45"> · {a.efeito}</span>}</button>)}
             {uma && uma.situacao === "agendada" && situacaoDoEvento === "publicado" && <LinkDeVenda sessaoId={uma.id} />}
-            <button type="button" onClick={() => aoConversar(uma?.id ?? null)} className={SOLTO}>Pedir de outro jeito</button>
+            {aoConversar && <button type="button" onClick={() => aoConversar(uma?.id ?? null)} className={SOLTO}>Pedir de outro jeito</button>}
           </div>
         </>
       )}
@@ -184,8 +186,8 @@ const emComum = <T,>(valores: readonly T[]): T | undefined => (valores.every(v =
 const quanto = (n: number, um: string, muitos: string, igual: string) => (n === 0 ? igual : `${Math.abs(n)} ${Math.abs(n) === 1 ? um : muitos} ${n > 0 ? "depois" : "antes"}`);
 
 /** Mudar dia, hora, lugar, portas e fim aos toques, com o resultado escrito antes de valer. Com várias sessões, todas andam o mesmo tanto. */
-function MudarQuando({ escolhidas, locais, salas, agora, hoje, comprou, ocupado, aoVoltar, aoMudar }: Pick<Faixa, "escolhidas" | "locais" | "salas" | "agora" | "hoje"> & {
-  comprou: string | null; ocupado: boolean; aoVoltar: () => void; aoMudar: (novas: { local_id: string; sala_id?: string; inicio: string; fim: string | null; abertura_portas: string | null }[], texto: string) => void;
+function MudarQuando({ escolhidas, locais, salas, agora, hoje, catalogo, comprou, ocupado, voltar, aoVoltar, aoMudar }: Pick<Faixa, "escolhidas" | "locais" | "salas" | "agora" | "hoje" | "catalogo"> & {
+  comprou: string | null; ocupado: boolean; voltar: string; aoVoltar: () => void; aoMudar: (novas: { local_id: string; sala_id?: string; inicio: string; fim: string | null; abertura_portas: string | null }[], texto: string) => void;
 }) {
   const [a, setA] = useState<AjusteDeQuando>(AJUSTE_ZERADO), [calendario, setCalendario] = useState(false);
   const novas = escolhidas.map(s => ajustarQuando(s, a)), uma = escolhidas.length === 1 ? escolhidas[0] : null;
@@ -196,6 +198,7 @@ function MudarQuando({ escolhidas, locais, salas, agora, hoje, comprou, ocupado,
   const local = a.local ?? emComum(escolhidas.map(s => s.local_id)), ativos = locais.filter(l => !l.arquivado || escolhidas.some(s => s.local_id === l.id));
   const resumo = novas.length <= 3 ? novas.map((n, i) => quandoCurto(n.inicio, escolhidas[i].fuso)).join("; ") : `${novas.length} sessões, ${[a.dias ? quanto(a.dias, "dia", "dias", "") : "", a.minutos ? quanto(a.minutos, "minuto", "minutos", "") : ""].filter(Boolean).join(" e ") || "nos mesmos dias e horas"}`;
   const nomeDoLocal = a.local && a.local !== emComum(escolhidas.map(s => s.local_id)) ? locais.find(l => l.id === a.local)?.nome : null;
+  const semIngresso = a.local ? semIngressoLa(escolhidas, a.local, catalogo) : null;
   return (
     <div className="mt-2 space-y-3">
       <div className="flex flex-wrap gap-x-8 gap-y-3">
@@ -209,9 +212,10 @@ function MudarQuando({ escolhidas, locais, salas, agora, hoje, comprou, ocupado,
       <Grupo rotulo="Portas" opcoes={PORTAS} valor={portas} aoEscolher={v => setA(x => ({ ...x, portas: v }))} />
       <Grupo rotulo="Duração" opcoes={DURACAO} valor={duracao} aoEscolher={v => setA(x => ({ ...x, duracao: v }))} />
       {mexeu && comprou && <p className="text-[0.75rem] text-[#8A5A0B]">{comprou}</p>}
+      {semIngresso && <p className="text-[0.75rem] text-[#8A5A0B]">{semIngresso}</p>}
       <div className="flex flex-wrap items-center gap-2">
-        {mexeu && !passou && <button type="button" disabled={ocupado} onClick={() => aoMudar(novas.map((n, i) => { const outro = a.local && a.local !== escolhidas[i].local_id ? a.local : null, sala = outro ? salaDaSessao(salas, outro) : escolhidas[i].sala_id; return { ...n, local_id: outro ?? escolhidas[i].local_id, ...(sala ? { sala_id: sala } : {}) }; }), `Agora: ${resumo}${nomeDoLocal ? `, ${nomeDoLocal}` : ""}`)} className={FAZER_TOQUE}>{comprou ? "Mudar mesmo assim" : "Mudar"}</button>}
-        <button type="button" onClick={aoVoltar} className={SOLTO}>Voltar</button>
+        {mexeu && !passou && <button type="button" disabled={ocupado} onClick={() => aoMudar(novas.map((n, i) => { const outro = a.local && a.local !== escolhidas[i].local_id ? a.local : null, sala = outro ? salaDaSessao(salas, outro) : escolhidas[i].sala_id; return { ...n, local_id: outro ?? escolhidas[i].local_id, ...(sala ? { sala_id: sala } : {}) }; }), `Agora: ${resumo}${nomeDoLocal ? `, ${nomeDoLocal}` : ""}`)} className={FAZER_TOQUE}>{comprou || semIngresso ? "Mudar mesmo assim" : "Mudar"}</button>}
+        <button type="button" onClick={aoVoltar} className={SOLTO}>{voltar}</button>
         <span aria-live="polite" className={`text-[0.8125rem] tabular-nums ${passou ? "text-[#B23B3B]" : "text-black/60"}`}>{passou ? "Esse dia e essa hora já passaram" : mexeu ? `Fica ${resumo}${nomeDoLocal ? `, ${nomeDoLocal}` : ""}` : "Toque no que quer trocar"}</span>
       </div>
     </div>
