@@ -1,6 +1,6 @@
 "use client";
 
-import { use, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import { ArrowLeft, ArrowRight, CheckCircle, Eye, EyeOff } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -17,14 +17,18 @@ function origemDaVisita() {
 // criada, direto para assinar a prestação de contas em Meu plano.
 const DESTINO_PRESTACAO = "/meu-plano?assinar=prestacao";
 
-export default function CadastroPage({ searchParams }: { searchParams: Promise<{ modulo?: string | string[] }> }) {
-  const paraPrestacao = use(searchParams).modulo === "prestacao";
+export default function CadastroPage({ searchParams }: { searchParams: Promise<{ modulo?: string | string[]; entrar?: string | string[] }> }) {
+  const { modulo, entrar } = use(searchParams);
+  const paraPrestacao = modulo === "prestacao";
+  // O botão do Google na página inicial chega aqui como /cadastro?entrar=google.
+  const direto = entrar === "google";
+  const jaAbriu = useRef(false);
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(direto);
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -80,9 +84,7 @@ export default function CadastroPage({ searchParams }: { searchParams: Promise<{
     setLoading(false);
   }
 
-  async function handleGoogle() {
-    setLoading(true);
-    setError(null);
+  async function abrirGoogle() {
     const supabase = createClient();
     // O Google não recebe dados extras no cadastro; a origem segue pelo
     // endereço de retorno e o callback a grava na conta nova.
@@ -99,6 +101,28 @@ export default function CadastroPage({ searchParams }: { searchParams: Promise<{
       setLoading(false);
     }
   }
+
+  function handleGoogle() {
+    setLoading(true);
+    setError(null);
+    void abrirGoogle();
+  }
+
+  useEffect(() => {
+    // Quem volta do Google encontra o cadastro normal, sem ser mandado de novo.
+    const voltou = (event: PageTransitionEvent) => { if (event.persisted) setLoading(false); };
+    window.addEventListener("pageshow", voltou);
+    if (direto && !jaAbriu.current) {
+      jaAbriu.current = true;
+      const endereco = new URL(window.location.href);
+      endereco.searchParams.delete("entrar");
+      window.history.replaceState(window.history.state, "", endereco);
+      void abrirGoogle();
+    }
+    return () => window.removeEventListener("pageshow", voltou);
+    // só na chegada
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <AuthShell
@@ -136,7 +160,7 @@ export default function CadastroPage({ searchParams }: { searchParams: Promise<{
             </p>
 
             <button type="button" onClick={handleGoogle} disabled={loading} className="mb-4 flex w-full items-center justify-center gap-2.5 rounded-xl border border-black/12 bg-white py-3 text-sm font-medium text-black/70 transition hover:bg-black/[.04] active:scale-[.99] disabled:opacity-50">
-              <GoogleMark /> Cadastrar com Google
+              <GoogleMark /> {direto && loading ? "Abrindo o Google" : "Cadastrar com Google"}
             </button>
 
             <div className="mb-4 flex items-center gap-3" aria-hidden="true">
