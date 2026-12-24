@@ -94,7 +94,7 @@ export function PortaDoEvento({ lojaId, eventoId, versao, editavel, aoMudar }: {
         <p className="text-[0.6875rem] text-black/40">Sessão e quantos já entraram</p>
         {blocos.map((b, i) => <BlocoNaPrevia key={i} bloco={b} />)}
       </div>
-      {editavel && <p className="mt-3 text-[0.75rem] text-black/45">{padrao ? "Hoje a porta mostra o leitor e as últimas entradas." : "Os lembretes aparecem junto do “Pode entrar” quando esse ingresso é lido. Peça ajustes no chat."}</p>}
+      {editavel && <p className="mt-3 text-[0.75rem] text-black/45">{padrao ? "Hoje a porta mostra o leitor e as últimas entradas." : "Os lembretes aparecem junto do “Pode entrar” quando esse ingresso é lido. Para ajustar, toque em Pedir."}</p>}
     </section>
   );
 }
