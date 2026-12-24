@@ -4,6 +4,7 @@ import { Ticket } from "lucide-react";
 import type { CampoDoCartao } from "@/lib/ticketeria/cartao";
 import type { SituacaoDoRecorte } from "@/lib/ticketeria/chat-dos-pedidos";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
+import { CAMPO } from "@/components/ticketeria/FolhasDosEventos";
 import { CABECALHO, CELULA, Escolhas, Etiqueta, Indicador, LINHAS, LISTA, Numeros } from "@/components/ticketeria/EstiloDaTela";
 
 // A tela do produtor (passo C3 da T5): as vendas da loja. Só desenho: os dados e as ações chegam por props (a página busca no banco e no servidor).
@@ -94,14 +95,20 @@ export type FiltroDasCompras = SituacaoDoRecorte;
 export type SomaDasCompras = { compras: number; valor_centavos: number; cortada: boolean };
 const FILTROS: [FiltroDasCompras, string][] = [["todas", "Todas"], ["pagas", "Pagas"], ["aguardando", "Aguardando"]];
 
-export function ComprasDeVendas({ compras, filtro, onFiltrar, onAbrir, haMais = false, onVerMais, carregando = false, marcada, recorte, soma, sem = [] }: { /** Colunas que a pessoa tirou (sessao, ingressos, valor). */ sem?: readonly string[]; /** A compra aberta no cartão. */ marcada?: string | null; /** O que o chat recortou, em palavras, e o total disso. */ recorte?: string | null; soma?: SomaDasCompras | null; compras: CompraDaLista[]; filtro: FiltroDasCompras; onFiltrar?: (f: FiltroDasCompras) => void; onAbrir?: (id: string) => void; /** Há mais compras além das mostradas (a lista vem de página em página). */ haMais?: boolean; onVerMais?: () => void; /** Buscando: a lista fica esmaecida (troca de filtro) ou o botão trabalha (ver mais). */ carregando?: boolean }) {
+export function ComprasDeVendas({ compras, filtro, onFiltrar, onAbrir, busca, onBuscar, haMais = false, onVerMais, carregando = false, marcada, recorte, soma, sem = [] }: { /** Colunas que a pessoa tirou (sessao, ingressos, valor). */ sem?: readonly string[]; /** A compra aberta no cartão. */ marcada?: string | null; /** O que o chat recortou, em palavras, e o total disso. */ recorte?: string | null; soma?: SomaDasCompras | null; compras: CompraDaLista[]; filtro: FiltroDasCompras; onFiltrar?: (f: FiltroDasCompras) => void; onAbrir?: (id: string) => void; /** Há mais compras além das mostradas (a lista vem de página em página). */ haMais?: boolean; onVerMais?: () => void; /** Buscando: a lista fica esmaecida (troca de filtro) ou o botão trabalha (ver mais). */ carregando?: boolean; /** O nome, o e-mail ou o código procurado. */ busca?: string | null; onBuscar?: (texto: string) => void }) {
   return (
     <section aria-label="Compras">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
         {recorte ? (
           <h2 className="min-w-0 text-[0.8125rem] text-[#282525] [overflow-wrap:anywhere]">{recorte}{soma && !carregando && <span className="text-black/55 tabular-nums"> · {soma.cortada ? "mais de " : ""}{plural(soma.compras, "compra", "compras")}, {formatarMoeda(soma.valor_centavos)}</span>}</h2>
         ) : <h2 className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Compras</h2>}
-        <Escolhas rotulo="Filtrar compras" itens={FILTROS.map(([id, rotulo]) => ({ id, rotulo }))} ativo={filtro} aoEscolher={onFiltrar} />
+        <div className="flex w-full flex-wrap items-center gap-x-5 gap-y-2 sm:w-auto">
+          {/* A busca vale ao teclar Enter; vazia, volta para todas. */}
+          {onBuscar && <form key={busca ?? ""} role="search" className="w-full sm:w-64" onSubmit={e => { e.preventDefault(); onBuscar(String(new FormData(e.currentTarget).get("busca") ?? "").trim()); }}>
+            <input type="search" name="busca" enterKeyHint="search" maxLength={80} defaultValue={busca ?? ""} aria-label="Buscar compra por nome, e-mail ou código" placeholder="Nome, e-mail ou código" className={CAMPO} />
+          </form>}
+          <Escolhas rotulo="Filtrar compras" itens={FILTROS.map(([id, rotulo]) => ({ id, rotulo }))} ativo={filtro} aoEscolher={onFiltrar} />
+        </div>
       </div>
       <ListTableSurface>
         {compras.length === 0 ? (

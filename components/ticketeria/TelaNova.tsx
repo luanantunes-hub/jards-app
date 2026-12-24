@@ -157,7 +157,7 @@ export function TelaNova({ lojaId, pessoa, pedido, nomesUsados, acoes }: { lojaI
                 {cabe.graficos.map(g => <button key={g.titulo} type="button" disabled={criando} onClick={() => { const nova = montar([...montagem.map(i => ("dado" in i ? i.dado : i.peca)), g]); const ultimo = nova.at(-1)!; t.montar(nova, `“${g.titulo}” entrou na tela`, "dado" in ultimo ? ultimo.id : null); }} className={PILULA}><Plus size={13} aria-hidden="true" className="flex-none text-black/40" />{g.titulo}</button>)}
               </div>
             )}
-            <div className="mt-10"><TelaMontavel tela={RASCUNHO} montagem={montagem} dados={t.dados} onTrocar={(m, texto) => { limpar(); t.montar(m, texto); }} partes={partes} /></div>
+            <div className="mt-10"><TelaMontavel semConvite tela={RASCUNHO} montagem={montagem} dados={t.dados} onTrocar={(m, texto) => { limpar(); t.montar(m, texto); }} partes={partes} /></div>
           </section>
         )}
       </main>
