@@ -9,8 +9,8 @@ import { ROTULO_DA_CLASSIFICACAO, ROTULO_DA_SITUACAO_DO_EVENTO } from "@/lib/tic
 import type { ClassificacaoIndicativa } from "@/lib/ticketeria/estados";
 
 const TITULO = "leading-tight text-[1.75rem] font-medium tracking-[-.03em] text-[#282525] [text-wrap:balance]";
-const TOCAVEL = "rounded-lg text-left transition hover:bg-[#7259B5]/[.06] focus-visible:outline-2 focus-visible:outline-[#7259B5]";
-const PALAVRA = "min-h-8 rounded-lg px-2 text-[0.75rem] text-black/55 transition hover:bg-[#7259B5]/[.08] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5] aria-expanded:bg-[#7259B5]/[.1] aria-expanded:text-[#282525]";
+const TOCAVEL = "rounded-lg text-left transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-[#7259B5]";
+const PALAVRA = "min-h-8 rounded-lg px-2 text-[0.75rem] text-black/55 transition hover:bg-black/[.04] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5] aria-expanded:bg-black/[.06] aria-expanded:text-[#282525]";
 /** Livre primeiro: as idades são números e o objeto as poria na frente. */
 const IDADES: readonly ClassificacaoIndicativa[] = ["livre", "10", "12", "14", "16", "18"];
 type Parte = "titulo" | "artista" | "classificacao" | "cartaz";

@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { Check, MapPin, X } from "lucide-react";
 import { CalendarioDoMes } from "@/components/ticketeria/CalendarioDoMes";
-import { DURACAO, FAZER_TOQUE, Grupo, OPCAO, PORTAS, Passo, SOLTO } from "@/components/ticketeria/PecasDoToque";
+import { DURACAO, FAZER_TOQUE, FOLHA, Grupo, OPCAO, PORTAS, Passo, SOLTO } from "@/components/ticketeria/PecasDoToque";
 import { LinkDeVenda } from "@/components/ticketeria/LinkDeVenda";
 import { ReguaDasSessoes } from "@/components/ticketeria/ReguaDePreco";
 import type { QuadroDoEvento } from "@/lib/ticketeria/precificacao";
@@ -69,15 +69,15 @@ export function SessoesPorToque({ linhas, catalogo, quadro, situacaoDoEvento, ex
         const marcada = tocadas.includes(l.id), preco = l.situacao === "agendada" && catalogo ? precoDaSessao(l, catalogo, agora) : null;
         const conteudo = (
           <>
-            {editavel && <span aria-hidden="true" className={`grid size-[1.125rem] flex-none place-items-center rounded-full border transition ${marcada ? "border-[#7259B5] bg-[#7259B5] text-white" : "border-black/20 bg-white text-transparent group-hover:border-[#7259B5]/60"}`}><Check size={11} strokeWidth={3} /></span>}
+            {editavel && <span aria-hidden="true" className={`grid size-[1.125rem] flex-none place-items-center rounded-full border transition ${marcada ? "border-[#7259B5] bg-[#7259B5] text-white" : "border-black/20 bg-white text-transparent group-hover:border-black/45"}`}><Check size={11} strokeWidth={3} /></span>}
             <span className="min-w-0 flex-1 basis-52">
               <span className={`block text-[0.8125rem] tabular-nums ${l.situacao === "cancelada" ? "text-black/40 line-through" : "text-[#282525]"}`}>{quandoDaSessao(l.inicio, l.fuso)}</span>
-              <span className="flex items-center gap-1.5 text-[0.6875rem] text-black/50"><MapPin size={12} aria-hidden="true" className="flex-none text-black/40" /><span className="min-w-0 truncate">{l.onde}</span></span>
+              <span className="flex items-center gap-1.5 text-[0.6875rem] text-black/60"><MapPin size={12} aria-hidden="true" className="flex-none text-black/40" /><span className="min-w-0 truncate">{l.onde}</span></span>
             </span>
             <span className={`flex flex-wrap items-center gap-x-4 gap-y-1 ${editavel ? "max-sm:w-full max-sm:pl-[1.875rem]" : ""}`}>
               {preco && <span key={preco} className="painel-entra text-[0.75rem] tabular-nums text-[#282525]">{preco}</span>}
               {l.situacao !== "cancelada" && l.vendidos !== null && l.lugares !== null && <VendaDaSessao vendidos={l.vendidos} lugares={l.lugares} esgotou={l.esgotou} />}
-              <span className="text-[0.6875rem] text-black/50">{ROTULO[l.situacao]}</span>
+              <span className="text-[0.6875rem] text-black/60">{ROTULO[l.situacao]}</span>
             </span>
           </>
         );
@@ -85,7 +85,7 @@ export function SessoesPorToque({ linhas, catalogo, quadro, situacaoDoEvento, ex
         return (
           <li key={l.id} data-sessao={l.id}>
             {editavel
-              ? <button type="button" aria-pressed={marcada} onClick={e => tocar(l.id, e.currentTarget.parentElement!)} className={`${caixa} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#7259B5] ${marcada ? "bg-[#7259B5]/[.08]" : "hover:bg-black/[.03]"}`}>{conteudo}</button>
+              ? <button type="button" aria-pressed={marcada} onClick={e => tocar(l.id, e.currentTarget.parentElement!)} className={`${caixa} focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[#7259B5] ${marcada ? "bg-black/[.05]" : "hover:bg-black/[.03]"}`}>{conteudo}</button>
               : <div className={caixa}>{conteudo}{situacaoDoEvento === "publicado" && l.situacao === "agendada" && <LinkDeVenda sessaoId={l.id} />}</div>}
             {editavel && ultima === l.id && (
               <FaixaDoToque key={[...tocadas].sort().join()} {...{ escolhidas, linhas, catalogo, quadro, situacaoDoEvento, extra, organizationId, eventoId, locais, salas, agora, hoje, dinamico, tocadas, setTocadas, aoFazer, aoConversar, comecaMudando }} />
@@ -130,7 +130,7 @@ export function FaixaDoToque({ escolhidas, linhas, catalogo, quadro, situacaoDoE
   const precos = acoes.filter(a => a.tipo === "preco"), grandes = acoes.filter(a => a.tipo === "quando" || a.tipo === "reabrir" || (a.tipo === "criar" && a.forte)), pequenas = acoes.filter(a => a.tipo !== "preco" && !grandes.includes(a));
 
   return (
-    <div data-faixa tabIndex={-1} role="group" aria-label={`O que fazer com ${nome}`} aria-busy={ocupado || undefined} onKeyDown={e => { if (e.key !== "Escape") return; e.stopPropagation(); if (mudando && !comecaMudando) setMudando(false); else if (confirmando) setConfirmando(null); else setTocadas([]); }} className="painel-entra mb-2 mt-1 rounded-2xl bg-[#FAF8FE] px-3 outline-none py-3 ring-1 ring-inset ring-[#7259B5]/20 sm:px-4">
+    <div data-faixa tabIndex={-1} role="group" aria-label={`O que fazer com ${nome}`} aria-busy={ocupado || undefined} onKeyDown={e => { if (e.key !== "Escape") return; e.stopPropagation(); if (mudando && !comecaMudando) setMudando(false); else if (confirmando) setConfirmando(null); else setTocadas([]); }} className={`painel-entra mb-2 mt-1 px-3 py-3 outline-none sm:px-4 ${FOLHA}`}>
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 pt-1 text-[0.8125rem] text-[#282525]"><span className="font-medium">{nome}</span>{porque && !mudando && !confirmando && <span className="text-black/60"> · {porque}</span>}</p>
         <button type="button" onClick={() => setTocadas([])} aria-label="Soltar o que foi tocado" title="Soltar" className="grid size-9 max-sm:size-10 flex-none place-items-center rounded-full text-black/45 transition hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5]"><X size={15} aria-hidden="true" /></button>
@@ -153,7 +153,7 @@ export function FaixaDoToque({ escolhidas, linhas, catalogo, quadro, situacaoDoE
               {grandes.map(a => {
                 const forte = "forte" in a && a.forte;
                 return (
-                  <button key={a.rotulo} type="button" disabled={ocupado} onClick={() => tocar(a)} className={`min-h-12 rounded-xl px-3.5 py-2 text-left transition disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${forte ? "bg-[#7259B5] text-white hover:bg-[#634ca3]" : "bg-white text-[#282525] ring-1 ring-inset ring-black/[.1] hover:ring-[#7259B5]/50"}`}>
+                  <button key={a.rotulo} type="button" disabled={ocupado} onClick={() => tocar(a)} className={`min-h-12 rounded-xl px-3.5 py-2 text-left transition disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${forte ? "bg-[#7259B5] text-white hover:bg-[#634ca3]" : "bg-white text-[#282525] ring-1 ring-inset ring-black/[.1] hover:ring-black/30"}`}>
                     <span className="block text-[0.8125rem]">{a.rotulo}</span>
                     {"efeito" in a && <span className={`block text-[0.75rem] tabular-nums ${forte ? "text-white/85" : "text-black/55"}`}>{a.efeito}</span>}
                   </button>
@@ -165,7 +165,7 @@ export function FaixaDoToque({ escolhidas, linhas, catalogo, quadro, situacaoDoE
           {juntar.length > 0 && (
             <p className="mt-3 flex flex-wrap items-center gap-1.5 text-[0.75rem] text-black/55">
               <span className="mr-0.5">Juntar</span>
-              {juntar.map(j => <button key={j.rotulo} type="button" onClick={() => setTocadas([...j.ids, ...tocadas])} className="min-h-8 rounded-full bg-white px-3 text-[0.75rem] text-[#282525] ring-1 ring-inset ring-black/[.1] transition hover:ring-[#7259B5]/50 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">{j.rotulo}</button>)}
+              {juntar.map(j => <button key={j.rotulo} type="button" onClick={() => setTocadas([...j.ids, ...tocadas])} className="min-h-8 rounded-full bg-white px-3 text-[0.75rem] text-[#282525] ring-1 ring-inset ring-black/[.1] transition hover:ring-black/30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">{j.rotulo}</button>)}
             </p>
           )}
           <div className="-mx-2 mt-2 flex flex-wrap items-center gap-x-1">

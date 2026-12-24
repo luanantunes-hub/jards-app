@@ -41,7 +41,7 @@ export function FraseComLacunas({ partes, aoMudar, travada, className = "text-[1
           const texto = textoDaLacuna(p);
           return (
             <button key={p.chave} type="button" data-lacuna={p.chave} disabled={travada} aria-expanded={aberta === p.chave} aria-controls={aberta === p.chave ? id : undefined} aria-label={`${p.rotulo}: ${texto ?? (p.opcional ? p.vazio : "falta escolher")}. Trocar`} onClick={() => setAberta(a => (a === p.chave ? null : p.chave))}
-              className={`inline rounded-md border-b-2 box-decoration-clone px-1.5 py-0.5 text-left transition [overflow-wrap:anywhere] disabled:cursor-default ${aberta === p.chave ? "border-[#7259B5] bg-[#7259B5]/[.16]" : texto ? "border-[#7259B5]/35 bg-[#7259B5]/[.07] enabled:hover:bg-[#7259B5]/[.14]" : p.opcional ? "border-black/20 bg-black/[.03] text-black/50 enabled:hover:bg-black/[.06]" : "border-[#B07A14]/50 bg-[#B07A14]/[.08] text-[#8A5A00]"} ${FOCO}`}>{texto ?? p.vazio}</button>
+              className={`inline rounded-md border-b-2 box-decoration-clone px-1.5 py-0.5 text-left transition [overflow-wrap:anywhere] disabled:cursor-default ${aberta === p.chave ? "border-[#7259B5] bg-black/[.06]" : texto ? "border-black/25 bg-black/[.04] enabled:hover:bg-black/[.08]" : p.opcional ? "border-black/20 bg-black/[.03] text-black/50 enabled:hover:bg-black/[.06]" : "border-[#B07A14]/50 bg-[#B07A14]/[.08] text-[#8A5A00]"} ${FOCO}`}>{texto ?? p.vazio}</button>
           );
         })}
       </p>
@@ -52,7 +52,7 @@ export function FraseComLacunas({ partes, aoMudar, travada, className = "text-[1
             const marcada = lacuna.marcadas ? lacuna.marcadas.includes(o.value) : o.value === lacuna.valor;
             return (
               <button key={o.value} type="button" aria-pressed={marcada} onMouseDown={lacuna.campo ? e => e.preventDefault() : undefined} onClick={() => { aoMudar(lacuna.chave, o.value); if (!lacuna.marcadas) fechar(lacuna.chave); }}
-                className={`min-h-9 rounded-full border px-3 py-1 text-left text-[0.8125rem] leading-tight text-[#282525] transition [overflow-wrap:anywhere] ${marcada ? "border-[#7259B5]/60 bg-[#7259B5]/[.1]" : "border-black/[.12] bg-white hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06]"} ${FOCO}`}>{o.label}</button>
+                className={`min-h-9 rounded-full border px-3 py-1 text-left text-[0.8125rem] leading-tight text-[#282525] transition [overflow-wrap:anywhere] ${marcada ? "border-[#7259B5] bg-white ring-1 ring-inset ring-[#7259B5]" : "border-black/[.12] bg-white hover:border-black/30"} ${FOCO}`}>{o.label}</button>
             );
           })}
           {lacuna.opcoes.length === 0 && !lacuna.campo && <p className="px-2 py-1.5 text-[0.8125rem] text-black/55">Nada para escolher ainda</p>}

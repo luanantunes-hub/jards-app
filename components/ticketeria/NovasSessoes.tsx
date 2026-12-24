@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { CalendarioDoMes } from "@/components/ticketeria/CalendarioDoMes";
-import { DURACAO, FAZER_TOQUE, Grupo, OPCAO, PORTAS, Passo, SOLTO } from "@/components/ticketeria/PecasDoToque";
+import { DURACAO, FAZER_TOQUE, FOLHA, Grupo, OPCAO, PORTAS, Passo, SOLTO } from "@/components/ticketeria/PecasDoToque";
 import { criarSessoes } from "@/components/ticketeria/acoes-do-toque";
 import type { Marca } from "@/components/ticketeria/acoes-do-evento";
 import { salaDaSessao, temVariasSalas, type SalaDoEspaco } from "@/lib/ticketeria/salas";
@@ -25,7 +25,7 @@ export function NovasSessoes({ linhas, locais, salas, organizationId, eventoId, 
   const [portas, setPortas] = useState<number | null>(null), [duracao, setDuracao] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState<string | null>(null);
   if (ativos.length === 0) return (
-    <div className="painel-entra mb-6 rounded-2xl bg-[#FAF8FE] px-4 py-4 ring-1 ring-inset ring-[#7259B5]/20">
+    <div className={`painel-entra mb-6 px-4 py-4 ${FOLHA}`}>
       <p className="text-[0.8125rem] text-[#282525]">A sessão acontece num espaço, e ainda não há nenhum.</p>
       <div className="mt-3 flex flex-wrap gap-2"><Link href="/ingressos/locais" className={`${FAZER_TOQUE} inline-flex items-center`}>Criar o espaço</Link><button type="button" onClick={aoFechar} className={SOLTO}>Agora não</button></div>
     </div>
@@ -45,13 +45,13 @@ export function NovasSessoes({ linhas, locais, salas, organizationId, eventoId, 
   };
   const aviso = [repetidas ? `${repetidas === 1 ? "um dia já tem" : `${repetidas} dias já têm`} sessão a essa hora` : null, passadas ? "a hora de hoje já passou" : null].filter(Boolean).join(" e ");
   return (
-    <div role="group" aria-label="Nova sessão" onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); aoFechar(); } }} className="painel-entra mb-6 rounded-2xl bg-[#FAF8FE] px-3 py-4 ring-1 ring-inset ring-[#7259B5]/20 sm:px-5">
+    <div role="group" aria-label="Nova sessão" onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); aoFechar(); } }} className={`painel-entra mb-6 px-3 py-4 sm:px-5 ${FOLHA}`}>
       {opcoes.length > 0 && (
         <div className="mb-4">
           <p className="mb-2 text-[0.75rem] text-black/55">Quanto cada dia tende a vender, pelas sessões da sua casa</p>
           <div className="flex flex-wrap gap-2">
             {opcoes.map(o => { const la = dias.length === 1 && dias[0] === o.dia && hora === o.hora; return (
-              <button key={`${o.dia}${o.hora}`} type="button" aria-pressed={la} onClick={() => { setDias([o.dia]); setHora(o.hora); }} className={`${OPCAO} py-2 text-left ${la ? "ring-[#7259B5]/70" : ""}`}>
+              <button key={`${o.dia}${o.hora}`} type="button" aria-pressed={la} onClick={() => { setDias([o.dia]); setHora(o.hora); }} className={`${OPCAO} py-2 text-left ${la ? "ring-2 ring-[#7259B5]" : ""}`}>
                 <span className="block">{quandoCurto(`${o.dia}T12:00:00Z`, "UTC").split(",")[0]}, {horaCurta(o.hora)}</span><span className="block text-[0.75rem] tabular-nums text-black/55">{previsaoDeVenda(o)}</span>
               </button>
             ); })}

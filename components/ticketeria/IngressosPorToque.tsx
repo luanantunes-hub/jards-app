@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { FraseComLacunas, type Lacuna } from "@/components/ticketeria/FraseComLacunas";
-import { FAZER_TOQUE, Grupo, PassoComNumero, SOLTO } from "@/components/ticketeria/PecasDoToque";
+import { FAZER_TOQUE, FOLHA, Grupo, PassoComNumero, SOLTO } from "@/components/ticketeria/PecasDoToque";
 import { ReguaDePreco } from "@/components/ticketeria/ReguaDePreco";
 import type { QuadroDoEvento } from "@/lib/ticketeria/precificacao";
 import { partesDoLote } from "@/lib/ticketeria/regua-de-preco";
@@ -24,7 +24,7 @@ type Ambiente = {
   /** Apagar um ingresso leva os lotes e os cupons: pergunta antes. */ aoConfirmar: (c: { tipo: "apagar-ingresso"; id: string; nome: string }) => void;
   /** Sem ela (na lista de eventos), não há "Pedir de outro jeito". */ aoConversar?: (foco: FocoDoCatalogo | null) => void; aoFechar: () => void;
 };
-const PAINEL = "painel-entra mt-2 space-y-3 rounded-2xl bg-[#FAF8FE] px-3 py-3 ring-1 ring-inset ring-[#7259B5]/20 sm:px-4";
+const PAINEL = `painel-entra mt-2 space-y-3 px-3 py-3 sm:px-4 ${FOLHA}`;
 const ERRO = "text-[0.75rem] text-[#B23B3B]";
 const inteiro = (t: string) => { const n = t.replace(/\D/g, ""); return n ? Number(n) : null; };
 const centavosDoCampo = (t: string) => { const r = lerValorEmReais(t); return r === null || r <= 0 ? null : emCentavos(r); };

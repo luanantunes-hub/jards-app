@@ -7,7 +7,7 @@ import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import type { CampoDoCartao, PerguntaDoCartao } from "@/lib/ticketeria/cartao";
 
 const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]";
-const PRONTA = `min-h-7 rounded-full border border-black/12 bg-white px-3 py-1 text-left text-[0.75rem] leading-tight text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] ${FOCO}`;
+const PRONTA = `min-h-7 rounded-full border border-black/12 bg-white px-3 py-1 text-left text-[0.75rem] leading-tight text-[#282525] transition hover:border-black/30 ${FOCO}`;
 /** Até aqui as opções de um campo aparecem todas, para um toque só; acima, viram lista. */
 const OPCOES_A_VISTA = 6;
 
@@ -25,7 +25,7 @@ export function CartaoDeConferencia({ titulo, situacao, campos, pergunta, nota, 
   const [aberto, setAberto] = useState<string | null>(null);
   const campo = campos.find(c => c.chave === aberto && c.editor);
   return (
-    <section aria-label={titulo} className="painel-entra mb-2 max-h-[min(70dvh,32rem)] overflow-y-auto rounded-2xl border border-black/[.08] bg-[#FAF9FC] px-4 pb-3 pt-3">
+    <section aria-label={titulo} className="painel-entra mb-2 max-h-[min(70dvh,32rem)] overflow-y-auto rounded-2xl border border-black/[.08] bg-[#F7F7F5] px-4 pb-3 pt-3">
       <div className="flex items-start gap-3 max-[26rem]:flex-wrap max-[26rem]:justify-end max-[26rem]:gap-y-1">
         <div className="min-w-0 flex-1 max-[26rem]:basis-full">
           <p className="flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1 text-[0.9375rem] text-[#282525] [overflow-wrap:anywhere]">{titulo}{situacao}</p>
@@ -50,7 +50,7 @@ export function CartaoDeConferencia({ titulo, situacao, campos, pergunta, nota, 
               <dd>
                 {c.editor ? (
                   <button type="button" disabled={ocupado} aria-expanded={aberto === c.chave} aria-label={`${c.rotulo}: ${c.texto ?? "falta"}. Mudar`} onClick={() => setAberto(a => (a === c.chave ? null : c.chave))}
-                    className={`w-full rounded px-2 py-1 text-left transition ${aberto === c.chave ? "bg-[#7259B5]/[.12]" : c.texto ? "hover:bg-black/[.05]" : "bg-black/[.04] hover:bg-black/[.07]"} ${FOCO}`}>{texto}</button>
+                    className={`w-full rounded px-2 py-1 text-left transition ${aberto === c.chave ? "bg-white ring-2 ring-inset ring-[#7259B5]" : c.texto ? "hover:bg-black/[.05]" : "bg-black/[.04] hover:bg-black/[.07]"} ${FOCO}`}>{texto}</button>
                 ) : <div className="px-2 py-1">{texto}</div>}
               </dd>
             </div>
@@ -98,7 +98,7 @@ function EditorDoCampo({ campo, onMudar, onFechar }: { campo: CampoDoCartao; onM
       {editor.tipo === "opcoes" ? (
         editor.opcoes.length <= OPCOES_A_VISTA ? (
           <div role="group" aria-label={campo.rotulo} className="flex flex-wrap gap-1.5">
-            {editor.opcoes.map(o => <button key={o.value} type="button" disabled={gravando} aria-pressed={o.value === editor.valor} onClick={() => void valer(o.value)} className={`${PRONTA} ${o.value === editor.valor ? "border-[#7259B5]/60 bg-[#7259B5]/[.08]" : ""}`}>{o.label}</button>)}
+            {editor.opcoes.map(o => <button key={o.value} type="button" disabled={gravando} aria-pressed={o.value === editor.valor} onClick={() => void valer(o.value)} className={`${PRONTA} ${o.value === editor.valor ? "border-[#7259B5] ring-1 ring-inset ring-[#7259B5]" : ""}`}>{o.label}</button>)}
           </div>
         ) : <div className="max-w-md"><Dropdown ariaLabel={campo.rotulo} value={editor.valor} onChange={v => void valer(v)} options={[...editor.opcoes]} disabled={gravando} /></div>
       ) : (
@@ -107,7 +107,7 @@ function EditorDoCampo({ campo, onMudar, onFechar }: { campo: CampoDoCartao; onM
           <input ref={entrada} id={id} type={editor.tipo === "data" ? "date" : "text"} inputMode={editor.tipo === "numero" ? "numeric" : undefined} value={texto} placeholder={editor.exemplo} autoComplete="off" maxLength={40}
             onChange={e => { setTexto(e.target.value); setErro(null); }} aria-invalid={erro ? true : undefined} aria-describedby={erro ? `${id}-erro` : undefined}
             className="h-9 w-44 min-w-0 flex-1 rounded border border-black/[.14] bg-white px-3 text-[1rem] text-[#282525] outline-none transition placeholder:text-black/35 focus:border-[#7259B5]/50 focus:ring-2 focus:ring-[#7259B5]/10 sm:max-w-56 sm:text-[0.8125rem]" />
-          <button type="submit" disabled={gravando} className={`h-9 rounded px-3 text-[0.75rem] text-[#5B4596] transition hover:bg-[#7259B5]/[.08] disabled:opacity-50 ${FOCO}`}>Pronto</button>
+          <button type="submit" disabled={gravando} className={`h-9 rounded px-3 text-[0.75rem] text-[#282525] transition hover:bg-black/[.05] disabled:opacity-50 ${FOCO}`}>Pronto</button>
           {editor.tipo === "data" && editor.valor && <button type="button" disabled={gravando} onClick={() => void valer("")} className={`h-9 rounded px-2 text-[0.75rem] text-black/50 transition hover:text-[#282525] ${FOCO}`}>Sem prazo</button>}
         </form>
       )}
