@@ -5,6 +5,7 @@ import { FileUp, Send } from "lucide-react";
 import { ListPageHeader, PrimaryListAction, SecondaryListAction } from "@/components/list/ListPagePrimitives";
 import { ChatDaTela, type Marca } from "@/components/ticketeria/ChatDaTela";
 import { DominioDoEmail, EmailDaLoja, type DadosDoDominio } from "@/components/ticketeria/EmailView";
+import type { EnvioTrazido } from "@/lib/ticketeria/divulgar";
 import { EnviosDaLoja, LimitePorSemana, ListaDoWhatsApp, NovoEnvio, ParaQuemFuncionaView, dadosDoRascunho, type DadosDoNovoEnvio, type EnvioParaLista, type PreviaDoEnvio } from "@/components/ticketeria/EnviosView";
 import { EventosEmComum, type DadosEmComum, type LinhaEmComum } from "@/components/ticketeria/EventosEmComumView";
 import { ROTULO } from "@/components/ticketeria/FolhasDosEventos";
@@ -57,9 +58,9 @@ const Titulo = ({ children }: { children: ReactNode }) => <h2 className={`mb-2 $
  * O Público sem janela (Luan, 23/12/2026): os blocos que a pessoa monta e, no pé, o chat. Importar a planilha, preparar um envio e abrir a lista do WhatsApp acontecem num
  * trecho no alto da própria página. O chat preenche o envio e escreve o texto; enviar e apagar só depois do plano ou da pergunta, com o sim da pessoa.
  */
-export function PublicoPeloChat({ lojaId, lojaNome, pessoa, origem, publico, envios, bloqueio, email, acoes, abrirEmail }: {
+export function PublicoPeloChat({ lojaId, lojaNome, pessoa, origem, publico, envios, bloqueio, email, acoes, abrirEmail, trazido }: {
   lojaId: string; lojaNome: string; pessoa: string; origem: string; publico: PublicoDaLoja; envios: DadosDosEnvios; /** Por que o e-mail não pode sair agora. */ bloqueio: string | null; email: EmailDoPublico; acoes: AcoesDoPublico;
-  /** Voltou do pagamento do e-mail: a tela já abre nesse bloco. */ abrirEmail?: boolean;
+  /** Voltou do pagamento do e-mail: a tela já abre nesse bloco. */ abrirEmail?: boolean; /** O texto que veio de “Divulgar”, na página do evento: abre como um envio, para conferir. */ trazido?: EnvioTrazido | null;
 }) {
   const [aberto, setAberto] = useState<"importar" | "envio" | null>(null);
   const [rascunho, setRascunho] = useState<RascunhoDoEnvio | null>(null);
@@ -110,6 +111,15 @@ export function PublicoPeloChat({ lojaId, lojaNome, pessoa, origem, publico, env
     void tela.aplicar(entenderMontagem(`ponha ${TELA_DO_PUBLICO.pecas.find(p => p.id === peca)!.nome}`, TELA_DO_PUBLICO, montagem), frase);
   }
   function abrirEnvio(r: RascunhoDoEnvio) { setErro(null); setAviso(null); setConfirmando(false); setLista(null); setRascunho(r); setAberto("envio"); }
+  // Uma vez só, quando as sessões e os grupos chegaram.
+  const trouxe = useRef(false), comOpcoes = opcoes.sessoes.length > 0;
+  useEffect(() => {
+    if (!trazido || trouxe.current || !comOpcoes) return;
+    trouxe.current = true;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    abrirEnvio(rascunhoNovo(opcoes, { canal: trazido.canal, assunto: trazido.assunto, mensagem: trazido.mensagem, ...(opcoes.sessoes.some(s => s.id === trazido.sessao) ? { sessao: trazido.sessao } : {}) }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trazido, comOpcoes]);
   function abrirImportar() { limpar(); fechar(); setLista(null); setAberto("importar"); }
 
   async function importar(c: CorpoDaImportacaoDeContatos) {
