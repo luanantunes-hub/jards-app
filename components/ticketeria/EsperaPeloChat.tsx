@@ -112,7 +112,7 @@ export function EsperaPeloChat({ lojaId, pessoa, hoje, sessoes, podeEditar, acoe
     <>
       <ListPageHeader title="Lista de espera" />
       <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${pronta ? "" : "invisible"}`}>
-        <TelaMontavel tela={TELA} montagem={montagem} dados={tela.dados} onTrocar={(m, t) => { limpar(); tela.montar(m, t); }} partes={partes} />
+        <TelaMontavel versoes={tela.versoes} tela={TELA} montagem={montagem} dados={tela.dados} onTrocar={(m, t) => { limpar(); tela.montar(m, t); }} partes={partes} />
       </main>
       <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Lista de espera", titulos: sessoes.map(s => s.titulo), respondendo: Boolean(aberto) }} dica={aberto ? ["Só as 3 primeiras", "Pode enviar", "Voltar"] : [...(comLugar ? [`Avise quem espera ${comLugar.titulo}`] : []), ...(sessoes[0] ? [`Mostre só ${sessoes[0].titulo}`] : []), "Quantas pessoas esperam", "Tire a coluna do e-mail", "Ponha as vendas por dia"]}
         etiqueta={aberto ? "Avisar quem espera" : !filtro ? null : "titulo" in filtro ? filtro.titulo : filtro.busca} aoLimpar={() => { if (aberto) return fechar(); limpar(); setFiltro(null); }}

@@ -6,14 +6,10 @@ import type { OpcaoDoChat, RespostaDaTela } from "@/lib/ticketeria/chat-de-tela"
 import { conversarSobre, ehPergunta } from "@/lib/ticketeria/conversa";
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import type { Montagem } from "@/lib/ticketeria/montagem";
+import { tentarNoApp } from "@/lib/ticketeria/pedir-ao-app";
+import type { PerguntarATela } from "@/lib/ticketeria/perguntar-a-tela";
 
-export type PerguntarATela = (frase: string, nomes: readonly string[], montagem: Montagem | null) => Promise<RespostaDaTela>;
-export const perguntarATela = (lojaId: string, tela: string): PerguntarATela => async (frase, nomes, montagem) => {
-  try {
-    const r = await fetch(`/api/ticketeria/lojas/${lojaId}/telas/chat`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tela, frase, nomes, montagem }) });
-    return r.ok ? ((await r.json()) as RespostaDaTela) : { aviso: "Não deu agora. Tente de novo." };
-  } catch { return { aviso: "Sem conexão. Tente de novo." }; }
-};
+export { perguntarATela, type PerguntarATela } from "@/lib/ticketeria/perguntar-a-tela";
 
 /** A frase que o leitor da tela não entendeu: a IA a reescreve numa forma conhecida e a tela a lê de novo (`tentar`). O que sobrar vira pergunta com saídas prontas ou conversa. */
 export function useReescrita({ perguntar, avisarDuvida, saidas }: { perguntar: PerguntarATela; avisarDuvida: Dispatch<SetStateAction<Duvida | null>>; /** O que a tela mais faz, quando nada foi entendido. */ saidas: readonly OpcaoDoChat[] }) {
@@ -26,7 +22,8 @@ export function useReescrita({ perguntar, avisarDuvida, saidas }: { perguntar: P
     if (r.desligada) semIA.current = true;
     if (r.montar && montarPelaIA && await montarPelaIA(r.montar, frase)) return {};
     const naoDa = r.nao_da ? `Não dá para “${r.nao_da}” nesta tela.` : "";
-    if (r.comando && await tentar(r.comando)) {
+    // A forma pode ser do menu, de uma tela nova ou da memória, que valem em qualquer página.
+    if (r.comando && (await tentarNoApp(r.comando, true) || await tentar(r.comando))) {
       if (naoDa && vivo.current) avisarDuvida(d => (d ? { ...d, pergunta: `${d.pergunta} ${naoDa}` } : { frase, pergunta: naoDa, opcoes: [] }));
       return {};
     }

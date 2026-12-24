@@ -86,7 +86,7 @@ export default function VenderPage() {
             <ConversaDoChat conversa={conversa} aoSeguir={frase => { if (pedePainel(frase)) void pedir(frase).then(responder); else conversa.perguntar(frase); focarChat(); }} />
             <TetoDaIA aoRepetir={frase => { void pedir(frase).then(responder); focarChat(); }} />
             {duvida && <DuvidaDoChat duvida={duvida} aoFechar={limpar} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />}
-            <AssistentePequeno pedir={pedir} dica={DICA_DE_VENDAS} etiqueta={null} aoLimpar={limpar} aoResponder={responder} className="w-full" />
+            <AssistentePequeno pedir={pedir} dica={DICA_DE_VENDAS} etiqueta={null} aoLimpar={limpar} aoResponder={responder} aoAtender={limpar} className="w-full" />
           </div>
         </div>
       </div>

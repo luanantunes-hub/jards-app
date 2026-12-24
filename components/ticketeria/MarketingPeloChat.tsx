@@ -63,7 +63,7 @@ export function MarketingPeloChat({ lojaId, pessoa, acoes, conteudo, contexto, f
   return (
     <>
       <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${tela.pronta ? "" : "invisible"}`}>
-        <TelaMontavel tela={TELA_DE_DIVULGACAO} montagem={tela.montagem} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} partes={{ ...pecas, conteudo }} />
+        <TelaMontavel versoes={tela.versoes} tela={TELA_DE_DIVULGACAO} montagem={tela.montagem} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} partes={{ ...pecas, conteudo }} />
       </main>
       <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Marketing", titulos, respondendo: contexto.aberto !== null, daTela: f => ["simular", "planejar"].includes(entenderNoMarketing(f, contexto)?.tipo ?? "") }} dica={contexto.aberto ? DICAS_DO_ABERTO[contexto.aberto] : ["Gastei R$ 50 no Instagram ontem", "Ingressos por canal no mês", titulos[0] ? `Crie um link de ${titulos[0]}` : "Crie um link de divulgação", "Traga as sessões de Pedidos", "Quanto as casas gastam com divulgação no mercado?"]}
         etiqueta={aberto?.rotulo ?? null} aoLimpar={() => { limpar(); aberto?.fechar(); }} duvida={duvida} aoFecharDuvida={() => { esperaSim.current = null; setDuvida(null); }} marca={marca} aoMudarMarca={aoMudarMarca} />

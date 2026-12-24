@@ -48,6 +48,9 @@ const TITULOS: [prefixo: string, titulo: string][] = [
   ["/producoes/linhas-do-orcamento", "Linha do orçamento"],
   ["/producoes", "Produção"],
   ["/ingressos/comecar", "Começar"],
+  ["/ingressos/minhas/nova", "Tela nova"],
+  ["/ingressos/minhas", "Minha tela"],
+  ["/ingressos/memoria", "Memória da IA"],
   ["/ingressos/site", "Loja online"],
   ["/ingressos/vender", "Vendas"],
   ["/ingressos/vendas", "Pedidos"],
@@ -92,6 +95,7 @@ const SECAO_DO_MENU: Record<string, string> = {
   "/ingressos/espera": "/ingressos/divulgacao",
   "/ingressos/publico": "/ingressos/divulgacao",
   "/ingressos/locais": "/ingressos/eventos",
+  "/ingressos/memoria": "/ingressos/integracoes",
 };
 
 export function correspondeRota(path: string, prefixo: string): boolean {
@@ -112,6 +116,16 @@ export function itemAtivoDoMenu(path: string): string {
  */
 export function hrefAtivoDoMenu(path: string, hrefs: readonly string[]): string | null {
   return hrefs.filter(href => correspondeRota(path, href)).sort((a, b) => b.length - a.length)[0] ?? null;
+}
+
+/**
+ * O item aceso no menu da Ticketeria, que a pessoa arruma (lib/ticketeria/meu-espaco.ts): uma página que ela pôs no menu acende a si mesma; as outras, o item a que
+ * pertencem. Se ele saiu do menu, nada acende (o Início, que é o começo de todos os endereços, só acende nele mesmo).
+ */
+export function hrefAcesoNaTicketeria(path: string, hrefs: readonly string[], inicio = "/ingressos"): string | null {
+  if (path === inicio) return hrefs.includes(inicio) ? inicio : null;
+  const semInicio = hrefs.filter(h => h !== inicio);
+  return hrefAtivoDoMenu(path, semInicio) ?? hrefAtivoDoMenu(itemAtivoDoMenu(path), semInicio);
 }
 
 export function tituloDaPagina(path: string): string {

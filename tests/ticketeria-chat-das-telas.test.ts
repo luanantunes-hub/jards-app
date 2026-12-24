@@ -7,7 +7,9 @@ import { entenderNaBilheteria, type ContextoDaBilheteria } from "../lib/ticketer
 import { entenderNaEspera, type ContextoDaEspera } from "../lib/ticketeria/chat-da-espera";
 import { entenderNaPorta, type ContextoDaPorta } from "../lib/ticketeria/chat-da-porta";
 import { entenderNoMarketing } from "../lib/ticketeria/chat-do-marketing";
-import { COMANDOS, bateComTracos, lerTracos } from "../lib/ticketeria/chat-de-tela";
+import { COMANDOS, bateComTracos, formasDe, lerTracos } from "../lib/ticketeria/chat-de-tela";
+import { entenderNoApp } from "../lib/ticketeria/chat-do-app";
+import { lerPedidoDeVersao } from "../lib/ticketeria/meu-espaco";
 import { entenderNasIntegracoes, temEndereco, type ContextoDasIntegracoes } from "../lib/ticketeria/chat-das-integracoes";
 import { lerDescricaoDaSala } from "../lib/ticketeria/descrever-sala";
 import { reconhecerPixels } from "../lib/ticketeria/pixels";
@@ -259,7 +261,15 @@ test("toda forma que a IA pode devolver é entendida pelo leitor da tela", () =>
     const [fora, dentro] = [false, true].map(noEditor => entenderNoSite(frase, { ...doSite, noEditor }));
     return fora && fora.tipo !== "duvida" ? dentro : fora;
   };
+  // O menu, as telas da pessoa e a memória: valem em todas as páginas.
+  const minha = { id: "minha-abc123", nome: "Caixa", padrao: [{ peca: "resumo" }] };
+  const doApp = (f: string, caminho: string) => entenderNoApp(trocar(f, { "PÁGINA, PÁGINA": "Pedidos, Cupons", "antes de PÁGINA": "antes de Vendas", "depois de PÁGINA": "depois de Vendas", "PÁGINA": "Marketing", "NOVO NOME": "Divulgação", PEDIDO: "o dia do show", FATO: "a casa fecha às segundas" }), { espaco: { menu: f.startsWith("ponha") ? [{ href: "/ingressos/divulgacao", fora: true }] : f.startsWith("volte") ? [{ href: "/ingressos/cupons" }] : [], telas: [minha], memoria: [] }, caminho });
+  leitores.menu = f => doApp(f, "/ingressos");
+  leitores.minha = f => doApp(f, "/ingressos/minhas/minha-abc123") ?? lerPedidoDeVersao(f, new Date());
   assert.deepEqual(Object.keys(COMANDOS).sort(), Object.keys(leitores).sort());
+  const geral = new Set(formasDe("espera").slice(COMANDOS.espera.formas.length).map(f => f.forma));
+  assert.equal(geral.size, 6);
+  for (const forma of geral) { const e = doApp(forma, "/ingressos/espera"); assert.ok(e && !["duvida", "menu_ia"].includes(e.tipo), `${forma} → ${JSON.stringify(e)}`); }
   for (const [tela, c] of Object.entries(COMANDOS)) for (const { forma } of c.formas) {
     const e = leitores[tela](forma) as { tipo: string } | null;
     assert.ok(e && e.tipo !== "duvida", `${tela}: ${forma} → ${JSON.stringify(e)}`);

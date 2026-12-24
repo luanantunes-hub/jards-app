@@ -124,6 +124,20 @@ export function lembrar(orgId: string, pergunta: string, m: Lembrado) {
   } catch { /* sem armazenamento: pergunta de novo */ }
 }
 
+/** As perguntas lembradas neste navegador, da mais nova para a mais antiga. */
+export function perguntasLembradas(orgId: string): string[] {
+  try { return Object.keys(JSON.parse(localStorage.getItem(chaveDaLembranca(orgId)) ?? "{}") as Record<string, Lembrado>).reverse(); } catch { return []; }
+}
+/** Esquece uma pergunta, ou todas (null). Os painéis que elas criaram ficam. */
+export function esquecerPerguntas(orgId: string, qual: string | null) {
+  try {
+    if (qual === null) return localStorage.removeItem(chaveDaLembranca(orgId));
+    const todas = JSON.parse(localStorage.getItem(chaveDaLembranca(orgId)) ?? "{}") as Record<string, Lembrado>;
+    delete todas[qual];
+    localStorage.setItem(chaveDaLembranca(orgId), JSON.stringify(todas));
+  } catch { /* sem armazenamento, não há o que esquecer */ }
+}
+
 /** O id, na página, do painel de uma visualização no Início. */
 export const idDoPainel = (vid: string) => `painel-${vid}`;
 

@@ -214,7 +214,7 @@ export function PedidosPeloChat({ lojaId, pessoa, vendas, haMais, hoje, endereco
     <>
       <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${pronta ? "" : "invisible"}`}>
         {texto ? compras : (
-          <TelaMontavel tela={TELA_DE_PEDIDOS} montagem={montagem} dados={dados} onTrocar={(m, t) => { limparRecados(); tela.montar(m, t); }} partes={{
+          <TelaMontavel versoes={tela.versoes} tela={TELA_DE_PEDIDOS} montagem={montagem} dados={dados} onTrocar={(m, t) => { limparRecados(); tela.montar(m, t); }} partes={{
             resumo: <ResumoDeVendas resumo={vendas.resumo} />,
             sessoes: vendas.sessoes.length > 0 && <SessoesDeVendas sessoes={vendas.sessoes} />,
             reembolsos: vendas.reembolsos.length > 0 && <ReembolsosDeVendas reembolsos={vendas.reembolsos} onTentarDeNovo={tentarPelaLista} />,

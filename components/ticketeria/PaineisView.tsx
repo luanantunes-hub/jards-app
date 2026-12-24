@@ -7,6 +7,8 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExtern
 import { AlertTriangle, Archive, ArrowUp, ChevronDown, CornerDownLeft, Mic, Pause, Play, Square, X } from "lucide-react";
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { SortableContext, arrayMove, rectSortingStrategy, sortableKeyboardCoordinates } from "@dnd-kit/sortable";
+import { RespostaDoApp, useRecadoDoApp } from "@/components/ticketeria/RespostaDoApp";
+import { tentarNoApp } from "@/lib/ticketeria/pedir-ao-app";
 import { normalizar, painelPronto, PERIODOS, reordenarBlocos, type Periodo, type Receita } from "@/lib/ticketeria/paineis";
 import type { BlocoCalculado, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import { Arrastavel, Bloco, Numero, blocoLargo } from "@/components/ticketeria/BlocosDoPainel";
@@ -241,12 +243,13 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
 
   // Dúvida técnica, mercado, “por que caiu?”: a resposta em texto abre embaixo do campo. O resto continua virando painel.
   const conversa = useConversa(lojaId, "Início");
-  const teto = useTeto();
+  const teto = useTeto(), recado = useRecadoDoApp();
   const titulosDosEventos = useMemo(() => inicio?.eventos.map(e => e.titulo) ?? [], [inicio]);
   const perguntar = useCallback(async (texto: string) => {
     const q = texto.trim();
     if (!q || perguntando) return false;
     setAcompanhamento(null); setDuvida(null); fecharTeto();
+    if (await tentarNoApp(q)) { setEstado({ texto: "" }); return true; }
     if (conversa.tentar(q, titulosDosEventos, Boolean(eventoNovo.bloco))) { setEstado({ texto: "" }); return true; }
     conversa.fechar();
     const desfazer = estado.desfazer;
@@ -342,11 +345,11 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
   return (
     <div className="pb-28">
       <Topo capa={inicio ? inicio.capa ?? null : undefined} nome={inicio?.nome ?? null} exemplos={exemplos} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })}
-        acompanhamento={teto && <CartaoDoTeto key={teto.frase} frase={teto.frase} aoRepetir={q => void perguntar(q)} className="mx-auto w-full max-w-[52rem] rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5 sm:!px-6" /> || conversa.turnos.length > 0 && !eventoNovo.bloco && <ConversaDoChat conversa={conversa} className="mx-auto w-full max-w-[52rem] overflow-hidden rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5" aoSeguir={q => { if (pedePainel(q)) void perguntar(q); else conversa.perguntar(q); }} /> || eventoNovo.bloco || duvida && <div className="mx-auto max-w-[52rem] text-left"><DuvidaDoChat duvida={duvida} aoResponder={q => void perguntar(q)} aoFechar={() => setDuvida(null)} /></div> || acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
+        acompanhamento={recado && <RespostaDoApp className="mx-auto w-full max-w-[52rem] rounded-[1.75rem] bg-white px-6 py-3 shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5" /> || teto && <CartaoDoTeto key={teto.frase} frase={teto.frase} aoRepetir={q => void perguntar(q)} className="mx-auto w-full max-w-[52rem] rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5 sm:!px-6" /> || conversa.turnos.length > 0 && !eventoNovo.bloco && <ConversaDoChat conversa={conversa} className="mx-auto w-full max-w-[52rem] overflow-hidden rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5" aoSeguir={q => { if (pedePainel(q)) void perguntar(q); else conversa.perguntar(q); }} /> || eventoNovo.bloco || duvida && <div className="mx-auto max-w-[52rem] text-left"><DuvidaDoChat duvida={duvida} aoResponder={q => void perguntar(q)} aoFechar={() => setDuvida(null)} /></div> || acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
       {inicio && inicio.conta_situacao !== "aprovada" && (
         <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
-      <TelaMontavel tela={TELA_DO_INICIO} montagem={tela.pronta ? tela.montagem : montagemPadrao(TELA_DO_INICIO)} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} classeDaPeca="mx-auto w-full max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)] first:pt-12"
+      <TelaMontavel versoes={tela.versoes} tela={TELA_DO_INICIO} montagem={tela.pronta ? tela.montagem : montagemPadrao(TELA_DO_INICIO)} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} classeDaPeca="mx-auto w-full max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)] first:pt-12"
         partes={{
           ...pecas,
           paineis: inicio && visualizacoes.carregado

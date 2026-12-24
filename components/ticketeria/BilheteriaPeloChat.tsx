@@ -130,7 +130,7 @@ export function BilheteriaPeloChat({ lojaId, pessoa, endereco, bilheteiros, pode
       <ListPageHeader title="Bilheteria" actions={podeEditar && !novas ? <PrimaryListAction onClick={() => { limpar(); abrir([]); }}><Plus size={13} aria-hidden="true" /> Nova bilheteira</PrimaryListAction> : undefined} />
       <main className={`min-w-0 flex-1 px-4 pb-5 pt-8 md:px-8 md:pb-6 ${pronta ? "" : "invisible"}`}>
         {novas && <div className="mb-12 max-w-[52rem]"><CadastroDeBilheteiros pessoas={novas} erro={erro} salvando={ocupado} onMudar={p => { setNovas(p); setErro(null); }} onClose={fechar} onCadastrar={() => void cadastrar()} /></div>}
-        <TelaMontavel tela={TELA} montagem={montagem} dados={tela.dados} onTrocar={(m, t) => { limpar(); tela.montar(m, t); }} partes={partes} />
+        <TelaMontavel versoes={tela.versoes} tela={TELA} montagem={montagem} dados={tela.dados} onTrocar={(m, t) => { limpar(); tela.montar(m, t); }} partes={partes} />
       </main>
       <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Bilheteria", respondendo: Boolean(novas) }} dica={["Cadastre a Ana Souza, ana@exemplo.com", ...(primeira ? [`Desligue o acesso de ${primeira}`] : []), "Copie o endereço da bilheteria", "Quem está com o acesso desligado", "Ponha as vendas por canal"]}
         etiqueta={novas ? "Nova bilheteira" : !filtro ? null : "ativo" in filtro ? (filtro.ativo ? "Acesso ligado" : "Acesso desligado") : filtro.busca} aoLimpar={() => { if (novas) return fechar(); limpar(); setFiltro(null); }}

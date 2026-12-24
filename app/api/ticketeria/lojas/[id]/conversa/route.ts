@@ -8,6 +8,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { isRateLimited } from "@/lib/mcp/rateLimit";
 import { dadosDosPaineis } from "@/lib/ticketeria/paineis-servidor";
 import { resumoDaCasa, taxasEmTexto } from "@/lib/ticketeria/resumo-da-casa";
+import { lembrancasDe } from "@/lib/ticketeria/meu-espaco-servidor";
 import { conversar } from "@/lib/ticketeria/conversa-ia";
 import { MAX_PERGUNTA, MAX_TURNOS, type EventoDaConversa, type Turno } from "@/lib/ticketeria/conversa";
 
@@ -30,14 +31,16 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
   if (!pergunta) return resposta({ error: "sem_pergunta" }, 400);
   if (isRateLimited(`conversa-ia:${a.user.id}`, POR_MINUTO) || isRateLimited(`conversa-dia:${a.user.id}`, POR_DIA, DIA)) return resposta({ error: "muitas_tentativas" }, 429);
 
-  let resumo: string, taxas: string;
+  let resumo: string, taxas: string, lembrancas: string[];
   try {
     const agora = new Date().toISOString();
-    const [dados, regras, custos] = await Promise.all([
+    const [dados, regras, custos, guardadas] = await Promise.all([
       dadosDosPaineis(createAdminClient(), a.loja.id),
       a.admin.from("ticketeria_taxas").select("loja_id, percentual_bps, fixo_centavos, quem_paga, vigente_desde").or(`loja_id.is.null,loja_id.eq.${a.loja.id}`).lte("vigente_desde", agora).order("vigente_desde", { ascending: false }),
       a.admin.from("ticketeria_custos_meio").select("meio, parcelas_de, parcelas_ate, percentual_bps, fixo_centavos, vigente_desde").lte("vigente_desde", agora).order("vigente_desde", { ascending: false }),
+      lembrancasDe(a),
     ]);
+    lembrancas = guardadas;
     resumo = resumoDaCasa(dados);
     // A regra da própria loja vale mais que a geral; de cada faixa de custo, a mais nova.
     const regra = regras.data?.find(r => r.loja_id === a.loja.id) ?? regras.data?.[0] ?? null;
@@ -56,7 +59,7 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
     async start(saida) {
       const mandar = (e: EventoDaConversa) => saida.enqueue(linhas.encode(`${JSON.stringify(e)}\n`));
       try {
-        for await (const e of conversar({ organizacao: a.loja.organization_id, pergunta, turnos: lerTurnos(corpo?.turnos), resumo, taxas, hoje, tela: texto(corpo?.tela, 40), sinal: parar.signal })) mandar(e);
+        for await (const e of conversar({ organizacao: a.loja.organization_id, pergunta, turnos: lerTurnos(corpo?.turnos), resumo, taxas, hoje, tela: texto(corpo?.tela, 40), lembrancas, sinal: parar.signal })) mandar(e);
       } catch (erro) {
         if (!parar.signal.aborted) { console.error("[ticketeria] conversa:", erro instanceof Error ? erro.message : erro); mandar({ t: "erro", motivo: "falha" }); }
       }

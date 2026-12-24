@@ -162,7 +162,7 @@ export function RecebimentosPeloChat({ lojaId, pessoa, conta, troca, parcelasMax
               : <TrocaDaConta key={aberto === "codigo" && ctx.troca === "sem_codigo" ? "codigo" : "conta"} lojaId={lojaId} retomar={aberto === "codigo"} onPasso={p => { if (p === "codigo") recarregar(); }} onClose={() => setAberto(null)} onDone={() => { setAberto(null); setMarca({ texto: "Troca confirmada" }); recarregar(); }} />}
           </div>
         )}
-        <TelaMontavel tela={TELA} montagem={montagem} dados={tela.dados} onTrocar={(m, t) => { limpar(); tela.montar(m, t); }} partes={partes} />
+        <TelaMontavel versoes={tela.versoes} tela={TELA} montagem={montagem} dados={tela.dados} onTrocar={(m, t) => { limpar(); tela.montar(m, t); }} partes={partes} />
       </main>
       <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Recebimentos", respondendo: cancelando, guardar: temDadoDeConta }} dica={conta ? DICAS : ["Cadastrar a conta", ...DICAS.slice(1, 3)]} etiqueta={null} aoLimpar={limpar}
         duvida={duvida} aoFecharDuvida={() => setDuvida(null)} marca={marca} aoMudarMarca={setMarca} />

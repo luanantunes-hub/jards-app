@@ -307,7 +307,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
           </div>
         )}
         <TetoDaIA aoRepetir={frase => void pedir(frase).then(r => { if (r.aviso) setMarca({ texto: r.aviso }); })} className="mb-2 rounded border border-black/10 sm:max-w-2xl" />
-        <AssistentePequeno pedir={pedir} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimparFoco} aoResponder={() => undefined} className="sm:max-w-2xl" />
+        <AssistentePequeno pedir={pedir} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimparFoco} aoResponder={() => undefined} aoAtender={() => setMarca(null)} className="sm:max-w-2xl" />
       </div>
     </div>
   );

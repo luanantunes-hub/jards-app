@@ -17,6 +17,7 @@ export type Tela = {
   id: string; /** "no Início", "em Marketing". */ em: string; /** Como a pessoa chama a tela, sem acento. */ chamam: readonly string[]; pecas: readonly Peca[];
   /** O que só dá para fazer nela, quando uma peça não vai para outra tela. */ soAqui?: string;
   /** A tela tem outro leitor (os painéis do Início): aqui só passa o que é claramente das peças. */ convive?: true;
+  /** Uma tela que a pessoa criou: nada nela é fixo, e “como veio” é como ela foi criada. */ propria?: true; padrao?: Montagem;
 };
 export type ItemDaMontagem = { peca: string; /** Colunas tiradas. */ sem?: string[] } | { /** "d1", "d2"… */ id: string; dado: Receita };
 export type Montagem = ItemDaMontagem[];
@@ -90,12 +91,28 @@ export const TELA_DA_ESPERA: Tela = {
     },
   ],
 };
+/** O que cabe numa tela criada pela pessoa, além dos gráficos: blocos que só mostram. Quem age (devolver, avisar, trocar a conta) fica na tela de origem. */
+export const PECAS_DA_TELA_PROPRIA: Peca[] = [
+  ...VISITAS,
+  { id: "publico", nome: "os números do público", mostra: "quantos contatos, quantos aceitaram novidades, com WhatsApp e quem saiu da lista", chamam: ["numeros do publico", "resumo do publico", "publico", "contatos"], visita: true },
+  { id: "fila", nome: "a fila de espera", mostra: "quem espera cada ingresso esgotado e quantos lugares voltaram", chamam: ["fila de espera", "lista de espera", "fila", "espera"], visita: true },
+];
+const TELA_PROPRIA = /^minha-[a-z0-9]{6,12}$/;
+export type TelaMinha = { id: string; nome: string; /** Como foi criada. */ padrao: Montagem };
+export const telaPropria = (t: TelaMinha): Tela => ({ id: t.id, em: `na tela ${t.nome}`, chamam: [normalizar(t.nome).trim()], pecas: PECAS_DA_TELA_PROPRIA, propria: true, padrao: t.padrao });
+/** A tela pelo id: as de sempre e as criadas pela pessoa (“minha”: qualquer uma delas, para a IA). */
+export function telaPorId(id: unknown): Tela | null {
+  if (typeof id !== "string") return null;
+  if (Object.prototype.hasOwnProperty.call(TELAS, id)) return TELAS[id];
+  return id === "minha" || TELA_PROPRIA.test(id) ? telaPropria({ id, nome: "criada", padrao: [] }) : null;
+}
 export const TELAS: Record<string, Tela> = Object.fromEntries([TELA_DE_PEDIDOS, TELA_DO_INICIO, TELA_DE_DIVULGACAO, TELA_DO_PUBLICO, TELA_DE_RECEBIMENTOS, TELA_DA_BILHETERIA, TELA_DA_ESPERA].map(t => [t.id, t]));
 
 export const MAX_DADOS = 6, MAX_BLOCOS_DO_DADO = 4;
-export const montagemPadrao = (tela: Tela): Montagem => tela.pecas.filter(p => !p.visita).map(p => ({ peca: p.id }));
+export const montagemPadrao = (tela: Tela): Montagem => tela.padrao ?? tela.pecas.filter(p => !p.visita).map(p => ({ peca: p.id }));
 export const idDoItem = (i: ItemDaMontagem) => ("peca" in i ? i.peca : i.id);
-export const nomeDoDado = (r: Receita) => `${r.titulo} · ${PERIODOS[r.periodo]}`;
+/** “Vendas · 7 dias”; o período não se repete quando o título já o diz (“Hoje”, “Últimos 7 dias”). */
+export const nomeDoDado = (r: Receita) => (normalizar(r.titulo).includes(normalizar(PERIODOS[r.periodo]).trim()) ? r.titulo : `${r.titulo} · ${PERIODOS[r.periodo]}`);
 export const nomeDoItem = (tela: Tela, i: ItemDaMontagem) => ("peca" in i ? tela.pecas.find(p => p.id === i.peca)?.nome ?? "o bloco" : `“${i.dado.titulo}”`);
 export const ehPadrao = (tela: Tela, m: Montagem) => JSON.stringify(m) === JSON.stringify(montagemPadrao(tela));
 const daTela = (tela: Tela, id: string) => tela.pecas.find(p => p.id === id);
@@ -205,7 +222,7 @@ const PALAVRA_DE_DADO = /\b(?:grafico|graficos|painel|ranking|evolucao|comparaca
 const DATA_SOLTA = /\b(?:ontem|anteontem|amanha|passad[oa]|\d{1,2}\/\d{1,2})\b/;
 
 /** "vendas da semana", "ingressos por canal", "gráfico de compras por hora": a peça montada aqui, sem IA, só se a frase inteira couber. */
-function lerDado(t: string): { receita: Receita | null; ehDado: boolean } {
+export function lerDado(t: string): { receita: Receita | null; ehDado: boolean } {
   let resto = ` ${t} `;
   const tirar = (re: RegExp) => { const m = resto.match(re); if (m) resto = resto.replace(m[0], " "); return m; };
   const corte = CORTE_DO_DADO.find(([re]) => tirar(re));
@@ -215,15 +232,20 @@ function lerDado(t: string): { receita: Receita | null; ehDado: boolean } {
   const ehDado = Boolean(grafico || (medida && (corte || periodo)));
   if (!medida || !ehDado || (grafico && !/grafico/.test(grafico[0])) || sobras(resto).length) return { receita: null, ehDado };
   const [, qual, nome] = medida;
-  const p = periodo ?? "30d", por = corte?.[1];
-  const bloco: Bloco = por === "hora" || por === "dia_da_semana" || (por && por !== "dia" && por !== "semana" && por !== "mes") ? { tipo: "barras", medida: qual, por, limite: por === "hora" ? 24 : 8 } : { tipo: "linha", medida: qual, escala: (por as "dia" | "semana" | "mes" | undefined) ?? (p === "hoje" ? "hora" : p === "tudo" ? "mes" : p === "90d" ? "semana" : "dia") };
-  return { receita: validarReceita({ titulo: corte ? `${nome} ${corte[2]}` : nome, periodo: p, evento: null, blocos: [bloco] }), ehDado };
+  return { receita: receitaSimples({ titulo: corte ? `${nome} ${corte[2]}` : nome, medida: qual, por: corte?.[1] ?? null, periodo: periodo ?? "30d" }), ehDado };
 }
 
-const sobras = (t: string) => (t.match(/[\p{L}\p{N}]+/gu) ?? []).filter(p => !MIUDAS.has(p));
+/** Um gráfico só, pela medida, por onde se separa e o período; null se a combinação não existe. */
+export function receitaSimples({ titulo, medida: qual, por, periodo: p, numero = false }: { titulo: string; medida: Medida; por: Agrupamento | null; periodo: Periodo; /** Só o número, sem gráfico. */ numero?: boolean }): Receita | null {
+  if (numero) return validarReceita({ titulo, periodo: p, evento: null, blocos: [{ tipo: "numero", medida: qual }] });
+  const bloco: Bloco = por === "hora" || por === "dia_da_semana" || (por && por !== "dia" && por !== "semana" && por !== "mes") ? { tipo: "barras", medida: qual, por, limite: por === "hora" ? 24 : 8 } : { tipo: "linha", medida: qual, escala: (por as "dia" | "semana" | "mes" | null) ?? (p === "hoje" ? "hora" : p === "tudo" ? "mes" : p === "90d" ? "semana" : "dia") };
+  return validarReceita({ titulo, periodo: p, evento: null, blocos: [bloco] });
+}
+
+export const sobras = (t: string) => (t.match(/[\p{L}\p{N}]+/gu) ?? []).filter(p => !MIUDAS.has(p));
 
 /** As peças que o trecho cita (as da tela e os dados que estão nela) e o que sobrou dele. */
-function lerPecas(t: string, tela: Tela, m: Montagem): { ids: string[]; resto: string } {
+export function lerPecas(t: string, tela: Tela, m: Montagem): { ids: string[]; resto: string } {
   let resto = ` ${t} `;
   const achadas: { id: string; em: number }[] = [];
   const nomes = [...m.flatMap(i => ("dado" in i ? [{ id: i.id, nome: normalizar(i.dado.titulo).trim() }] : [])), ...tela.pecas.flatMap(p => p.chamam.map(nome => ({ id: p.id, nome })))].sort((a, b) => b.nome.length - a.nome.length);
@@ -261,10 +283,12 @@ const qualGrafico = (d: { titulo: string }[], frase: string): Montado => ({ tipo
 const itemNovo = (m: Montagem, id: string): ItemDaMontagem => m.find(x => idDoItem(x) === id) ?? { peca: id };
 const lista = (nomes: string[]) => (nomes.length < 2 ? nomes[0] ?? "" : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`);
 
+const VAZIA: Montado = { tipo: "duvida", pergunta: "Sem esse bloco a tela fica vazia.", opcoes: [{ rotulo: "Apagar a tela", frase: "apague esta tela" }] };
+
 /** Uma ordem só ("tira as sessões"); null se não é de montar ou não foi entendida inteira. */
 function umaOrdem(p: string, tela: Tela, m: Montagem): Montado | null {
   const nome = (id: string) => nomeDoItem(tela, itemNovo(m, id));
-  const feito = (montagem: Montagem, texto: string, foco: string | null): Montado => ({ tipo: "montagem", montagem, texto: maiuscula(texto), foco });
+  const feito = (montagem: Montagem, texto: string, foco: string | null): Montado => (montagem.length ? { tipo: "montagem", montagem, texto: maiuscula(texto), foco } : VAZIA);
 
   // ─── Colunas: "tira a coluna de valor", "volta a coluna sessão" ───
   if (/\bcolunas?\b/.test(p)) {
@@ -385,10 +409,10 @@ function lugarDeSempre(tela: Tela, m: Montagem, id: string): Lugar {
 const LEVAR = /\b(?:mand\w*|envi\w*|copi\w*|duplic\w*|repet\w*|quer\w*)\b/;
 
 /** "Leve os reembolsos para o Início", "ponha as sessões no topo do marketing"; null quando não fala de outra tela. */
-function lerDestino(f: string, tela: Tela, m: Montagem): Montado | null {
-  for (const destino of Object.values(TELAS)) {
+function lerDestino(f: string, tela: Tela, m: Montagem, outras: readonly Tela[]): Montado | null {
+  for (const destino of [...outras, ...Object.values(TELAS)]) {
     if (destino.id === tela.id) continue;
-    const alvo = f.match(new RegExp(`\\b(?:(?:n[oa]|para\\s+[oa]|pr[oa]|ao)\\s+(topo|comeco|alto|fim|final)\\s+d[aeo]\\s+|(?:para|pra|pro|n[oa]|em|ao|a)\\s+)(?:[ao]\\s+)?((?:tela|pagina)\\s+(?:d[aeo]\\s+)?)?(?:${destino.chamam.join("|")})\\b`));
+    const alvo = f.match(new RegExp(`\\b(?:(?:n[oa]|para\\s+[oa]|pr[oa]|ao)\\s+(topo|comeco|alto|fim|final)\\s+d[aeo]\\s+|(?:para|pra|pro|n[oa]|em|ao|a)\\s+)(?:[ao]\\s+)?((?:tela|pagina)\\s+(?:d[aeo]\\s+)?)?(?:${destino.chamam.map(n => n.replace(/[^\p{L}\p{N}\s]/gu, ".")).join("|")})\\b`));
     if (!alvo || (/inicial/.test(alvo[0]) && !alvo[2])) continue;
     const t = f.replace(alvo[0], " ");
     const manda = LEVAR.test(t);
@@ -420,10 +444,10 @@ export function levarPara(destino: Tela, m: Montagem, pecas: readonly string[], 
 }
 
 /** O que a frase pede da montagem da tela; null quando não é disso (aí segue para o leitor da tela, e depois para a IA). Várias ordens valem todas ou nenhuma. */
-export function entenderMontagem(frase: string, tela: Tela, m: Montagem): Montado | null {
+export function entenderMontagem(frase: string, tela: Tela, m: Montagem, /** As telas criadas pela pessoa, para onde um bloco também pode ir. */ outras: readonly Tela[] = []): Montado | null {
   let f = normalizar(frase.normalize("NFC")).replace(/\s+/g, " ").trim().replace(/[.!?]+$/, "");
   if (!f) return null;
-  const outra = lerDestino(f, tela, m);
+  const outra = lerDestino(f, tela, m, outras);
   if (outra) return outra;
   if (/^(?:desfa[zc]\w*|volt[ae]r?\s+atras)(?:\s+isso)?$/.test(f)) return { tipo: "desfazer" };
   if (/\b(?:volt|restaur|deix|arrum|reset)\w*\b.*\b(?:original|padrao|como\s+(?:era|estava|antes)|de\s+fabrica)\b|^(?:desfa[zc]\w*\s+tudo|tela\s+(?:original|padrao))$/.test(f)) {

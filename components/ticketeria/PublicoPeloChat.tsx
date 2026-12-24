@@ -303,7 +303,7 @@ export function PublicoPeloChat({ lojaId, lojaNome, pessoa, origem, publico, env
             {!aberto && lista && <ListaDoWhatsApp assunto={lista.assunto} pessoas={lista.pessoas} erro={erro} onAbrir={p => void abrirConversa(p)} onClose={() => { setLista(null); setErro(null); }} />}
           </div>
         )}
-        <TelaMontavel tela={TELA_DO_PUBLICO} montagem={montagem} dados={tela.dados} onTrocar={(m, t) => { limpar(); tela.montar(m, t); }} partes={partes} />
+        <TelaMontavel versoes={tela.versoes} tela={TELA_DO_PUBLICO} montagem={montagem} dados={tela.dados} onTrocar={(m, t) => { limpar(); tela.montar(m, t); }} partes={partes} />
       </main>
       <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Público", titulos: [...eventosDosSegmentos(opcoes).map(e => e.titulo), ...opcoes.sessoes.map(s => s.evento)], respondendo: confirmando }} dica={confirmando ? DICAS_DO_PLANO : aberto === "envio" ? DICAS_DO_ENVIO : dicas}
         etiqueta={aberto === "envio" ? "Novo envio" : busca || (filtro === "todos" ? null : FILTROS_DO_PUBLICO.find(([id]) => id === filtro)?.[1] ?? null)} aoLimpar={() => { if (aberto === "envio") return fechar(); limpar(); setFiltro("todos"); setBusca(""); }}

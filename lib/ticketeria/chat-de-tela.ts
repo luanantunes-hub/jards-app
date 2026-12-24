@@ -70,7 +70,38 @@ export const temTracos = (t: Tracos) => Object.keys(t).length > 0;
 // ─── O que cada tela sabe fazer, para a IA ──────────────────────────────────
 
 export type ComandosDaTela = { /** O que é a tela. */ sobre: string; formas: readonly { forma: string; quando: string }[]; /** O que ela não faz, para a IA dizer em vez de inventar. */ naoFaz: string };
+/** O que qualquer tela atende (lib/ticketeria/chat-do-app.ts): entram no fim das formas de cada uma, menos nas que têm outro “menu” ou outro “guarde”. */
+const DO_MENU: ComandosDaTela["formas"] = [
+  { forma: "tire PÁGINA do menu", quando: "não quer mais ver uma página no menu lateral do sistema" },
+  { forma: "ponha PÁGINA no menu", quando: "quer um atalho para uma página no menu lateral" },
+  { forma: "leve PÁGINA para o topo do menu", quando: "mudar a ordem do menu; ou para o fim, ou antes de PÁGINA, ou depois de PÁGINA" },
+  { forma: "chame PÁGINA de NOVO NOME no menu", quando: "dar outro nome a um item do menu" },
+];
+const DE_QUALQUER_TELA: ComandosDaTela["formas"] = [
+  { forma: "crie uma tela para PEDIDO", quando: "quer uma página NOVA só dela, que junte números e listas; PEDIDO é o que ela deve mostrar, com as palavras da frase" },
+  { forma: "guarde que FATO", quando: "pede para o sistema se lembrar de um fato sobre a casa; só quando a frase pede para guardar, lembrar ou anotar" },
+];
+export const formasDe = (tela: string): ComandosDaTela["formas"] => [...COMANDOS[tela].formas, ...(tela === "menu" || tela === "site" || tela === "sala" ? [] : [...DO_MENU, ...DE_QUALQUER_TELA.filter(f => tela !== "porta" || !f.forma.startsWith("guarde"))])];
 export const COMANDOS: Record<string, ComandosDaTela> = {
+  menu: {
+    sobre: "O menu lateral do sistema: a lista de páginas, que cada pessoa arruma do seu jeito.",
+    formas: [
+      ...DO_MENU,
+      { forma: "deixe no menu só PÁGINA, PÁGINA", quando: "quer o menu curto, só com o que citou" },
+      { forma: "volte o menu ao original", quando: "desistir de tudo que mudou no menu" },
+      { forma: "arrumar o menu", quando: "quer mexer no menu e não diz em quê, ou reclama dele" },
+    ],
+    naoFaz: "mudar cor, tamanho ou ícone do menu, criar pastas, mudar o menu de outra pessoa, tirar o Início ou o Financeiro",
+  },
+  minha: {
+    sobre: "Uma tela que a própria pessoa criou, com números, listas e gráficos escolhidos por ela.",
+    formas: [
+      { forma: "chame esta tela de NOVO NOME", quando: "trocar o nome da tela" },
+      { forma: "apague esta tela", quando: "não quer mais a tela inteira" },
+      { forma: "mostre as versões", quando: "quer ver ou recuperar como a tela já esteve" },
+    ],
+    naoFaz: "devolver dinheiro, avisar quem espera, mudar preço ou evento (isso fica nas páginas de origem), mostrar a tela para outra pessoa, mandar a tela por e-mail",
+  },
   recebimentos: {
     sobre: "Recebimentos: a conta bancária que recebe o valor das vendas de ingressos e o parcelamento no cartão.",
     formas: [

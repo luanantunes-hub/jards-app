@@ -5,6 +5,7 @@ import { useState, type ReactNode } from "react";
 import { AssistentePequeno } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { ConversaDoChat } from "@/components/ticketeria/ConversaDoChat";
 import { useConversa } from "@/components/ticketeria/useConversa";
+import { tentarNoApp } from "@/lib/ticketeria/pedir-ao-app";
 import { pedePainel } from "@/lib/ticketeria/conversa";
 import { DuvidaDoChat } from "@/components/ticketeria/DuvidaDoChat";
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
@@ -33,6 +34,8 @@ export function ChatDaTela({ pedir, dica, etiqueta = null, aoLimpar, acao, duvid
     if (conversar && !sobre.guardar?.(frase)) conversa.perguntar(frase);
     return r;
   }
+  /** Uma resposta pronta pode ser do menu, de uma tela ou da memória: “Apagar a tela”. */
+  const responder = async (frase: string) => { if (await tentarNoApp(frase)) aoFecharDuvida(); else await falar(frase); };
   const [voltando, setVoltando] = useState(false);
   async function voltar() {
     if (!marca?.volta || voltando) return;
@@ -47,14 +50,14 @@ export function ChatDaTela({ pedir, dica, etiqueta = null, aoLimpar, acao, duvid
         {children}
         <ConversaDoChat conversa={conversa} aoSeguir={q => { if (pedePainel(q)) void falar(q); else conversa.perguntar(q); focarChat(); }} apertada={Boolean(children)} />
         <TetoDaIA aoRepetir={frase => { void falar(frase); focarChat(); }} />
-        {duvida && <DuvidaDoChat duvida={duvida} aoFechar={aoFecharDuvida} aoResponder={frase => { void falar(frase); focarChat(); }} />}
+        {duvida && <DuvidaDoChat duvida={duvida} aoFechar={aoFecharDuvida} aoResponder={frase => { void responder(frase); focarChat(); }} />}
         {marca && (
           <p role="status" aria-live="polite" className="painel-entra mb-2 flex items-center gap-1 text-[0.75rem]">
             <span className="min-w-0 text-[#5B4596] [overflow-wrap:anywhere]">{marca.texto}</span>
             {marca.volta && <button type="button" onClick={() => void voltar()} disabled={voltando} className="h-6 flex-none rounded-full px-2 text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5] disabled:opacity-50">{marca.volta.rotulo}</button>}
           </p>
         )}
-        <AssistentePequeno pedir={falar} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimpar} aoResponder={() => undefined} className="w-full" acao={acao} />
+        <AssistentePequeno pedir={falar} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimpar} aoResponder={() => undefined} aoAtender={() => { aoFecharDuvida(); aoMudarMarca(null); conversa.fechar(); }} className="w-full" acao={acao} />
       </div>
     </div>
   );

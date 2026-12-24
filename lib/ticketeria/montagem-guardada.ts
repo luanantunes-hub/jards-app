@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { lerVersoes, type Versao } from "@/lib/ticketeria/meu-espaco";
 import { ehPadrao, lerMontagem, montagemPadrao, type Montagem, type Tela } from "@/lib/ticketeria/montagem";
 
 // Onde a montagem de uma tela mora: no banco, de cada pessoa em cada loja (vale em qualquer computador), com uma cópia neste navegador. A cópia abre a tela já
@@ -50,7 +51,7 @@ export async function mudarOutraTela(tela: Tela, lojaId: string, pessoa: string,
 }
 
 /** A montagem da pessoa nesta tela e como trocá-la. `pronta`: já se sabe qual é (antes disso, a tela não deve mostrar a de sempre e pular). */
-export function useMontagem(tela: Tela, lojaId: string, pessoa: string): { montagem: Montagem; pronta: boolean; trocar: (m: Montagem) => void } {
+export function useMontagem(tela: Tela, lojaId: string, pessoa: string, /** Desligado, não lê nem grava nada: a tela ainda é um rascunho. */ ligado = true): { montagem: Montagem; pronta: boolean; trocar: (m: Montagem) => void } {
   const [estado, setEstado] = useState<{ montagem: Montagem; pronta: boolean }>(() => ({ montagem: montagemPadrao(tela), pronta: false }));
   const k = chave(lojaId, pessoa, tela.id);
   // Uma mudança feita antes de a leitura chegar vale mais do que ela; e as gravações saem uma de cada vez, a última por último.
@@ -63,6 +64,7 @@ export function useMontagem(tela: Tela, lojaId: string, pessoa: string): { monta
   }, [k, tela, lojaId]);
 
   useEffect(() => {
+    if (!ligado) return;
     let ativo = true;
     mexeu.current = false;
     void (async () => {
@@ -78,8 +80,17 @@ export function useMontagem(tela: Tela, lojaId: string, pessoa: string): { monta
     // Rede lenta: a tela de sempre aparece logo, e a montagem entra quando chegar.
     const espera = setTimeout(() => { if (ativo) setEstado(e => (e.pronta ? e : { ...e, pronta: true })); }, ESPERA_MS);
     return () => { ativo = false; clearTimeout(espera); };
-  }, [k, tela, lojaId, guardar]);
+  }, [k, tela, lojaId, guardar, ligado]);
 
   const trocar = useCallback((montagem: Montagem) => { mexeu.current = true; setEstado({ montagem, pronta: true }); guardar(montagem); }, [guardar]);
   return { ...estado, trocar };
+}
+
+/** Como a tela já esteve, a mais nova primeiro, e desde quando está como está (null: desde sempre). null: não deu para ler. */
+export async function lerVersoesDoBanco(tela: Tela, lojaId: string): Promise<{ versoes: Versao[]; desde: string | null } | null> {
+  try {
+    const r = await fetch(`${endereco(lojaId)}?tela=${tela.id}&versoes=1`, { cache: "no-store" });
+    const j = r.ok ? ((await r.json()) as { versoes?: unknown; desde?: string | null; indisponivel?: boolean }) : null;
+    return j && !j.indisponivel ? { versoes: lerVersoes(tela.id, j.versoes), desde: j.desde ?? null } : null;
+  } catch { return null; }
 }

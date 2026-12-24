@@ -1,12 +1,12 @@
 // POST /api/ticketeria/lojas/{id}/telas/chat { tela, frase, nomes, montagem }: a frase que o leitor da tela não entendeu, reescrita pela IA numa das formas que a tela
-// conhece (lib/ticketeria/chat-de-tela.ts). Serve a Recebimentos, Bilheteria, Lista de espera, Controle de entrada, Marketing, Espaços, Integrações e Site. Devolve { comando, nao_da }, { montar },
+// conhece (lib/ticketeria/chat-de-tela.ts). Serve a Recebimentos, Bilheteria, Lista de espera, Controle de entrada, Marketing, Espaços, Integrações, Site, às telas criadas pela pessoa e ao menu. Devolve { comando, nao_da }, { montar },
 // { fora: true, nao_da }, { desligada: true }, { teto: true } ou { aviso }. Não lê pessoas nem contas, e não faz nada. Quem pede precisa EDITAR a Ticketeria.
 
 import { type NextRequest } from "next/server";
 import { COMANDOS, lerNomes } from "@/lib/ticketeria/chat-de-tela";
 import { temDadoDeConta } from "@/lib/ticketeria/chat-dos-recebimentos";
 import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
-import { TELAS, lerMontagem } from "@/lib/ticketeria/montagem";
+import { lerMontagem, telaPorId } from "@/lib/ticketeria/montagem";
 import { autorizarLoja, resposta } from "@/lib/ticketeria/pagamento/autorizar-loja";
 import { entenderTelaComClaude } from "@/lib/ticketeria/tela-ia";
 
@@ -24,9 +24,10 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
   // Número de conta e código não vão para a IA, mesmo que a tela tenha deixado passar.
   if (tela === "recebimentos" && temDadoDeConta(frase)) return resposta({ fora: true, nao_da: "" });
   let montagem = null;
-  if (TELAS[tela]) {
+  const montavel = telaPorId(tela);
+  if (montavel) {
     const { data: eventos } = await a.ticketeria.from("ticketeria_eventos").select("id").eq("loja_id", a.loja.id).limit(500);
-    montagem = lerMontagem(TELAS[tela], corpo.montagem, (eventos ?? []).map(e => e.id));
+    montagem = lerMontagem(montavel, corpo.montagem, (eventos ?? []).map(e => e.id));
   }
   const r = await entenderTelaComClaude(a.loja.organization_id, { tela, frase, hoje: hojeEmBrasilia(), nomes: lerNomes(corpo.nomes), montagem });
   if (r.tipo === "comando") return resposta({ comando: r.comando, nao_da: r.nao_da });

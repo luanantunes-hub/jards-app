@@ -5,6 +5,7 @@ import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, us
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { Arrastavel, Bloco, Numero, blocoLargo } from "@/components/ticketeria/BlocosDoPainel";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
+import { VersoesDaTela, type VersoesAbertas } from "@/components/ticketeria/VersoesDaTela";
 import { idDoItem, nomeDoDado, nomeDoItem, type Montagem, type Tela } from "@/lib/ticketeria/montagem";
 import type { BlocoCalculado, PainelCalculado } from "@/lib/ticketeria/paineis-calculo";
 import type { Receita } from "@/lib/ticketeria/paineis";
@@ -18,7 +19,8 @@ export const chaveDoDado = (r: Receita) => JSON.stringify(r);
  * Uma tela que se monta e desmonta (as regras: lib/ticketeria/montagem.ts): as peças da tela e os dados trazidos do Início, na ordem da pessoa. O chat é o jeito
  * principal; no espaço entre as peças, a alça arrasta e o × tira. A peça fixa se arrasta, mas não tem ×. `partes`: o desenho de cada peça; null = não há o que mostrar.
  */
-export function TelaMontavel({ tela, montagem, partes, dados, onTrocar, classeDaPeca = "" }: {
+export function TelaMontavel({ tela, montagem, partes, dados, onTrocar, versoes = null, classeDaPeca = "" }: {
+  /** Como a tela já esteve, com a linha do tempo aberta. */ versoes?: VersoesAbertas | null;
   /** Só nas peças com alça: a largura delas, quando o conteúdo da tela cuida da própria. */ classeDaPeca?: string;
   tela: Tela; montagem: Montagem; partes: Record<string, ReactNode>; /** Os painéis calculados, pela receita; null = não carregou. */ dados: Record<string, PainelCalculado | null>;
   onTrocar: (m: Montagem, texto: string) => void;
@@ -32,7 +34,7 @@ export function TelaMontavel({ tela, montagem, partes, dados, onTrocar, classeDa
     const nome = nomeDoItem(tela, montagem[de]);
     onTrocar(arrayMove(montagem, de, para), `${maiuscula(nome)} ${/^[ao]s /.test(nome) ? "mudaram" : "mudou"} de lugar`);
   }
-  return (
+  const corpo = (
     <DndContext id={idFixo} sensors={sensores} collisionDetection={closestCenter} onDragEnd={soltar}>
       <SortableContext items={visiveis.map(idDoItem)} strategy={verticalListSortingStrategy}>
         <div className="flex flex-col gap-8">
@@ -52,6 +54,9 @@ export function TelaMontavel({ tela, montagem, partes, dados, onTrocar, classeDa
       </SortableContext>
     </DndContext>
   );
+  if (!versoes) return corpo;
+  // Uma versão antiga só se olha: mexer nela é ficar com ela primeiro.
+  return <><VersoesDaTela tela={tela} versoes={versoes} className={classeDaPeca} /><div inert={versoes.vendo !== null}>{corpo}</div></>;
 }
 
 const ehNumero = (b: BlocoCalculado) => b.tipo === "numero" || (b.tipo === "grafico" && b.visual === "numero" && !b.conectar?.length);

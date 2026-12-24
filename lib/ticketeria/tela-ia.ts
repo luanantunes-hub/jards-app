@@ -2,9 +2,9 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
-import { COMANDOS } from "@/lib/ticketeria/chat-de-tela";
+import { COMANDOS, formasDe } from "@/lib/ticketeria/chat-de-tela";
 import { abrirGasto } from "@/lib/ticketeria/gasto-da-ia";
-import { TELAS, idDoItem, nomeDoDado, type Montagem } from "@/lib/ticketeria/montagem";
+import { idDoItem, nomeDoDado, telaPorId, type Montagem } from "@/lib/ticketeria/montagem";
 
 // Quando o leitor local de uma tela não entende a frase, o Claude (Haiku) a reescreve numa das formas que a tela conhece (lib/ticketeria/chat-de-tela.ts) ou diz como
 // remontar os blocos. Recebe a frase, os nomes de eventos e sessões e os blocos; NUNCA listas de pessoas, e-mails ou dados de conta. Nada é feito aqui: a forma volta ao
@@ -13,13 +13,13 @@ import { TELAS, idDoItem, nomeDoDado, type Montagem } from "@/lib/ticketeria/mon
 const PedidoZ = z.object({ acao: z.enum(["comando", "montar", "fora"]), comando: z.string(), nao_da: z.string(), ordem: z.array(z.string()), trazer: z.string() });
 
 /** O que são os nomes que a tela manda, quando não são eventos. */
-const NOMES: Record<string, string> = { integracoes: "Endereços cadastrados", site: "Páginas do site e blocos da página aberta" };
+const NOMES: Record<string, string> = { integracoes: "Endereços cadastrados", site: "Páginas do site e blocos da página aberta", menu: "Páginas do sistema" };
 const sistema = (tela: string) => {
-  const c = COMANDOS[tela], monta = Boolean(TELAS[tela]);
+  const c = COMANDOS[tela], monta = telaPorId(tela) !== null;
   return [
     `Você lê o pedido de um produtor de eventos numa tela de um sistema de ingressos e o reescreve numa das formas que a tela entende. ${c.sobre} Responda só o JSON pedido. Não invente nada que a frase não diga.`,
     "Formas (as palavras em maiúsculas são o que você preenche com o que está na frase; o resto fica igual):",
-    ...c.formas.map(f => `- ${f.forma} (${f.quando})`),
+    ...formasDe(tela).map(f => `- ${f.forma} (${f.quando})`),
     `- acao: comando (uma das formas acima); ${monta ? "montar (mudar a TELA: tirar, pôr ou trocar a ordem dos blocos, ou trazer um gráfico ou número novo); " : ""}fora (qualquer outra coisa, inclusive perguntas de opinião, de explicação ou de números que nenhuma forma responde).`,
     "- Quem conta um fato quer que a tela cuide dele: se o fato pede uma das formas, é comando.",
     `- comando: a forma preenchida, uma só${tela === "sala" ? "; a sala com várias partes junta as formas com ponto e vírgula, cada uma com o nome do setor (Plateia, Balcão, Mesas, Camarotes, Pista, se a frase não diz outro)" : ""}. Copie nomes, e-mails e datas como estão na frase; para evento e sessão, use o nome da lista. Se faltar um dado, escreva sem ele: a tela pergunta. "" nos outros casos.`,
@@ -34,7 +34,7 @@ export type ResultadoDaTela = { tipo: "comando"; comando: string; nao_da: string
 export async function entenderTelaComClaude(organizacao: string, p: PedidoDaTela): Promise<ResultadoDaTela> {
   if (!process.env.ANTHROPIC_API_KEY) return { tipo: "erro", motivo: "desligada" };
   const semana = new Intl.DateTimeFormat("pt-BR", { weekday: "long", timeZone: "UTC" }).format(new Date(`${p.hoje}T12:00:00Z`));
-  const tela = TELAS[p.tela], montagem = p.montagem;
+  const tela = telaPorId(p.tela), montagem = p.montagem;
   const peca = (id: string) => { const x = tela?.pecas.find(y => y.id === id); return x ? `${x.nome} (${x.mostra})` : id; };
   const contexto = [
     `Hoje: ${p.hoje} (${semana}).`,
