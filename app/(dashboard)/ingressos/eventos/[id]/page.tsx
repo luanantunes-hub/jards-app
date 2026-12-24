@@ -200,7 +200,7 @@ export default function EventoPage() {
               <p className="mx-auto mt-1 max-w-sm text-[0.75rem] text-black/45">Cada sessão é um dia e uma hora num local. Os ingressos valem para as sessões no local do setor.</p>
             </div>
           ) : (
-            <SessoesPorToque linhas={linhas} catalogo={catalogo.dados} situacaoDoEvento={evento.situacao} extra={previsao?.procura ? sessaoAMais(opcoes, linhas, agora) : null} editavel={editavel} organizationId={organizationId} eventoId={evento.id} locais={locais} salas={salas}
+            <SessoesPorToque linhas={linhas} catalogo={catalogo.dados} quadro={quadro} situacaoDoEvento={evento.situacao} extra={previsao?.procura ? sessaoAMais(opcoes, linhas, agora) : null} editavel={editavel} organizationId={organizationId} eventoId={evento.id} locais={locais} salas={salas}
               agora={agora} hoje={hojeEmBrasilia(new Date(agora))} dinamico={dinamico} tocadas={tocadas} setTocadas={ids => { setTocadas(ids); if (nova) setNova(false); }} aoFazer={feito}
               aoConversar={sessao => (sessao ? pedirAoChat(dicaDaSessao(evento.situacao === "publicado"), { tipo: "sessao", id: sessao }) : pedirAoChat(DICA_DO_EVENTO))} />
           )}
@@ -208,7 +208,7 @@ export default function EventoPage() {
         )}
         {aba === "ingressos" && (
           <div className="[&>section:first-child]:mt-0">
-            <CatalogoDoEvento dados={catalogo.dados} erro={catalogo.erro} podeEditar={editavel} foco={foco && foco.tipo !== "sessao" ? { tipo: foco.tipo, id: foco.id } : null} aoPedir={(novaDica, novoFoco) => pedirAoChat(novaDica, novoFoco)} organizationId={organizationId} eventoId={evento.id} aoFazer={feito} aoConfirmar={c => { setMarca(null); setConfirmar(c); }} />
+            <CatalogoDoEvento quadro={quadro} dados={catalogo.dados} erro={catalogo.erro} podeEditar={editavel} foco={foco && foco.tipo !== "sessao" ? { tipo: foco.tipo, id: foco.id } : null} aoPedir={(novaDica, novoFoco) => pedirAoChat(novaDica, novoFoco)} organizationId={organizationId} eventoId={evento.id} aoFazer={feito} aoConfirmar={c => { setMarca(null); setConfirmar(c); }} />
           </div>
         )}
         {aba === "porta" && <PortaDoEvento lojaId={evento.loja_id} eventoId={evento.id} versao={versaoDaPagina} editavel={editavel} aoMudar={() => setVersaoDaPagina(v => v + 1)} />}

@@ -3,6 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { FraseComLacunas, type Lacuna } from "@/components/ticketeria/FraseComLacunas";
 import { FAZER_TOQUE, Grupo, PassoComNumero, SOLTO } from "@/components/ticketeria/PecasDoToque";
+import { ReguaDePreco } from "@/components/ticketeria/ReguaDePreco";
+import type { QuadroDoEvento } from "@/lib/ticketeria/precificacao";
+import { partesDoLote } from "@/lib/ticketeria/regua-de-preco";
 import { executarNoCatalogo, type ResultadoDoCatalogo } from "@/components/ticketeria/acoes-do-catalogo";
 import type { Marca } from "@/components/ticketeria/acoes-do-evento";
 import type { DadosDoCatalogo, IngressoDoCatalogo, LoteDoCatalogo } from "@/components/ticketeria/CatalogoDoEvento";
@@ -17,7 +20,7 @@ import { rotuloDoSetor, temVariasSalas } from "@/lib/ticketeria/salas";
 // o ingresso novo é uma frase com lacunas. Quem grava é acoes-do-catalogo.ts, o mesmo do chat.
 
 type Ambiente = {
-  dados: DadosDoCatalogo; organizationId: string; eventoId: string; /** Gravou: a página lê de novo e mostra o Desfazer. */ aoFazer: (m: Marca) => void;
+  dados: DadosDoCatalogo; /** A previsão e as noites passadas, para a régua de preço. */ quadro: QuadroDoEvento | null; organizationId: string; eventoId: string; /** Gravou: a página lê de novo e mostra o Desfazer. */ aoFazer: (m: Marca) => void;
   /** Apagar um ingresso leva os lotes e os cupons: pergunta antes. */ aoConfirmar: (c: { tipo: "apagar-ingresso"; id: string; nome: string }) => void;
   aoConversar: (foco: FocoDoCatalogo | null) => void; aoFechar: () => void;
 };
@@ -26,8 +29,6 @@ const ERRO = "text-[0.75rem] text-[#B23B3B]";
 const inteiro = (t: string) => { const n = t.replace(/\D/g, ""); return n ? Number(n) : null; };
 const centavosDoCampo = (t: string) => { const r = lerValorEmReais(t); return r === null || r <= 0 ? null : emCentavos(r); };
 const numero = (n: number) => n.toLocaleString("pt-BR");
-/** De quanto em quanto o preço anda: R$ 1 até R$ 20, R$ 5 até R$ 200, R$ 10 daí em diante. */
-const passoDoPreco = (centavos: number) => (centavos < 2000 ? 100 : centavos < 20000 ? 500 : 1000);
 const passoDosLugares = (n: number) => (n < 20 ? 1 : n < 100 ? 5 : 10);
 
 function useGravar({ dados, organizationId, eventoId, aoFazer, aoConfirmar }: Ambiente) {
@@ -50,13 +51,15 @@ const Painel = ({ rotulo, aoFechar, children }: { rotulo: string; aoFechar: () =
 
 /** O lote aberto: preço e quantidade no mais e menos, fechar e reabrir a venda, apagar. `novo`: o lote seguinte do ingresso, que nasce como o último. */
 export function LoteAberto({ lote, ingresso, novo = false, ...ambiente }: Ambiente & { lote: LoteDoCatalogo | null; ingresso: IngressoDoCatalogo; novo?: boolean }) {
-  const { dados, aoConversar, aoFechar } = ambiente, { ocupado, erro, gravar } = useGravar(ambiente);
+  const { dados, quadro, aoConversar, aoFechar } = ambiente, { ocupado, erro, gravar } = useGravar(ambiente);
+  const [hora] = useState(() => Date.now());
   const setor = dados.setores.find(s => s.id === ingresso.setor_id), fuso = dados.locais.find(l => l.id === setor?.local_id)?.fuso ?? "America/Sao_Paulo";
   const modelo = lote ?? dados.lotes.filter(l => l.ingresso_id === ingresso.id).sort((a, b) => a.ordem - b.ordem).at(-1) ?? null;
   const pago = !semPreco(ingresso.categoria), max = Math.max(1, setor?.lugares ?? 200_000);
   const [preco, setPreco] = useState(modelo?.preco_centavos || 5000), [quantidade, setQuantidade] = useState(Math.min(max, modelo?.quantidade ?? max));
   const mudouPreco = pago && (novo || preco !== lote?.preco_centavos), mudouQuantidade = novo || quantidade !== lote?.quantidade;
   const encerrado = lote ? situacaoDoLote(lote) === "encerrado" : false, proprios = lote ? dados.precos.filter(p => p.lote_id === lote.id).length : 0;
+  const de = modelo?.preco_centavos || 5000, partes = quadro && lote ? partesDoLote(lote, dados, quadro.linhas, hora) : null;
   const quantos = dados.lotes.filter(l => l.ingresso_id === ingresso.id).length;
   const fazer = async () => {
     if (novo) { if (await gravar({ tipo: "novo-lote", ingresso: ingresso.id, nome: null, preco: pago ? preco : null, quantidade, inicio: null, fim: null })) aoFechar(); return; }
@@ -67,8 +70,8 @@ export function LoteAberto({ lote, ingresso, novo = false, ...ambiente }: Ambien
   return (
     <Painel rotulo={`${ingresso.nome}, ${nome}`} aoFechar={aoFechar}>
       <p className="text-[0.8125rem] font-medium text-[#282525]">{ingresso.nome} · {nome}</p>
+      {pago && <ReguaDePreco de={de} valor={preco} aoMudar={setPreco} partes={partes?.length ? partes : null} noites={(quadro?.noites ?? []).filter(n => n.setorId === ingresso.setor_id)} quantas={new Set(partes?.map(p => p.sessaoId)).size} desabilitado={ocupado} />}
       <div className="flex flex-wrap gap-x-8 gap-y-3">
-        {pago && <PassoComNumero rotulo="Preço" unidade="" valor={preco} passo={passoDoPreco(preco)} min={100} max={10_000_000} mostrar={precoParaMostrar} ler={centavosDoCampo} aoMudar={setPreco} />}
         <PassoComNumero rotulo="Por sessão" unidade="lugares" valor={quantidade} passo={passoDosLugares(quantidade)} min={1} max={max} mostrar={numero} ler={inteiro} aoMudar={setQuantidade} />
       </div>
       {mudouPreco && proprios > 0 && <p className="text-[0.75rem] text-black/55">{proprios === 1 ? "A sessão com preço próprio não muda" : `As ${proprios} sessões com preço próprio não mudam`}</p>}

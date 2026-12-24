@@ -14,7 +14,7 @@ export type SessaoTocavel = {
   /** O que a comparação com eventos parecidos diz do preço; null sem leitura. */ direcao: DirecaoDoPreco | null; motivo: string | null;
 };
 export type CatalogoDoToque = {
-  setores: readonly { id: string; local_id: string; sala_id: string }[];
+  setores: readonly { id: string; local_id: string; sala_id: string; nome: string }[];
   ingressos: readonly { id: string; setor_id: string; categoria: CategoriaDoIngresso; arquivado: boolean; meia_de: string | null }[];
   lotes: readonly { id: string; ingresso_id: string; ordem: number; preco_centavos: number; vendas_inicio: string | null; vendas_fim: string | null }[];
   precos: readonly { sessao_id: string; lote_id: string; preco_centavos: number }[];
@@ -47,12 +47,12 @@ export function quandoCurto(iso: string, fuso: string): string {
 export const nomeDoToque = (tocadas: readonly Pick<SessaoTocavel, "inicio" | "fuso">[]) => (tocadas.length === 1 ? quandoCurto(tocadas[0].inicio, tocadas[0].fuso) : `${tocadas.length} sessões`);
 
 /** Os lotes pagos que a sessão cobra ou ainda vai cobrar: do espaço e da sala dela, sem a meia (ela segue a inteira) nem os encerrados. */
-function lotesDaSessao(s: Pick<SessaoTocavel, "local_id" | "sala_id">, c: CatalogoDoToque, agora: number) {
+export function lotesDaSessao(s: Pick<SessaoTocavel, "local_id" | "sala_id">, c: CatalogoDoToque, agora: number) {
   const setores = new Set(c.setores.filter(x => x.local_id === s.local_id && (!s.sala_id || x.sala_id === s.sala_id)).map(x => x.id));
   const ingressos = new Set(c.ingressos.filter(i => setores.has(i.setor_id) && !i.arquivado && !i.meia_de && !semPreco(i.categoria)).map(i => i.id));
   return c.lotes.filter(l => ingressos.has(l.ingresso_id) && l.preco_centavos > 0 && situacaoDoLote(l, agora) !== "encerrado").sort((a, b) => a.ordem - b.ordem);
 }
-const precoProprio = (c: CatalogoDoToque, sessao: string, lote: string) => c.precos.find(p => p.sessao_id === sessao && p.lote_id === lote)?.preco_centavos ?? null;
+export const precoProprio = (c: CatalogoDoToque, sessao: string, lote: string) => c.precos.find(p => p.sessao_id === sessao && p.lote_id === lote)?.preco_centavos ?? null;
 
 /** O que a sessão cobra agora, para a linha dela: "R$ 60", ou "R$ 60 a R$ 90" quando os ingressos têm preços diferentes. Null sem ingresso pago à venda. */
 export function precoDaSessao(s: Pick<SessaoTocavel, "id" | "local_id" | "sala_id">, c: CatalogoDoToque, agora: number): string | null {
@@ -76,7 +76,7 @@ export function mudancasDePreco(tocadas: readonly SessaoTocavel[], c: CatalogoDo
     return { sessao: s.id, lote: l.id, antes, de, para: precoComPasso(de, pct) };
   })).filter(m => m.para !== m.de);
 }
-function efeitoDoPreco(m: readonly MudancaDePreco[]): string {
+export function efeitoDoPreco(m: readonly MudancaDePreco[]): string {
   const pares = [...new Map(m.map(x => [`${x.de}|${x.para}`, x])).values()];
   return pares.length <= 2 ? pares.map(x => `${precoParaMostrar(x.de)} vira ${precoParaMostrar(x.para)}`).join(", ") : `de ${precoParaMostrar(Math.min(...m.map(x => x.para)))} a ${precoParaMostrar(Math.max(...m.map(x => x.para)))}`;
 }
