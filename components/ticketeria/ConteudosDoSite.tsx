@@ -1,3 +1,4 @@
+import { TextoRico } from "@/components/ticketeria/TextoRico";
 import { dataPorExtenso, destinoDoItem, resumoDoItem, type Campo, type ConteudoPublico, type Imagem, type ItemPublico } from "@/lib/ticketeria/conteudos";
 import type { EventoEmCartaz } from "@/lib/ticketeria/site-publico";
 import type { JeitoDosConteudos } from "@/lib/ticketeria/site";
@@ -50,8 +51,6 @@ export function ListaDeConteudo({ conteudo, titulo, layout, limite = 0, base, se
   );
 }
 
-const paragrafos = (t: string) => t.split(/\n{2,}/).map((p, i) => <p key={i} className="whitespace-pre-line [overflow-wrap:anywhere]">{p}</p>);
-
 /** Os eventos do item que ainda têm sessão, com o caminho para o ingresso. */
 function EmCartaz({ eventos, base, semLinks }: { eventos: readonly EventoEmCartaz[]; base: string; semLinks?: boolean }) {
   return (
@@ -85,7 +84,7 @@ export function PaginaDoItem({ conteudo, item, base, emCartaz = [], semLinks }: 
   const texto = (
     <div className="min-w-0 space-y-6">
       {(curtos.length > 1 || (data && curtos.length === 1 && !longos.length)) && <dl className="space-y-2 text-[0.9375rem]">{curtos.map(({ c, v }) => <div key={c.id} className="flex flex-wrap gap-x-3"><dt className="opacity-60">{c.nome}</dt><dd className="min-w-0 [overflow-wrap:anywhere]">{v as string}</dd></div>)}</dl>}
-      {longos.map(({ c, v }) => <section key={c.id} aria-label={c.nome} className="space-y-4 text-[1.0625rem] leading-relaxed">{longos.length > 1 && <h2 className="text-[1.125rem] font-medium">{c.nome}</h2>}{paragrafos(v as string)}</section>)}
+      {longos.map(({ c, v }) => <section key={c.id} aria-label={c.nome} className="space-y-4 text-[1.0625rem] leading-relaxed">{longos.length > 1 && <h2 className="text-[1.125rem] font-medium">{c.nome}</h2>}<TextoRico texto={v as string} className="space-y-4" /></section>)}
       {links.length > 0 && <p className="flex flex-wrap gap-3">{links.map(({ c, v }) => <a key={c.id} href={v as string} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center rounded-[var(--site-raio)] bg-[color:var(--site-botao)] px-5 py-2.5 text-[0.9375rem] text-[color:var(--site-botao-texto)] transition hover:opacity-90 ${FOCO}`}>{c.nome}</a>)}</p>}
     </div>
   );

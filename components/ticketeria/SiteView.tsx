@@ -8,6 +8,7 @@ import { MenuDoSite, RodapeDoSite } from "@/components/ticketeria/MenuERodapeDoS
 import type { AparenciaDoSite } from "@/lib/ticketeria/aparencia";
 import { DestaqueDoSite } from "@/components/ticketeria/DestaqueDoSite";
 import type { ItemDaAgenda } from "@/lib/ticketeria/evento-site";
+import { TextoRico } from "@/components/ticketeria/TextoRico";
 import { ListaDeConteudo } from "@/components/ticketeria/ConteudosDoSite";
 import type { ConteudoPublico } from "@/lib/ticketeria/conteudos";
 import { diaPorExtenso } from "@/components/producao/ProgramacaoPublicaView";
@@ -120,7 +121,7 @@ function Coluna({ coluna }: { coluna: ColunaDoBloco }) {
     // eslint-disable-next-line @next/next/no-img-element -- imagem de endereço externo (https), sem otimização do Next
     return <img src={coluna.url} alt={coluna.alt} loading="lazy" referrerPolicy="no-referrer" className="h-auto w-full rounded-[var(--site-raio)]" />;
   }
-  return <div className="space-y-3 text-[1rem] leading-relaxed">{coluna.texto.split(/\n{2,}/).map((paragrafo, indice) => <p key={indice} className="whitespace-pre-line">{paragrafo}</p>)}</div>;
+  return <TextoRico texto={coluna.texto} className="space-y-3 text-[1rem]" />;
 }
 
 function TituloDoBloco({ titulo }: { titulo: string }) {
@@ -134,7 +135,7 @@ function BlocoDoSite({ bloco, cor, agora, base, semLinksDeEvento, agenda, progra
     case "titulo":
       return <h2 className="text-[1.5rem] font-medium tracking-[-.02em]">{bloco.texto}</h2>;
     case "texto":
-      return <div className="space-y-3 text-[1rem] leading-relaxed">{bloco.texto.split(/\n{2,}/).map((paragrafo, indice) => <p key={indice} className="whitespace-pre-line">{paragrafo}</p>)}</div>;
+      return <TextoRico texto={bloco.texto} className="space-y-3 text-[1rem]" />;
     case "imagem":
       // eslint-disable-next-line @next/next/no-img-element -- imagem de endereço externo (https), sem otimização do Next
       return <img src={bloco.url} alt={bloco.alt} loading="lazy" referrerPolicy="no-referrer" className="h-auto max-w-full rounded-[var(--site-raio)]" />;
@@ -186,7 +187,7 @@ function BlocoDoSite({ bloco, cor, agora, base, semLinksDeEvento, agenda, progra
                   <span>{item.pergunta}</span>
                   <span aria-hidden="true" className="shrink-0 opacity-50 transition group-open:rotate-45">+</span>
                 </summary>
-                <p className="whitespace-pre-line px-4 pb-4 text-[0.9375rem] leading-relaxed opacity-80">{item.resposta}</p>
+                <TextoRico texto={item.resposta} className="space-y-2 px-4 pb-4 text-[0.9375rem] opacity-80" />
               </details>
             ))}
           </div>

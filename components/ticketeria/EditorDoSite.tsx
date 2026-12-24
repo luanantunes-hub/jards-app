@@ -1,5 +1,6 @@
 "use client";
 
+import { semMarcas } from "@/lib/ticketeria/texto-rico";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, Copy, ExternalLink, Eye, GripVertical, PencilLine, Plus, Trash2, X } from "lucide-react";
@@ -42,7 +43,8 @@ const ICONE = "flex h-8 w-7 items-center justify-center rounded-xl text-black/45
 
 const resumoDoBloco = (bloco: Bloco, espacos: readonly EspacoDaProgramacao[], eventos: readonly EventoParaBloco[] = [], conteudos: readonly ConteudoDaCasa[] = []): string => {
   switch (bloco.tipo) {
-    case "titulo": case "texto": return bloco.texto.slice(0, 120);
+    case "titulo": return bloco.texto.slice(0, 120);
+    case "texto": return semMarcas(bloco.texto).slice(0, 120);
     case "imagem": return bloco.alt;
     case "botao": return `${bloco.rotulo} → ${bloco.url}`;
     case "programacao": {

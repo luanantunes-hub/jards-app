@@ -9,6 +9,7 @@ import type { IdDoModelo } from "@/lib/ticketeria/modelos-de-site";
 import { LAYOUT_PADRAO_DA_AGENDA, LAYOUT_PADRAO_DO_DESTAQUE, ROTULO_DO_TIPO_DE_BLOCO, lerDominio, lerVideo, type Bloco, type LayoutDaAgenda, type LayoutDoDestaque, type TipoDeBloco } from "@/lib/ticketeria/site";
 import { MODELOS as CONTEUDOS_PRONTOS, type Conteudo } from "@/lib/ticketeria/conteudos";
 import type { JeitoDosConteudos } from "@/lib/ticketeria/site";
+import { semMarcas } from "@/lib/ticketeria/texto-rico";
 import type { JeitoDoTexto } from "@/lib/ticketeria/texto-do-site";
 
 /** Um conteúdo da casa (notícias, elenco) que um bloco pode mostrar. */
@@ -88,7 +89,7 @@ function separarTexto(frase: string): { pedido: string; ditado: string | null } 
 
 /** O nome de um bloco na conversa: o tipo e o começo do que ele diz. */
 export function nomeDoBloco(b: Bloco): string {
-  const dito = "texto" in b ? b.texto : "rotulo" in b ? b.rotulo : "titulo" in b ? b.titulo : b.tipo === "imagem" ? b.alt : b.tipo === "contato" ? b.endereco || b.email || b.telefone : "";
+  const dito = b.tipo === "texto" ? semMarcas(b.texto).replace(/\s+/g, " ") : "texto" in b ? b.texto : "rotulo" in b ? b.rotulo : "titulo" in b ? b.titulo : b.tipo === "imagem" ? b.alt : b.tipo === "contato" ? b.endereco || b.email || b.telefone : "";
   const curto = dito.length > 40 ? `${dito.slice(0, 38).trimEnd()}…` : dito;
   return curto ? `${ROTULO_DO_TIPO_DE_BLOCO[b.tipo]}: ${curto}` : ROTULO_DO_TIPO_DE_BLOCO[b.tipo];
 }

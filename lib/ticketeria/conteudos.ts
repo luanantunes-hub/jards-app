@@ -2,6 +2,7 @@
 // vezes. Aqui: os campos, a leitura do que vem do banco e da tela, os modelos, a lista colada e o que cada cartão do site mostra. Só lógica, sem banco nem tela.
 // O banco: ticketeria_conteudos e ticketeria_conteudo_itens (rascunho nas colunas, o que está no ar em `no_ar`). Testes: tests/ticketeria-conteudos.test.ts.
 
+import { semMarcas } from "@/lib/ticketeria/texto-rico";
 import { lerCsv, lerDia } from "@/lib/ticketeria/historico";
 import { JEITOS_DOS_CONTEUDOS, lerUrlHttps, slugDaPagina, type JeitoDosConteudos } from "@/lib/ticketeria/site";
 
@@ -156,7 +157,7 @@ export type Resumo = { imagem: Imagem | null; data: string | null; texto: string
 export function resumoDoItem(campos: readonly Campo[], valores: Valores): Resumo {
   const achar = (tipo: TipoDeCampo) => campos.filter(c => c.tipo === tipo).map(c => valores[c.id]).find(v => v !== undefined);
   const texto = achar("curto") ?? achar("longo"), imagem = achar("imagem"), data = achar("data");
-  const t = typeof texto === "string" ? umaLinha(texto) : "";
+  const t = typeof texto === "string" ? umaLinha(achar("curto") === undefined ? semMarcas(texto) : texto) : "";
   return { imagem: imagem && typeof imagem !== "string" ? imagem : null, data: typeof data === "string" ? data : null, texto: t === "" ? null : t.length > 180 ? `${t.slice(0, 177).replace(/\s+\S*$/, "")}…` : t };
 }
 
