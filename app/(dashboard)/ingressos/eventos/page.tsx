@@ -20,6 +20,7 @@ import { ehPergunta, pedePainel } from "@/lib/ticketeria/conversa";
 import { duvidaDoChat, type Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import { RascunhoDoEvento, criarDoRascunho, type LocalDoRascunho } from "@/components/ticketeria/RascunhoDoEvento";
 import { CartazLido } from "@/components/ticketeria/CartazLido";
+import { ouvirLugares } from "@/components/ticketeria/lugares-mudaram";
 import { useCartaz } from "@/components/ticketeria/useCartaz";
 import { PeDoChat, acoesNoCampo, type AcaoDoPe } from "@/components/ticketeria/PeDoChat";
 import { focarChat } from "@/lib/ticketeria/conversa-aberta";
@@ -80,10 +81,12 @@ function Programacao() {
     let ativo = true;
     const ticketeria = clienteDaTicketeria(createClient());
     void ticketeria.from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle().then(({ data }) => { if (ativo) setLojaId(data?.id ?? null); });
-    void ticketeria.from("ticketeria_locais").select("id, nome, cidade, uf, fuso, arquivado").eq("organization_id", organizationId).eq("arquivado", false).then(({ data }) => {
+    const lerLocais = () => void ticketeria.from("ticketeria_locais").select("id, nome, cidade, uf, fuso, arquivado").eq("organization_id", organizationId).eq("arquivado", false).then(({ data }) => {
       if (ativo) setLocais((data ?? []).map(l => ({ id: l.id, titulo: l.nome, cidade: l.cidade, uf: l.uf, fuso: l.fuso, arquivado: l.arquivado })));
     });
-    return () => { ativo = false; };
+    lerLocais();
+    const parar = ouvirLugares(lerLocais);
+    return () => { ativo = false; parar(); };
   }, [organizationId]);
 
   const irPara = useCallback((t: Tela) => router.replace(t === "eventos" ? "/ingressos/eventos" : `/ingressos/eventos?v=${t}`, { scroll: false }), [router]);

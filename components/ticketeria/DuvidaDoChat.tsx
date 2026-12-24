@@ -10,10 +10,10 @@ export function DuvidaDoChat({ duvida, aoResponder, aoFechar }: { duvida: Duvida
         <p role="status" aria-live="polite" className="mr-1 text-[0.8125rem] text-[#282525]">{duvida.pergunta}</p>
         {duvida.opcoes.map(o => (
           <button key={o.frase} type="button" onClick={() => aoResponder(o.frase)}
-            className="h-7 rounded-full border border-black/12 bg-white px-3 text-[0.75rem] text-[#282525] transition hover:border-black/30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">{o.rotulo}</button>
+            className="min-h-9 rounded-full border border-black/12 bg-white px-3 text-[0.75rem] text-[#282525] transition hover:border-black/30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">{o.rotulo}</button>
         ))}
-        <span className="text-[0.75rem] text-black/35">ou escreva de outro jeito</span>
-        <button type="button" onClick={aoFechar} className="ml-auto h-7 px-1 text-[0.75rem] text-black/35 transition hover:text-black/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">Fechar</button>
+        <span className="text-[0.75rem] text-black/60">ou escreva de outro jeito</span>
+        <button type="button" onClick={aoFechar} className="ml-auto min-h-9 px-1 text-[0.75rem] text-black/60 transition hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">Fechar</button>
       </div>
     </section>
   );

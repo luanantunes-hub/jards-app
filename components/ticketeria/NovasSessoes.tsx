@@ -1,12 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { CalendarioDoMes } from "@/components/ticketeria/CalendarioDoMes";
 import { DURACAO, FAZER_TOQUE, FOLHA, Grupo, OPCAO, PORTAS, Passo, SOLTO } from "@/components/ticketeria/PecasDoToque";
+import { LugarNovo } from "@/components/ticketeria/LugarNovo";
+import type { LugarCriado } from "@/components/ticketeria/criar-lugar";
 import { criarSessoes } from "@/components/ticketeria/acoes-do-toque";
 import type { Marca } from "@/components/ticketeria/acoes-do-evento";
-import { salaDaSessao, temVariasSalas, type SalaDoEspaco } from "@/lib/ticketeria/salas";
+import { NOME_DA_SALA_PADRAO, salaDaSessao, temVariasSalas, type SalaDoEspaco } from "@/lib/ticketeria/salas";
 import { horaCurta, horaDeSempre, montarNovas, previsaoDeVenda, quandoCurto, somarNaHora, type SessaoTocavel } from "@/lib/ticketeria/toque-nas-sessoes";
 import { partesNoFuso } from "@/lib/ticketeria/eventos";
 
@@ -14,20 +15,25 @@ import { partesNoFuso } from "@/lib/ticketeria/eventos";
  * Sessão nova por toque: os dias no calendário, a hora no mais e menos, o lugar nos botões. Nasce com a hora e o lugar de sempre do evento, então marcar uma
  * temporada é tocar nos dias e criar. `opcoes`: os dias e horas que a casa mais tende a encher, quando há procura sobrando.
  */
-export function NovasSessoes({ linhas, locais, salas, organizationId, eventoId, agora, hoje, opcoes, aoFazer, aoFechar, aoConversar }: {
+export function NovasSessoes({ linhas, locais: lidos, salas: salasLidas, organizationId, eventoId, agora, hoje, opcoes, aoFazer, aoFechar, aoConversar }: {
   linhas: readonly SessaoTocavel[]; locais: readonly { id: string; nome: string; fuso: string; arquivado: boolean }[]; salas: readonly SalaDoEspaco[]; organizationId: string; eventoId: string; agora: number; hoje: string;
   opcoes: readonly { dia: string; hora: string; baixo: number; alto: number; lugares: number }[]; aoFazer: (m: Marca) => void; aoFechar: () => void; aoConversar?: () => void;
 }) {
+  // Os lugares criados aqui entram na escolha na hora, antes de a tela ler de novo.
+  const [novos, setNovos] = useState<LugarCriado[]>([]), [criandoLugar, setCriandoLugar] = useState(false);
+  const locais = [...lidos, ...novos.filter(l => !lidos.some(x => x.id === l.id)).map(l => ({ id: l.id, nome: l.nome, fuso: l.fuso, arquivado: false }))];
+  const salas = [...salasLidas, ...novos.flatMap(l => (l.sala && !salasLidas.some(s => s.id === l.sala) ? [{ id: l.sala, local_id: l.id, nome: NOME_DA_SALA_PADRAO, ordem: 0, arquivado: false }] : []))];
   const ativos = locais.filter(l => !l.arquivado), ultima = linhas.at(-1);
   const [dias, setDias] = useState<string[]>([]), [hora, setHora] = useState(() => horaDeSempre(linhas));
   const [local, setLocal] = useState(() => ativos.find(l => l.id === ultima?.local_id)?.id ?? ativos[0]?.id ?? "");
   const [salaPedida, setSala] = useState<string | null>(() => ultima?.sala_id ?? null);
   const [portas, setPortas] = useState<number | null>(null), [duracao, setDuracao] = useState<number | null>(null);
   const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState<string | null>(null);
-  if (ativos.length === 0) return (
-    <div className={`painel-entra mb-6 px-4 py-4 ${FOLHA}`}>
-      <p className="text-[0.8125rem] text-[#282525]">A sessão acontece num espaço, e ainda não há nenhum.</p>
-      <div className="mt-3 flex flex-wrap gap-2"><Link href="/ingressos/locais" className={`${FAZER_TOQUE} inline-flex items-center`}>Criar o espaço</Link><button type="button" onClick={aoFechar} className={SOLTO}>Agora não</button></div>
+  // Sem nenhum lugar ainda, o caminho já é criar o primeiro.
+  if (criandoLugar || ativos.length === 0) return (
+    <div className="mb-6">
+      {ativos.length === 0 && <p className="px-1 pb-2 text-[0.8125rem] text-[#282525]">Primeiro, onde vai ser?</p>}
+      <LugarNovo organizationId={organizationId} rotuloDeCriar="Criar o lugar" aoCriar={async l => { setNovos(n => [...n, l]); setLocal(l.id); setSala(l.sala); setCriandoLugar(false); return null; }} aoFechar={() => (ativos.length === 0 ? aoFechar() : setCriandoLugar(false))} />
     </div>
   );
   const fuso = ativos.find(l => l.id === local)?.fuso ?? "America/Sao_Paulo", varias = temVariasSalas(salas, local), salasDaqui = salas.filter(s => s.local_id === local && !s.arquivado);
@@ -63,7 +69,10 @@ export function NovasSessoes({ linhas, locais, salas, organizationId, eventoId, 
         <div className="space-y-4">
           <Passo rotulo="Hora" menos="30 minutos antes" mais="30 minutos depois" aoMenos={() => setHora(h => somarNaHora(h, -30))} aoMais={() => setHora(h => somarNaHora(h, 30))}>{horaCurta(hora)}</Passo>
           {horas.length > 0 && <Grupo rotulo="Também às" opcoes={horas.map(h => ({ v: h, r: horaCurta(h) }))} valor={undefined} aoEscolher={setHora} />}
-          {ativos.length > 1 && <Grupo rotulo="Lugar" opcoes={ativos.map(l => ({ v: l.id, r: l.nome }))} valor={local} aoEscolher={setLocal} />}
+          <div>
+            <Grupo rotulo="Lugar" opcoes={ativos.map(l => ({ v: l.id, r: l.nome }))} valor={local} aoEscolher={setLocal} />
+            <button type="button" onClick={() => setCriandoLugar(true)} className={`${SOLTO} mt-1 sm:ml-[4.5rem]`}>Novo lugar</button>
+          </div>
           {varias && <Grupo rotulo="Sala" opcoes={salasDaqui.map(s => ({ v: s.id, r: s.nome }))} valor={sala ?? undefined} aoEscolher={setSala} />}
           <Grupo rotulo="Portas" opcoes={PORTAS} valor={portas} aoEscolher={setPortas} />
           <Grupo rotulo="Duração" opcoes={DURACAO} valor={duracao} aoEscolher={setDuracao} />

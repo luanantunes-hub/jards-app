@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { useCatalogoDoEvento, type DadosDoCatalogo, type IngressoDoCatalogo, type LoteDoCatalogo } from "@/components/ticketeria/CatalogoDoEvento";
 import { LoteAberto, NovoIngresso } from "@/components/ticketeria/IngressosPorToque";
+import { LugarNovo } from "@/components/ticketeria/LugarNovo";
 import { NovasSessoes } from "@/components/ticketeria/NovasSessoes";
 import { FAZER_TOQUE, FOLHA, Grupo, OPCAO, SOLTO } from "@/components/ticketeria/PecasDoToque";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
@@ -11,6 +12,7 @@ import { usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoVie
 import { useQuadroDePrecificacao } from "@/components/ticketeria/QuadroDePrecificacao";
 import { FaixaDoToque, SessoesPorToque } from "@/components/ticketeria/SessoesPorToque";
 import type { Marca } from "@/components/ticketeria/acoes-do-evento";
+import type { LugarCriado } from "@/components/ticketeria/criar-lugar";
 import { mudarSessoes } from "@/components/ticketeria/acoes-do-toque";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
@@ -88,7 +90,7 @@ export function EventoNaLista({ parte, evento, sessoes, organizationId, versao, 
   const linhas = linhasDeSessao({ sessoes, locais: dados.locais, salas: dados.salas, vendas: previsao?.sessoes ?? [], quadro, agora });
   const porVir = linhas.filter(l => l.situacao === "agendada"), datas = porVir.length ? porVir : linhas, hoje = hojeEmBrasilia(new Date(agora));
   if (parte === "preco" && porVir.length) return <PrecosDaLinha {...{ dados, quadro, porVir, organizationId, eventoId: evento.id, aoFechar }} aoFazer={m => aoFazer(m, false)} />;
-  if (parte === "onde" && porVir.length) return <LugarDaLinha {...{ dados, porVir, situacao: evento.situacao, aoFechar }} aoFazer={m => aoFazer(m, false)} aoEscolherDatas={() => aoTrocar("quando")} />;
+  if (parte === "onde" && porVir.length) return <LugarDaLinha {...{ dados, porVir, situacao: evento.situacao, organizationId, aoFechar }} aoFazer={m => aoFazer(m, false)} aoEscolherDatas={() => aoTrocar("quando")} />;
 
   if (nova || !linhas.length) return <NovasSessoes linhas={linhas} locais={dados.locais} salas={dados.salas} organizationId={organizationId} eventoId={evento.id} agora={agora} hoje={hoje} opcoes={[]} aoFazer={m => aoFazer(m, false)} aoFechar={() => (nova ? setNova(false) : aoFechar())} />;
   const uma = datas.length === 1, escolhidas = tocadas ?? (uma ? [datas[0].id] : []);
@@ -114,19 +116,27 @@ export function EventoNaLista({ parte, evento, sessoes, organizationId, versao, 
 }
 
 /** O lugar, num toque: vale para todas as datas por vir. Pergunta antes quando alguém já comprou ou quando não há ingresso no lugar novo. */
-function LugarDaLinha({ dados, porVir, situacao, aoFazer, aoFechar, aoEscolherDatas }: { dados: DadosDoCatalogo; porVir: readonly LinhaDeSessao[]; situacao: SituacaoDoEvento; aoFazer: (m: Marca) => void; aoFechar: () => void; aoEscolherDatas: () => void }) {
-  const [pedido, setPedido] = useState<string | null>(null), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState<string | null>(null);
+function LugarDaLinha({ dados, porVir, situacao, organizationId, aoFazer, aoFechar, aoEscolherDatas }: { dados: DadosDoCatalogo; organizationId: string; porVir: readonly LinhaDeSessao[]; situacao: SituacaoDoEvento; aoFazer: (m: Marca) => void; aoFechar: () => void; aoEscolherDatas: () => void }) {
+  const [pedido, setPedido] = useState<string | null>(null), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState<string | null>(null), [criando, setCriando] = useState(false);
   const de = new Set(porVir.map(s => s.local_id)), lugares = dados.locais.filter(l => !l.arquivado || de.has(l.id)), nome = (id: string) => lugares.find(l => l.id === id)?.nome ?? "Outro lugar";
   const muda = (local: string) => porVir.filter(s => s.local_id !== local), avisos = (local: string) => [quemJaComprou(muda(local), situacao), semIngressoLa(porVir, local, dados)].filter((a): a is string => a !== null);
+  /** Leva as datas para lá; `novo`: o lugar acabou de nascer, e o Desfazer também o tira. */
+  const levar = async (local: string, novo?: LugarCriado): Promise<string | null> => {
+    const sala = novo ? novo.sala : salaDaSessao(dados.salas, local), quais = muda(local);
+    const r = await mudarSessoes(quais.map(s => ({ id: s.id, antes: { local_id: s.local_id, ...(s.sala_id ? { sala_id: s.sala_id } : {}) }, depois: { local_id: local, ...(sala ? { sala_id: sala } : {}) } })), `Agora em ${novo?.nome ?? nome(local)}${porVir.length > 1 ? `: ${quais.length === 1 ? nomeDoToque(quais) : `${quais.length} datas`}` : ""}`);
+    if ("aviso" in r) return r.aviso;
+    aoFazer(novo ? { ...r, desfazer: async () => (await r.desfazer?.()) ?? novo.desfazer() } : r);
+    return null;
+  };
   const gravar = async (local: string) => {
     setOcupado(true);
     setErro(null);
-    const sala = salaDaSessao(dados.salas, local), quais = muda(local);
-    const r = await mudarSessoes(quais.map(s => ({ id: s.id, antes: { local_id: s.local_id, ...(s.sala_id ? { sala_id: s.sala_id } : {}) }, depois: { local_id: local, ...(sala ? { sala_id: sala } : {}) } })), `Agora em ${nome(local)}${porVir.length > 1 ? `: ${quais.length === 1 ? nomeDoToque(quais) : `${quais.length} datas`}` : ""}`);
-    setOcupado(false);
-    if ("aviso" in r) { setErro(r.aviso); setPedido(null); } else aoFazer(r);
+    const falha = await levar(local);
+    if (falha) { setOcupado(false); setErro(falha); setPedido(null); }
   };
+  const avisosDoNovo = avisos("novo");
   const escolher = (local: string) => { if (!muda(local).length) return; if (avisos(local).length) setPedido(local); else void gravar(local); };
+  if (criando) return <LugarNovo organizationId={organizationId} rotuloDeCriar={avisosDoNovo.length ? "Criar e levar mesmo assim" : "Criar e levar para lá"} avisos={avisosDoNovo} aoCriar={l => levar(l.id, l)} aoFechar={() => setCriando(false)} />;
   return (
     <div role="group" aria-label="Lugar" aria-busy={ocupado || undefined} className={`painel-entra space-y-2 ${CAIXA}`}>
       {pedido ? (
@@ -138,15 +148,16 @@ function LugarDaLinha({ dados, porVir, situacao, aoFazer, aoFechar, aoEscolherDa
             <button type="button" disabled={ocupado} onClick={() => void gravar(pedido)} className={FAZER_TOQUE}>Mudar mesmo assim</button>
           </div>
         </div>
-      ) : lugares.length > 1 ? (
+      ) : (
         <>
           <Grupo rotulo="Lugar" opcoes={lugares.map(l => ({ v: l.id, r: l.nome }))} valor={de.size === 1 ? [...de][0] : undefined} desabilitado={ocupado} aoEscolher={escolher} />
           {porVir.length > 1 && <p className="text-[0.75rem] text-black/55">Muda as {porVir.length} datas de uma vez</p>}
         </>
-      ) : <p className="text-[0.8125rem] text-[#282525]">{nome([...de][0])} é o seu único espaço. Para levar o evento a outro lugar, crie o espaço primeiro.</p>}
+      )}
       {!pedido && (
         <div className="-mx-2 flex flex-wrap items-center gap-x-1">
           {lugares.length > 1 && porVir.length > 1 && <button type="button" onClick={aoEscolherDatas} className={SOLTO}>Mudar só algumas datas</button>}
+          <button type="button" onClick={() => setCriando(true)} className={SOLTO}>Novo lugar</button>
           <Link href="/ingressos/eventos?v=espacos" className={`${SOLTO} inline-flex items-center`}>Meus espaços</Link>
           <button type="button" onClick={aoFechar} className={SOLTO}>Fechar</button>
         </div>

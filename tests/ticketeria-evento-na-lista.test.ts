@@ -82,7 +82,7 @@ test("a lista: cada parte se toca, \"Abrir\" leva ao evento, e quem só lê fica
 });
 
 test("cores quase neutras: o roxo só contorna o escolhido e pinta o botão de confirmar, nunca o fundo", () => {
-  for (const f of ["EventosDaProgramacao", "EventoNaLista", "EspacosDaProgramacao", "SessoesPorToque", "NovasSessoes", "IngressosPorToque", "PecasDoToque", "DadosDoEvento", "CatalogoDoEvento", "FraseComLacunas", "CartazLido", "RascunhoDoEvento", "CartaoDeConferencia"]) {
+  for (const f of ["EventosDaProgramacao", "EventoNaLista", "LugarNovo", "PlantaViva", "DuvidaDoChat", "EspacosDaProgramacao", "SessoesPorToque", "NovasSessoes", "IngressosPorToque", "PecasDoToque", "DadosDoEvento", "CatalogoDoEvento", "FraseComLacunas", "CartazLido", "RascunhoDoEvento", "CartaoDeConferencia"]) {
     const fundo = readFileSync(`components/ticketeria/${f}.tsx`, "utf8").match(/bg-\[#(?:FAF8FE|FAF9FC)\]|bg-\[#7259B5\]\/\S+/g);
     assert.equal(fundo, null, `${f}: ${fundo?.join(" ")}`);
   }
