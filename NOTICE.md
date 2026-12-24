@@ -34,7 +34,4 @@ Estes arquivos têm donos próprios e seguem as licenças deles, não a AGPL:
   e Geist Mono (`public/assets/fontes/`, SIL Open Font License);
 - os logotipos do ChatGPT e do Claude (`public/assets/icons/`), marcas dos respectivos donos;
 - as fotografias históricas de `public/blog/mobilizacao-de-recursos/img/fotos/`, de seus autores e acervos;
-- as fotografias `public/assets/home/leitura-*.webp`, recortadas do Wikimedia Commons: `leitura-rede` de Luiz Paulo
-  Marques de Souza (CC BY-SA 4.0), `leitura-olhar` de Winniepix (CC BY 2.0) e `leitura-vendedor` de Joelalencar
-  (CC BY-SA 4.0);
 - as dependências instaladas pelo npm, cada uma com a sua licença (`package-lock.json`).

@@ -215,14 +215,11 @@ section[id] { scroll-margin-top:var(--topo); }
 .papo-tela p.some { opacity:0; transform:translateY(16px); }
 .papo-tela b { font-weight:700; }
 
-/* prestação de contas */
-.painel--contas { background:var(--coral); padding-inline:clamp(12px,2vw,32px); }
-.painel--contas img { width:100%; }
 
 /* o tamanho do mercado */
 .mercado { display:grid; grid-template-columns:minmax(0,.62fr) minmax(0,1fr); gap:24px clamp(32px,5vw,80px); align-items:center; max-width:1440px; margin:0 auto; padding:clamp(56px,6.6vw,104px) var(--lado); }
 .mercado h2 { font-size:clamp(22px,2.2vw,34px); line-height:1.16; letter-spacing:-.035em; font-weight:500; color:var(--ink); text-wrap:balance; }
-.mercado p { justify-self:end; font-size:clamp(68px,14vw,218px); line-height:.95; letter-spacing:-.07em; font-weight:500; white-space:nowrap; color:var(--vio); }
+.mercado p { justify-self:end; font-size:clamp(68px,14vw,218px); line-height:.95; letter-spacing:-.07em; font-weight:500; white-space:nowrap; padding:.06em .08em .1em 0; background:linear-gradient(100deg,#5B2FC4,#A66BF2); -webkit-background-clip:text; background-clip:text; color:transparent; }
 
 /* preços */
 .precos-topo { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.6fr); gap:28px; align-items:end; }
@@ -248,8 +245,6 @@ section[id] { scroll-margin-top:var(--topo); }
 .leituras h3 { padding-right:.6em; font-size:clamp(20px,1.7vw,26px); line-height:1.16; letter-spacing:-.03em; font-weight:500; text-wrap:balance; }
 .leituras li a:hover h3 { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:.14em; }
 
-.creditos { margin-top:clamp(20px,2vw,28px); font-size:13px; color:var(--mudo); text-wrap:pretty; }
-.creditos a:hover { text-decoration:underline; text-underline-offset:.2em; }
 
 /* fechamento e rodapé */
 .fim { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); margin-top:var(--borda); min-height:min(680px,86svh); background:linear-gradient(150deg,#1C0E33 30%,#3A1F66 78%,#684DB0); color:#fff; }
@@ -339,8 +334,6 @@ section[id] { scroll-margin-top:var(--topo); }
   .abre-lede { animation-delay:.08s; } .abre .acoes { animation-delay:.16s; } .abre-nota { animation-delay:.22s; }
   .js .ap { opacity:0; transform:translateY(30px); transition:opacity .8s ease,transform .9s cubic-bezier(.16,1,.3,1); }
   .js .ap.vi { opacity:1; transform:none; }
-  .js .bicho { transform:translateX(12%); transition:transform 1.4s cubic-bezier(.16,1,.3,1); }
-  .js .bicho.vi { transform:none; }
 }
 @media (prefers-reduced-motion:reduce) {
   html { scroll-behavior:auto; }
@@ -507,19 +500,8 @@ section[id] { scroll-margin-top:var(--topo); }
   </div>
 </section>
 
-<!-- ═══ PRESTAÇÃO DE CONTAS ═══ -->
-<section id="contas" class="sec bloco bloco--inv" aria-labelledby="t-contas">
-  <div class="bloco-texto">
-    <h2 id="t-contas" class="h2 ap">Preste contas com calma</h2>
-    <p class="lede ap">O projeto acabou e a papelada já está em ordem.</p>
-    <ul class="itens"><li>Orçamento, extrato e comprovantes juntos</li><li>Conferência pelas regras de cada lei</li><li>45 dias de teste gratuito</li></ul>
-    <a href="/prestacao-de-contas" class="btn btn--fio">Conhecer a prestação de contas</a>
-  </div>
-  <div class="painel painel--contas ap"><img class="bicho" src="assets/home/tamandua-contador.webp" width="880" height="527" loading="lazy" alt="Ilustração de um tamanduá de terno, ao telefone, fazendo contas numa mesa cheia de papéis" data-vi /></div>
-</section>
-
 <!-- ═══ O TAMANHO DO MERCADO ═══ -->
-<section class="mercado" aria-labelledby="t-mercado">
+<section class="mercado" id="mercado" aria-labelledby="t-mercado">
   <h2 id="t-mercado" class="ap">Investidos por empresas em cultura, esporte, audiovisual e saúde em 2025</h2>
   <p class="ap">R$&nbsp;5,3&nbsp;bi</p>
 </section>
@@ -551,11 +533,10 @@ section[id] { scroll-margin-top:var(--topo); }
   <div class="in">
     <div class="leituras-topo"><h2 id="t-blog" class="h2 ap">Leituras sobre captação</h2><a href="/publicacoes" data-app-path="/publicacoes" class="seta">Ver todas</a></div>
     <ul>
-      <li class="ap"><a href="/publicacoes/mobilizacao-de-recursos" data-app-path="/publicacoes/mobilizacao-de-recursos"><span class="capa"><img src="assets/home/leitura-rede.webp" width="900" height="675" loading="lazy" alt="" /></span><h3>O que muda quando começamos a falar em mobilização de recursos?</h3></a></li>
-      <li class="ap"><a href="/publicacoes/olhar-responsabilidade-social" data-app-path="/publicacoes/olhar-responsabilidade-social"><span class="capa"><img src="assets/home/leitura-olhar.webp" width="900" height="675" loading="lazy" alt="" /></span><h3>De onde vem o olhar de quem faz responsabilidade social?</h3></a></li>
-      <li class="ap"><a href="/publicacoes/captacao-de-recursos-e-vendas-b2b" data-app-path="/publicacoes/captacao-de-recursos-e-vendas-b2b"><span class="capa"><img src="assets/home/leitura-vendedor.webp" width="900" height="675" loading="lazy" alt="" /></span><h3>O que a captação de recursos pode aprender com as vendas B2B?</h3></a></li>
+      <li class="ap"><a href="/publicacoes/mobilizacao-de-recursos" data-app-path="/publicacoes/mobilizacao-de-recursos"><span class="capa"><img src="assets/home/leitura-mobilizacao.webp" width="1000" height="750" loading="lazy" alt="" /></span><h3>O que muda quando começamos a falar em mobilização de recursos?</h3></a></li>
+      <li class="ap"><a href="/publicacoes/olhar-responsabilidade-social" data-app-path="/publicacoes/olhar-responsabilidade-social"><span class="capa"><img src="assets/home/leitura-lupa.webp" width="1000" height="750" loading="lazy" alt="" /></span><h3>De onde vem o olhar de quem faz responsabilidade social?</h3></a></li>
+      <li class="ap"><a href="/publicacoes/captacao-de-recursos-e-vendas-b2b" data-app-path="/publicacoes/captacao-de-recursos-e-vendas-b2b"><span class="capa"><img src="assets/home/leitura-telefone.webp" width="1000" height="750" loading="lazy" alt="" /></span><h3>O que a captação de recursos pode aprender com as vendas B2B?</h3></a></li>
     </ul>
-    <p class="creditos">Fotos recortadas do Wikimedia Commons, de <a href="https://commons.wikimedia.org/wiki/File:Pesca_em_Florian%C3%B3polis,Santa_Catarina,_Brasil.jpg" target="_blank" rel="noopener">Luiz Paulo Marques de Souza</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY-SA 4.0</a>), <a href="https://commons.wikimedia.org/wiki/File:Jeri_Nov_12_-_image_22_(8354529604).jpg" target="_blank" rel="noopener">Winniepix</a> (<a href="https://creativecommons.org/licenses/by/2.0/deed.pt-br" target="_blank" rel="noopener">CC BY 2.0</a>) e <a href="https://commons.wikimedia.org/wiki/File:Vendedor_ambulante_na_praia.jpg" target="_blank" rel="noopener">Joelalencar</a> (<a href="https://creativecommons.org/licenses/by-sa/4.0/deed.pt-br" target="_blank" rel="noopener">CC BY-SA 4.0</a>)</p>
   </div>
 </section>
 
