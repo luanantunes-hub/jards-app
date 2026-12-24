@@ -212,14 +212,14 @@ function Programacao() {
   const criarNaTela = tela === "espacos" ? () => { espacos.current?.novo(); setFocoDoEspaco(null); setEtiquetas(atual => ({ ...atual, espacos: null })); setEspacoNovo(true); focarChat(); } : criarEvento;
   const rotuloDeCriar = tela === "espacos" ? "Novo espaço" : "Novo evento";
   const acoes: AcaoDoPe[] = !podeEditar ? [] : [
-    ...(tela === "eventos" ? [{ rotulo: "Ler um cartaz", titulo: "Ler um cartaz ou PDF e preencher o evento", icone: <FileImage size={14} aria-hidden="true" />, fazer: mandarCartaz }] : []),
+    ...(tela === "eventos" ? [{ rotulo: "Criar pelo cartaz", titulo: "Mande a imagem ou o PDF do cartaz e o evento já vem preenchido para conferir", icone: <FileImage size={14} aria-hidden="true" />, fazer: mandarCartaz }] : []),
     { rotulo: rotuloDeCriar, icone: <Plus size={14} aria-hidden="true" />, fazer: criarNaTela },
   ];
   // Quando a lista está vazia, o convite a criar aparece também no meio dela.
   const novo = !podeEditar ? undefined : (
     <span className="flex flex-wrap items-center justify-center gap-2">
       <PrimaryListAction onClick={criarNaTela}><Plus size={13} aria-hidden="true" /> {rotuloDeCriar}</PrimaryListAction>
-      {tela === "eventos" && <button type="button" onClick={mandarCartaz} className="min-h-9 rounded px-3 text-[0.8125rem] text-black/60 transition hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Ler um cartaz</button>}
+      {tela === "eventos" && <button type="button" onClick={mandarCartaz} className="min-h-9 rounded px-3 text-[0.8125rem] text-black/60 transition hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Criar pelo cartaz</button>}
     </span>
   );
 
@@ -230,7 +230,7 @@ function Programacao() {
       {/* Com um arquivo no ar, a página inteira é o lugar de soltar. */}
       {cartaz.arrastando && (
         <div aria-hidden="true" className="pointer-events-none fixed inset-0 z-50 grid place-items-center bg-[#FAF9FC]/85 p-6">
-          <p className="rounded-2xl border-2 border-dashed border-[#7259B5]/60 bg-white px-8 py-10 text-center text-[1.0625rem] text-[#282525]">Solte o cartaz ou o PDF para ler</p>
+          <p className="rounded-2xl border-2 border-dashed border-[#7259B5]/60 bg-white px-8 py-10 text-center text-[1.0625rem] text-[#282525]">Solte o cartaz ou o PDF para criar o evento</p>
         </div>
       )}
       {/* O chat fica preso ao pé da área da lista (centrado nela, não na janela): com lista curta, desce até o fim da tela; com lista

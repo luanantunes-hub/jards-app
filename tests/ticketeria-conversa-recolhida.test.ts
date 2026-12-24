@@ -102,3 +102,9 @@ test("recolhida, a tela ainda mostra o que mudou, o recorte com o × e o limite 
   assert.match(pe, /<div className="pointer-events-auto">\{teto\}/);
   assert.match(ler(COMP + "AssistenteDaProgramacao.tsx"), /!visivel && ouvindo\) parar\(\)/, "o microfone não fica ligado escondido");
 });
+
+test("o botão do cartaz diz o que faz: Luan não soube o que era “Ler um cartaz” (24/12/2026)", () => {
+  const eventos = ler(PAG + "eventos/page.tsx");
+  assert.match(eventos, /rotulo: "Criar pelo cartaz"/);
+  for (const f of arquivos()) assert.doesNotMatch(ler(f), /Ler um cartaz/, f);
+});
