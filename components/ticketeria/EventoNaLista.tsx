@@ -1,12 +1,14 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useCatalogoDoEvento, type DadosDoCatalogo, type IngressoDoCatalogo, type LoteDoCatalogo } from "@/components/ticketeria/CatalogoDoEvento";
 import { LoteAberto, NovoIngresso } from "@/components/ticketeria/IngressosPorToque";
 import { LugarNovo } from "@/components/ticketeria/LugarNovo";
 import { NovasSessoes } from "@/components/ticketeria/NovasSessoes";
-import { FAZER_TOQUE, FOLHA, Grupo, OPCAO, SOLTO } from "@/components/ticketeria/PecasDoToque";
+import { EscolhaDoLugar } from "@/components/ticketeria/EscolhaDoLugar";
+import { LinhaDoPreco, PrecosDosSetores, usePrecosDosSetores } from "@/components/ticketeria/PrecosDosSetores";
+import { executarNoCatalogo } from "@/components/ticketeria/acoes-do-catalogo";
+import { FAZER_TOQUE, FOLHA, FecharNoCanto, OPCAO, SOLTO } from "@/components/ticketeria/PecasDoToque";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
 import { useQuadroDePrecificacao } from "@/components/ticketeria/QuadroDePrecificacao";
@@ -18,7 +20,7 @@ import { useCasa } from "@/components/ticketeria/useCasa";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { situacaoDoLote } from "@/lib/ticketeria/catalogo";
-import { SEM_LOTACAO, levarIngressos, setoresSemIngresso, sugestoesDePreco, type SugestaoDePreco } from "@/lib/ticketeria/costume-da-casa";
+import { SEM_LOTACAO, levarIngressos, setoresSemIngresso, sugestoesDePreco } from "@/lib/ticketeria/costume-da-casa";
 import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
 import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { linhasDeSessao, reaisCurtos, type LinhaDeSessao, type PrecosDaLista } from "@/lib/ticketeria/evento-na-lista";
@@ -104,14 +106,13 @@ export function EventoNaLista({ parte, evento, sessoes, organizationId, versao, 
     <div>
       {uma ? <FaixaDoToque {...peca} escolhidas={datas.filter(d => escolhidas.includes(d.id))} /> : (
         <>
-          {!escolhidas.length && <p className="px-1 pb-1 text-[0.75rem] text-black/55">Toque na data que quer mudar, ou em várias para mudar juntas</p>}
+          {!escolhidas.length && <div className="flex items-center gap-2 pl-1"><p className="min-w-0 flex-1 text-[0.75rem] text-black/60">Toque na data que quer mudar, ou em várias para mudar juntas</p><FecharNoCanto aoFechar={aoFechar} /></div>}
           <div className="px-3"><SessoesPorToque {...peca} editavel limite={todas ? undefined : DATAS_A_VISTA} /></div>
         </>
       )}
       <div className="flex flex-wrap items-center gap-x-1 pt-1">
         {!uma && !todas && datas.length > DATAS_A_VISTA && <button type="button" onClick={() => setTodas(true)} className={SOLTO}>Ver as {datas.length} datas</button>}
         <button type="button" onClick={() => setNova(true)} className={SOLTO}>Pôr mais datas</button>
-        <button type="button" onClick={aoFechar} className={SOLTO}>Fechar</button>
       </div>
     </div>
   );
@@ -157,17 +158,9 @@ function LugarDaLinha({ dados, porVir, situacao, organizationId, eventoId, aoFaz
         </div>
       ) : (
         <>
-          <Grupo rotulo="Lugar" opcoes={lugares.map(l => ({ v: l.id, r: l.nome }))} valor={de.size === 1 ? [...de][0] : undefined} desabilitado={ocupado} aoEscolher={escolher} />
-          {porVir.length > 1 && <p className="text-[0.75rem] text-black/55">Muda as {porVir.length} datas de uma vez</p>}
+          <div className="flex items-start gap-2"><div className="min-w-0 flex-1"><EscolhaDoLugar lugares={lugares} valor={de.size === 1 ? [...de][0] : undefined} desabilitado={ocupado} aoEscolher={escolher} aoNovo={() => setCriando(true)} /></div><FecharNoCanto aoFechar={aoFechar} /></div>
+          {lugares.length > 1 && porVir.length > 1 && <p className="flex flex-wrap items-center gap-x-1 text-[0.75rem] text-black/60 sm:pl-[4.625rem]">Muda as {porVir.length} datas de uma vez <button type="button" onClick={aoEscolherDatas} className={SOLTO}>Mudar só algumas</button></p>}
         </>
-      )}
-      {!pedido && (
-        <div className="-mx-2 flex flex-wrap items-center gap-x-1">
-          {lugares.length > 1 && porVir.length > 1 && <button type="button" onClick={aoEscolherDatas} className={SOLTO}>Mudar só algumas datas</button>}
-          <button type="button" onClick={() => setCriando(true)} className={SOLTO}>Novo lugar</button>
-          <Link href="/ingressos/eventos?v=espacos" className={`${SOLTO} inline-flex items-center`}>Meus espaços</Link>
-          <button type="button" onClick={aoFechar} className={SOLTO}>Fechar</button>
-        </div>
       )}
       {erro && <p role="alert" className="text-[0.75rem] text-[#B23B3B]">{erro}</p>}
     </div>
@@ -175,60 +168,101 @@ function LugarDaLinha({ dados, porVir, situacao, organizationId, eventoId, aoFaz
 }
 
 const nada = () => {};
-/** O preço: com um ingresso só, a régua já abre; com vários, toca-se em qual. Sem nenhum no lugar das datas, a frase do ingresso novo. */
+type ItemDePreco = { id: string; nome: string; preco: string; lote: LoteDoCatalogo | null; ingresso: IngressoDoCatalogo };
+/**
+ * O preço, sempre com a mesma peça: cada ingresso com o valor dele no mais e menos. Onde ainda não há ingresso, já vem com o que a casa cobrou, e é só confirmar.
+ * Com um ingresso só, abre direto a régua, que conta quanto rende.
+ */
 function PrecosDaLinha({ dados, quadro, porVir, organizationId, eventoId, aoFazer, aoFechar }: { dados: DadosDoCatalogo; quadro: QuadroDoEvento | null; porVir: readonly LinhaDeSessao[]; organizationId: string; eventoId: string; aoFazer: (m: Marca) => void; aoFechar: () => void }) {
-  const [aberto, setAberto] = useState<string | null>(null), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState<string | null>(null);
+  const [aberto, setAberto] = useState<string | null>(null);
   const setores = dados.setores.filter(s => porVir.some(v => v.local_id === s.local_id && (!v.sala_id || v.sala_id === s.sala_id)));
   const ingressos = dados.ingressos.filter(i => !i.arquivado && !i.meia_de && setores.some(s => s.id === i.setor_id));
-  const itens = ingressos.flatMap((ingresso): { id: string; nome: string; preco: string; lote: LoteDoCatalogo | null; ingresso: IngressoDoCatalogo }[] => {
+  const itens = ingressos.flatMap((ingresso): ItemDePreco[] => {
     const lotes = dados.lotes.filter(l => l.ingresso_id === ingresso.id).sort((a, b) => a.ordem - b.ordem), vivos = lotes.filter(l => situacaoDoLote(l) !== "encerrado"), setor = setores.find(s => s.id === ingresso.setor_id)?.nome;
-    const nome = new Set(ingressos.map(i => i.setor_id)).size > 1 ? `${setor}, ${ingresso.nome}` : ingresso.nome;
+    // O setor só aparece quando há mais de um; "Inteira" só quando o setor vende também outra coisa.
+    const varios = new Set(ingressos.map(i => i.setor_id)).size > 1, outros = ingressos.some(i => i.id !== ingresso.id && i.setor_id === ingresso.setor_id), nome = !varios ? ingresso.nome : outros || ingresso.categoria !== "inteira" ? `${setor}, ${ingresso.nome}` : setor ?? ingresso.nome;
     // Sem lote ainda: toca-se no ingresso e nasce o primeiro.
-    return lotes.length ? (vivos.length ? vivos : lotes.slice(-1)).map(lote => ({ id: lote.id, nome: vivos.length > 1 ? `${nome}, ${lote.nome}` : nome, preco: vivos.length ? (lote.preco_centavos ? reaisCurtos(lote.preco_centavos) : "Grátis") : "encerrado", lote, ingresso })) : [{ id: ingresso.id, nome, preco: "sem preço", lote: null, ingresso }];
+    return lotes.length ? (vivos.length ? vivos : lotes.slice(-1)).map(lote => ({ id: lote.id, nome: vivos.length > 1 ? `${nome}, ${lote.nome}` : nome, preco: vivos.length ? (lote.preco_centavos ? reaisCurtos(lote.preco_centavos) : "Grátis") : "Encerrado", lote, ingresso })) : [{ id: ingresso.id, nome, preco: "Sem preço", lote: null, ingresso }];
   });
   // A data que mudou de lugar: o ingresso novo já nasce para ela.
   const falta = porVir.some(v => !ingressos.some(i => setores.some(s => s.id === i.setor_id && s.local_id === v.local_id && (!v.sala_id || v.sala_id === s.sala_id))));
-  const qual = aberto ?? (falta || !itens.length ? "novo" : itens.length === 1 ? itens[0].id : null), item = itens.find(i => i.id === qual);
-  // Os preços que a casa já cobrou, num toque: preenchem todos os setores que faltam, com a meia.
-  const alvo = [...new Map(porVir.map(v => [`${v.local_id}|${v.sala_id}`, v])).values()].flatMap(v => setoresSemIngresso(dados, v.local_id, v.sala_id)), casa = useCasa(organizationId, falta);
-  const prontos = falta && casa ? sugestoesDePreco(casa, alvo, { evento: eventoId, proprio: dados }) : [];
-  const usar = async (s: SugestaoDePreco) => {
+  const alvo = falta ? [...new Map(porVir.map(v => [`${v.local_id}|${v.sala_id}`, v])).values()].flatMap(v => setoresSemIngresso(dados, v.local_id, v.sala_id)) : [];
+  const qual = aberto ?? (falta && !alvo.length ? "novo" : !falta && itens.length === 1 ? itens[0].id : null), item = itens.find(i => i.id === qual), gravacao = { organizationId, eventoId, aoFazer };
+  // Aberto pela pessoa, o x volta para os preços; aberto sozinho, fecha a linha.
+  const ambiente = { ...gravacao, dados, quadro, aoConfirmar: nada, aoFechar: aberto ? () => setAberto(null) : aoFechar };
+  const outro = <button type="button" onClick={() => setAberto("novo")} className={SOLTO}>Outro tipo de ingresso</button>;
+  if (qual === "novo") return <NovoIngresso {...ambiente} />;
+  if (item) return <div><LoteAberto key={`${item.id}|${item.lote?.preco_centavos}|${item.lote?.quantidade}`} {...ambiente} lote={item.lote} novo={!item.lote} ingresso={item.ingresso} />{!aberto && <div className="pt-1">{outro}</div>}</div>;
+  return (
+    <div className="space-y-2">
+      {alvo.length > 0 && <PrecoQueFalta {...gravacao} dados={dados} alvo={alvo} aoFechar={aoFechar} outro={itens.length ? null : outro} />}
+      {itens.length > 0 && <PrecosDeHoje key={itens.map(i => `${i.id}|${i.lote?.preco_centavos}`).join()} {...gravacao} dados={dados} itens={itens} aoAbrir={setAberto} aoFechar={alvo.length ? null : aoFechar} outro={outro} />}
+    </div>
+  );
+}
+
+type Gravacao = { organizationId: string; eventoId: string; aoFazer: (m: Marca) => void };
+/** Onde ainda não se vende: os preços já postos com os da casa, e um botão. */
+function PrecoQueFalta({ dados, alvo, organizationId, eventoId, aoFazer, aoFechar, outro }: Gravacao & { dados: DadosDoCatalogo; alvo: ReturnType<typeof setoresSemIngresso>; aoFechar: () => void; outro: ReactNode }) {
+  const casa = useCasa(organizationId), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState<string | null>(null);
+  const { prontos, texto, peca } = usePrecosDosSetores(alvo, casa ? sugestoesDePreco(casa, alvo, { evento: eventoId, proprio: dados }) : []);
+  if (!casa) return <div className="flex min-h-24 items-center justify-center"><PolvoCarregando tamanho={32} rotulo="Abrindo" /></div>;
+  const gravar = async () => {
     setOcupado(true);
     setErro(null);
-    const r = await porIngressos(s.prontos, { organizationId, eventoId, ordem: dados.ingressos.length });
+    const r = await porIngressos(prontos, { organizationId, eventoId, ordem: dados.ingressos.length });
     if ("aviso" in r) { setOcupado(false); setErro(r.aviso); return; }
-    aoFazer({ texto: `Preço: ${s.texto}`, desfazer: r.desfazer });
+    aoFazer({ texto: `Preço: ${texto}`, desfazer: r.desfazer });
   };
-  if (falta && !casa && qual === "novo") return <div className="flex min-h-24 items-center justify-center"><PolvoCarregando tamanho={32} rotulo="Abrindo" /></div>;
-  const ambiente = { dados, quadro, organizationId, eventoId, aoFazer, aoConfirmar: nada, aoFechar };
   return (
-    <div>
-      {itens.length > 0 && (itens.length > 1 || qual === "novo") && (
-        <div role="group" aria-label="Ingressos" className="flex flex-wrap gap-1.5 px-1 pt-1">
-          {itens.map(i => (
-            <button key={i.id} type="button" aria-expanded={qual === i.id} onClick={() => setAberto(i.id)} className={`${OPCAO} max-w-full truncate aria-expanded:ring-2 aria-expanded:ring-[#7259B5]`}>{i.nome} <span className="tabular-nums text-black/55">· {i.preco}</span></button>
-          ))}
-        </div>
-      )}
-      {qual === "novo" && prontos.length > 0 && !aberto ? (
-        <div role="group" aria-label="Preços que a casa já usou" aria-busy={ocupado || undefined} className={`painel-entra ${CAIXA}`}>
-          <p className="text-[0.8125rem] text-[#282525]">Quanto vai custar?</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {prontos.map(s => (
-              <button key={s.texto} type="button" disabled={ocupado} onClick={() => void usar(s)} className={`${OPCAO} max-w-full py-2 text-left`}>
-                <span className="block tabular-nums">{s.texto}</span><span className="block truncate text-[0.75rem] text-black/60">{s.de === "este evento" ? "igual ao outro lugar" : `como em ${s.de}`}</span>
-              </button>
-            ))}
-            <button type="button" disabled={ocupado} onClick={() => setAberto("novo")} className={OPCAO}>Outro preço</button>
-          </div>
-          {erro && <p role="alert" className="mt-2 text-[0.75rem] text-[#B23B3B]">{erro}</p>}
-          <button type="button" onClick={aoFechar} className={`${SOLTO} -ml-2 mt-1`}>Agora não</button>
-        </div>
-      ) : qual === "novo" ? <NovoIngresso {...ambiente} /> : item && <LoteAberto key={`${item.id}|${item.lote?.preco_centavos}|${item.lote?.quantidade}`} {...ambiente} lote={item.lote} novo={!item.lote} ingresso={item.ingresso} />}
-      <div className="flex flex-wrap items-center gap-x-1 pt-1">
-        {qual !== "novo" && <button type="button" onClick={() => setAberto("novo")} className={SOLTO}>Outro ingresso</button>}
-        {!qual && <button type="button" onClick={aoFechar} className={SOLTO}>Fechar</button>}
+    <div role="group" aria-label="Quanto vai custar" aria-busy={ocupado || undefined} onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); aoFechar(); } }} className={`painel-entra ${CAIXA}`}>
+      <div className="mb-1 flex items-center gap-2"><p className="min-w-0 flex-1 text-[0.8125rem] font-medium text-[#282525]">Quanto vai custar?</p><FecharNoCanto aoFechar={aoFechar} /></div>
+      <PrecosDosSetores {...peca} desabilitado={ocupado} />
+      <div className="mt-3 flex flex-wrap items-center gap-x-1 gap-y-2">
+        <button type="button" disabled={ocupado || !prontos.length} onClick={() => void gravar()} className={`${FAZER_TOQUE} mr-1`}>{!prontos.length ? "Escolha o preço" : alvo.length > 1 ? "Pôr estes preços" : "Pôr este preço"}</button>
+        {outro}
       </div>
+      {erro && <p role="alert" className="mt-2 text-[0.75rem] text-[#B23B3B]">{erro}</p>}
+    </div>
+  );
+}
+
+/** Os preços à venda, todos à vista: muda-se um ou vários e grava-se de uma vez, com um Desfazer só. */
+function PrecosDeHoje({ dados, itens, organizationId, eventoId, aoFazer, aoAbrir, aoFechar, outro }: Gravacao & { dados: DadosDoCatalogo; itens: readonly ItemDePreco[]; aoAbrir: (id: string) => void; /** Null quando já há um x acima. */ aoFechar: (() => void) | null; outro: ReactNode }) {
+  const [novos, setNovos] = useState<Readonly<Record<string, number>>>({}), [ocupado, setOcupado] = useState(false), [erro, setErro] = useState<string | null>(null);
+  const mudou = itens.filter(i => i.lote && novos[i.id] !== undefined && novos[i.id] !== i.lote.preco_centavos), proprios = dados.precos.filter(p => mudou.some(i => i.id === p.lote_id)).length;
+  const gravar = async () => {
+    setOcupado(true);
+    setErro(null);
+    const voltar: (() => Promise<string | null>)[] = [], desfazer = async () => { let falha: string | null = null; for (const v of [...voltar].reverse()) falha = (await v()) ?? falha; return falha; };
+    for (const i of mudou) {
+      const r = await executarNoCatalogo({ tipo: "mudar-lote", lote: i.id, preco: novos[i.id] }, dados, { organizationId, eventoId });
+      if (!("texto" in r)) { await desfazer(); setOcupado(false); setErro("aviso" in r ? r.aviso : "Não deu para mudar o preço."); return; }
+      if (r.desfazer) voltar.push(r.desfazer);
+    }
+    aoFazer({ texto: `Preço novo: ${mudou.map(i => `${i.nome} ${reaisCurtos(novos[i.id])}`).join(", ")}`, desfazer });
+  };
+  return (
+    <div role="group" aria-label="Ingressos" aria-busy={ocupado || undefined} onKeyDown={e => { if (e.key === "Escape" && aoFechar) { e.stopPropagation(); aoFechar(); } }} className={`painel-entra ${CAIXA}`}>
+      <div className="mb-1 flex items-center gap-2"><p className="min-w-0 flex-1 text-[0.8125rem] font-medium text-[#282525]">{aoFechar ? "Quanto custa" : "Já à venda"}</p>{aoFechar && <FecharNoCanto aoFechar={aoFechar} />}</div>
+      <div className="max-w-md divide-y divide-black/[.06]">
+        {itens.map(i => (
+          <div key={i.id} className="flex items-center gap-x-1 py-1 max-sm:flex-wrap">
+            <div className="min-w-0 flex-1 max-sm:basis-full">
+              {i.lote && i.lote.preco_centavos > 0 && i.preco !== "Encerrado"
+                ? <LinhaDoPreco nome={i.nome} detalhe={novos[i.id] !== undefined && novos[i.id] !== i.lote.preco_centavos ? `era ${i.preco}` : undefined} valor={novos[i.id] ?? i.lote.preco_centavos} desabilitado={ocupado} aoMudar={c => { if (c > 0) setNovos(n => ({ ...n, [i.id]: c })); }} />
+                : <p className="flex min-h-10 items-center justify-between gap-2 text-[0.8125rem] text-[#282525]"><span className="min-w-0 truncate">{i.nome}</span><span className="flex-none text-black/60">{i.preco}</span></p>}
+            </div>
+            <button type="button" aria-label={`Detalhes de ${i.nome}`} onClick={() => aoAbrir(i.id)} className={`${SOLTO} flex-none max-sm:-ml-2.5 max-sm:-mt-1`}>Detalhes</button>
+          </div>
+        ))}
+      </div>
+      {mudou.length > 0 && proprios > 0 && <p className="mt-1.5 text-[0.75rem] text-black/60">{proprios === 1 ? "A sessão com preço próprio não muda" : `As ${proprios} sessões com preço próprio não mudam`}</p>}
+      <div className="mt-2 flex flex-wrap items-center gap-x-1 gap-y-2">
+        {mudou.length > 0 && <button type="button" disabled={ocupado} onClick={() => void gravar()} className={`${FAZER_TOQUE} mr-1`}>{mudou.length === 1 ? `Mudar para ${reaisCurtos(novos[mudou[0].id])}` : `Mudar os ${mudou.length} preços`}</button>}
+        <span className={mudou.length ? "" : "-ml-2.5"}>{outro}</span>
+      </div>
+      {erro && <p role="alert" className="mt-2 text-[0.75rem] text-[#B23B3B]">{erro}</p>}
     </div>
   );
 }

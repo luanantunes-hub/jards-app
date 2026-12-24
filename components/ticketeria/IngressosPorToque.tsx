@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { FraseComLacunas, type Lacuna } from "@/components/ticketeria/FraseComLacunas";
-import { FAZER_TOQUE, FOLHA, Grupo, PassoComNumero, SOLTO } from "@/components/ticketeria/PecasDoToque";
+import { FAZER_TOQUE, FOLHA, FecharNoCanto, Grupo, OPCAO, PassoComNumero, SOLTO } from "@/components/ticketeria/PecasDoToque";
 import { ReguaDePreco } from "@/components/ticketeria/ReguaDePreco";
 import type { QuadroDoEvento } from "@/lib/ticketeria/precificacao";
 import { partesDoLote } from "@/lib/ticketeria/regua-de-preco";
@@ -46,7 +46,7 @@ function useGravar({ dados, organizationId, eventoId, aoFazer, aoConfirmar }: Am
   return { ocupado, erro, gravar };
 }
 const Painel = ({ rotulo, aoFechar, children }: { rotulo: string; aoFechar: () => void; children: ReactNode }) => (
-  <div role="group" aria-label={rotulo} onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); aoFechar(); } }} className={PAINEL}>{children}</div>
+  <div role="group" aria-label={rotulo} onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); aoFechar(); } }} className={`relative ${PAINEL} pr-12 sm:pr-14`}>{children}<div className="absolute right-1.5 top-0 max-sm:right-1"><FecharNoCanto aoFechar={aoFechar} /></div></div>
 );
 
 /** O lote aberto: preço e quantidade no mais e menos, fechar e reabrir a venda, apagar. `novo`: o lote seguinte do ingresso, que nasce como o último. */
@@ -82,7 +82,6 @@ export function LoteAberto({ lote, ingresso, novo = false, ...ambiente }: Ambien
           : <button type="button" disabled={ocupado} onClick={() => void gravar({ tipo: "mudar-lote", lote: lote.id, fim: agora() })} className={SOLTO}>Encerrar a venda agora</button>)}
         {lote && <button type="button" disabled={ocupado} onClick={() => void gravar({ tipo: "apagar-lote", lote: lote.id }).then(ok => { if (ok) aoFechar(); })} className={SOLTO}>Apagar</button>}
         {aoConversar && <button type="button" onClick={() => aoConversar(lote ? { tipo: "lote", id: lote.id } : { tipo: "ingresso", id: ingresso.id })} className={SOLTO}>Pedir de outro jeito</button>}
-        <button type="button" onClick={aoFechar} className={SOLTO}>Fechar</button>
       </div>
       {erro && <p role="alert" className={ERRO}>{erro}</p>}
     </Painel>
@@ -104,7 +103,6 @@ export function IngressoAberto({ ingresso, aoNovoLote, ...ambiente }: Ambiente &
         <button type="button" onClick={aoNovoLote} className={SOLTO}>Novo lote</button>
         <button type="button" disabled={ocupado} onClick={() => void gravar({ tipo: "apagar-ingresso", ingresso: ingresso.id })} className={SOLTO}>Apagar</button>
         {aoConversar && <button type="button" onClick={() => aoConversar({ tipo: "ingresso", id: ingresso.id })} className={SOLTO}>Pedir de outro jeito</button>}
-        <button type="button" onClick={aoFechar} className={SOLTO}>Fechar</button>
       </div>
       {erro && <p role="alert" className={ERRO}>{erro}</p>}
     </Painel>
@@ -112,17 +110,28 @@ export function IngressoAberto({ ingresso, aoNovoLote, ...ambiente }: Ambiente &
 }
 
 const CATEGORIAS: readonly CategoriaDoIngresso[] = ["inteira", "social", "gratuito", "cortesia", "outra"];
+/** O que se acrescenta a um evento que já vende, dito pelo que faz: quem está começando não sabe o que é "social" ou "cortesia". */
+const ACRESCENTAR: readonly { c: CategoriaDoIngresso; nome: string; para: string }[] = [
+  { c: "outra", nome: "Com outro nome", para: "VIP, camarote, estudante" }, { c: "social", nome: "Ingresso social", para: "Preço menor, com doação" },
+  { c: "gratuito", nome: "Entrada gratuita", para: "Aparece no site e não custa nada" }, { c: "cortesia", nome: "Cortesia", para: "Não aparece no site, sua equipe entrega" },
+];
 const NA_FRASE: Partial<Record<CategoriaDoIngresso, string>> = { inteira: "a inteira", social: "o ingresso social", gratuito: "a entrada gratuita", cortesia: "a cortesia", outra: "outro ingresso" };
-/** O ingresso novo numa frase: já vem pronta com o setor e os lugares dele, e a pessoa troca o que quiser. */
+/** O ingresso novo numa frase: já vem pronta com o setor e os lugares dele, e a pessoa troca o que quiser. Quando todo setor já vende, pergunta antes o que acrescentar. */
 export function NovoIngresso(ambiente: Ambiente) {
   const { dados, aoConversar, aoFechar } = ambiente, { ocupado, erro, gravar } = useGravar(ambiente);
   const usados = new Set(dados.sessoes.filter(s => !s.cancelada_em).map(s => s.local_id)), vivos = dados.setores.filter(s => !s.arquivado);
   const doEvento = vivos.filter(s => usados.has(s.local_id)), setores = doEvento.length ? doEvento : vivos;
   const [v, setV] = useState<Record<string, string>>(() => {
-    const semInteira = setores.find(s => !dados.ingressos.some(i => i.setor_id === s.id)) ?? setores[0];
-    return { categoria: "inteira", setor: semInteira?.id ?? "", preco: "", quantidade: "", meia: "sim", nome: "" };
+    const semInteira = setores.find(s => !dados.ingressos.some(i => i.setor_id === s.id && !i.arquivado));
+    return { categoria: semInteira ? "inteira" : "", setor: (semInteira ?? setores[0])?.id ?? "", preco: "", quantidade: "", meia: "sim", nome: "" };
   });
   if (setores.length === 0) return <div className={PAINEL}><p className="text-[0.8125rem] text-[#282525]">O ingresso é de um setor, e o espaço ainda não tem nenhum. Crie os setores em Espaços.</p><button type="button" onClick={aoFechar} className={SOLTO}>Agora não</button></div>;
+  if (!v.categoria) return (
+    <Painel rotulo="Novo ingresso" aoFechar={aoFechar}>
+      <p className="text-[0.8125rem] text-[#282525]">Que ingresso você quer acrescentar?</p>
+      <div className="flex flex-wrap gap-2">{ACRESCENTAR.map(o => <button key={o.c} type="button" onClick={() => setV(x => ({ ...x, categoria: o.c }))} className={`${OPCAO} max-w-full py-2 text-left`}><span className="block">{o.nome}</span><span className="block text-[0.75rem] text-black/60">{o.para}</span></button>)}</div>
+    </Painel>
+  );
   const categoria = v.categoria as CategoriaDoIngresso, setor = setores.find(s => s.id === v.setor), pago = !semPreco(categoria);
   const preco = pago ? centavosDoCampo(v.preco) : null, quantidade = inteiro(v.quantidade) ?? setor?.lugares ?? null, espacos = new Set(setores.map(s => s.local_id)).size;
   const nomeDoSetor = (s: (typeof setores)[number]) => (espacos > 1 || temVariasSalas(dados.salas, s.local_id)
@@ -142,7 +151,6 @@ export function NovoIngresso(ambiente: Ambiente) {
       <FraseComLacunas partes={partes} travada={ocupado} aoMudar={(chave, valor) => setV(x => ({ ...x, [chave]: valor, ...(chave === "setor" ? { quantidade: "" } : {}) }))} />
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" disabled={ocupado || falta !== null} onClick={() => void criar()} className={FAZER_TOQUE}>{falta ?? "Criar o ingresso"}</button>
-        <button type="button" onClick={aoFechar} className={SOLTO}>Agora não</button>
         {aoConversar && <button type="button" onClick={() => aoConversar(null)} className={SOLTO}>Pedir de outro jeito</button>}
       </div>
       {erro && <p role="alert" className={ERRO}>{erro}</p>}

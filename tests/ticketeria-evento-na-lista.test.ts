@@ -75,8 +75,19 @@ test("a lista: cada parte se toca, \"Abrir\" leva ao evento, e quem só lê fica
 });
 
 test("cores quase neutras: o roxo só contorna o escolhido e pinta o botão de confirmar, nunca o fundo", () => {
-  for (const f of ["EventosDaProgramacao", "EventoNaLista", "LugarNovo", "PlantaViva", "DuvidaDoChat", "EspacosDaProgramacao", "SessoesPorToque", "NovasSessoes", "IngressosPorToque", "PecasDoToque", "DadosDoEvento", "CatalogoDoEvento", "FraseComLacunas", "CartazLido", "RascunhoDoEvento", "CartaoDeConferencia"]) {
+  for (const f of ["EventosDaProgramacao", "EventoNaLista", "LugarNovo", "PlantaViva", "DuvidaDoChat", "EspacosDaProgramacao", "SessoesPorToque", "NovasSessoes", "IngressosPorToque", "PecasDoToque", "DadosDoEvento", "CatalogoDoEvento", "FraseComLacunas", "CartazLido", "RascunhoDoEvento", "PrecosDosSetores", "EscolhaDoLugar", "CartaoDeConferencia"]) {
     const fundo = readFileSync(`components/ticketeria/${f}.tsx`, "utf8").match(/bg-\[#(?:FAF8FE|FAF9FC)\]|bg-\[#7259B5\]\/\S+/g);
     assert.equal(fundo, null, `${f}: ${fundo?.join(" ")}`);
   }
+});
+
+test("sem botão que sobra: o lugar não manda para outra tela, o x é o único jeito de fechar, e nada se chama só \"Depois\"", () => {
+  const ler = (f: string) => readFileSync(`components/ticketeria/${f}.tsx`, "utf8"), faixa = ler("EventoNaLista"), datas = ler("NovasSessoes");
+  assert.doesNotMatch(faixa, /Meus espaços|>Fechar</);
+  assert.doesNotMatch(ler("IngressosPorToque"), />Fechar</);
+  assert.doesNotMatch(datas, /"Depois"/);
+  // Deixar o preço para outra hora diz o que acontece com a venda.
+  assert.match(datas, /A venda só abre quando tiver preço/);
+  // A mesma peça de preço e a mesma escolha de lugar nas duas telas.
+  for (const t of [faixa, datas]) { assert.match(t, /<PrecosDosSetores/); assert.match(t, /<EscolhaDoLugar/); }
 });

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Minus, Plus } from "lucide-react";
+import { Minus, Plus, X } from "lucide-react";
 
 // As peças do que se faz por toque na Ticketeria: mais e menos, opções e os botões. Alvos de 40 px, para o dedo.
 
@@ -18,11 +18,17 @@ export const FAZER_TOQUE = `min-h-10 rounded-xl bg-[#7259B5] px-4 text-[0.8125re
 export const SOLTO = `min-h-9 rounded-xl px-2.5 py-1.5 text-left text-[0.75rem] text-black/60 transition hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50 ${FOCO}`;
 const REDONDO = `grid size-10 flex-none place-items-center rounded-full bg-white text-[#282525] ring-1 ring-inset ring-black/[.12] transition hover:ring-black/30 active:scale-95 disabled:opacity-35 ${FOCO}`;
 
-/** Mais e menos em volta de um valor. */
-export function Passo({ rotulo, menos, mais, aoMenos, aoMais, semMenos, semMais, children }: { rotulo: string; /** O que cada botão faz, para quem ouve a tela. */ menos: string; mais: string; aoMenos: () => void; aoMais: () => void; semMenos?: boolean; semMais?: boolean; children: ReactNode }) {
+/** O único jeito de fechar o que se abriu por toque: o x no canto. */
+export const FecharNoCanto = ({ aoFechar, rotulo = "Fechar" }: { aoFechar: () => void; rotulo?: string }) => (
+  <button type="button" onClick={aoFechar} aria-label={rotulo} title={rotulo} className={`grid size-9 flex-none place-items-center rounded-full text-black/60 transition hover:bg-black/[.05] hover:text-[#282525] max-sm:size-10 ${FOCO}`}><X size={15} aria-hidden="true" /></button>
+);
+
+/** Mais e menos em volta de um valor. `largo`: o nome ocupa a linha e o valor fica à direita, para uma lista deles. */
+export function Passo({ rotulo, detalhe, largo, menos, mais, aoMenos, aoMais, semMenos, semMais, children }: { rotulo: string; detalhe?: string; largo?: boolean; /** O que cada botão faz, para quem ouve a tela. */ menos: string; mais: string; aoMenos: () => void; aoMais: () => void; semMenos?: boolean; semMais?: boolean; children: ReactNode }) {
   return (
     <div role="group" aria-label={rotulo} className="flex items-center gap-2">
-      <span className="w-16 flex-none text-[0.75rem] text-black/55">{rotulo}</span>
+      {largo ? <span className="min-w-0 flex-1 text-[0.8125rem] text-[#282525]"><span data-nome className="line-clamp-2 break-words">{rotulo}</span>{detalhe && <span className="block truncate text-[0.75rem] tabular-nums text-black/60">{detalhe}</span>}</span>
+        : <span className="w-16 flex-none text-[0.75rem] text-black/55">{rotulo}</span>}
       <button type="button" aria-label={menos} title={menos} disabled={semMenos} onClick={aoMenos} className={REDONDO}><Minus size={15} aria-hidden="true" /></button>
       <span aria-live="polite" className="min-w-24 text-center text-[0.875rem] tabular-nums text-[#282525]">{children}</span>
       <button type="button" aria-label={mais} title={mais} disabled={semMais} onClick={aoMais} className={REDONDO}><Plus size={15} aria-hidden="true" /></button>
@@ -44,11 +50,12 @@ export function PassoComNumero({ rotulo, valor, passo, min, max, mostrar, ler, a
 
 export type OpcaoDeToque<T> = { v: T; r: string };
 /** Uma escolha entre poucas, todas à vista. */
-export function Grupo<T extends number | string | boolean | null>({ rotulo, opcoes, valor, aoEscolher, desabilitado }: { rotulo: string; opcoes: readonly OpcaoDeToque<T>[]; valor: T | undefined; aoEscolher: (v: T) => void; desabilitado?: boolean }) {
+export function Grupo<T extends number | string | boolean | null>({ rotulo, opcoes, valor, aoEscolher, desabilitado, children }: { rotulo: string; opcoes: readonly OpcaoDeToque<T>[]; valor: T | undefined; aoEscolher: (v: T) => void; desabilitado?: boolean; /** O que vem depois das opções, na mesma linha. */ children?: ReactNode }) {
   return (
     <div role="group" aria-label={rotulo} className="flex flex-wrap items-center gap-1.5">
       <span className="w-full text-[0.75rem] text-black/55 sm:mr-0.5 sm:w-16 sm:flex-none">{rotulo}</span>
       {opcoes.map(o => <button key={String(o.v)} type="button" disabled={desabilitado} aria-pressed={valor === o.v} onClick={() => aoEscolher(o.v)} className={valor === o.v ? OPCAO_ESCOLHIDA : OPCAO}>{o.r}</button>)}
+      {children}
     </div>
   );
 }

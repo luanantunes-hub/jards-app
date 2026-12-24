@@ -8,6 +8,8 @@ import { textoDaDuracao } from "@/components/ticketeria/RascunhoDoEvento";
 import { porIngressos } from "@/components/ticketeria/por-ingressos";
 import { useCasa } from "@/components/ticketeria/useCasa";
 import { costumeDaCasa, costumeDasSessoes, setoresSemIngresso, sugestoesDePreco } from "@/lib/ticketeria/costume-da-casa";
+import { EscolhaDoLugar } from "@/components/ticketeria/EscolhaDoLugar";
+import { PrecosDosSetores, usePrecosDosSetores } from "@/components/ticketeria/PrecosDosSetores";
 import { LugarNovo } from "@/components/ticketeria/LugarNovo";
 import type { LugarCriado } from "@/components/ticketeria/criar-lugar";
 import { criarSessoes } from "@/components/ticketeria/acoes-do-toque";
@@ -40,29 +42,29 @@ export function NovasSessoes({ linhas, locais: lidos, salas: salasLidas, organiz
   const [salaTocada, setSala] = useState<string | null>(null), salaPedida = salaTocada ?? ultima?.sala_id ?? costume?.sala ?? null;
   const [portasTocadas, setPortas] = useState<number | null | undefined>(undefined), [duracaoTocada, setDuracao] = useState<number | null | undefined>(undefined);
   const portas = portasTocadas !== undefined ? portasTocadas : costume?.portas ?? null, duracao = duracaoTocada !== undefined ? duracaoTocada : costume?.duracao ?? null;
-  const [precoTocado, setPreco] = useState<string | null | undefined>(undefined), [detalhes, setDetalhes] = useState(false);
+  const [semPreco, setSemPreco] = useState(false), [detalhes, setDetalhes] = useState(false);
   const [ocupado, setOcupado] = useState(false), [erro, setErro] = useState<string | null>(null);
+  const fuso = ativos.find(l => l.id === local)?.fuso ?? "America/Sao_Paulo", varias = temVariasSalas(salas, local), salasDaqui = salas.filter(s => s.local_id === local && !s.arquivado);
+  const sala = varias && salasDaqui.some(s => s.id === salaPedida) ? salaPedida : salaDaSessao(salas, local) || null;
+  // Sem ingresso ainda no lugar: o preço de sempre vai junto, e a pessoa não precisa voltar para pôr.
+  const lidosDaCasa = casa?.setores ?? catalogo?.setores ?? [], setores = [...lidosDaCasa, ...novos.flatMap(l => l.setores).filter(s => !lidosDaCasa.some(x => x.id === s.id))];
+  const alvo = catalogo && casa ? setoresSemIngresso({ ...catalogo, setores }, local, sala) : [], preco = usePrecosDosSetores(alvo, casa ? sugestoesDePreco(casa, alvo, { evento: eventoId, proprio: catalogo && { ...catalogo, setores } }) : []);
+  const prontos = semPreco ? [] : preco.prontos, outroLugar = (id: string, s: string | null) => { setLocal(id); setSala(s); preco.limpar(); setSemPreco(false); };
   // Sem nenhum lugar ainda, o caminho já é criar o primeiro.
   if (criandoLugar || ativos.length === 0) return (
     <div className="mb-6">
       {ativos.length === 0 && <p className="px-1 pb-2 text-[0.8125rem] text-[#282525]">Primeiro, onde vai ser?</p>}
-      <LugarNovo organizationId={organizationId} rotuloDeCriar="Criar o lugar" aoCriar={async l => { setNovos(n => [...n, l]); setLocal(l.id); setSala(l.sala); setPreco(undefined); setCriandoLugar(false); return null; }} aoFechar={() => (ativos.length === 0 ? aoFechar() : setCriandoLugar(false))} />
+      <LugarNovo organizationId={organizationId} rotuloDeCriar="Criar o lugar" aoCriar={async l => { setNovos(n => [...n, l]); outroLugar(l.id, l.sala); setCriandoLugar(false); return null; }} aoFechar={() => (ativos.length === 0 ? aoFechar() : setCriandoLugar(false))} />
     </div>
   );
-  const fuso = ativos.find(l => l.id === local)?.fuso ?? "America/Sao_Paulo", varias = temVariasSalas(salas, local), salasDaqui = salas.filter(s => s.local_id === local && !s.arquivado);
-  const sala = varias && salasDaqui.some(s => s.id === salaPedida) ? salaPedida : salaDaSessao(salas, local) || null;
   const { novas, repetidas, passadas } = montarNovas({ dias, hora, local, sala, fuso, portas, duracao, todas: linhas, agora });
-  // Sem ingresso ainda no lugar: o preço de sempre vai junto, e a pessoa não precisa voltar para pôr.
-  const lidosDaCasa = casa?.setores ?? catalogo?.setores ?? [], setores = [...lidosDaCasa, ...novos.flatMap(l => l.setores).filter(s => !lidosDaCasa.some(x => x.id === s.id))];
-  const alvo = catalogo ? setoresSemIngresso({ ...catalogo, setores }, local, sala) : [], precos = casa ? sugestoesDePreco(casa, alvo, { evento: eventoId, proprio: catalogo && { ...catalogo, setores } }) : [];
-  const preco = precoTocado === null ? null : precos.find(p => p.texto === precoTocado) ?? precos[0] ?? null;
   const horas = [...new Set(linhas.map(l => partesNoFuso(l.inicio, l.fuso).hora))].filter(h => h !== hora).slice(0, 4);
   const criar = async () => {
     setOcupado(true);
     setErro(null);
-    const postos = preco ? await porIngressos(preco.prontos, { organizationId, eventoId, ordem: catalogo?.ingressos.length }) : null;
+    const postos = prontos.length ? await porIngressos(prontos, { organizationId, eventoId, ordem: catalogo?.ingressos.length }) : null;
     if (postos && "aviso" in postos) { setOcupado(false); setErro(postos.aviso); return; }
-    const r = await criarSessoes(organizationId, eventoId, novas, `${novas.length === 1 ? "Sessão nova" : `${novas.length} sessões novas`}: ${novas.length <= 3 ? novas.map(n => quandoCurto(n.inicio, fuso)).join("; ") : `de ${quandoCurto(novas[0].inicio, fuso)} a ${quandoCurto(novas.at(-1)!.inicio, fuso)}`}${preco ? `, ${preco.texto}` : ""}`);
+    const r = await criarSessoes(organizationId, eventoId, novas, `${novas.length === 1 ? "Sessão nova" : `${novas.length} sessões novas`}: ${novas.length <= 3 ? novas.map(n => quandoCurto(n.inicio, fuso)).join("; ") : `de ${quandoCurto(novas[0].inicio, fuso)} a ${quandoCurto(novas.at(-1)!.inicio, fuso)}`}${prontos.length ? `, ${preco.texto}` : ""}`);
     setOcupado(false);
     if ("aviso" in r) { await postos?.desfazer(); setErro(r.aviso); return; }
     aoFazer(postos ? { ...r, desfazer: async () => (await r.desfazer?.()) ?? postos.desfazer() } : r);
@@ -89,22 +91,21 @@ export function NovasSessoes({ linhas, locais: lidos, salas: salasLidas, organiz
         <div className="space-y-4">
           <Passo rotulo="Hora" menos="30 minutos antes" mais="30 minutos depois" aoMenos={() => setHora(somarNaHora(hora, -30))} aoMais={() => setHora(somarNaHora(hora, 30))}>{horaCurta(hora)}</Passo>
           {horas.length > 0 && <Grupo rotulo="Também às" opcoes={horas.map(h => ({ v: h, r: horaCurta(h) }))} valor={undefined} aoEscolher={setHora} />}
-          <div>
-            <Grupo rotulo="Lugar" opcoes={ativos.map(l => ({ v: l.id, r: l.nome }))} valor={local} aoEscolher={v => { setLocal(v); setSala(null); setPreco(undefined); }} />
-            <button type="button" onClick={() => setCriandoLugar(true)} className={`${SOLTO} mt-1 sm:ml-[4.5rem]`}>Novo lugar</button>
-          </div>
+          <EscolhaDoLugar lugares={ativos} valor={local} aoEscolher={v => outroLugar(v, null)} aoNovo={() => setCriandoLugar(true)} />
           {varias && <Grupo rotulo="Sala" opcoes={salasDaqui.map(s => ({ v: s.id, r: s.nome }))} valor={sala ?? undefined} aoEscolher={setSala} />}
-          {precos.length > 0 && (
-            <div>
-              <Grupo rotulo="Preço" opcoes={[...precos.map(p => ({ v: p.texto, r: p.texto })), { v: null, r: "Depois" }]} valor={preco?.texto ?? null} aoEscolher={setPreco} />
-              {preco && <p className="mt-1.5 text-[0.75rem] text-black/60 sm:ml-[4.5rem]">{preco.de === "este evento" ? "Os mesmos ingressos do outro lugar" : `Como em ${preco.de}`}</p>}
+          {alvo.length > 0 && (
+            <div role="group" aria-label="Preço" className="flex flex-wrap gap-x-1.5 gap-y-1">
+              <span className="w-full text-[0.75rem] text-black/55 sm:mr-0.5 sm:w-16 sm:flex-none sm:pt-3">Preço</span>
+              {semPreco ? <p className="flex flex-wrap items-center gap-x-1 text-[0.8125rem] text-[#282525]">A venda só abre quando tiver preço <button type="button" onClick={() => setSemPreco(false)} className={SOLTO}>Pôr agora</button></p> : (
+                <div className="min-w-0 flex-1 basis-64"><PrecosDosSetores {...preco.peca} desabilitado={ocupado}><button type="button" onClick={() => setSemPreco(true)} className={SOLTO}>Criar sem preço por enquanto</button></PrecosDosSetores></div>
+              )}
             </div>
           )}
           {/* Quase nunca muda: fica dito numa linha, e abre só para quem quer trocar. */}
           {detalhes ? <>
           <Grupo rotulo="Portas" opcoes={comOpcao(PORTAS, portas, m => `${textoDaDuracao(m)} antes`)} valor={portas} aoEscolher={setPortas} />
           <Grupo rotulo="Duração" opcoes={comOpcao(DURACAO, duracao, textoDaDuracao)} valor={duracao} aoEscolher={setDuracao} />
-          </> : <button type="button" aria-expanded={false} onClick={() => setDetalhes(true)} className={`${SOLTO} -ml-2 text-left`}>{portas === null && duracao === null ? "Pôr portas e duração" : [portas !== null ? `Portas ${textoDaDuracao(portas)} antes` : null, duracao !== null ? `${portas !== null ? "dura" : "Dura"} ${textoDaDuracao(duracao)}` : null].filter(Boolean).join(", ")}</button>}
+          </> : <button type="button" aria-expanded={false} onClick={() => setDetalhes(true)} className={`${SOLTO} -ml-2.5 text-left sm:ml-[3.875rem]`}>{portas === null && duracao === null ? "Pôr portas e duração" : [portas !== null ? `Portas ${textoDaDuracao(portas)} antes` : null, duracao !== null ? `${portas !== null ? "dura" : "Dura"} ${textoDaDuracao(duracao)}` : null].filter(Boolean).join(", ")}</button>}
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button type="button" disabled={ocupado || novas.length === 0} onClick={() => void criar()} className={FAZER_TOQUE}>{novas.length === 0 ? "Toque nos dias" : novas.length === 1 ? `Criar ${quandoCurto(novas[0].inicio, fuso)}` : `Criar ${novas.length} sessões`}</button>
             <button type="button" onClick={aoFechar} className={SOLTO}>Agora não</button>
