@@ -185,7 +185,7 @@ export function PortaPeloChat({ lojaId, hoje, sessoes, inicial, acoes }: { lojaI
         return setMarca({ texto: resumo.validos === 0 ? "Nenhum ingresso vendido para esta sessão" : `${n(resumo.entraram)} de ${n(resumo.validos)} ${resumo.entraram === 1 ? "entrou" : "entraram"}. ${falta === 0 ? "Não falta ninguém" : `${falta === 1 ? "Falta" : "Faltam"} ${n(falta)}`}` });
       }
       case "sessao": mudarSessao(e.id); return setMarca({ texto: `Conferindo ${sessoes.find(s => s.id === e.id)?.rotulo ?? ""}` });
-      case "camera": return semCamera ? dizer("Este navegador não lê QR Code. Escreva aqui o nome de quem comprou ou o código do ingresso.") : lendo ? undefined : lerQr();
+      case "camera": return semCamera ? dizer("Este navegador não abre a câmera. Escreva aqui o nome de quem comprou ou o código do ingresso.") : lendo ? undefined : lerQr();
       case "criar_link": return criarLink();
       case "ver_links": return void abrirLinks();
       case "desligar_link": {

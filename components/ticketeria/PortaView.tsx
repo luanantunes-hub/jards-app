@@ -81,7 +81,7 @@ export function PortaView({ sessoes, sessaoId, onSessao, entraram, lugares, codi
   entraram: number; lugares: number;
   codigo: string; onCodigo?: (valor: string) => void; onConferir?: () => void; onLerQr?: () => void; lendo?: boolean; conferindo?: boolean;
   resultado: ResultadoDaConferencia | null; onProximo?: () => void; recentes: EntradaRecente[];
-  /** O navegador não lê QR Code pela câmera (BarcodeDetector): só o código digitado. */
+  /** O navegador não dá acesso à câmera: só o código digitado. */
   semCamera?: boolean;
   /** A imagem da câmera, acima do botão, enquanto lê. */
   previa?: ReactNode;
