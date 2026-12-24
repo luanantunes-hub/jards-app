@@ -2,7 +2,7 @@
 
 > **Atualização de 23/12/2026.** Boa parte de I0, C1 e C2 já existe (API pública, widget, webhooks, 17 blocos, temas, versões, página de cada evento, pixels). O dono pediu "um CMS poderoso" e aprovou este caminho:
 >
-> 1. **Conteúdos da casa** (feito, espera as tabelas no banco): a pessoa diz o que quer guardar (notícias, elenco, oficinas, prêmios) e o cadastro se monta; colar uma lista, uma planilha ou o texto do programa preenche. Tela `/ingressos/conteudos`, regras em `lib/ticketeria/conteudos.ts`, chat em `chat-dos-conteudos.ts`, tabelas `ticketeria_conteudos` e `ticketeria_conteudo_itens`.
+> 1. **Conteúdos da casa** (feito; tabelas no banco desde 23/12/2026): a pessoa diz o que quer guardar (notícias, elenco, oficinas, prêmios) e o cadastro se monta; colar uma lista, uma planilha ou o texto do programa preenche. Tela `/ingressos/conteudos`, regras em `lib/ticketeria/conteudos.ts`, chat em `chat-dos-conteudos.ts`, tabelas `ticketeria_conteudos` e `ticketeria_conteudo_itens`.
 > 2. **Páginas que se montam sozinhas** (feito, junto do 1): cada item tem a sua página, a lista abre em `/noticias`, entra no menu e no sitemap, e o bloco "Conteúdos da casa" a mostra em qualquer página. O site lê só o que está no ar (`no_ar`), nunca o rascunho.
 > 3. **Ligação com os eventos** (a coluna `eventos` já existe): a página de Hamlet traz o elenco e as notícias dele.
 > 4. **Formulários** que levam ao Público, com o aceite de receber mensagens.
