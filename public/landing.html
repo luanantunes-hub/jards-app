@@ -216,10 +216,10 @@ section[id] { scroll-margin-top:var(--topo); }
 .papo-tela b { font-weight:700; }
 
 
-/* o tamanho do mercado */
-.mercado { display:grid; grid-template-columns:minmax(0,.62fr) minmax(0,1fr); gap:24px clamp(32px,5vw,80px); align-items:center; max-width:1440px; margin:0 auto; padding:clamp(56px,6.6vw,104px) var(--lado); }
-.mercado h2 { font-size:clamp(22px,2.2vw,34px); line-height:1.16; letter-spacing:-.035em; font-weight:500; color:var(--ink); text-wrap:balance; }
-.mercado p { justify-self:end; font-size:clamp(68px,14vw,218px); line-height:.95; letter-spacing:-.07em; font-weight:500; white-space:nowrap; padding:.06em .08em .1em 0; background:linear-gradient(100deg,#5B2FC4,#A66BF2); -webkit-background-clip:text; background-clip:text; color:transparent; }
+/* o Jards em números */
+.numeros { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px clamp(16px,5vw,80px); max-width:1440px; margin:0 auto; padding:clamp(56px,6.6vw,104px) var(--lado); }
+.numeros strong { display:block; width:max-content; max-width:100%; font-size:clamp(66px,17vw,250px); line-height:.95; letter-spacing:-.035em; font-weight:500; white-space:nowrap; padding:.04em .08em .08em 0; background:linear-gradient(100deg,#5B2FC4,#A66BF2); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.numeros span { display:block; max-width:17em; font-size:clamp(17px,2vw,30px); line-height:1.2; letter-spacing:-.03em; font-weight:500; color:var(--ink); text-wrap:balance; }
 
 /* preços */
 .precos-topo { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.6fr); gap:28px; align-items:end; }
@@ -303,7 +303,6 @@ section[id] { scroll-margin-top:var(--topo); }
   .demo li { gap:10px; padding:8px 4px; font-size:15px; } .demo li:nth-child(n+5) { display:none; }
   .ficha { right:10px; top:auto; bottom:-78px; width:min(250px,78%); }
   .aviso { font-size:14px; padding:12px 16px; bottom:-72px; background:#fff; color:var(--ink); } .aviso .ph { color:#2E8932; } .demo[data-e="4"] .ficha { opacity:0; transform:translateY(16px) scale(.96); }
-  .mercado { grid-template-columns:minmax(0,1fr); } .mercado p { justify-self:start; font-size:22vw; }
   .feixe { aspect-ratio:1/.6; margin-inline:calc(var(--lado)*-1); } .jornada-canvas { width:182%; }
 }
 @media (max-width:767px) and (orientation:portrait) {
@@ -501,9 +500,9 @@ section[id] { scroll-margin-top:var(--topo); }
 </section>
 
 <!-- ═══ O TAMANHO DO MERCADO ═══ -->
-<section class="mercado" id="mercado" aria-labelledby="t-mercado">
-  <h2 id="t-mercado" class="ap">Investidos por empresas em cultura, esporte, audiovisual e saúde em 2025</h2>
-  <p class="ap">R$&nbsp;5,3&nbsp;bi</p>
+<section class="numeros" id="numeros" aria-label="O Jards em números">
+  <p class="ap"><strong>172</strong> <span>usuários</span></p>
+  <p class="ap"><strong>296</strong> <span>negociações</span></p>
 </section>
 
 <!-- ═══ PREÇOS ═══ -->
@@ -533,9 +532,9 @@ section[id] { scroll-margin-top:var(--topo); }
   <div class="in">
     <div class="leituras-topo"><h2 id="t-blog" class="h2 ap">Leituras sobre captação</h2><a href="/publicacoes" data-app-path="/publicacoes" class="seta">Ver todas</a></div>
     <ul>
-      <li class="ap"><a href="/publicacoes/mobilizacao-de-recursos" data-app-path="/publicacoes/mobilizacao-de-recursos"><span class="capa"><img src="assets/home/leitura-mobilizacao.webp" width="1000" height="750" loading="lazy" alt="" /></span><h3>O que muda quando começamos a falar em mobilização de recursos?</h3></a></li>
-      <li class="ap"><a href="/publicacoes/olhar-responsabilidade-social" data-app-path="/publicacoes/olhar-responsabilidade-social"><span class="capa"><img src="assets/home/leitura-lupa.webp" width="1000" height="750" loading="lazy" alt="" /></span><h3>De onde vem o olhar de quem faz responsabilidade social?</h3></a></li>
-      <li class="ap"><a href="/publicacoes/captacao-de-recursos-e-vendas-b2b" data-app-path="/publicacoes/captacao-de-recursos-e-vendas-b2b"><span class="capa"><img src="assets/home/leitura-telefone.webp" width="1000" height="750" loading="lazy" alt="" /></span><h3>O que a captação de recursos pode aprender com as vendas B2B?</h3></a></li>
+      <li class="ap"><a href="/publicacoes/mobilizacao-de-recursos" data-app-path="/publicacoes/mobilizacao-de-recursos"><span class="capa"><img src="assets/home/leitura-mobilizacao.webp" width="1600" height="1200" loading="lazy" alt="" /></span><h3>O que muda quando começamos a falar em mobilização de recursos?</h3></a></li>
+      <li class="ap"><a href="/publicacoes/olhar-responsabilidade-social" data-app-path="/publicacoes/olhar-responsabilidade-social"><span class="capa"><img src="assets/home/leitura-lupa.webp" width="1600" height="1200" loading="lazy" alt="" /></span><h3>De onde vem o olhar de quem faz responsabilidade social?</h3></a></li>
+      <li class="ap"><a href="/publicacoes/captacao-de-recursos-e-vendas-b2b" data-app-path="/publicacoes/captacao-de-recursos-e-vendas-b2b"><span class="capa"><img src="assets/home/leitura-telefone.webp" width="1600" height="1200" loading="lazy" alt="" /></span><h3>O que a captação de recursos pode aprender com as vendas B2B?</h3></a></li>
     </ul>
   </div>
 </section>
