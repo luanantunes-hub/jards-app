@@ -5,7 +5,7 @@ import { gruposDaLoja, type Caixa, type EstadoDaCaixa, type IconeDaCaixa } from 
 import type { EscolhasDaLoja } from "@/lib/ticketeria/menu";
 
 const ICONES: Record<IconeDaCaixa, LucideIcon> = {
-  store: Store, qr: QrCode, globe: Globe, arroba: AtSign, vitrine: LayoutGrid, codigo: Code, botao: MousePointerClick, janela: AppWindow, link: Link2,
+  store: Store, qr: QrCode, globe: Globe, arroba: AtSign, rede: LayoutGrid, codigo: Code, botao: MousePointerClick, janela: AppWindow, link: Link2,
   parceria: Handshake, pessoas: Users, api: Braces, webhook: Webhook, plug: Plug, passe: Ticket, assinatura: Repeat,
 };
 

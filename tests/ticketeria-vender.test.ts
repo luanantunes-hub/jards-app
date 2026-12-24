@@ -14,14 +14,14 @@ test("são 16 caixas, e cada uma está num grupo que existe e tem nome e frase",
   const grupos = new Set(GRUPOS_DE_CAIXAS.map(g => g.id));
   for (const c of CAIXAS) { assert.ok(grupos.has(c.grupo), `${c.id}: grupo`); assert.ok(c.titulo.length > 0 && c.descricao.length > 0, `${c.id}: texto`); }
   assert.equal(new Set(CAIXAS.map(c => c.id)).size, 16, "sem id repetido");
-  assert.deepEqual(gruposDaLoja(NADA).map(g => g.caixas.length), [2, 3, 4, 2, 2, 3], "o desenho dos seis grupos");
+  assert.deepEqual(gruposDaLoja(NADA).map(g => g.caixas.length), [2, 2, 5, 2, 2, 3], "o desenho dos seis grupos");
 });
 
 test("o que existe leva a uma página; o que ainda não existe diz 'Em breve'", () => {
   const prontas = CAIXAS.filter(c => c.href !== null).map(c => c.id).sort();
   assert.deepEqual(prontas, ["api-leitura", "bilheteria", "link-sessao", "site-cms", "webhooks", "widget"]);
   const emBreve = CAIXAS.filter(c => c.href === null).map(c => c.id).sort();
-  assert.deepEqual(emBreve, ["afiliados", "api-pedido", "assinatura", "botao-avulso", "collab", "endereco-gratis", "janela", "passe", "qr-cartaz", "vitrine"]);
+  assert.deepEqual(emBreve, ["afiliados", "api-pedido", "assinatura", "botao-avulso", "collab", "endereco-gratis", "janela", "passe", "qr-cartaz", "rede"]);
   for (const c of CAIXAS.filter(c => c.href !== null)) assert.match(c.href as string, /^\/ingressos\//, `${c.id}: leva para dentro da Ticketeria`);
 });
 

@@ -69,3 +69,13 @@ test("onde já vendo: lista as que estão em uso", () => {
   assert.deepEqual(r.destaque, ["bilheteria"]);
   assert.match(lerPedidoDeVendas("o que está em uso?", { canais: [], usaEspacos: null }).duvida!.pergunta, /^Nenhuma forma de vender em uso/);
 });
+
+test("quem quer ser achado ou fala em marketplace cai na rede do Jards; Instagram continua sendo link", () => {
+  for (const frase of ["quero vender na rede do Jards", "vocês têm um marketplace?", "quero que me encontrem", "ganhar seguidores", "uma vitrine com vários produtores"]) {
+    assert.equal(ids(frase)[0], "rede", frase);
+  }
+  assert.equal(ids("vender na minha rede social")[0], "link-sessao");
+  const r = lerPedidoDeVendas("abrir Rede do Jards", NADA);
+  assert.equal(r.abrir, undefined);
+  assert.ok(r.duvida);
+});

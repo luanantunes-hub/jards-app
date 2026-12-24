@@ -5,7 +5,7 @@
 import type { Canal, EscolhasDaLoja } from "@/lib/ticketeria/menu";
 
 export type IconeDaCaixa =
-  | "store" | "qr" | "globe" | "arroba" | "vitrine" | "codigo" | "botao" | "janela" | "link" | "parceria" | "pessoas" | "api" | "webhook" | "plug" | "passe" | "assinatura";
+  | "store" | "qr" | "globe" | "arroba" | "rede" | "codigo" | "botao" | "janela" | "link" | "parceria" | "pessoas" | "api" | "webhook" | "plug" | "passe" | "assinatura";
 
 export type GrupoDeCaixas = { id: string; titulo: string };
 
@@ -37,8 +37,8 @@ export const CAIXAS: Caixa[] = [
 
   { id: "site-cms", grupo: "site", titulo: "Site próprio", descricao: "Um site completo para a sua loja, no seu endereço.", icone: "globe", href: "/ingressos/site", canal: "online" },
   { id: "endereco-gratis", grupo: "site", titulo: "Endereço grátis do site", descricao: "Seu site num endereço do Jards, sem precisar de domínio.", icone: "arroba", href: null },
-  { id: "vitrine", grupo: "site", titulo: "Criar vitrine", descricao: "Uma página que reúne ingressos, sua e de quem você quiser.", icone: "vitrine", href: null },
 
+  { id: "rede", grupo: "outros", titulo: "Rede do Jards", descricao: "O público segue a sua casa e compra ali dentro, sem precisar de site.", icone: "rede", href: null },
   { id: "widget", grupo: "outros", titulo: "Widget para colar no site", descricao: "Cole uma linha no seu site e os ingressos aparecem lá.", icone: "codigo", href: "/ingressos/integracoes" },
   { id: "botao-avulso", grupo: "outros", titulo: "Botão Comprar avulso", descricao: "Um botão de uma sessão só, para colar onde quiser.", icone: "botao", href: null },
   { id: "janela", grupo: "outros", titulo: "Compra em janela sobreposta", descricao: "O cliente compra sem sair do seu site.", icone: "janela", href: null },

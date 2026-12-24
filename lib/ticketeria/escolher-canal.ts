@@ -18,7 +18,7 @@ const SINAIS: Record<string, [RegExp, number][]> = {
   "qr-cartaz": [[/\b(cartaz|cartazes|qr|qrcode|panfleto|panfletos|flyer|flyers|poster|lambe)\b/, 2]],
   "site-cms": [[/\b(nao tenho (um )?site|criar (um )?site|fazer (um )?site|site proprio|loja online|site novo)\b/, 3], [/\b(sites?|pagina|dominio)\b/, 1]],
   "endereco-gratis": [[/\b(sem dominio|nao tenho dominio|endereco gratis|de graca|gratuito|gratis)\b/, 2]],
-  vitrine: [[/\b(vitrine|reunir|juntar|catalogo|varios produtores|outros produtores)\b/, 2]],
+  rede: [[/\b(rede do jards|na rede do jards|jards social|marketplace|vitrine|catalogo|seguir|seguidor\w*|me encontr\w*|me descobr\w*|ser descobert\w*|varios produtores|outros produtores)\b/, 3]],
   widget: [[/\b(colar|wordpress|wix|webflow|squarespace|widget|embed|incorporar|ja tenho (um )?site|no meu site|meu site)\b/, 3]],
   "botao-avulso": [[/\bbotao\b/, 2]],
   janela: [[/\b(sem sair|janela|pop ?up|sobreposta)\b/, 4]],
@@ -34,7 +34,7 @@ const SINAIS: Record<string, [RegExp, number][]> = {
 
 /** Quando a caixa ainda não existe: o que dá para usar enquanto isso. */
 const ENQUANTO: Partial<Record<string, string>> = {
-  "qr-cartaz": "link-sessao", "endereco-gratis": "site-cms", vitrine: "site-cms", "botao-avulso": "widget", janela: "widget",
+  "qr-cartaz": "link-sessao", "endereco-gratis": "site-cms", rede: "link-sessao", "botao-avulso": "widget", janela: "widget",
   passe: "link-sessao", collab: "link-sessao", afiliados: "link-sessao", "api-pedido": "api-leitura",
 };
 
