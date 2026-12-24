@@ -107,7 +107,7 @@ section[id] { scroll-margin-top:var(--topo); }
 /* deitado sobre a foto, no canto de baixo; o segundo desenho é o olho fechado */
 .deitado { position:absolute; z-index:3; right:clamp(12px,2.6vw,40px); bottom:-10px; width:clamp(210px,25vw,430px); pointer-events:none; }
 .deitado img { display:block; width:100%; height:auto; }
-.deitado img + img { position:absolute; left:21.63%; top:9.09%; width:7.44%; opacity:0; }
+.deitado img + img { position:absolute; left:21.23%; top:7.94%; width:7.55%; opacity:0; }
 .demo[data-e="1"] ~ .deitado img + img { animation:pisca-uma 1.9s steps(1); }
 .demo[data-e="4"] ~ .deitado img + img { animation:pisca-olho 4.2s steps(1); }
 @keyframes pisca-uma { 0%,100% { opacity:0; } 72% { opacity:1; } 80% { opacity:0; } }
@@ -180,8 +180,10 @@ section[id] { scroll-margin-top:var(--topo); }
 .ranking i { grid-column:2/-1; display:block; height:10px; background:rgba(104,77,176,.13); }
 .ranking i::after { content:""; display:block; height:100%; width:var(--w); background:var(--vio); transform-origin:0 50%; transition:transform .9s cubic-bezier(.16,1,.3,1) var(--d,0ms); }
 .ranking.zera i::after { transform:scaleX(0); transition:none; }
-.pontos { margin:calc(clamp(16px,3.4vw,52px)*-.55) calc(clamp(16px,3.4vw,52px)*-.55) clamp(12px,1.5vw,22px); }
-.pontos canvas { display:block; width:100%; height:clamp(150px,15vw,214px); }
+.painel--lei { position:relative; overflow:hidden; }
+.pontos { position:absolute; inset:0; }
+.pontos canvas { display:block; width:100%; height:100%; }
+.painel--lei .jan { position:relative; z-index:1; margin-top:clamp(156px,17vw,250px); }
 .jan .nota { margin-top:14px; }
 
 /* quem decide */
@@ -427,7 +429,7 @@ section[id] { scroll-margin-top:var(--topo); }
       <p class="aviso"><i class="ph ph-check"></i>Petrobras entrou nas suas negociações</p>
     </div>
   </div>
-  <div class="deitado" aria-hidden="true"><img src="assets/home/tamandua-deitado.webp" width="860" height="440" alt="" /><img src="assets/home/tamandua-deitado-olho.webp" width="64" height="48" alt="" /></div>
+  <div class="deitado" aria-hidden="true"><img src="assets/home/tamandua-deitado.webp" width="848" height="428" alt="" /><img src="assets/home/tamandua-deitado-olho.webp" width="64" height="48" alt="" /></div>
   </div>
 </section>
 
@@ -622,29 +624,28 @@ section[id] { scroll-margin-top:var(--topo); }
     var LEIS = {"cultura": {"pts": "zzvxp5ovhlgrgjg0f4esdydfc9amalacaba19y9x9u9k9c8v8e8887827w7l7i7h7g7f7973717170706u6s6q6p6n6j6g6g6e6b63615z5z5y5w5u5q5q5o5o5l5k5i5i5g5c5b5b5b5a5a5958585757565656555554545351515050504y4y4v4u4u4s4q4p4o4o4n4m4l4l4k4j4i4i4h4h4h4f4f4f4e4d4d4d4c4c4b4a4a49484646454444444343424241413z3y3y3w3w3v3v3v3v3v3v3u3u3t3t3t3s3s3r3r3q3q3q3q3p3p3o3n3m3l3l3k3k3k3i3h3h3h3f3f3f3f3f3e3e3e3d3c3c3b3a3a3a3a3a39393939383838373736363636363636353534343332323232313131302z2x2x2w2v2v2v2v2v2u2u2u2t2t2t2t2s2s2s2s2r2r2r2r2r2r2r2q2q2q2q2q2q2q2q2q2q2p2p2p2p2p2o2o2o2o2o2o2o2n2n2n2n2n2n2n2n2m2m2m2m2l2l2k2k2k2k2j2j2i2i2i2i2h2h2h2h2h2h2h2g2g2g2g2g2f2e2e2d2d2d2d2d2d2c2c2c2c2c2c2c2c2c2b2b2b2b2b2b2b2b2b2a2a2929292929292828282828272727272727272727272626262626252525252525252424242424242424232323232323232323232322222222222222222221212121212121212121212121212121212020202020201z1z1z1z1z1z1z1y1y1y1y1y1y1x1x1x1x1x1x1x1x1w1w1w1w1w1w1w1w1w1v1v1v1v1v1v1v1v1u1u1u1u1u1u1u1u1t1t1t1t1t1t1t1t1t1t1t1t1t1t1t1s1s1s1s1s1s1s1s1s1s1s1s1s1s1s1s1r1r1r1r1r1r1r1r1q1q1q1q1q1q1q1q1q1q1q1q1q1q1q1p1p1p1p1p1p1p1p1p1p1p1o1o1o1o1o1o1o1o1o1o1o1o1o1n1n1n1n1n1n1n1n1n1m1m1m1m1m1m1m1m1m1m1m1m1m1m1m1l1l1l1l1l1l1l1l1l1l1k1k1k1k1k1k1k1k1k1k1k1k1j1j1j1j1j1j1j1j1i1i1i1i1i1i1i1i1i1i1i1h1h1h1h1h1h1h1h1h1h1h1h1h1h1g1g1g1g1g1g1g1g1g1g1g1g1g1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a19191919191919191919191919191919191919191818181818181818181818181818181818181818181818171717171717171717171717171717171717171716161616161616161616161616161616161616161616161616161616161615151515151515151515151515151515151515151515151515141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414131313131313131313131313131313131313131313131313131312121212121212121212121212121212121212121212121212121212121211111111111111111111111111111111111111111111111111111111111110101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010100z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0m0m0m0m0m0m0m0m0m0m0m0m0m0m0m0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0k0k0k0k0k0k0k0k0k0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0i0i0i0i0i0i0i0i0i0i0i0i0i0i0i0i0i0h0h0h0h0h0h0h0h0h0h0h0h0h0h0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0c0c0c0c0c0b0b0b0b0b0b0b0b0a0a0a0a0a0a0a0a0a0a0a090909090909090909090909090908080808080807070707070706060505050504", "cor": "#EFEBFA", "total": "R$ 3,4 bi", "frase": "investidos em cultura por 1.785 empresas em 2025", "top": [["Petrobras", "R$ 318,6 mi", 100.0], ["Vale", "R$ 250,7 mi", 78.7], ["Itaú", "R$ 155,7 mi", 48.9], ["Nubank", "R$ 152,1 mi", 47.7], ["Bradesco", "R$ 76,0 mi", 23.9]]}, "esporte": {"pts": "zzlmicese4bvbnb0aza89y9e9d9189817w7t7s7k7e7e6p6j6j6f6c6b62605q5q5q5j5j5g5d5a5a5754535351514z4z4x4x4v4u4s4r4r4q4p4o4o4o4o4n4k4i4h4h4g4f4e4c4b4b4a4848474746464544444443423z3x3x3v3v3v3u3u3t3t3s3s3r3r3q3q3o3o3m3m3m3m3l3l3l3k3j3i3i3i3h3h3h3h3g3f3f3d3c3b3a3a3a3a3939393837373737373636363535353434343333333332323131302z2z2z2z2z2z2z2x2x2x2x2w2w2w2w2v2v2u2u2t2s2s2r2r2r2r2r2r2q2q2q2q2p2o2n2n2m2m2m2m2m2l2l2k2k2k2j2j2j2i2i2h2h2h2h2h2g2g2g2g2f2f2f2e2e2e2e2e2e2e2e2d2d2d2c2c2c2c2c2c2a2a2a2927272726262626252525252525252424242424242424232322222222222221212121212121212121201z1z1z1z1y1y1y1y1y1y1y1x1x1x1x1x1x1x1w1w1w1w1v1v1u1u1u1u1u1u1u1u1u1u1t1t1t1t1t1s1s1s1s1s1s1s1r1r1r1r1r1r1q1q1q1q1q1q1p1p1p1p1p1o1o1o1o1o1o1o1n1n1n1n1n1n1n1n1n1n1n1n1n1n1n1n1m1m1m1m1m1m1m1l1l1l1k1k1k1k1k1k1j1j1j1j1j1j1j1j1j1i1i1i1i1i1i1i1i1i1i1h1h1h1h1h1h1h1h1h1h1h1g1g1g1g1g1g1g1g1g1g1g1g1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1e1e1e1e1e1e1d1d1d1d1d1d1d1c1c1c1c1c1c1c1c1c1c1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a19191919191919191919191919191919191918181818181818181818181717171717171717171717171716161616161616161616161616161616161616161616161616161616161616161515151515151515151515151514141414141414141414141414141414141414141414131313131313131313131313131313131312121212121212121212121212121212121212121212121111111111111111111111111111111111111111111111111111101010101010101010101010101010101010101010100z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u", "cor": "#FBE6E2", "total": "R$ 1,2 bi", "frase": "investido em esporte por 882 empresas em 2025", "top": [["Vale", "R$ 191,2 mi", 100.0], ["Nubank", "R$ 69,1 mi", 36.1], ["Itaú", "R$ 49,6 mi", 25.9], ["Shell", "R$ 32,2 mi", 16.8], ["Petrobras", "R$ 29,5 mi", 15.4]]}, "audiovisual": {"pts": "zzu1hegdaa9t7l7i7c76716u6l6h685x5b47413w3w3n392o2k2h2d2a2a292929261r1r1r1l1h1g1f1f1e1d1b1b191411101010101010100x0w0u0u0t0r0q0q0q0q0q0q0p0p0n0n0n0n0n0k0k0k0k0g0e0d0d0b", "cor": "#E8ECF7", "total": "R$ 363 mi", "frase": "investidos em audiovisual por 83 empresas em 2025", "top": [["Disney", "R$ 128,2 mi", 100.0], ["Globo", "R$ 89,3 mi", 69.7], ["TNT Sports", "R$ 29,9 mi", 23.3], ["Universal Pictures", "R$ 26,5 mi", 20.7], ["Nubank", "R$ 10,4 mi", 8.1]]}, "saude": {"pts": "zzsnq0jth8g7dlcmalai9s9s9s9d9b978y8r8k878785807o7n7j78716x6x6u6t6s6r6p6k6i6f6d6b6964625v5v5u5s5s5p5o5i5f5e5b5b5a5a595554524z4x4v4s4s4o4o4o4m4k4j4j4h4h4h4g4a4948474543434141403z3w3u3s3r3p3p3p3p3o3o3m3l3l3k3i3h3e3e3e3e3d3d3c3a3a39393737373737373331312x2v2v2v2u2s2r2r2q2q2q2n2n2m2m2m2m2l2j2j2j2j2j2h2h2g2g2g2g2g2f2f2e2e2e2e2d2d2c2c2c2b2b2a2a2a292929282827252525252525252523232220201z1z1z1y1y1y1y1x1x1x1x1x1w1w1w1w1v1v1v1v1v1v1u1t1t1t1t1t1s1r1r1r1q1q1q1p1p1o1o1o1o1o1o1n1m1m1m1m1m1l1l1l1l1l1l1k1k1k1k1j1j1j1j1j1j1i1i1i1i1i1i1i1i1i1i1i1h1h1h1g1g1g1f1f1e1e1e1e1e1d1d1d1d1d1d1d1d1d1c1c1c1c1b1a1a1a1a1a19191919191818181817171717171716161616161616151515151514141414141313131212121212121212121212121212111111111110101010101010101010100z0z0z0z0z0y0y0y0y0y0y0y0y0y0y0y0y0x0x0x0x0x0x0x0x0x0x0x0w0w0w0w0w0w0w0w0v0v0v0v0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0t0s0s0s0s0r0r0r0r0r0q0q0q0o0o0o0o0o0o0o0o0o0o0o0n0n0n0n0m0m0m0m0m0l0l0l0l0l0k0k0k0k0k0j0j0j0j0j0j0j0j0i0i0h0h0h0h0h0f0f0c0c0c0c0c0c0b0a0a08", "cor": "#F8E8F0", "total": "R$ 376 mi", "frase": "investidos em saúde por 487 empresas em 2025", "top": [["Vale", "R$ 56,7 mi", 100.0], ["Nubank", "R$ 36,0 mi", 63.5], ["Itaú", "R$ 29,6 mi", 52.2], ["BTG Pactual", "R$ 17,2 mi", 30.3], ["Bradesco", "R$ 13,0 mi", 22.9]]}};
     var raiz = document.querySelector("[data-leis]"), abas = todos("[role=tab]", raiz), lista = raiz.querySelector("[data-ranking]"), painel = document.getElementById("painel-lei");
     // uma bolha para cada empresa da lei; a área é o valor que ela investiu em 2025, e a maior vem em laranja
-    var tela = raiz.querySelector("[data-pontos]"), ctx = tela.getContext("2d"), TONS = ["#1C0E33", "#4A2F92", "#684DB0", "#8E63F5", "#A98CF2", "#C7B6EE"];
+    var tela = raiz.querySelector("[data-pontos]"), janela = raiz.querySelector(".jan"), ctx = tela.getContext("2d"), TONS = ["#1C0E33", "#4A2F92", "#684DB0", "#8E63F5", "#A98CF2", "#C7B6EE"];
     var bolhas = [], atual = "", mudou = 0, quadro = 0, vendo = false, cheio = true, largura = 0, altura = 0;
     function sorte(n) { return function () { n = (n * 1664525 + 1013904223) >>> 0; return n / 4294967296; }; }
-    // as grandes ficam à esquerda e a nuvem vai se desfazendo em pontos para a direita, sem uma encostar na outra
-    function arruma(lei, W, H) {
+    // a nuvem nasce atrás da janela: a maior no meio, as outras em volta, e as menores se desfazem na borda de cima
+    function arruma(lei, W, H, T) {
       var t = LEIS[lei].pts, n = t.length / 2, q = [], soma = 0, al = sorte(11), feitas = [], ac = 0;
       for (var i = 0; i < n; i++) { q.push(parseInt(t.substr(i * 2, 2), 36)); soma += q[i] * q[i]; }
-      var k = Math.min(Math.sqrt(W * H * .5 / (Math.PI * soma)), H * .47 / q[0]);
+      var k = Math.min(Math.sqrt(W * T * .46 / (Math.PI * soma)), T * .3 / q[0]), cx = W * .5, cy = T * .66;
       q.forEach(function (v, i) {
-        var r = Math.max(.85, v * k), x0 = (ac + v * v / 2) / soma, x, y, ok = false; ac += v * v;
+        var r = Math.max(.85, v * k), raio = Math.sqrt(ac / soma), x, y, ok = false; ac += v * v;
         for (var tenta = 0; tenta < 170 && !ok; tenta++) {
           if (tenta > 90) r = Math.max(.7, r * .94);
-          var solta = W * (.04 + tenta * .004) * (i ? 1 : 0), g = al() + al() + al() - 1.5;
-          x = Math.max(r + 1, x0 * W * .86 + g * 2 * solta + (r < 3 ? (Math.pow(al(), 4) - .12 * al()) * W * .2 : 0));
-          var fim = Math.max(0, (x + r) / W - .72) / .28, meio = (H / 2 - r - 1) * Math.sqrt(Math.max(0, 1 - fim * fim)) * (.9 + .1 * Math.sin(x / W * 21));
-          if (tenta > 100 && r < 3) { r = .6; x = 2 + al() * W * .96; fim = Math.max(0, x / W - .72) / .28; meio = (H / 2 - 2) * Math.sqrt(1 - fim * fim); }
-          if (x + r > W - 1 || meio <= 0) continue;
-          y = H / 2 + (al() * 2 - 1) * (r > H * .12 ? Math.pow(al(), .5) : 1) * meio;
+          var g = al() * 6.2832, d = i ? Math.max(.05, raio * .9 + (al() - .4) * (.16 + tenta * .003)) : 0;
+          if (r < 4 && al() < .5) d = Math.sqrt(al()); else if (r < 3) d += Math.pow(al(), 3) * .34;
+          x = cx - (i ? 0 : W * .06) + Math.cos(g) * d * W * .44; y = cy - (i ? 0 : T * .06) + Math.sin(g) * d * T * .58;
+          if (y > T + 34 && x > W * .04 && x < W * .96 && al() < .8) continue;
+          if (x < r + 4 || x > W - r - 4 || y < r + 4) continue;
           ok = true;
-          for (var j = 0; j < feitas.length; j++) { var f = feitas[j], dx = f.x - x, dy = f.y - y, d = f.r + r + (r > 3 ? 1.6 : .7); if (dx * dx + dy * dy < d * d) { ok = false; break; } }
+          for (var j = 0; j < feitas.length; j++) { var f = feitas[j], dx = f.x - x, dy = f.y - y, s = f.r + r + (r > 3 ? 1.6 : .7); if (dx * dx + dy * dy < s * s) { ok = false; break; } }
         }
-        var peso = Math.min(1, r / (H * .2)), tom = i ? TONS[Math.max(0, Math.min(5, Math.round((1 - peso) * 3.4 + (al() - .5) * 3.2)))] : "#FF5528";
-        if (ok) feitas.push({ x: x, y: y, r: r, tom: tom, fase: al() * 6.28 });
+        var peso = Math.min(1, r / (T * .2)), tom = i ? TONS[Math.max(0, Math.min(5, Math.round((1 - peso) * 3.4 + (al() - .5) * 3.2)))] : "#FF5528";
+        if (ok) feitas.push({ x: x, y: y, r: r, tom: tom, fase: al() * 6.28, longe: Math.min(1, Math.hypot((x - cx) / W, (y - cy) / H) * 1.7) });
       });
       return feitas;
     }
@@ -661,7 +662,7 @@ section[id] { scroll-margin-top:var(--topo); }
     }
     // aparece em onda, fica um tempo e some em onda, sem parar
     function onda(t, enche) {
-      bolhas.forEach(function (b) { var d = agoraDe(b, t); b.de = { x: d.x, y: d.y, r: d.r }; b.r = enche ? b.cheia : 0; b.atraso = b.x / largura * 700; });
+      bolhas.forEach(function (b) { var d = agoraDe(b, t); b.de = { x: d.x, y: d.y, r: d.r }; b.r = enche ? b.cheia : 0; b.atraso = b.longe * 700; });
       cheio = enche; mudou = t;
     }
     function anda(t) { if (cheio && t - mudou > 6200) onda(t, false); else if (!cheio && t - mudou > 1900) onda(t, true); pinta(t); quadro = vendo ? requestAnimationFrame(anda) : 0; }
@@ -670,10 +671,10 @@ section[id] { scroll-margin-top:var(--topo); }
       var k = Math.min(window.devicePixelRatio || 1, 2.5), t = performance.now(), W = tela.clientWidth, H = tela.clientHeight;
       if (!W || !H) return;
       if (W !== largura || H !== altura || !tela.dataset.k) { largura = W; altura = H; tela.width = Math.round(W * k); tela.height = Math.round(H * k); tela.dataset.k = k; }
-      var velhas = bolhas, novas = arruma(lei, W, H);
+      var velhas = bolhas, novas = arruma(lei, W, H, janela.offsetTop);
       seco = seco || calmo;
-      novas.forEach(function (b, i) { var v = velhas[i]; b.de = seco ? b : v ? agoraDe(v, t) : { x: b.x, y: H / 2 + (b.y - H / 2) * .2, r: 0 }; b.atraso = seco ? 0 : b.x / W * 420; });
-      if (!seco) velhas.slice(novas.length).forEach(function (v) { var d = agoraDe(v, t); novas.push({ x: d.x, y: d.y, r: 0, tom: v.tom, fase: v.fase, de: d, atraso: 0 }); });
+      novas.forEach(function (b, i) { var v = velhas[i]; b.de = seco ? b : v ? agoraDe(v, t) : { x: b.x, y: b.y, r: 0 }; b.atraso = seco ? 0 : b.longe * 500; });
+      if (!seco) velhas.slice(novas.length).forEach(function (v) { var d = agoraDe(v, t); novas.push({ x: d.x, y: d.y, r: 0, tom: v.tom, fase: v.fase, longe: v.longe, de: d, atraso: 0 }); });
       novas.forEach(function (b) { b.cheia = b.r; }); cheio = true; bolhas = novas; atual = lei; mudou = t; if (calmo || seco) pinta(t + 2000); liga();
     }
     function mostra(lei) {
@@ -698,9 +699,9 @@ section[id] { scroll-margin-top:var(--topo); }
       });
     });
     todos("[data-ir-lei]").forEach(function (a) { a.addEventListener("click", function () { mostra(a.dataset.irLei); }); });
-    if ("ResizeObserver" in window) new ResizeObserver(function () { if (atual && tela.clientWidth !== largura) acende(atual, true); }).observe(tela);
+    if ("ResizeObserver" in window) new ResizeObserver(function () { if (atual && (tela.clientWidth !== largura || Math.abs(tela.clientHeight - altura) > 1)) acende(atual, true); }).observe(tela);
     if (calmo || !temIO) { vendo = !calmo; acende("cultura"); return; }
-    visto(tela, 0.25, function (v) { vendo = v; if (v && !atual) acende("cultura"); liga(); });
+    visto(tela, 0.12, function (v) { vendo = v; if (v && !atual) acende("cultura"); liga(); });
     lista.classList.add("zera");
     var ja = false;
     visto(lista, 0.3, function (v) { if (v && !ja) { ja = true; lista.classList.remove("zera"); } });
