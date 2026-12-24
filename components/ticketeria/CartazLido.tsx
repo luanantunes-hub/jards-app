@@ -20,7 +20,7 @@ import type { LeituraDoCartaz } from "@/components/ticketeria/useCartaz";
 
 const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
 const FRASE = "text-[1rem] sm:text-[1.0625rem]";
-const CAIXA = "painel-entra scroll-mt-4 rounded-2xl border border-[#7259B5]/20 bg-[#FAF9FC] p-4 md:p-5";
+const CAIXA = "painel-entra scroll-mt-4 rounded-2xl border border-black/[.08] bg-[#F7F7F5] p-4 md:p-5";
 const A_VISTA = 14;
 const horaCurta = (h: string) => h.replace(/^0/, "").replace(":", "h").replace(/h00$/, "h");
 const diaCurto = (dia: string) => new Date(`${dia}T12:00:00Z`).toLocaleDateString("pt-BR", { timeZone: "UTC", weekday: "short", day: "2-digit", month: "2-digit" }).replace(".", "").replace(",", "");
@@ -91,7 +91,7 @@ function Sessoes({ e, aoMudar, travada }: { e: EventoLido; aoMudar: (e: EventoLi
           {vista.map(s => (
             <li key={chaveDaSessao(s)}>
               <button type="button" disabled={travada} aria-pressed={!s.fora} title={s.fora ? "Trazer de volta" : "Deixar de fora"} onClick={() => aoMudar({ ...e, sessoes: e.sessoes.map(x => (x === s ? (s.fora ? { dia: s.dia, hora: s.hora } : { ...s, fora: true }) : x)) })}
-                className={`min-h-9 rounded-full px-3 text-[0.8125rem] tabular-nums ring-1 ring-inset transition ${s.fora ? "bg-transparent text-black/45 line-through ring-black/10 hover:text-black/70" : "bg-white text-[#282525] ring-black/[.12] hover:ring-[#7259B5]/50"} ${FOCO}`}>
+                className={`min-h-9 rounded-full px-3 text-[0.8125rem] tabular-nums ring-1 ring-inset transition ${s.fora ? "bg-transparent text-black/45 line-through ring-black/10 hover:text-black/70" : "bg-white text-[#282525] ring-black/[.12] hover:ring-black/30"} ${FOCO}`}>
                 {diaCurto(s.dia)}{s.hora && <span className={s.fora ? "" : "text-black/55"}> · {horaCurta(s.hora)}</span>}
               </button>
             </li>
@@ -215,7 +215,7 @@ function Conferencia({ leitura, organizationId, nomeDaOrganizacao, aoFechar, aoT
         {eventos.length > 1 && (
           <ul aria-label="Eventos do cartaz" className="flex flex-wrap gap-1.5">
             {eventos.map((x, k) => (
-              <li key={k} className={`flex max-w-full items-center rounded-full pl-1 ring-1 ring-inset ${k === i ? "bg-[#7259B5]/[.12] ring-[#7259B5]/50" : "bg-white ring-black/[.12]"}`}>
+              <li key={k} className={`flex max-w-full items-center rounded-full pl-1 ring-1 ring-inset ${k === i ? "bg-white ring-2 ring-[#7259B5]" : "bg-white ring-black/[.12]"}`}>
                 <button type="button" aria-pressed={k === i} onClick={() => setAberto(k)} className={`flex min-h-9 min-w-0 items-center gap-1.5 rounded-full px-2 text-left text-[0.8125rem] text-[#282525] ${FOCO}`}>
                   <span className="truncate">{x.titulo}</span>
                   {planoDoEvento(x, casa).faltas.length > 0 && <span aria-label="falta algo" title="Falta algo" className="size-1.5 flex-none rounded-full bg-[#C98A1B]" />}

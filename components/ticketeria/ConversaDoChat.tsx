@@ -63,7 +63,7 @@ function Resposta({ turno, ultimo, aoSeguir }: { turno: TurnoNaTela; ultimo: boo
       )}
       {ultimo && turno.estado === "pronta" && seguir.length > 0 && (
         <div className="mt-3 flex flex-wrap gap-1.5">
-          {seguir.map(q => <button key={q} type="button" onClick={() => aoSeguir(q)} className={`min-h-8 rounded-2xl border border-black/12 bg-white px-3 py-1 text-left text-[0.8125rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] ${FOCO}`}>{q}</button>)}
+          {seguir.map(q => <button key={q} type="button" onClick={() => aoSeguir(q)} className={`min-h-8 rounded-2xl border border-black/12 bg-white px-3 py-1 text-left text-[0.8125rem] text-[#282525] transition hover:border-black/30 ${FOCO}`}>{q}</button>)}
         </div>
       )}
     </div>

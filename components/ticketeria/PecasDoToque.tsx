@@ -6,11 +6,17 @@ import { Minus, Plus } from "lucide-react";
 // As peças do que se faz por toque na Ticketeria: mais e menos, opções e os botões. Alvos de 40 px, para o dedo.
 
 const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
-export const OPCAO = `min-h-10 rounded-xl bg-white px-3.5 text-[0.8125rem] text-[#282525] ring-1 ring-inset ring-black/[.12] transition hover:ring-[#7259B5]/50 disabled:opacity-50 ${FOCO}`;
-export const OPCAO_ESCOLHIDA = `min-h-10 rounded-xl bg-[#7259B5]/[.12] px-3.5 text-[0.8125rem] text-[#282525] ring-1 ring-inset ring-[#7259B5]/60 transition disabled:opacity-50 ${FOCO}`;
+/**
+ * As cores do que se toca (Luan, 24/12/2026: "cores quase neutras e agradáveis"): a folha é branca, o que está em volta dela é cinza quente, e o roxo fica só no
+ * contorno do que está escolhido e no botão de confirmar. Assim o olho vai para o nome, a data e o preço.
+ */
+export const FOLHA = "rounded-2xl bg-white ring-1 ring-inset ring-black/[.08]";
+export const EM_VOLTA = "bg-[#F7F7F5]";
+export const OPCAO = `min-h-10 rounded-xl bg-white px-3.5 text-[0.8125rem] text-[#282525] ring-1 ring-inset ring-black/[.12] transition hover:ring-black/30 disabled:opacity-50 ${FOCO}`;
+export const OPCAO_ESCOLHIDA = `min-h-10 rounded-xl bg-white px-3.5 text-[0.8125rem] text-[#282525] ring-2 ring-inset ring-[#7259B5] transition disabled:opacity-50 ${FOCO}`;
 export const FAZER_TOQUE = `min-h-10 rounded-xl bg-[#7259B5] px-4 text-[0.8125rem] text-white transition hover:bg-[#634ca3] disabled:opacity-50 ${FOCO}`;
 export const SOLTO = `min-h-9 rounded-xl px-2.5 py-1.5 text-left text-[0.75rem] text-black/60 transition hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50 ${FOCO}`;
-const REDONDO = `grid size-10 flex-none place-items-center rounded-full bg-white text-[#282525] ring-1 ring-inset ring-black/[.12] transition hover:ring-[#7259B5]/50 active:scale-95 disabled:opacity-35 ${FOCO}`;
+const REDONDO = `grid size-10 flex-none place-items-center rounded-full bg-white text-[#282525] ring-1 ring-inset ring-black/[.12] transition hover:ring-black/30 active:scale-95 disabled:opacity-35 ${FOCO}`;
 
 /** Mais e menos em volta de um valor. */
 export function Passo({ rotulo, menos, mais, aoMenos, aoMais, semMenos, semMais, children }: { rotulo: string; /** O que cada botão faz, para quem ouve a tela. */ menos: string; mais: string; aoMenos: () => void; aoMais: () => void; semMenos?: boolean; semMais?: boolean; children: ReactNode }) {

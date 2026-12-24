@@ -18,6 +18,7 @@ import { CampoNoLugar } from "@/components/ticketeria/DadosDoEvento";
 import { EventoNaLista, usePrecosDaLista, type EventoDaLista, type ParteDaLinha, type SessaoDaLista } from "@/components/ticketeria/EventoNaLista";
 import { executarNoEvento, type Marca } from "@/components/ticketeria/acoes-do-evento";
 import { catalogoDoEvento, precoNaLista, prontoParaPublicar } from "@/lib/ticketeria/evento-na-lista";
+import { EM_VOLTA } from "@/components/ticketeria/PecasDoToque";
 import { emPaginas } from "@/lib/ticketeria/paginas";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 
@@ -77,7 +78,7 @@ export function Peca({ rotulo, icone, aoTrocar, aoTirar }: { rotulo: string; ico
   );
 }
 /** O que se toca para mudar: no computador é o próprio texto da coluna; no celular, uma peça com área para o dedo. O amarelo é o que ainda falta. */
-const TOCAVEL = "rounded-lg text-left transition-colors hover:bg-[#7259B5]/[.08] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5] aria-expanded:bg-[#7259B5]/[.12] aria-expanded:text-[#282525]";
+const TOCAVEL = "rounded-lg text-left transition-colors hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5] aria-expanded:bg-white aria-expanded:text-[#282525] aria-expanded:ring-2 aria-expanded:ring-inset aria-expanded:ring-[#7259B5]";
 const NA_COLUNA = `-mx-2 block h-9 w-[calc(100%+1rem)] truncate px-2 ${TOCAVEL}`;
 const NO_CELULAR = `min-h-10 max-w-full truncate px-3 text-[0.8125rem] ${TOCAVEL}`;
 const FALTA = "bg-[#B07A14]/[.1] text-[#8A5A00]";
@@ -367,7 +368,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                 return t && { falta: t.falta, props: { type: "button" as const, "data-parte": `${evento.id}|${t.parte}`, "aria-expanded": parte === t.parte, title: t.rotulo, onClick: () => abrir(evento.id, t.parte) } };
               };
               const publicar = editavel && prontoParaPublicar(evento.situacao, preco) && (
-                <button type="button" disabled={ocupado} onClick={() => void mudarEvento(evento, { tipo: "situacao", situacao: "publicado" })} className="min-h-10 flex-none rounded-lg bg-[#7259B5]/[.1] px-3 text-[0.8125rem] text-[#5B4596] transition hover:bg-[#7259B5]/[.18] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#7259B5] @min-[56rem]:min-h-9 @min-[56rem]:px-2.5 @min-[56rem]:text-[0.75rem]">Publicar</button>
+                <button type="button" disabled={ocupado} onClick={() => void mudarEvento(evento, { tipo: "situacao", situacao: "publicado" })} className="min-h-10 flex-none rounded-lg bg-white px-3 text-[0.8125rem] text-[#282525] ring-1 ring-inset ring-black/[.16] transition hover:ring-black/40 disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#7259B5] @min-[56rem]:min-h-9 @min-[56rem]:px-2.5 @min-[56rem]:text-[0.75rem]">Publicar</button>
               );
               const cor = (c: Coluna) => (c === "quando" && destacaData ? "text-[#282525]" : "text-black/60");
               const doFoco = focado && (
@@ -385,7 +386,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
               });
               const pedacos = visiveis.filter(c => texto(c) !== null);
               return (
-                <li key={evento.id} data-marcado={mudou ? true : undefined} onKeyDown={e => { if (e.key === "Escape" && parte) { e.stopPropagation(); fechar(); } }} className={`rounded-lg transition-colors duration-200 ${mudou || parte ? "bg-[#7259B5]/[.05]" : ""}`}>
+                <li key={evento.id} data-marcado={mudou ? true : undefined} onKeyDown={e => { if (e.key === "Escape" && parte) { e.stopPropagation(); fechar(); } }} className={`rounded-lg transition-colors duration-200 ${mudou || parte ? EM_VOLTA : ""}`}>
                   {/* Como uma lista de compras (Luan, 18/12/2026): o nome manda; ao lado, em colunas alinhadas, o que a pessoa pediu ao chat. Cada parte se muda
                       tocando nela (Luan, 24/12/2026), e "Abrir" leva à página do evento. Quem só lê toca na linha inteira. */}
                   {editavel ? (
@@ -405,7 +406,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                       </div>
                       {colunasAlinhadas}
                       <Link href={`/ingressos/eventos/${evento.id}`} aria-label={`Abrir ${evento.titulo}`} onMouseDown={e => { if (parte === "nome") e.preventDefault(); }} onClick={() => { if (parte === "nome") (document.activeElement as HTMLElement | null)?.blur(); }}
-                        className="-mr-2 flex h-10 w-16 flex-none items-center justify-end gap-0.5 rounded-lg px-2 text-[0.75rem] text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5] @min-[56rem]:h-9">Abrir<ChevronRight size={13} aria-hidden="true" /></Link>
+                        className="-mr-2 flex h-10 w-16 flex-none items-center justify-end gap-0.5 rounded-lg px-2 text-[0.75rem] text-black/60 transition-colors hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5] @min-[56rem]:h-9">Abrir<ChevronRight size={13} aria-hidden="true" /></Link>
                     </div>
                   ) : (
                     <Link href={`/ingressos/eventos/${evento.id}`} className="flex min-w-0 items-center gap-4 rounded-lg px-3 py-2.5 transition-colors hover:bg-black/[.035] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
@@ -431,7 +432,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
                   {/* O que mudou e o Desfazer numa linha própria, embaixo: as colunas não se mexem. */}
                   {mudou && (
                     <div className="painel-entra flex items-center gap-1 px-3 pb-1.5 text-[0.75rem]">
-                      <span role="status" className="min-w-0 truncate text-[#5B4596]">{mudou.texto}</span>
+                      <span role="status" className="min-w-0 truncate text-[#282525]">{mudou.texto}</span>
                       {mudou.desfazer && <button type="button" onClick={() => void mudou.desfazer!()} disabled={desfazendo} className="min-h-8 flex-none rounded-full px-2 text-black/60 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-[#7259B5]">Desfazer</button>}
                     </div>
                   )}

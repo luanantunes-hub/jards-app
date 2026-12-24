@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { useCatalogoDoEvento, type DadosDoCatalogo, type IngressoDoCatalogo, type LoteDoCatalogo } from "@/components/ticketeria/CatalogoDoEvento";
 import { LoteAberto, NovoIngresso } from "@/components/ticketeria/IngressosPorToque";
 import { NovasSessoes } from "@/components/ticketeria/NovasSessoes";
-import { Grupo, OPCAO, SOLTO } from "@/components/ticketeria/PecasDoToque";
+import { FAZER_TOQUE, FOLHA, Grupo, OPCAO, SOLTO } from "@/components/ticketeria/PecasDoToque";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
 import { useQuadroDePrecificacao } from "@/components/ticketeria/QuadroDePrecificacao";
@@ -29,8 +29,7 @@ export type SessaoDaLista = { id: string; evento_id: string; local_id: string; s
 
 /** Quantas datas a faixa mostra de uma vez, para a lista não ir embora da tela. */
 const DATAS_A_VISTA = 8;
-const CAIXA = "rounded-2xl bg-[#FAF8FE] px-3 py-3 ring-1 ring-inset ring-[#7259B5]/20 sm:px-4";
-const PERIGO = "min-h-10 rounded-xl bg-[#7259B5] px-4 text-[0.8125rem] text-white transition hover:bg-[#634ca3] disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
+const CAIXA = `${FOLHA} px-3 py-3 sm:px-4`;
 
 /** Os ingressos, os lotes e os preços de todos os eventos com sessão por vir, para a linha de cada um dizer quanto custa. Null enquanto não chegou. */
 export function usePrecosDaLista(organizationId: string | null, sessoes: readonly SessaoDaLista[], agora: number): PrecosDaLista | null {
@@ -136,7 +135,7 @@ function LugarDaLinha({ dados, porVir, situacao, aoFazer, aoFechar, aoEscolherDa
           {avisos(pedido).map(a => <p key={a} className="mt-1 text-[0.8125rem] text-[#282525]">{a}</p>)}
           <div className="mt-2.5 flex flex-wrap gap-2">
             <button type="button" autoFocus onClick={() => setPedido(null)} className={OPCAO}>Deixar onde está</button>
-            <button type="button" disabled={ocupado} onClick={() => void gravar(pedido)} className={PERIGO}>Mudar mesmo assim</button>
+            <button type="button" disabled={ocupado} onClick={() => void gravar(pedido)} className={FAZER_TOQUE}>Mudar mesmo assim</button>
           </div>
         </div>
       ) : lugares.length > 1 ? (
@@ -178,7 +177,7 @@ function PrecosDaLinha({ dados, quadro, porVir, organizationId, eventoId, aoFaze
       {itens.length > 0 && (itens.length > 1 || qual === "novo") && (
         <div role="group" aria-label="Ingressos" className="flex flex-wrap gap-1.5 px-1 pt-1">
           {itens.map(i => (
-            <button key={i.id} type="button" aria-expanded={qual === i.id} onClick={() => setAberto(i.id)} className={`${OPCAO} max-w-full truncate aria-expanded:bg-[#7259B5]/[.12] aria-expanded:ring-[#7259B5]/60`}>{i.nome} <span className="tabular-nums text-black/55">· {i.preco}</span></button>
+            <button key={i.id} type="button" aria-expanded={qual === i.id} onClick={() => setAberto(i.id)} className={`${OPCAO} max-w-full truncate aria-expanded:ring-2 aria-expanded:ring-[#7259B5]`}>{i.nome} <span className="tabular-nums text-black/55">· {i.preco}</span></button>
           ))}
         </div>
       )}

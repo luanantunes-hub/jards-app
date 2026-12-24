@@ -206,10 +206,10 @@ export function RascunhoDoEvento({ rascunho: r, locais, hoje, criando, erro, onC
     ...(sessoes > 4 || (sessoes > 0 && r.horas.length > 1) ? [{ texto: `${sessoes.toLocaleString("pt-BR")} sessões`, vazio: "" }] : []),
   ];
   return (
-    <section aria-label={r.evento ? `Mudanças em ${r.evento.titulo}, em rascunho` : "Evento novo, em rascunho"} className="painel-entra mb-2 rounded-2xl border border-black/[.08] bg-[#FAF9FC] px-4 pb-3 pt-3">
+    <section aria-label={r.evento ? `Mudanças em ${r.evento.titulo}, em rascunho` : "Evento novo, em rascunho"} className="painel-entra mb-2 rounded-2xl border border-black/[.08] bg-[#F7F7F5] px-4 pb-3 pt-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
-          <p className="flex items-center gap-2 text-[0.6875rem] text-[#5B4596]">{r.evento ? `Mudanças em ${r.evento.titulo}` : "Evento novo"}</p>
+          <p className="flex items-center gap-2 text-[0.6875rem] text-black/60">{r.evento ? `Mudanças em ${r.evento.titulo}` : "Evento novo"}</p>
           <p className="mt-0.5 truncate text-[0.9375rem] text-[#282525]">{renomeia ? <><span className="text-black/35 line-through">{r.evento!.titulo}</span> {r.titulo}</> : r.titulo ?? <span className="text-black/35">Sem nome ainda</span>}</p>
           <ul className="mt-1.5 flex flex-wrap gap-1.5 text-[0.75rem] tabular-nums" aria-label="O que já foi entendido">
             {partes.map((p, i) => (
@@ -233,7 +233,7 @@ export function RascunhoDoEvento({ rascunho: r, locais, hoje, criando, erro, onC
         <p role="status" aria-live="polite" className={`mr-1 text-[0.8125rem] ${erro ? "text-[#B23B3B]" : "text-[#282525]"}`}>{erro ?? passo.pergunta}</p>
         {!erro && !criando && passo.opcoes.map(o => (
           <button key={o.frase} type="button" onClick={() => aoResponder(o.frase)}
-            className="h-7 rounded-full border border-black/12 bg-white px-3 text-[0.75rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">{o.rotulo}</button>
+            className="h-7 rounded-full border border-black/12 bg-white px-3 text-[0.75rem] text-[#282525] transition hover:border-black/30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">{o.rotulo}</button>
         ))}
         {!erro && !criando && !pronto && <span className="text-[0.75rem] text-black/35">ou escreva no chat</span>}
       </div>

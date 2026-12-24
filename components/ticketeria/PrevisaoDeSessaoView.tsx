@@ -48,9 +48,9 @@ export function ProcuraSobrandoAviso({ procura, temOpcoes, onAbrir }: { procura:
 export function VendaDaSessao({ vendidos, lugares, esgotou }: { vendidos: number; lugares: number; esgotou: boolean }) {
   if (lugares <= 0) return null;
   return (
-    <span className="inline-flex items-center gap-2 text-[0.6875rem] tabular-nums text-black/50">
+    <span className="inline-flex items-center gap-2 text-[0.6875rem] tabular-nums text-black/60">
       {Math.min(vendidos, lugares)} de {lugares}
-      {esgotou && <Etiqueta texto="Esgotou" cor="#2E8932" />}
+      {esgotou && <Etiqueta texto="Esgotou" cor="#256F29" />}
     </span>
   );
 }
