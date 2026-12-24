@@ -59,7 +59,7 @@ section[id] { scroll-margin-top:var(--topo); }
 .pular { position:fixed; left:12px; top:-80px; z-index:100; padding:12px 16px; border-radius:4px; background:var(--ink); color:#fff; }
 .pular:focus { top:12px; }
 .h2 { font-size:clamp(34px,4vw,60px); line-height:1.04; letter-spacing:-.045em; font-weight:500; color:var(--ink); text-wrap:balance; }
-.lede { margin-top:22px; font-size:clamp(17px,1.35vw,20px); max-width:31em; color:#3D3846; text-wrap:pretty; }
+.lede { margin-top:22px; font-size:clamp(17px,1.35vw,20px); max-width:31em; color:#3D3846; text-wrap:balance; }
 .nota { margin-top:20px; font-size:14px; color:var(--mudo); }
 .btn { display:inline-flex; align-items:center; justify-content:center; min-height:52px; padding:0 22px; border-radius:4px; font-weight:500; font-size:16px; letter-spacing:-.01em; white-space:nowrap; transition:background-color .16s ease,transform .16s ease; }
 .btn:active { transform:scale(.98); }
@@ -103,12 +103,21 @@ section[id] { scroll-margin-top:var(--topo); }
 .demo .jan { z-index:2; width:min(100%,600px); }
 .busca { display:flex; align-items:center; gap:10px; min-height:48px; padding:0 14px; border-radius:4px; background:var(--sup); font-weight:500; }
 .busca .ph { flex:none; color:var(--vio); }
+.palco { position:relative; max-width:calc(1440px - 2*var(--lado)); margin:0 auto; }
+/* deitado sobre a foto, no canto de baixo; o segundo desenho é o olho fechado */
+.deitado { position:absolute; z-index:3; right:clamp(12px,2.6vw,40px); bottom:-10px; width:clamp(210px,25vw,430px); pointer-events:none; }
+.deitado img { display:block; width:100%; height:auto; }
+.deitado img + img { position:absolute; left:21.63%; top:9.09%; width:7.44%; opacity:0; }
+.demo[data-e="1"] ~ .deitado img + img { animation:pisca-uma 1.9s steps(1); }
+.demo[data-e="4"] ~ .deitado img + img { animation:pisca-olho 4.2s steps(1); }
+@keyframes pisca-uma { 0%,100% { opacity:0; } 72% { opacity:1; } 80% { opacity:0; } }
+@keyframes pisca-olho { 0%,100% { opacity:0; } 34% { opacity:1; } 38% { opacity:0; } 66% { opacity:1; } 70% { opacity:0; } 73% { opacity:1; } 77% { opacity:0; } }
 .demo ul { margin-top:8px; }
 .demo li { display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:12px; align-items:center; padding:9px 8px; border-radius:4px; font-variant-numeric:tabular-nums; transition:opacity .4s ease var(--d),transform .5s cubic-bezier(.16,1,.3,1) var(--d),background-color .25s ease; }
 .demo li .lg { --g:40px; }
 .demo li b { font-weight:500; } .demo li > span:nth-of-type(2) { font-weight:500; }
 .demo li em { font-style:normal; font-size:14px; font-weight:500; padding:7px 11px; border-radius:4px; background:var(--lil); color:var(--vio); }
-.demo[data-e="0"] li { opacity:0; transform:translateY(14px); transition-duration:.01s; transition-delay:0s; }
+.demo[data-e="0"] li { opacity:.32; transition-delay:0s; }
 .demo:not([data-e="0"]):not([data-e="1"]) li:first-child { background:var(--lil); }
 .demo:not([data-e="0"]):not([data-e="1"]) li:first-child em { background:var(--vio); color:#fff; }
 .ficha { position:absolute; right:clamp(-190px,-13vw,-90px); top:128px; width:270px; padding:16px; border-radius:4px; background:#fff; box-shadow:0 24px 60px -14px rgba(28,14,51,.5); transition:opacity .3s ease,transform .5s cubic-bezier(.2,1.3,.4,1); }
@@ -133,7 +142,7 @@ section[id] { scroll-margin-top:var(--topo); }
 
 /* as quatro leis de incentivo, com o total de cada uma */
 .marcas { max-width:1440px; margin:0 auto; padding:clamp(34px,3.8vw,60px) var(--lado) clamp(20px,2.4vw,36px); text-align:center; }
-.marcas > p { font-size:15px; color:var(--mudo); text-wrap:balance; }
+.marcas > p { font-size:16px; color:var(--mudo); text-wrap:balance; }
 .marcas ul { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:18px; }
 .marcas a { display:flex; flex-direction:column; align-items:center; height:100%; padding:14px 10px 18px; border-radius:4px; color:var(--ink); transition:background-color .2s ease; }
 .marcas a:hover { background:var(--lil); }
@@ -141,7 +150,7 @@ section[id] { scroll-margin-top:var(--topo); }
 .selo img { width:auto; height:auto; max-width:min(100%,170px); max-height:100%; }
 .marcas strong { margin-top:16px; font-size:clamp(24px,2.5vw,38px); line-height:1.1; letter-spacing:-.045em; font-weight:500; white-space:nowrap; color:var(--vio); font-variant-numeric:tabular-nums; }
 .marcas span { margin-top:6px; font-size:clamp(14px,1.1vw,16px); line-height:1.3; text-wrap:balance; }
-.marcas .sem-vinculo { margin-top:14px; font-size:13px; }
+.marcas .sem-vinculo { margin-top:14px; font-size:14px; }
 
 /* blocos: texto de um lado, produto do outro */
 .bloco { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1fr); gap:clamp(36px,6vw,104px); align-items:center; }
@@ -163,7 +172,7 @@ section[id] { scroll-margin-top:var(--topo); }
 .abas button[aria-selected=true] { background:var(--lil); color:var(--vio); }
 .total { margin-top:22px; }
 .total strong { display:block; font-size:clamp(52px,6vw,92px); line-height:1; letter-spacing:-.06em; font-weight:500; white-space:nowrap; font-variant-numeric:tabular-nums; padding-right:.06em; width:max-content; max-width:100%; background:linear-gradient(100deg,#5B2FC4,#A66BF2); -webkit-background-clip:text; background-clip:text; color:transparent; }
-.total p { margin-top:8px; font-size:clamp(16px,1.3vw,19px); line-height:1.4; color:#3D3846; }
+.total p { margin-top:8px; text-wrap:balance; font-size:clamp(16px,1.3vw,19px); line-height:1.4; color:#3D3846; }
 .ranking { display:grid; gap:14px; }
 .ranking li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:6px 14px; align-items:baseline; font-size:clamp(16px,1.3vw,19px); line-height:1.15; letter-spacing:-.02em; }
 .ranking b { font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -171,9 +180,8 @@ section[id] { scroll-margin-top:var(--topo); }
 .ranking i { grid-column:2/-1; display:block; height:10px; background:rgba(104,77,176,.13); }
 .ranking i::after { content:""; display:block; height:100%; width:var(--w); background:var(--vio); transform-origin:0 50%; transition:transform .9s cubic-bezier(.16,1,.3,1) var(--d,0ms); }
 .ranking.zera i::after { transform:scaleX(0); transition:none; }
-.pontos { margin-bottom:clamp(14px,1.8vw,26px); }
-.pontos canvas { display:block; width:100%; height:clamp(112px,10vw,148px); }
-.pontos p { margin-top:10px; font-size:14px; line-height:1.3; color:var(--mudo); text-wrap:balance; }
+.pontos { margin:calc(clamp(16px,3.4vw,52px)*-.55) calc(clamp(16px,3.4vw,52px)*-.55) clamp(12px,1.5vw,22px); }
+.pontos canvas { display:block; width:100%; height:clamp(150px,15vw,214px); }
 .jan .nota { margin-top:14px; }
 
 /* quem decide */
@@ -212,33 +220,37 @@ section[id] { scroll-margin-top:var(--topo); }
 .logos { display:flex; flex-wrap:wrap; gap:24px; margin-top:28px; font-weight:500; color:var(--ink); }
 .logos span { display:flex; align-items:center; gap:10px; }
 .logos img { width:28px; height:28px; object-fit:contain; }
+.papo { display:flex; flex-direction:column; gap:clamp(18px,2vw,28px); }
 .papo-tela { display:flex; flex-direction:column; gap:12px; }
-.papo-tela p { max-width:88%; padding:13px 17px; border-radius:18px; font-size:clamp(16px,1.25vw,19px); line-height:1.4; color:var(--ink); transition:opacity .35s ease,transform .5s cubic-bezier(.2,1.2,.4,1); }
+.papo-tela p { max-width:88%; padding:12px 16px; border-radius:18px; font-size:clamp(16px,1.2vw,18px); line-height:1.4; text-wrap:balance; color:var(--ink); transition:opacity .35s ease,transform .5s cubic-bezier(.2,1.2,.4,1); }
 .papo-tela .eu { align-self:flex-end; background:var(--ink); color:#fff; border-bottom-right-radius:4px; }
-.papo-tela .ele { align-self:flex-start; background:#fff; border-bottom-left-radius:4px; }
+.papo-tela .ele { align-self:flex-start; background:var(--lil); border-bottom-left-radius:4px; }
 .papo-tela p.some { opacity:0; transform:translateY(16px); }
+.papo-campo { display:flex; align-items:center; gap:12px; min-height:56px; padding:8px 8px 8px 16px; border-radius:4px; background:var(--sup); color:var(--mudo); line-height:1.3; }
+.papo-campo span { flex:1; min-width:0; } .papo-campo i { flex:none; display:grid; place-items:center; width:40px; height:40px; border-radius:4px; background:var(--sol); color:#fff; transition:background-color .2s ease; }
+.papo-campo svg { width:20px; height:20px; }
+.papo-campo.escreve { color:var(--ink); } .papo-campo.escreve i { background:var(--vio); }
 .papo-tela b { font-weight:700; }
 
 
 /* o Jards em números */
-.numeros { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px clamp(16px,5vw,80px); max-width:1440px; margin:0 auto; padding:clamp(56px,6.6vw,104px) var(--lado); }
+.numeros { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:24px clamp(16px,5vw,80px); max-width:1440px; margin:0 auto; padding:var(--sec) var(--lado); }
 .numeros strong { display:block; width:max-content; max-width:100%; font-size:clamp(66px,17vw,250px); line-height:.95; letter-spacing:-.035em; font-weight:500; white-space:nowrap; padding:.04em .08em .08em 0; background:linear-gradient(100deg,#5B2FC4,#A66BF2); -webkit-background-clip:text; background-clip:text; color:transparent; }
 .numeros span { display:block; max-width:17em; font-size:clamp(17px,2vw,30px); line-height:1.2; letter-spacing:-.03em; font-weight:500; color:var(--ink); text-wrap:balance; }
 
 /* preços */
-.precos-topo { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.6fr); gap:28px; align-items:end; }
+.precos-topo { display:grid; grid-template-columns:minmax(0,1fr) calc((100% - 24px)/3); gap:12px; align-items:end; }
 .planos { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:clamp(36px,4.4vw,68px); }
 .plano { display:flex; flex-direction:column; padding:clamp(22px,2.2vw,34px); border-radius:4px; background:var(--sup); color:var(--ink); }
 .plano--pro { background:linear-gradient(165deg,#1C0E33,#2E1747 60%,#3A1A4A); color:#fff; }
 .plano h3 { font-size:20px; font-weight:500; letter-spacing:-.02em; }
 .plano .preco { margin-top:18px; font-size:clamp(40px,4.4vw,68px); line-height:1; letter-spacing:-.055em; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.plano .preco + p { margin-top:6px; font-size:15px; opacity:.76; }
+.plano .preco + p { margin-top:6px; font-size:16px; opacity:.76; }
 .plano ul { display:grid; gap:10px; margin:28px 0 32px; font-size:16px; line-height:1.4; }
 .plano .btn { margin-top:auto; }
 .precos .nota a { color:var(--ink); font-weight:500; text-decoration:underline; text-underline-offset:4px; }
 
 /* publicações */
-.leituras { padding-top:0; }
 .leituras-topo { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:end; gap:12px 32px; }
 .leituras-topo .seta { margin-top:0; }
 .leituras ul { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; margin-top:clamp(28px,3vw,44px); }
@@ -252,7 +264,7 @@ section[id] { scroll-margin-top:var(--topo); }
 
 /* fechamento e rodapé */
 .fim { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); margin-top:var(--borda); min-height:min(680px,86svh); background:linear-gradient(150deg,#1C0E33 30%,#3A1F66 78%,#684DB0); color:#fff; }
-.fim-texto { display:flex; flex-direction:column; justify-content:center; padding:clamp(40px,5vw,84px) clamp(20px,4.4vw,72px); }
+.fim-texto { display:flex; flex-direction:column; justify-content:center; padding:clamp(40px,5vw,84px) clamp(20px,4.4vw,72px) clamp(40px,5vw,84px) max(var(--lado),calc((100vw - 1440px)/2 - var(--borda) + var(--lado))); }
 .fim h2 { font-size:clamp(40px,5.6vw,88px); line-height:1; letter-spacing:-.052em; font-weight:500; text-wrap:balance; }
 .fim-texto > p { margin-top:20px; max-width:27em; font-size:clamp(17px,1.4vw,20px); color:rgba(255,255,255,.88); }
 .cafe { position:relative; overflow:hidden; min-height:0; }
@@ -262,25 +274,25 @@ section[id] { scroll-margin-top:var(--topo); }
 .fala--t { left:7%; top:9%; background:#fff; color:var(--ink); border-bottom-left-radius:4px; transform-origin:0 100%; }
 .fala--m { right:7%; top:18%; background:var(--sol); color:var(--ink); border-bottom-right-radius:4px; transform-origin:100% 100%; }
 .fala--m:not(.vale) { opacity:0; }
+.fala { text-wrap:balance; }
 .fala.some { opacity:0; transform:scale(.8) translateY(10px); }
 .rodape { position:relative; padding:clamp(48px,6vw,88px) 0 28px; }
-.rodape-cima { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; gap:32px clamp(40px,6vw,104px); align-items:start; }
+.rodape-cima { display:grid; grid-template-columns:auto auto minmax(0,1fr); gap:32px clamp(40px,6vw,104px); align-items:start; }
 .rodape { overflow:hidden; }
-.rodape-marca { display:block; height:clamp(240px,27vw,390px); }
-.rodape-marca img { width:clamp(270px,30vw,430px); max-width:none; height:auto; margin:clamp(-78px,-5.4vw,-48px) 0 0 clamp(-96px,-6.7vw,-60px); transform:rotate(-32deg); transition:transform .45s cubic-bezier(.2,.7,.2,1); }
-.rodape-marca:hover img { transform:rotate(-27deg) scale(1.02); }
+.rodape .in { max-width:calc(1440px + 2*var(--borda)); padding-inline:calc(var(--lado) + var(--borda)); }
 .rodape-lista a { white-space:nowrap; display:flex; align-items:center; min-height:36px; font-weight:500; color:var(--ink); }
 .rodape a:hover, .rodape button:hover { text-decoration:underline; text-underline-offset:4px; }
-.rodape-bicho { width:clamp(120px,13vw,190px); }
+.rodape-bicho { justify-self:end; width:clamp(120px,13vw,190px); }
 .rodape-baixo p { padding-right:72px; }
 .rodape-baixo { display:flex; flex-wrap:wrap; justify-content:space-between; gap:12px 28px; margin-top:clamp(36px,4.6vw,64px); font-size:14px; color:var(--mudo); }
 .rodape-baixo > div { display:flex; flex-wrap:wrap; gap:8px 22px; }
 
+@media (min-width:1024px) { .numeros { grid-template-columns:minmax(0,.8fr) minmax(0,1fr); column-gap:clamp(36px,6vw,104px); } }
 @media (max-width:1023px) {
   .bloco, .bloco--inv { grid-template-columns:minmax(0,1fr); gap:32px; }
   .bloco--inv > .painel { order:0; }
   .painel { min-height:0; } .painel--foto { min-height:min(720px,118vw); }
-  .painel--papo { min-height:440px; }
+  .painel--papo { min-height:0; }
   .precos-topo { grid-template-columns:minmax(0,1fr); gap:0; }
   .feixe { aspect-ratio:1040/420; margin-bottom:8px; }
   .ficha { right:-24px; }
@@ -294,8 +306,9 @@ section[id] { scroll-margin-top:var(--topo); }
   .marcas ul { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .planos, .leituras ul { grid-template-columns:minmax(0,1fr); }
   .leituras li a { flex-direction:row; align-items:center; gap:18px; } .capa { flex:none; width:clamp(116px,36%,280px); } .leituras h3 { padding:0; font-size:clamp(17px,2.6vw,24px); }
-  .rodape-cima { grid-template-columns:minmax(0,1fr) auto; } .rodape-marca { grid-column:1/-1; }
-}
+  .rodape-cima { grid-template-columns:minmax(0,1fr) auto; } .rodape-bicho { grid-column:1/-1; margin-top:-104px; } }
+@media (min-width:768px) and (max-width:1023px) { .demo { padding-bottom:128px; } .deitado { width:250px; } }
+@media (max-width:767px) { .deitado { right:0; bottom:calc(100% - min(46vw,300px) - 6px); width:clamp(150px,38vw,270px); } }
 @media (max-width:767px) {
   .demo { align-items:flex-end; margin-inline:calc(var(--lado)*-1 + 8px); padding:min(46vw,300px) 10px 104px; min-height:0; }
   .demo::before { display:none; }
@@ -400,6 +413,7 @@ section[id] { scroll-margin-top:var(--topo); }
     </div>
     <p class="abre-nota">Sem cartão e sem prazo para acabar</p>
   </div>
+  <div class="palco">
   <div class="demo" data-demo data-e="3" aria-hidden="true">
     <picture><source media="(max-width:767px)" srcset="assets/home/atelie-900.webp" /><img src="assets/home/atelie.webp" width="1915" height="821" fetchpriority="high" alt="" /></picture>
     <div class="jan">
@@ -412,6 +426,8 @@ section[id] { scroll-margin-top:var(--topo); }
       </div>
       <p class="aviso"><i class="ph ph-check"></i>Petrobras entrou nas suas negociações</p>
     </div>
+  </div>
+  <div class="deitado" aria-hidden="true"><img src="assets/home/tamandua-deitado.webp" width="860" height="440" alt="" /><img src="assets/home/tamandua-deitado-olho.webp" width="64" height="48" alt="" /></div>
   </div>
 </section>
 
@@ -435,7 +451,7 @@ section[id] { scroll-margin-top:var(--topo); }
     <a href="/incentivadores" class="btn btn--fio">Conhecer a Inteligência</a>
   </div>
   <div class="painel painel--lei ap">
-    <div class="pontos" aria-hidden="true"><canvas data-pontos></canvas><p>Cada ponto é uma empresa, e as que mais investiram são as mais escuras</p></div>
+    <div class="pontos" aria-hidden="true"><canvas data-pontos></canvas></div>
     <div class="jan">
       <div class="abas" role="tablist" aria-label="Lei de incentivo">
         <button type="button" role="tab" id="aba-cultura" data-lei="cultura" aria-selected="true" aria-controls="painel-lei"><img src="/illustrations/leis/cultura.png?v=2" width="192" height="192" alt="" />Cultura</button>
@@ -491,11 +507,13 @@ section[id] { scroll-margin-top:var(--topo); }
     <p class="nota">Nos planos pagos</p>
   </div>
   <div class="painel painel--papo ap" data-papo aria-hidden="true">
-      <div class="papo-tela">
+      <div class="jan papo"><div class="papo-tela">
         <p class="eu">A Vale combina com o meu projeto de música?</p>
         <p class="ele"><span class="lg" data-l="V" aria-hidden="true"><img src="https://img.logo.dev/vale.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span>Combina. Em 2025, a Vale investiu <b>R$&nbsp;250,7&nbsp;mi</b> em cultura.</p>
         <p class="eu">Me lembra de ligar para eles na quinta</p>
         <p class="ele">Pronto. A atividade está no seu CRM, para quinta-feira.</p>
+      </div>
+      <div class="papo-campo"><span data-campo>Peça algo ao seu Jards</span><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M6 11l6-6 6 6"/></svg></i></div>
       </div>
   </div>
 </section>
@@ -558,7 +576,6 @@ section[id] { scroll-margin-top:var(--topo); }
 
 <footer id="rodape" class="rodape"><div class="in">
   <div class="rodape-cima">
-    <a href="#top" class="rodape-marca" aria-label="Voltar ao início"><img src="assets/jards-icon-final.svg" width="100" height="100" alt="" /></a>
     <nav class="rodape-lista" aria-label="Navegação do rodapé"><a href="/incentivadores">Inteligência</a><a href="/crm">CRM</a><a href="/prestacao-de-contas">Prestação de contas</a><a href="/precos">Preços</a><a href="/publicacoes" data-app-path="/publicacoes">Publicações</a></nav>
     <div class="rodape-lista"><a href="https://www.linkedin.com/company/jardsapp/home/?viewAsMember=true" target="_blank" rel="noopener noreferrer">LinkedIn</a><a href="https://www.instagram.com/jardsapp/" target="_blank" rel="noopener noreferrer">Instagram</a></div>
     <img class="rodape-bicho" src="assets/home/tamandua-celular.webp" width="560" height="600" loading="lazy" alt="" />
@@ -602,31 +619,62 @@ section[id] { scroll-margin-top:var(--topo); }
 
   // quem patrocina cada lei: valores de 2025 da base (investimentos_por_lei), conferidos em 24/12/2026
   (function () {
-    var LEIS = {"cultura": {"pts": [49, 363, 1135, 238], "cor": "#EFEBFA", "total": "R$ 3,4 bi", "frase": "investidos em cultura por 1.785 empresas em 2025", "top": [["Petrobras", "R$ 318,6 mi", 100.0], ["Vale", "R$ 250,7 mi", 78.7], ["Itaú", "R$ 155,7 mi", 48.9], ["Nubank", "R$ 152,1 mi", 47.7], ["Bradesco", "R$ 76,0 mi", 23.9]]}, "esporte": {"pts": [15, 180, 687, 0], "cor": "#FBE6E2", "total": "R$ 1,2 bi", "frase": "investido em esporte por 882 empresas em 2025", "top": [["Vale", "R$ 191,2 mi", 100.0], ["Nubank", "R$ 69,1 mi", 36.1], ["Itaú", "R$ 49,6 mi", 25.9], ["Shell", "R$ 32,2 mi", 16.8], ["Petrobras", "R$ 29,5 mi", 15.4]]}, "audiovisual": {"pts": [5, 18, 31, 29], "cor": "#E8ECF7", "total": "R$ 363 mi", "frase": "investidos em audiovisual por 83 empresas em 2025", "top": [["Disney", "R$ 128,2 mi", 100.0], ["Globo", "R$ 89,3 mi", 69.7], ["TNT Sports", "R$ 29,9 mi", 23.3], ["Universal Pictures", "R$ 26,5 mi", 20.7], ["Nubank", "R$ 10,4 mi", 8.1]]}, "saude": {"pts": [6, 60, 197, 224], "cor": "#F8E8F0", "total": "R$ 376 mi", "frase": "investidos em saúde por 487 empresas em 2025", "top": [["Vale", "R$ 56,7 mi", 100.0], ["Nubank", "R$ 36,0 mi", 63.5], ["Itaú", "R$ 29,6 mi", 52.2], ["BTG Pactual", "R$ 17,2 mi", 30.3], ["Bradesco", "R$ 13,0 mi", 22.9]]}};
+    var LEIS = {"cultura": {"pts": "zzvxp5ovhlgrgjg0f4esdydfc9amalacaba19y9x9u9k9c8v8e8887827w7l7i7h7g7f7973717170706u6s6q6p6n6j6g6g6e6b63615z5z5y5w5u5q5q5o5o5l5k5i5i5g5c5b5b5b5a5a5958585757565656555554545351515050504y4y4v4u4u4s4q4p4o4o4n4m4l4l4k4j4i4i4h4h4h4f4f4f4e4d4d4d4c4c4b4a4a49484646454444444343424241413z3y3y3w3w3v3v3v3v3v3v3u3u3t3t3t3s3s3r3r3q3q3q3q3p3p3o3n3m3l3l3k3k3k3i3h3h3h3f3f3f3f3f3e3e3e3d3c3c3b3a3a3a3a3a39393939383838373736363636363636353534343332323232313131302z2x2x2w2v2v2v2v2v2u2u2u2t2t2t2t2s2s2s2s2r2r2r2r2r2r2r2q2q2q2q2q2q2q2q2q2q2p2p2p2p2p2o2o2o2o2o2o2o2n2n2n2n2n2n2n2n2m2m2m2m2l2l2k2k2k2k2j2j2i2i2i2i2h2h2h2h2h2h2h2g2g2g2g2g2f2e2e2d2d2d2d2d2d2c2c2c2c2c2c2c2c2c2b2b2b2b2b2b2b2b2b2a2a2929292929292828282828272727272727272727272626262626252525252525252424242424242424232323232323232323232322222222222222222221212121212121212121212121212121212020202020201z1z1z1z1z1z1z1y1y1y1y1y1y1x1x1x1x1x1x1x1x1w1w1w1w1w1w1w1w1w1v1v1v1v1v1v1v1v1u1u1u1u1u1u1u1u1t1t1t1t1t1t1t1t1t1t1t1t1t1t1t1s1s1s1s1s1s1s1s1s1s1s1s1s1s1s1s1r1r1r1r1r1r1r1r1q1q1q1q1q1q1q1q1q1q1q1q1q1q1q1p1p1p1p1p1p1p1p1p1p1p1o1o1o1o1o1o1o1o1o1o1o1o1o1n1n1n1n1n1n1n1n1n1m1m1m1m1m1m1m1m1m1m1m1m1m1m1m1l1l1l1l1l1l1l1l1l1l1k1k1k1k1k1k1k1k1k1k1k1k1j1j1j1j1j1j1j1j1i1i1i1i1i1i1i1i1i1i1i1h1h1h1h1h1h1h1h1h1h1h1h1h1h1g1g1g1g1g1g1g1g1g1g1g1g1g1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1e1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1d1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a19191919191919191919191919191919191919191818181818181818181818181818181818181818181818171717171717171717171717171717171717171716161616161616161616161616161616161616161616161616161616161615151515151515151515151515151515151515151515151515141414141414141414141414141414141414141414141414141414141414141414141414141414141414141414131313131313131313131313131313131313131313131313131312121212121212121212121212121212121212121212121212121212121211111111111111111111111111111111111111111111111111111111111110101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010101010100z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0t0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0s0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0r0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0q0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0p0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0o0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0n0m0m0m0m0m0m0m0m0m0m0m0m0m0m0m0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0l0k0k0k0k0k0k0k0k0k0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0j0i0i0i0i0i0i0i0i0i0i0i0i0i0i0i0i0i0h0h0h0h0h0h0h0h0h0h0h0h0h0h0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0g0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0f0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0d0c0c0c0c0c0b0b0b0b0b0b0b0b0a0a0a0a0a0a0a0a0a0a0a090909090909090909090909090908080808080807070707070706060505050504", "cor": "#EFEBFA", "total": "R$ 3,4 bi", "frase": "investidos em cultura por 1.785 empresas em 2025", "top": [["Petrobras", "R$ 318,6 mi", 100.0], ["Vale", "R$ 250,7 mi", 78.7], ["Itaú", "R$ 155,7 mi", 48.9], ["Nubank", "R$ 152,1 mi", 47.7], ["Bradesco", "R$ 76,0 mi", 23.9]]}, "esporte": {"pts": "zzlmicese4bvbnb0aza89y9e9d9189817w7t7s7k7e7e6p6j6j6f6c6b62605q5q5q5j5j5g5d5a5a5754535351514z4z4x4x4v4u4s4r4r4q4p4o4o4o4o4n4k4i4h4h4g4f4e4c4b4b4a4848474746464544444443423z3x3x3v3v3v3u3u3t3t3s3s3r3r3q3q3o3o3m3m3m3m3l3l3l3k3j3i3i3i3h3h3h3h3g3f3f3d3c3b3a3a3a3a3939393837373737373636363535353434343333333332323131302z2z2z2z2z2z2z2x2x2x2x2w2w2w2w2v2v2u2u2t2s2s2r2r2r2r2r2r2q2q2q2q2p2o2n2n2m2m2m2m2m2l2l2k2k2k2j2j2j2i2i2h2h2h2h2h2g2g2g2g2f2f2f2e2e2e2e2e2e2e2e2d2d2d2c2c2c2c2c2c2a2a2a2927272726262626252525252525252424242424242424232322222222222221212121212121212121201z1z1z1z1y1y1y1y1y1y1y1x1x1x1x1x1x1x1w1w1w1w1v1v1u1u1u1u1u1u1u1u1u1u1t1t1t1t1t1s1s1s1s1s1s1s1r1r1r1r1r1r1q1q1q1q1q1q1p1p1p1p1p1o1o1o1o1o1o1o1n1n1n1n1n1n1n1n1n1n1n1n1n1n1n1n1m1m1m1m1m1m1m1l1l1l1k1k1k1k1k1k1j1j1j1j1j1j1j1j1j1i1i1i1i1i1i1i1i1i1i1h1h1h1h1h1h1h1h1h1h1h1g1g1g1g1g1g1g1g1g1g1g1g1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1f1e1e1e1e1e1e1d1d1d1d1d1d1d1c1c1c1c1c1c1c1c1c1c1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1b1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a19191919191919191919191919191919191918181818181818181818181717171717171717171717171716161616161616161616161616161616161616161616161616161616161616161515151515151515151515151514141414141414141414141414141414141414141414131313131313131313131313131313131312121212121212121212121212121212121212121212121111111111111111111111111111111111111111111111111111101010101010101010101010101010101010101010100z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0z0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0y0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0x0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0w0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0v0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u", "cor": "#FBE6E2", "total": "R$ 1,2 bi", "frase": "investido em esporte por 882 empresas em 2025", "top": [["Vale", "R$ 191,2 mi", 100.0], ["Nubank", "R$ 69,1 mi", 36.1], ["Itaú", "R$ 49,6 mi", 25.9], ["Shell", "R$ 32,2 mi", 16.8], ["Petrobras", "R$ 29,5 mi", 15.4]]}, "audiovisual": {"pts": "zzu1hegdaa9t7l7i7c76716u6l6h685x5b47413w3w3n392o2k2h2d2a2a292929261r1r1r1l1h1g1f1f1e1d1b1b191411101010101010100x0w0u0u0t0r0q0q0q0q0q0q0p0p0n0n0n0n0n0k0k0k0k0g0e0d0d0b", "cor": "#E8ECF7", "total": "R$ 363 mi", "frase": "investidos em audiovisual por 83 empresas em 2025", "top": [["Disney", "R$ 128,2 mi", 100.0], ["Globo", "R$ 89,3 mi", 69.7], ["TNT Sports", "R$ 29,9 mi", 23.3], ["Universal Pictures", "R$ 26,5 mi", 20.7], ["Nubank", "R$ 10,4 mi", 8.1]]}, "saude": {"pts": "zzsnq0jth8g7dlcmalai9s9s9s9d9b978y8r8k878785807o7n7j78716x6x6u6t6s6r6p6k6i6f6d6b6964625v5v5u5s5s5p5o5i5f5e5b5b5a5a595554524z4x4v4s4s4o4o4o4m4k4j4j4h4h4h4g4a4948474543434141403z3w3u3s3r3p3p3p3p3o3o3m3l3l3k3i3h3e3e3e3e3d3d3c3a3a39393737373737373331312x2v2v2v2u2s2r2r2q2q2q2n2n2m2m2m2m2l2j2j2j2j2j2h2h2g2g2g2g2g2f2f2e2e2e2e2d2d2c2c2c2b2b2a2a2a292929282827252525252525252523232220201z1z1z1y1y1y1y1x1x1x1x1x1w1w1w1w1v1v1v1v1v1v1u1t1t1t1t1t1s1r1r1r1q1q1q1p1p1o1o1o1o1o1o1n1m1m1m1m1m1l1l1l1l1l1l1k1k1k1k1j1j1j1j1j1j1i1i1i1i1i1i1i1i1i1i1i1h1h1h1g1g1g1f1f1e1e1e1e1e1d1d1d1d1d1d1d1d1d1c1c1c1c1b1a1a1a1a1a19191919191818181817171717171716161616161616151515151514141414141313131212121212121212121212121212111111111110101010101010101010100z0z0z0z0z0y0y0y0y0y0y0y0y0y0y0y0y0x0x0x0x0x0x0x0x0x0x0x0w0w0w0w0w0w0w0w0v0v0v0v0u0u0u0u0u0u0u0u0u0u0u0u0u0u0u0t0s0s0s0s0r0r0r0r0r0q0q0q0o0o0o0o0o0o0o0o0o0o0o0n0n0n0n0m0m0m0m0m0l0l0l0l0l0k0k0k0k0k0j0j0j0j0j0j0j0j0i0i0h0h0h0h0h0f0f0c0c0c0c0c0c0b0a0a08", "cor": "#F8E8F0", "total": "R$ 376 mi", "frase": "investidos em saúde por 487 empresas em 2025", "top": [["Vale", "R$ 56,7 mi", 100.0], ["Nubank", "R$ 36,0 mi", 63.5], ["Itaú", "R$ 29,6 mi", 52.2], ["BTG Pactual", "R$ 17,2 mi", 30.3], ["Bradesco", "R$ 13,0 mi", 22.9]]}};
     var raiz = document.querySelector("[data-leis]"), abas = todos("[role=tab]", raiz), lista = raiz.querySelector("[data-ranking]"), painel = document.getElementById("painel-lei");
-    // um ponto para cada empresa da lei; a cor diz a faixa do investimento (R$ 10 mi, 1 mi, 100 mil)
-    var tela = raiz.querySelector("[data-pontos]"), ctx = tela.getContext("2d"), TOTAL = 1785, COR = ["#1C0E33", "#684DB0", "#A384F0", "#C9B5EE"], VAZIO = "rgba(28,14,51,.1)";
-    var antes = null, agora = faixas([0, 0, 0, 0]), comeco = 0, quadro = 0;
-    function faixas(q) { var v = []; q.forEach(function (n, c) { while (n--) v.push(c); }); while (v.length < TOTAL) v.push(-1); return v; }
-    function pinta(t) {
-      var W = tela.clientWidth, H = tela.clientHeight, k = Math.min(window.devicePixelRatio || 1, 2.5);
-      if (!W || !H) return true;
-      if (tela.width !== Math.round(W * k) || tela.height !== Math.round(H * k)) { tela.width = Math.round(W * k); tela.height = Math.round(H * k); }
-      var lin = Math.floor(H / Math.sqrt(W * H / TOTAL)), col = Math.ceil(TOTAL / lin), px = W / col, py = H / lin, r = Math.min(px, py) * .36, fim = true;
-      ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, W, H);
-      for (var i = 0; i < TOTAL; i++) {
-        var c = Math.floor(i / lin), l = i % lin, u = antes ? Math.min(1, Math.max(0, (t - c * 520 / col - l * 9) / 300)) : 1, f = u < .5 ? antes[i] : agora[i];
-        if (u < 1) fim = false;
-        ctx.fillStyle = f < 0 ? VAZIO : COR[f]; ctx.beginPath();
-        ctx.arc((c + .5) * px, (l + .5) * py, r * (f < 0 ? .62 : 1) * (antes && antes[i] !== agora[i] ? .35 + .65 * Math.abs(2 * u - 1) : 1), 0, 6.2832); ctx.fill();
-      }
-      return fim;
+    // uma bolha para cada empresa da lei; a área é o valor que ela investiu em 2025, e a maior vem em laranja
+    var tela = raiz.querySelector("[data-pontos]"), ctx = tela.getContext("2d"), TONS = ["#1C0E33", "#4A2F92", "#684DB0", "#8E63F5", "#A98CF2", "#C7B6EE"];
+    var bolhas = [], atual = "", mudou = 0, quadro = 0, vendo = false, cheio = true, largura = 0, altura = 0;
+    function sorte(n) { return function () { n = (n * 1664525 + 1013904223) >>> 0; return n / 4294967296; }; }
+    // as grandes ficam à esquerda e a nuvem vai se desfazendo em pontos para a direita, sem uma encostar na outra
+    function arruma(lei, W, H) {
+      var t = LEIS[lei].pts, n = t.length / 2, q = [], soma = 0, al = sorte(11), feitas = [], ac = 0;
+      for (var i = 0; i < n; i++) { q.push(parseInt(t.substr(i * 2, 2), 36)); soma += q[i] * q[i]; }
+      var k = Math.min(Math.sqrt(W * H * .5 / (Math.PI * soma)), H * .47 / q[0]);
+      q.forEach(function (v, i) {
+        var r = Math.max(.85, v * k), x0 = (ac + v * v / 2) / soma, x, y, ok = false; ac += v * v;
+        for (var tenta = 0; tenta < 170 && !ok; tenta++) {
+          if (tenta > 90) r = Math.max(.7, r * .94);
+          var solta = W * (.04 + tenta * .004) * (i ? 1 : 0), g = al() + al() + al() - 1.5;
+          x = Math.max(r + 1, x0 * W * .86 + g * 2 * solta + (r < 3 ? (Math.pow(al(), 4) - .12 * al()) * W * .2 : 0));
+          var fim = Math.max(0, (x + r) / W - .72) / .28, meio = (H / 2 - r - 1) * Math.sqrt(Math.max(0, 1 - fim * fim)) * (.9 + .1 * Math.sin(x / W * 21));
+          if (tenta > 100 && r < 3) { r = .6; x = 2 + al() * W * .96; fim = Math.max(0, x / W - .72) / .28; meio = (H / 2 - 2) * Math.sqrt(1 - fim * fim); }
+          if (x + r > W - 1 || meio <= 0) continue;
+          y = H / 2 + (al() * 2 - 1) * (r > H * .12 ? Math.pow(al(), .5) : 1) * meio;
+          ok = true;
+          for (var j = 0; j < feitas.length; j++) { var f = feitas[j], dx = f.x - x, dy = f.y - y, d = f.r + r + (r > 3 ? 1.6 : .7); if (dx * dx + dy * dy < d * d) { ok = false; break; } }
+        }
+        var peso = Math.min(1, r / (H * .2)), tom = i ? TONS[Math.max(0, Math.min(5, Math.round((1 - peso) * 3.4 + (al() - .5) * 3.2)))] : "#FF5528";
+        if (ok) feitas.push({ x: x, y: y, r: r, tom: tom, fase: al() * 6.28 });
+      });
+      return feitas;
     }
-    function anda(t) { if (!comeco) comeco = t; quadro = pinta(t - comeco) ? 0 : requestAnimationFrame(anda); }
-    function acende(lei) {
-      var novo = faixas(LEIS[lei].pts); cancelAnimationFrame(quadro);
-      if (calmo) { agora = novo; pinta(0); return; }
-      antes = agora; agora = novo; comeco = 0; quadro = requestAnimationFrame(anda);
+    function suave(u) { return u < .5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2; }
+    function agoraDe(b, t) { var u = suave(Math.min(1, Math.max(0, (t - mudou - b.atraso) / 900))); return { x: b.de.x + (b.x - b.de.x) * u, y: b.de.y + (b.y - b.de.y) * u, r: b.de.r + (b.r - b.de.r) * u }; }
+    function pinta(t) {
+      var k = Math.min(window.devicePixelRatio || 1, 2.5);
+      ctx.setTransform(k, 0, 0, k, 0, 0); ctx.clearRect(0, 0, largura, altura);
+      bolhas.forEach(function (b) {
+        var p = agoraDe(b, t), a = calmo ? 0 : .55 + 1.1 / Math.max(1, b.r * .4);
+        if (p.r < .1) return;
+        ctx.fillStyle = b.tom; ctx.beginPath(); ctx.arc(p.x + Math.sin(t / 1700 + b.fase) * a, p.y + Math.cos(t / 2100 + b.fase * 2) * a, p.r, 0, 6.2832); ctx.fill();
+      });
+    }
+    // aparece em onda, fica um tempo e some em onda, sem parar
+    function onda(t, enche) {
+      bolhas.forEach(function (b) { var d = agoraDe(b, t); b.de = { x: d.x, y: d.y, r: d.r }; b.r = enche ? b.cheia : 0; b.atraso = b.x / largura * 700; });
+      cheio = enche; mudou = t;
+    }
+    function anda(t) { if (cheio && t - mudou > 6200) onda(t, false); else if (!cheio && t - mudou > 1900) onda(t, true); pinta(t); quadro = vendo ? requestAnimationFrame(anda) : 0; }
+    function liga() { if (!quadro && !calmo && vendo) { mudou = Math.max(mudou, performance.now() - 2000); quadro = requestAnimationFrame(anda); } }
+    function acende(lei, seco) {
+      var k = Math.min(window.devicePixelRatio || 1, 2.5), t = performance.now(), W = tela.clientWidth, H = tela.clientHeight;
+      if (!W || !H) return;
+      if (W !== largura || H !== altura || !tela.dataset.k) { largura = W; altura = H; tela.width = Math.round(W * k); tela.height = Math.round(H * k); tela.dataset.k = k; }
+      var velhas = bolhas, novas = arruma(lei, W, H);
+      seco = seco || calmo;
+      novas.forEach(function (b, i) { var v = velhas[i]; b.de = seco ? b : v ? agoraDe(v, t) : { x: b.x, y: H / 2 + (b.y - H / 2) * .2, r: 0 }; b.atraso = seco ? 0 : b.x / W * 420; });
+      if (!seco) velhas.slice(novas.length).forEach(function (v) { var d = agoraDe(v, t); novas.push({ x: d.x, y: d.y, r: 0, tom: v.tom, fase: v.fase, de: d, atraso: 0 }); });
+      novas.forEach(function (b) { b.cheia = b.r; }); cheio = true; bolhas = novas; atual = lei; mudou = t; if (calmo || seco) pinta(t + 2000); liga();
     }
     function mostra(lei) {
       var d = LEIS[lei]; acende(lei);
@@ -650,10 +698,9 @@ section[id] { scroll-margin-top:var(--topo); }
       });
     });
     todos("[data-ir-lei]").forEach(function (a) { a.addEventListener("click", function () { mostra(a.dataset.irLei); }); });
-    pinta(0);
-    if ("ResizeObserver" in window) new ResizeObserver(function () { if (!quadro) { antes = null; pinta(0); } }).observe(tela);
-    if (calmo || !temIO) { acende("cultura"); return; }
-    visto(tela, 0.4, function (v) { if (v && agora[0] < 0) acende("cultura"); });
+    if ("ResizeObserver" in window) new ResizeObserver(function () { if (atual && tela.clientWidth !== largura) acende(atual, true); }).observe(tela);
+    if (calmo || !temIO) { vendo = !calmo; acende("cultura"); return; }
+    visto(tela, 0.25, function (v) { vendo = v; if (v && !atual) acende("cultura"); liga(); });
     lista.classList.add("zera");
     var ja = false;
     visto(lista, 0.3, function (v) { if (v && !ja) { ja = true; lista.classList.remove("zera"); } });
@@ -705,15 +752,18 @@ section[id] { scroll-margin-top:var(--topo); }
     });
   })();
 
-  // a conversa com o assistente entra uma fala por vez
+  // a conversa começa com uma pergunta já respondida; a seguinte é escrita no campo e enviada
   (function () {
-    var raiz = document.querySelector("[data-papo]"), falas = todos("p", raiz), i = 0;
+    var raiz = document.querySelector("[data-papo]"), falas = todos("p", raiz), campo = raiz.querySelector("[data-campo]"), caixa = campo.parentNode;
+    var vazio = campo.textContent, frase = falas[2].textContent, e = 0, n = 0;
     if (!temIO) return;
-    falas.forEach(function (f) { f.classList.add("some"); });
+    function esconde(sim) { falas[2].classList.toggle("some", sim); falas[3].classList.toggle("some", sim); }
+    esconde(true);
     relogio(raiz, 0.3, function () {
-      if (i === falas.length) { falas.forEach(function (f) { f.classList.add("some"); }); i = 0; return 700; }
-      falas[i].classList.remove("some"); i++;
-      return i === falas.length ? 6000 : i % 2 ? 1100 : 2000;
+      if (e === 0) { n += 1; caixa.classList.add("escreve"); campo.textContent = frase.slice(0, n); if (n < frase.length) return 45; e = 1; return 650; }
+      if (e === 1) { caixa.classList.remove("escreve"); campo.textContent = vazio; falas[2].classList.remove("some"); e = 2; return 1300; }
+      if (e === 2) { falas[3].classList.remove("some"); e = 3; return 6000; }
+      esconde(true); e = 0; n = 0; return 1800;
     });
   })();
 })();
