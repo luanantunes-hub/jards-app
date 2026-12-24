@@ -39,8 +39,8 @@
    Cantos de 4px nas peças de interface; imagens grandes encostam na borda da tela. */
 *, *::before, *::after { box-sizing:border-box; }
 html { scroll-behavior:smooth; -webkit-text-size-adjust:100%; }
-body { --ink:#1C0E33; --texto:#282525; --mudo:#5E5966; --vio:#6450D2; --lar:#FF5528; --sol:#FFC22E; --lil:#E9E4FB; --sup:#F7F7F5;
-  --alt-ink:#282525; --alt-radius:4px; --alt-surface:#F7F7F5; --alt-purple-focus:#6450D2;
+body { --ink:#1C0E33; --texto:#282525; --mudo:#5E5966; --vio:#684DB0; --lar:#8E63F5; --sol:#C7B6EE; --lil:#EFEBFA; --coral:#FBE6E2; --sup:#F7F7F5;
+  --alt-ink:#282525; --alt-radius:4px; --alt-surface:#F7F7F5; --alt-purple-focus:#684DB0;
   --lado:clamp(20px,5vw,80px); --sec:clamp(80px,9.5vw,148px); --topo:64px;
   margin:0; background:#fff; color:var(--texto); font:400 17px/1.5 'Satoshi',system-ui,-apple-system,'Segoe UI',sans-serif; -webkit-font-smoothing:antialiased; text-rendering:optimizeLegibility; overflow-x:clip; }
 :where(h1,h2,h3,p,ul,ol,dl,dd,figure) { margin:0; padding:0; }
@@ -65,9 +65,9 @@ section[id] { scroll-margin-top:var(--topo); }
 .btn { display:inline-flex; align-items:center; justify-content:center; min-height:52px; padding:0 22px; border-radius:4px; font-weight:500; font-size:16px; letter-spacing:-.01em; white-space:nowrap; transition:background-color .16s ease,transform .16s ease; }
 .btn:active { transform:scale(.98); }
 .btn--lar { background:var(--lar); color:var(--ink); }
-.btn--lar:hover { background:#FF7450; }
-.btn--ink { background:var(--ink); color:#fff; }
-.btn--ink:hover { background:#2D1A53; }
+.btn--lar:hover { background:#A17CF8; }
+.btn--ink { background:var(--vio); color:#fff; }
+.btn--ink:hover { background:#59409B; }
 .btn--vidro { background:rgba(255,255,255,.13); color:#fff; }
 .btn--vidro:hover { background:rgba(255,255,255,.23); }
 .btn--fio { background:rgba(28,14,51,.07); color:var(--ink); }
@@ -102,36 +102,36 @@ section[id] { scroll-margin-top:var(--topo); }
 .fala { position:absolute; max-width:min(60%,300px); padding:13px 17px; border-radius:18px; font-size:clamp(15px,1.25vw,19px); line-height:1.25; font-weight:500; letter-spacing:-.015em; }
 .fala b { font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .fala--t { left:7%; top:13%; background:#fff; color:var(--ink); border-bottom-left-radius:4px; transform-origin:0 100%; }
-.fala--m { right:7%; top:22%; background:var(--lar); color:var(--ink); border-bottom-right-radius:4px; transform-origin:100% 100%; }
+.fala--m { right:7%; top:22%; background:var(--sol); color:var(--ink); border-bottom-right-radius:4px; transform-origin:100% 100%; }
 .fala--m:not(.vale) { opacity:0; }
 .fala { transition:opacity .25s ease,transform .45s cubic-bezier(.2,1.4,.4,1); }
 .fala.some { opacity:0; transform:scale(.8) translateY(10px); }
 
 /* faixa com o que cada empresa investiu */
-.faixa { overflow:hidden; background:var(--lar); color:var(--ink); }
+.faixa { overflow:hidden; background:#fff; color:var(--ink); }
 .faixa div { display:flex; width:max-content; }
 .faixa p { display:flex; flex:none; font-size:clamp(22px,2.5vw,38px); line-height:1; letter-spacing:-.04em; padding:clamp(16px,1.6vw,24px) 0; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .faixa span { display:inline-flex; align-items:baseline; gap:.32em; padding-right:1.5em; }
-.faixa b { font-weight:700; }
+.faixa b { font-weight:500; color:var(--vio); }
 
 /* quem patrocina cada lei */
-.leis { background:var(--fundo,#FFC22E); color:var(--ink); transition:background-color .6s ease; }
+.leis { background:var(--fundo,#EFEBFA); color:var(--ink); transition:background-color .6s ease; }
 .leis .h2 em { color:inherit; }
 .leis-topo { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:32px; align-items:end; }
 .abas { display:flex; gap:8px; }
 .abas button { display:flex; flex-direction:column; align-items:center; gap:8px; width:112px; padding:12px 6px 12px; border-radius:4px; font-size:15px; font-weight:500; transition:background-color .2s ease; }
 .abas img { width:64px; height:64px; transition:transform .4s cubic-bezier(.2,1.4,.4,1); }
-.abas button:hover { background:rgba(255,255,255,.35); }
+.abas button:hover { background:rgba(255,255,255,.5); }
 .abas button:hover img { transform:translateY(-3px) rotate(-3deg); }
 .abas button[aria-selected=true] { background:#fff; }
 .leis-corpo { display:grid; grid-template-columns:minmax(0,.62fr) minmax(0,1fr); gap:clamp(36px,5vw,96px); margin-top:clamp(36px,4.6vw,72px); align-items:end; }
-.total strong { display:block; font-size:clamp(60px,7.3vw,118px); line-height:.9; letter-spacing:-.065em; font-weight:400; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.total strong { display:block; font-size:clamp(60px,7.3vw,118px); line-height:.9; letter-spacing:-.065em; font-weight:400; white-space:nowrap; font-variant-numeric:tabular-nums; padding-right:.06em; width:max-content; background:linear-gradient(100deg,#5B2FC4,#A66BF2); -webkit-background-clip:text; background-clip:text; color:transparent; }
 .total p { margin-top:18px; font-size:clamp(17px,1.4vw,21px); line-height:1.35; max-width:19em; text-wrap:balance; }
 .ranking { display:grid; gap:clamp(12px,1.2vw,18px); }
 .ranking li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:7px 16px; align-items:baseline; font-size:clamp(19px,1.9vw,29px); line-height:1.1; letter-spacing:-.035em; }
 .ranking b { font-weight:500; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.ranking i { grid-column:1/-1; display:block; height:clamp(12px,1.2vw,18px); background:rgba(28,14,51,.1); }
-.ranking i::after { content:""; display:block; height:100%; width:var(--w); background:var(--ink); transform-origin:0 50%; transition:transform .9s cubic-bezier(.16,1,.3,1) var(--d,0ms); }
+.ranking i { grid-column:1/-1; display:block; height:clamp(12px,1.2vw,18px); background:rgba(104,77,176,.13); }
+.ranking i::after { content:""; display:block; height:100%; width:var(--w); background:var(--vio); transform-origin:0 50%; transition:transform .9s cubic-bezier(.16,1,.3,1) var(--d,0ms); }
 .ranking.zera i::after { transform:scaleX(0); transition:none; }
 .leis .nota { color:rgba(28,14,51,.78); }
 
@@ -146,20 +146,20 @@ section[id] { scroll-margin-top:var(--topo); }
 .pessoas b { display:block; font-weight:500; font-size:17px; color:var(--ink); }
 .pessoas small { font-size:14px; color:var(--mudo); }
 .pessoas span { font-size:14px; font-weight:500; padding:5px 10px; border-radius:4px; }
-.pessoas .sim { background:var(--ink); color:#fff; }
+.pessoas .sim { background:var(--vio); color:#fff; }
 
-/* o caminho */
-.caminho { position:relative; background:var(--ink); color:#fff; overflow:hidden; }
-.caminho .h2 { color:#fff; }
-.caminho .h2 em { color:var(--sol); }
-.caminho .lede { color:rgba(255,255,255,.82); }
-.caminho-topo { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.72fr); gap:32px; align-items:end; }
-.trilha { position:relative; margin-top:clamp(40px,5vw,76px); --n:5; }
+/* o caminho: os fios de luz da primeira home, agora com a negociação andando embaixo */
+.caminho { position:relative; overflow:hidden; }
+.feixe { position:relative; aspect-ratio:1040/252; margin:clamp(-26px,-1.6vw,-8px) 0 clamp(-28px,-1.4vw,-8px); overflow:hidden; }
+.feixe::after { content:""; position:absolute; inset:0; pointer-events:none; background:linear-gradient(to right,#fff 0,rgba(255,255,255,0) 22%,rgba(255,255,255,0) 90%,#fff 100%),linear-gradient(to bottom,#fff 0,rgba(255,255,255,0) 16%,rgba(255,255,255,0) 84%,#fff 100%); }
+.jornada-canvas { position:absolute; top:0; right:0; display:block; width:100%; height:100%; pointer-events:none; }
+.caminho-topo { position:relative; z-index:1; display:grid; grid-template-columns:minmax(0,1.5fr) minmax(0,.62fr); gap:32px; align-items:end; }
+.trilha { position:relative; }
 .trilha ol { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; }
-.trilha li { padding:16px 16px 196px; border-radius:4px; background:rgba(255,255,255,.07); font-size:clamp(15px,1.25vw,19px); font-weight:500; letter-spacing:-.02em; color:rgba(255,255,255,.66); transition:color .3s ease,background-color .3s ease; }
-.trilha li.agora { color:#fff; background:rgba(255,255,255,.13); }
+.trilha li { padding:16px 16px 196px; border-radius:4px; background:var(--sup); font-size:clamp(15px,1.25vw,19px); font-weight:500; letter-spacing:-.02em; color:var(--mudo); transition:color .3s ease,background-color .3s ease; }
+.trilha li.agora { color:var(--ink); background:var(--lil); }
 .negocio { position:absolute; left:0; bottom:10px; width:calc((100% - 40px)/5); height:176px; padding:0 10px; transform:translateX(calc(var(--p,0)*(100% + 10px))); transition:transform .8s cubic-bezier(.6,0,.15,1); }
-.negocio > div { height:100%; display:flex; flex-direction:column; padding:14px; border-radius:4px; background:var(--cor,#FFC22E); color:var(--ink); transition:background-color .5s ease; line-height:1.2; }
+.negocio > div { height:100%; display:flex; flex-direction:column; padding:14px; border-radius:4px; background:var(--cor,#684DB0); color:#fff; transition:background-color .5s ease; line-height:1.2; }
 .negocio b { font-size:clamp(16px,1.3vw,20px); font-weight:500; letter-spacing:-.025em; }
 .negocio strong { margin-top:4px; font-weight:500; font-variant-numeric:tabular-nums; }
 .negocio span { margin-top:auto; font-size:14px; line-height:1.3; }
@@ -179,7 +179,7 @@ section[id] { scroll-margin-top:var(--topo); }
 .papo-tela b { font-weight:700; }
 
 /* prestação de contas */
-.contas { background:#FFB3CF; color:var(--ink); overflow:hidden; }
+.contas { background:var(--coral); color:var(--ink); overflow:hidden; }
 .contas .h2 em { color:inherit; }
 .contas .lede { color:var(--ink); }
 .contas .duo { grid-template-columns:minmax(0,.8fr) minmax(0,1fr); }
@@ -189,7 +189,7 @@ section[id] { scroll-margin-top:var(--topo); }
 .precos-topo { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,.6fr); gap:28px; align-items:end; }
 .planos { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:clamp(36px,4.4vw,68px); }
 .plano { display:flex; flex-direction:column; padding:clamp(22px,2.2vw,34px); border-radius:4px; background:var(--sup); color:var(--ink); }
-.plano--pro { background:var(--ink); color:#fff; }
+.plano--pro { background:linear-gradient(165deg,#1C0E33,#2E1747 60%,#3A1A4A); color:#fff; }
 .plano h3 { font-size:20px; font-weight:500; letter-spacing:-.02em; }
 .plano .preco { margin-top:18px; font-size:clamp(40px,4.4vw,68px); line-height:1; letter-spacing:-.055em; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .plano .preco + p { margin-top:6px; font-size:15px; opacity:.76; }
@@ -219,8 +219,10 @@ section[id] { scroll-margin-top:var(--topo); }
 .fim p { margin-top:20px; max-width:26em; font-size:clamp(17px,1.4vw,20px); color:rgba(255,255,255,.88); }
 .rodape { position:relative; padding:clamp(48px,6vw,88px) 0 28px; background:var(--sup); }
 .rodape-cima { display:grid; grid-template-columns:minmax(0,1fr) auto auto auto; gap:32px clamp(40px,6vw,104px); align-items:start; }
-.rodape-marca img { width:clamp(110px,13vw,200px); height:auto; transition:transform .6s cubic-bezier(.2,1.4,.4,1); }
-.rodape-marca:hover img { transform:rotate(-8deg); }
+.rodape { overflow:hidden; }
+.rodape-marca { display:block; height:clamp(240px,27vw,390px); }
+.rodape-marca img { width:clamp(270px,30vw,430px); max-width:none; height:auto; margin:clamp(-78px,-5.4vw,-48px) 0 0 clamp(-96px,-6.7vw,-60px); transform:rotate(-32deg); transition:transform .45s cubic-bezier(.2,.7,.2,1); }
+.rodape-marca:hover img { transform:rotate(-27deg) scale(1.02); }
 .rodape-lista a { white-space:nowrap; display:flex; align-items:center; min-height:36px; font-weight:500; color:var(--ink); }
 .rodape a:hover, .rodape button:hover { text-decoration:underline; text-underline-offset:4px; }
 .rodape-bicho { width:clamp(120px,13vw,190px); }
@@ -234,6 +236,7 @@ section[id] { scroll-margin-top:var(--topo); }
 @media (max-width:1023px) {
   .leis-topo, .leis-corpo, .caminho-topo, .duo, .contas .duo, .precos-topo { grid-template-columns:minmax(0,1fr); }
   .caminho-topo, .precos-topo { gap:0; }
+  .feixe { aspect-ratio:1040/420; margin-bottom:8px; }
   .abas { justify-content:space-between; }
   .abas button { flex:1 1 0; width:auto; }
   .contas img { width:100%; margin:0 auto; max-width:720px; }
@@ -249,7 +252,7 @@ section[id] { scroll-margin-top:var(--topo); }
   .leituras li a { min-height:0; flex-direction:row; align-items:center; gap:20px; }
   .leituras img { order:-1; flex:none; width:76px; height:76px; }
   .leituras li a { justify-content:flex-start; }
-  .rodape-cima { grid-template-columns:minmax(0,1fr) auto; }
+  .rodape-cima { grid-template-columns:minmax(0,1fr) auto; } .rodape-marca { grid-column:1/-1; }
 }
 @media (max-width:767px) and (orientation:portrait) {
   .abre { grid-template-columns:minmax(0,1fr); min-height:0; }
@@ -264,6 +267,7 @@ section[id] { scroll-margin-top:var(--topo); }
   .decide-foto { min-height:0; aspect-ratio:1/1.08; }
   .decide-texto { padding:clamp(48px,12vw,80px) var(--lado) var(--sec); }
   .fim { min-height:min(720px,92svh); align-items:flex-end; }
+  .feixe { aspect-ratio:1/.62; margin-inline:calc(var(--lado)*-1); } .jornada-canvas { width:182%; }
   .fim::before { background:linear-gradient(0deg,rgba(28,14,51,.97) 28%,rgba(28,14,51,.62) 56%,rgba(28,14,51,.06)); }
   .fim .in { padding-bottom:64px; }
 }
@@ -409,20 +413,21 @@ section[id] { scroll-margin-top:var(--topo); }
     <h2 id="t-decide" class="h2 ap">Fale com <em>quem decide</em></h2>
     <p class="lede ap">São mais de 3.800 contatos de quem cuida de patrocínio nas empresas. Marque quem decide e quem influencia, e toda a equipe sabe com quem falar.</p>
     <ul class="pessoas ap" aria-hidden="true">
-      <li><img src="ilustracoes/dia-a-dia/11.png" width="200" height="200" loading="lazy" alt="" style="--c:#FFC22E" /><div><b>Marina Alves</b><small>Diretora de marketing</small></div><span class="sim">Decide</span></li>
-      <li><img src="ilustracoes/dia-a-dia/13.png" width="173" height="173" loading="lazy" alt="" style="--c:#FFB3CF" /><div><b>Pedro Lima</b><small>Gerente de patrocínios</small></div><span>Influencia</span></li>
+      <li><img src="ilustracoes/dia-a-dia/11.png" width="200" height="200" loading="lazy" alt="" style="--c:#E4DCF5" /><div><b>Marina Alves</b><small>Diretora de marketing</small></div><span class="sim">Decide</span></li>
+      <li><img src="ilustracoes/dia-a-dia/13.png" width="173" height="173" loading="lazy" alt="" style="--c:#F9D6D1" /><div><b>Pedro Lima</b><small>Gerente de patrocínios</small></div><span>Influencia</span></li>
     </ul>
     <p class="nota">Pessoas fictícias. 1 crédito libera os contatos de uma empresa.</p>
   </div>
 </section>
 
 <!-- ═══ O CAMINHO ═══ -->
-<section id="fluxo" class="sec caminho escuro" aria-labelledby="t-caminho">
+<section id="fluxo" class="sec caminho" aria-labelledby="t-caminho">
   <div class="in">
     <div class="caminho-topo">
-      <h2 id="t-caminho" class="h2 ap">Do primeiro contato <em>à renovação</em></h2>
-      <p class="lede ap">Cada conversa, proposta e prazo fica no histórico. Quem entra na equipe sabe o que já foi feito e o que vem agora.</p>
+      <h2 id="t-caminho" class="h2 ap">Patrocínio acontece <em>quando tudo se conecta</em></h2>
+      <p class="lede ap">Do primeiro contato à renovação, cada conversa, proposta e prazo fica no histórico. Quem entra na equipe sabe o que já foi feito e o que vem agora.</p>
     </div>
+    <div class="feixe" aria-hidden="true"><canvas class="jornada-canvas"></canvas></div>
     <div class="trilha ap" data-trilha>
       <ol><li class="agora"><span>Prospecção</span></li><li><span>Primeiro contato</span></li><li><span>Proposta enviada</span></li><li><span>Em negociação</span></li><li><span>Aprovado</span></li></ol>
       <div class="negocio" aria-hidden="true"><div><b>Festival de Choro</b><strong>R$ 180 mil</strong><span data-passo>Empresa escolhida pelo que já patrocinou</span></div></div>
@@ -490,9 +495,9 @@ section[id] { scroll-margin-top:var(--topo); }
   <div class="in">
     <div class="leituras-topo"><h2 id="t-blog" class="h2 ap">Leituras <em>sobre captação</em></h2><a href="/publicacoes" data-app-path="/publicacoes" class="seta">Ver todas</a></div>
     <ul>
-      <li class="ap"><a href="/publicacoes/mobilizacao-de-recursos" data-app-path="/publicacoes/mobilizacao-de-recursos" style="--c:#E9E4FB"><h3>O que muda quando começamos a falar em mobilização de recursos?</h3><img src="ilustracoes/dia-a-dia/06.png" width="209" height="209" loading="lazy" alt="" /></a></li>
-      <li class="ap"><a href="/publicacoes/olhar-responsabilidade-social" data-app-path="/publicacoes/olhar-responsabilidade-social" style="--c:#FFE08F"><h3>De onde vem o olhar de quem faz responsabilidade social?</h3><img src="ilustracoes/dia-a-dia/05.png" width="217" height="217" loading="lazy" alt="" /></a></li>
-      <li class="ap"><a href="/publicacoes/captacao-de-recursos-e-vendas-b2b" data-app-path="/publicacoes/captacao-de-recursos-e-vendas-b2b" style="--c:#FFC0A8"><h3>O que a captação de recursos pode aprender com as vendas B2B?</h3><img src="ilustracoes/dia-a-dia/12.png" width="295" height="295" loading="lazy" alt="" /></a></li>
+      <li class="ap"><a href="/publicacoes/mobilizacao-de-recursos" data-app-path="/publicacoes/mobilizacao-de-recursos" style="--c:#EFEBFA"><h3>O que muda quando começamos a falar em mobilização de recursos?</h3><img src="ilustracoes/dia-a-dia/06.png" width="209" height="209" loading="lazy" alt="" /></a></li>
+      <li class="ap"><a href="/publicacoes/olhar-responsabilidade-social" data-app-path="/publicacoes/olhar-responsabilidade-social" style="--c:#F7F7F5"><h3>De onde vem o olhar de quem faz responsabilidade social?</h3><img src="ilustracoes/dia-a-dia/05.png" width="217" height="217" loading="lazy" alt="" /></a></li>
+      <li class="ap"><a href="/publicacoes/captacao-de-recursos-e-vendas-b2b" data-app-path="/publicacoes/captacao-de-recursos-e-vendas-b2b" style="--c:#FBE6E2"><h3>O que a captação de recursos pode aprender com as vendas B2B?</h3><img src="ilustracoes/dia-a-dia/12.png" width="295" height="295" loading="lazy" alt="" /></a></li>
     </ul>
   </div>
 </section>
@@ -558,7 +563,7 @@ section[id] { scroll-margin-top:var(--topo); }
 
   // quem patrocina cada lei: valores de 2025 da base (investimentos_por_lei), conferidos em 24/12/2026
   (function () {
-    var LEIS = {"cultura": {"cor": "#FFC22E", "total": "R$ 3,4 bi", "frase": "investidos em cultura por 1.785 empresas em 2025", "top": [["Petrobras", "R$ 318,6 mi", 100.0], ["Vale", "R$ 250,7 mi", 78.7], ["Itaú", "R$ 155,7 mi", 48.9], ["Nubank", "R$ 152,1 mi", 47.7], ["Bradesco", "R$ 76,0 mi", 23.9]]}, "esporte": {"cor": "#FF9B78", "total": "R$ 1,2 bi", "frase": "investido em esporte por 882 empresas em 2025", "top": [["Vale", "R$ 191,2 mi", 100.0], ["Nubank", "R$ 69,1 mi", 36.1], ["Itaú", "R$ 49,6 mi", 25.9], ["Shell", "R$ 32,2 mi", 16.8], ["Petrobras", "R$ 29,5 mi", 15.4]]}, "audiovisual": {"cor": "#C9BDF7", "total": "R$ 363 mi", "frase": "investidos em audiovisual por 83 empresas em 2025", "top": [["Disney", "R$ 128,2 mi", 100.0], ["Globo", "R$ 89,3 mi", 69.7], ["TNT Sports", "R$ 29,9 mi", 23.3], ["Universal Pictures", "R$ 26,5 mi", 20.7], ["Nubank", "R$ 10,4 mi", 8.1]]}, "saude": {"cor": "#FFB3CF", "total": "R$ 376 mi", "frase": "investidos em saúde por 487 empresas em 2025", "top": [["Vale", "R$ 56,7 mi", 100.0], ["Nubank", "R$ 36,0 mi", 63.5], ["Itaú", "R$ 29,6 mi", 52.2], ["BTG Pactual", "R$ 17,2 mi", 30.3], ["Bradesco", "R$ 13,0 mi", 22.9]]}};
+    var LEIS = {"cultura": {"cor": "#EFEBFA", "total": "R$ 3,4 bi", "frase": "investidos em cultura por 1.785 empresas em 2025", "top": [["Petrobras", "R$ 318,6 mi", 100.0], ["Vale", "R$ 250,7 mi", 78.7], ["Itaú", "R$ 155,7 mi", 48.9], ["Nubank", "R$ 152,1 mi", 47.7], ["Bradesco", "R$ 76,0 mi", 23.9]]}, "esporte": {"cor": "#FBE6E2", "total": "R$ 1,2 bi", "frase": "investido em esporte por 882 empresas em 2025", "top": [["Vale", "R$ 191,2 mi", 100.0], ["Nubank", "R$ 69,1 mi", 36.1], ["Itaú", "R$ 49,6 mi", 25.9], ["Shell", "R$ 32,2 mi", 16.8], ["Petrobras", "R$ 29,5 mi", 15.4]]}, "audiovisual": {"cor": "#E8ECF7", "total": "R$ 363 mi", "frase": "investidos em audiovisual por 83 empresas em 2025", "top": [["Disney", "R$ 128,2 mi", 100.0], ["Globo", "R$ 89,3 mi", 69.7], ["TNT Sports", "R$ 29,9 mi", 23.3], ["Universal Pictures", "R$ 26,5 mi", 20.7], ["Nubank", "R$ 10,4 mi", 8.1]]}, "saude": {"cor": "#F8E8F0", "total": "R$ 376 mi", "frase": "investidos em saúde por 487 empresas em 2025", "top": [["Vale", "R$ 56,7 mi", 100.0], ["Nubank", "R$ 36,0 mi", 63.5], ["Itaú", "R$ 29,6 mi", 52.2], ["BTG Pactual", "R$ 17,2 mi", 30.3], ["Bradesco", "R$ 13,0 mi", 22.9]]}};
     var raiz = document.querySelector("[data-leis]"), abas = todos("[role=tab]", raiz), lista = raiz.querySelector("[data-ranking]"), painel = document.getElementById("painel-lei");
     function mostra(lei) {
       var d = LEIS[lei];
@@ -613,7 +618,7 @@ section[id] { scroll-margin-top:var(--topo); }
   // a negociação anda de etapa em etapa
   (function () {
     var raiz = document.querySelector("[data-trilha]"), etapas = todos("li", raiz), passo = raiz.querySelector("[data-passo]"), i = 1;
-    var P = [["Empresa escolhida pelo que já patrocinou", "#FFC22E"], ["Reunião marcada para quinta, às 14h", "#FF9B78"], ["Proposta aberta 3 vezes", "#FFB3CF"], ["Responder à Marina até sexta", "#C9BDF7"], ["Contrato, entregas e a próxima renovação", "#A9DDB0"]];
+    var P = [["Empresa escolhida pelo que já patrocinou", "#684DB0"], ["Reunião marcada para quinta, às 14h", "#684DB0"], ["Proposta aberta 3 vezes", "#684DB0"], ["Responder à Marina até sexta", "#684DB0"], ["Contrato, entregas e a próxima renovação", "#2E8932"]];
     relogio(raiz, 0.35, function () {
       raiz.style.setProperty("--p", i); raiz.style.setProperty("--cor", P[i][1]); passo.textContent = P[i][0];
       etapas.forEach(function (e, n) { e.classList.toggle("agora", n === i); });
@@ -632,6 +637,278 @@ section[id] { scroll-margin-top:var(--topo); }
       return i === falas.length ? 6000 : i % 2 ? 1100 : 2000;
     });
   })();
+})();
+
+// Jornada: fios que vêm da esquerda e afinam num cone até uma bola de luz
+// branca, com halo roxo e coral, e pontos de luz correndo devagar pelos fios.
+// De tempos em tempos um dos pontos se adensa, vira uma segunda bola, entra na
+// bola de luz e é incorporado por ela, que cresce um pouco e volta ao normal.
+// Desenhado em canvas: nítido em qualquer densidade de tela, mesma velocidade
+// em todo navegador e sem depender de reprodução automática. Pausa fora da
+// tela e com a aba oculta; com menos movimento, fica um quadro parado.
+(function(){
+  var tela = document.querySelector('.jornada-canvas');
+  if(!tela || !tela.getContext) return;
+  var ctx = tela.getContext('2d');
+  var menos = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches:false };
+
+  // Coordenadas da arte (1040 × 352), encaixadas como object-fit: cover
+  // alinhado à direita, igual à imagem que esta animação substitui.
+  var AW = 1040, AH = 352, PX = 839, PY = 182;   // ponta do cone, já dentro do brilho da bola
+  var BX = 856, BY = 178, R0 = 19;                // bola de luz: centro e raio
+  // Ciclo da semente (s): viaja pelo fio do meio e pela agulha até o centro
+  // da bola; depois a bola volta devagar ao tamanho normal.
+  var CICLO = 12.5, VIAGEM = 8.5, ACALMA = 3.5, XS = 468, RS = 11;
+  var LA = PX - XS, LB = Math.sqrt((BX - PX) * (BX - PX) + (BY - PY) * (BY - PY)), LT = LA + LB;
+  var W = 0, H = 0, dpr = 1, esc = 1, ox = 0, oy = 0;
+  var fios = [], centrais = [], pontos = [], fundo = null, cabos = null, no = null, brilho = null, bola = null;
+  var visivel = false, quadro = 0, inicio = performance.now();
+
+  function sorteio(semente){ return function(){ semente = (semente * 1664525 + 1013904223) >>> 0; return semente / 4294967296; }; }
+
+  // Altura do fio em x: meia abertura e centro do leque crescem com a distância
+  // até a ponta (medidos na arte original), mais uma ondulação leve própria.
+  function altura(f, x){
+    var d = Math.max(0, PX - x) / 100;
+    return PY + .9 * d * d + f.v * (6 * d + 2.6 * d * d) + f.onda * d * .2 * Math.sin(x * f.freq + f.fase);
+  }
+
+  function suave(a, b, x){ var u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); }
+
+  function tela2d(w, h){ var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+  function mancha(c, x, y, raio, cor, alfa, miolo){
+    var g = c.createRadialGradient(x, y, 0, x, y, raio);
+    g.addColorStop(0, 'rgba(' + cor + ',' + alfa + ')');
+    if(miolo) g.addColorStop(miolo, 'rgba(' + cor + ',' + alfa + ')');
+    g.addColorStop(1, 'rgba(' + cor + ',0)');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, raio, 0, 6.2832); c.fill();
+  }
+
+  // Halo com queda gaussiana: sem borda visível, como luz difusa
+  function halo(c, x, y, raio, cor, alfa){
+    var g = c.createRadialGradient(x, y, 0, x, y, raio);
+    [[0, 1], [.2, .88], [.4, .6], [.6, .3], [.8, .1], [1, 0]].forEach(function(p){
+      g.addColorStop(p[0], 'rgba(' + cor + ',' + (alfa * p[1]).toFixed(3) + ')');
+    });
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, raio, 0, 6.2832); c.fill();
+  }
+
+  function montar(){
+    W = tela.clientWidth; H = tela.clientHeight;
+    if(!W || !H) return false;
+    dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+    tela.width = Math.round(W * dpr); tela.height = Math.round(H * dpr);
+    esc = Math.max(W / AW, H / AH); ox = W - AW * esc; oy = (H - AH * esc) / 2;
+    var k = dpr * esc, al = sorteio(7);
+
+    fios = [];
+    for(var i = 0; i < 78; i++){
+      var v = -1.25 + 2.5 * (i + al()) / 78;
+      v = v * (.75 + .25 * Math.abs(v));                 // mais fios no meio do cone
+      var tom = al(), nucleo = (v + .15) / .6;
+      var borda = .12 + .88 * Math.exp(-nucleo * nucleo);   // núcleo escuro, bordas claras
+      fios.push({
+        v: v, onda: 1 + al() * 3, freq: .006 + al() * .01, fase: al() * 6.28,
+        x0: 8 + al() * 90,
+        cor: tom < .1 ? '206,116,98' : tom < .55 ? '92,106,106' : tom < .85 ? '70,80,84' : '132,146,150',
+        alfa: (.3 + al() * .4) * borda,
+        larg: .45 + al() * .6
+      });
+    }
+
+    // Camadas fixas: no fundo, névoa azulada e poeira; nos cabos, fios e agulha
+    // coral. O halo da bola fica entre as duas, para os cabos passarem por cima
+    // dele e encostarem direto na bola.
+    fundo = tela2d(tela.width, tela.height);
+    var b0 = fundo.getContext('2d');
+    b0.setTransform(k, 0, 0, k, dpr * ox, dpr * oy);
+    b0.save(); b0.translate(408, 192); b0.scale(1, .3);
+    mancha(b0, 0, 0, 420, '206,220,242', .7, .25);
+    b0.restore();
+    cabos = tela2d(tela.width, tela.height);
+    var c = cabos.getContext('2d');
+    c.setTransform(k, 0, 0, k, dpr * ox, dpr * oy);
+    function tracar(f, largura, alfa){
+      var g = c.createLinearGradient(f.x0, 0, PX, 0);
+      g.addColorStop(0, 'rgba(' + f.cor + ',0)');
+      g.addColorStop(.3, 'rgba(' + f.cor + ',' + (alfa * .55).toFixed(3) + ')');
+      g.addColorStop(.78, 'rgba(' + f.cor + ',' + alfa.toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(' + f.cor + ',' + (alfa * .6).toFixed(3) + ')');
+      c.strokeStyle = g; c.lineWidth = largura; c.lineCap = 'round'; c.lineJoin = 'round';
+      c.beginPath(); c.moveTo(f.x0, altura(f, f.x0));
+      for(var x = f.x0 + 12; x < PX; x += 12) c.lineTo(x, altura(f, x));
+      c.lineTo(PX, PY); c.stroke();
+    }
+    fios.forEach(function(f){ tracar(f, 12, f.alfa * .05); });   // halo que vira névoa
+    fios.forEach(function(f){ tracar(f, f.larg, f.alfa); });
+    var agulha = c.createLinearGradient(PX - 91, 0, PX + 6, 0);
+    agulha.addColorStop(0, 'rgba(206,116,98,0)');
+    agulha.addColorStop(.6, 'rgba(222,124,102,.45)');
+    agulha.addColorStop(1, 'rgba(246,150,124,.9)');
+    c.strokeStyle = agulha; c.lineWidth = 1.1;
+    c.beginPath(); c.moveTo(PX - 91, PY - 1); c.lineTo(PX + 4, PY); c.stroke();
+    c.save(); c.translate(PX - 39, PY); c.scale(1, .22);
+    mancha(c, 0, 0, 52, '232,140,118', .35);
+    c.restore();
+    for(var p = 0; p < 34; p++){
+      var gx = al() * AW, gy = al() * AH, grande = al() < .15;
+      mancha(b0, gx, gy, grande ? 3 + al() * 3 : .8 + al() * .8, '255,255,255', grande ? .5 : .95);
+    }
+
+    // Os fios mais centrais levam a semente, um por ciclo
+    centrais = fios.map(function(f, i){ return i; })
+      .sort(function(a, b){ return Math.abs(fios[a].v) - Math.abs(fios[b].v); }).slice(0, 6);
+
+    // Halo da bola numa camada própria, que cada quadro só redesenha com leve
+    // escala: roxo à esquerda, coral à direita e um anel fino.
+    // Janela da arte: x 680–1040, y 30–330.
+    no = tela2d(Math.round(360 * k), Math.round(300 * k));
+    var n = no.getContext('2d');
+    n.setTransform(k, 0, 0, k, 0, 0); n.translate(-680, -30);
+    // Halo nas cores da marca (roxo #684DB0 e coral #D94A4A), com luz um pouco
+    // mais contida e grão de papel só por cima dele.
+    halo(n, 886, 186, 130, '236,150,138', .15);
+    halo(n, 880, 178, 80, '217,74,74', .68);
+    halo(n, 834, 186, 58, '104,77,176', .72);
+    halo(n, 840, 166, 40, '104,77,176', .56);
+    var ag = sorteio(31);
+    n.globalCompositeOperation = 'destination-out';
+    for(var gr = 0; gr < 9000; gr++){
+      n.fillStyle = 'rgba(0,0,0,' + (.18 + ag() * .3).toFixed(2) + ')';
+      var tam = .5 + ag() * .8;
+      n.fillRect(680 + ag() * 360, 30 + ag() * 300, tam, tam);
+    }
+    n.globalCompositeOperation = 'source-over';
+
+    // Bola de luz: miolo branco cheio e brilho em volta. O miolo ocupa 42% do
+    // raio do desenho; serve para a bola principal e para a semente.
+    bola = tela2d(512, 512);
+    var bl = bola.getContext('2d');
+    var gl = bl.createRadialGradient(256, 256, 0, 256, 256, 256);
+    [[0, 1], [.38, 1], [.46, .78], [.62, .3], [.8, .1], [1, 0]].forEach(function(e){ gl.addColorStop(e[0], 'rgba(255,255,255,' + e[1] + ')'); });
+    bl.fillStyle = gl; bl.fillRect(0, 0, 512, 512);
+
+    // Ponto de luz que corre nos fios (um só desenho, reaproveitado)
+    brilho = tela2d(64, 64);
+    var b = brilho.getContext('2d');
+    var gb = b.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gb.addColorStop(0, 'rgba(255,255,255,1)'); gb.addColorStop(.26, 'rgba(255,255,255,.92)');
+    gb.addColorStop(.5, 'rgba(246,250,255,.38)'); gb.addColorStop(1, 'rgba(240,246,255,0)');
+    b.fillStyle = gb; b.fillRect(0, 0, 64, 64);
+
+    pontos = [];
+    for(var j = 0; j < 22; j++){
+      var t = al();
+      pontos.push({ fio: Math.floor(al() * fios.length), fase: al(), dur: 10 + al() * 9, raio: t < .3 ? 11 + al() * 7 : 5 + al() * 4 });
+    }
+    return true;
+  }
+
+  function desenharBola(x, y, raio, alfa){
+    var lado = raio / .42;
+    ctx.globalAlpha = alfa;
+    ctx.drawImage(bola, x - lado, y - lado, lado * 2, lado * 2);
+  }
+
+  // Semente: anda pelo fio do meio, desacelerando; perto da ponta se adensa
+  // (cresce e ganha miolo cheio) e, ao entrar na bola, encolhe enquanto a bola
+  // cresce na mesma área. "feita" diz quanto dela já foi incorporado (0 a 1).
+  function semente(t){
+    var tc = t % CICLO, ciclo = Math.floor(t / CICLO);
+    if(tc >= VIAGEM) return { feita:1, tc:tc, alfa:0 };
+    var u = tc / VIAGEM, d = LT * (1 - Math.pow(1 - u, 1.6)), s = d / LT, x, y;
+    if(d < LA){ var f = fios[centrais[ciclo % centrais.length]]; x = XS + d; y = altura(f, x); }
+    else { var q = (d - LA) / LB; x = PX + (BX - PX) * q; y = PY + (BY - PY) * q; }
+    var r = 3.5 + (RS - 3.5) * suave(.35, .82, s), dens = suave(.45, .84, s);
+    var dentro = suave(0, 1, 1 - Math.sqrt((x - BX) * (x - BX) + (y - BY) * (y - BY)) / (R0 + RS));
+    return { feita:dentro * r * r / (RS * RS), tc:tc, x:x, y:y, dens:dens,
+      raio:r * Math.sqrt(1 - dentro), alfa:dentro < 1 ? Math.min(1, tc / .6) : 0 };
+  }
+
+  // Pescoço entre a semente e a bola quando se aproximam (metaball de dois
+  // círculos): a junção engrossa até as duas virarem uma só.
+  function pescoco(x1, y1, r1, x2, y2, r2, alfa){
+    var d = Math.sqrt((x2 - x1) * (x2 - x1) + (y2 - y1) * (y2 - y1)), longe = r1 + r2 * 2.2;
+    if(!alfa || d > longe || d <= Math.abs(r1 - r2) || r2 < .5) return;
+    var v = .5, u1 = 0, u2 = 0;
+    if(d < r1 + r2){
+      u1 = Math.acos((r1 * r1 + d * d - r2 * r2) / (2 * r1 * d));
+      u2 = Math.acos((r2 * r2 + d * d - r1 * r1) / (2 * r2 * d));
+    }
+    var ang = Math.atan2(y2 - y1, x2 - x1), abre = Math.acos((r1 - r2) / d);
+    var a1 = ang + u1 + (abre - u1) * v, a2 = ang - u1 - (abre - u1) * v;
+    var a3 = ang + Math.PI - u2 - (Math.PI - u2 - abre) * v, a4 = ang - Math.PI + u2 + (Math.PI - u2 - abre) * v;
+    function em(cx, cy, r, a){ return [cx + r * Math.cos(a), cy + r * Math.sin(a)]; }
+    var p1 = em(x1, y1, r1, a1), p2 = em(x1, y1, r1, a2), p3 = em(x2, y2, r2, a3), p4 = em(x2, y2, r2, a4);
+    var dist13 = Math.sqrt((p3[0] - p1[0]) * (p3[0] - p1[0]) + (p3[1] - p1[1]) * (p3[1] - p1[1]));
+    var alca = Math.min(v * 2.4, dist13 / (r1 + r2)) * Math.min(1, d * 2 / (r1 + r2));
+    var h1 = em(p1[0], p1[1], r1 * alca, a1 - Math.PI / 2), h2 = em(p2[0], p2[1], r1 * alca, a2 + Math.PI / 2);
+    var h3 = em(p3[0], p3[1], r2 * alca, a3 + Math.PI / 2), h4 = em(p4[0], p4[1], r2 * alca, a4 - Math.PI / 2);
+    ctx.globalAlpha = alfa * suave(longe, longe * .82, d);
+    ctx.fillStyle = '#fff'; ctx.shadowColor = 'rgba(255,255,255,.9)'; ctx.shadowBlur = 3 * dpr * esc;
+    ctx.beginPath(); ctx.moveTo(p1[0], p1[1]);
+    ctx.bezierCurveTo(h1[0], h1[1], h3[0], h3[1], p3[0], p3[1]);
+    ctx.lineTo(p4[0], p4[1]);
+    ctx.bezierCurveTo(h4[0], h4[1], h2[0], h2[1], p2[0], p2[1]);
+    ctx.closePath(); ctx.fill();
+    ctx.shadowBlur = 0; ctx.shadowColor = 'rgba(0,0,0,0)';
+  }
+
+  function desenhar(agora){
+    if(!fundo || !cabos) return;
+    // o carimbo do primeiro quadro pode vir milésimos antes do início
+    var t = Math.max(0, (agora - inicio) / 1000), k = dpr * esc;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, tela.width, tela.height);
+    ctx.drawImage(fundo, 0, 0);
+    var sem = semente(t);
+    // quanto a bola está acima do normal: sobe com a semente incorporada e
+    // volta devagar depois que ela some
+    var extra = sem.tc < VIAGEM ? sem.feita : 1 - suave(0, ACALMA, sem.tc - VIAGEM);
+    var pulso = .5 - .5 * Math.cos(t * 2 * Math.PI / 5);
+    var e = 1 + .015 * pulso + .045 * extra;
+    ctx.setTransform(k, 0, 0, k, dpr * ox, dpr * oy);
+    ctx.globalAlpha = Math.min(1, .9 + .05 * pulso + .1 * extra);
+    ctx.drawImage(no, BX - 176 * e, BY - 148 * e, 360 * e, 300 * e);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.drawImage(cabos, 0, 0);
+    ctx.setTransform(k, 0, 0, k, dpr * ox, dpr * oy);
+    pontos.forEach(function(p){
+      var f = fios[p.fio], s = ((t / p.dur) + p.fase) % 1;
+      var x = f.x0 + (PX - f.x0) * (1 - Math.pow(1 - s, 1.25)), y = altura(f, x);
+      ctx.globalAlpha = Math.min(1, s / .1) * Math.min(1, (1 - s) / .08);
+      ctx.drawImage(brilho, x - p.raio, y - p.raio, p.raio * 2, p.raio * 2);
+    });
+    if(sem.alfa){
+      var pr = 6 + 4 * sem.dens;
+      ctx.globalAlpha = (1 - sem.dens) * sem.alfa;
+      ctx.drawImage(brilho, sem.x - pr, sem.y - pr, pr * 2, pr * 2);
+      desenharBola(sem.x, sem.y, sem.raio, sem.dens * sem.alfa);
+    }
+    var R = Math.sqrt(R0 * R0 + RS * RS * extra);
+    desenharBola(BX, BY, R, 1);
+    if(sem.alfa) pescoco(BX, BY, R, sem.x, sem.y, sem.raio, sem.dens * sem.alfa);
+    ctx.globalAlpha = 1;
+  }
+
+  function laco(agora){ desenhar(agora); quadro = requestAnimationFrame(laco); }
+  function ligar(){ if(quadro || menos.matches || !visivel || document.hidden) return; quadro = requestAnimationFrame(laco); }
+  function desligar(){ if(quadro){ cancelAnimationFrame(quadro); quadro = 0; } }
+  // quadro parado (menos movimento e primeira pintura): só a bola, em repouso
+  function refazer(){ if(!montar()) return; desenhar(inicio + (CICLO - .2) * 1000); }
+
+  refazer();
+  if('ResizeObserver' in window){
+    var pendente = 0;
+    new ResizeObserver(function(){ cancelAnimationFrame(pendente); pendente = requestAnimationFrame(refazer); }).observe(tela);
+  }
+  if('IntersectionObserver' in window){
+    new IntersectionObserver(function(e){ visivel = e[0].isIntersecting; visivel ? ligar() : desligar(); }).observe(tela);
+  } else { visivel = true; ligar(); }
+  document.addEventListener('visibilitychange', function(){ document.hidden ? desligar() : ligar(); });
+  if(menos.addEventListener) menos.addEventListener('change', function(){ if(menos.matches){ desligar(); refazer(); } else ligar(); });
 })();
 </script>
 <script src="/menu-site.js" defer></script>
