@@ -1,6 +1,7 @@
 "use client";
 
 import { CampoRico } from "@/components/ticketeria/CampoRico";
+import { ExemploDoChat } from "@/components/ticketeria/PeDoChat";
 import { TextoRico } from "@/components/ticketeria/TextoRico";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
 import { AlignLeft, ArrowLeft, Calendar, ExternalLink, ImageIcon, Link2, MoveLeft, MoveRight, Plus, Type, X, type LucideIcon } from "lucide-react";
@@ -75,7 +76,7 @@ export function NovoCadastro({ jaTem, primeiro, pensando, onEscolher, onFechar }
     <div className="space-y-6">
       {modelos.length > 0 && (
         <div>
-          <p className="mb-2.5 text-[0.75rem] text-black/50">Escolha um para começar, ou diga ao chat o que quer guardar</p>
+          <p className="mb-2.5 text-[0.75rem] text-black/50">Escolha um para começar, ou <ExemploDoChat>diga o que quer guardar</ExemploDoChat></p>
           <ul className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,15rem),1fr))]">
             {modelos.map(m => (
               <li key={m.id}><button type="button" disabled={pensando} onClick={() => onEscolher(m.ficha)} className={`flex h-full w-full flex-col items-start rounded-xl border border-black/[.1] bg-white px-4 py-3.5 text-left transition hover:border-[#7259B5]/50 disabled:opacity-50 ${FOCO}`}>

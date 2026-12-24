@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { Tag } from "lucide-react";
+import { ExemploDoChat } from "@/components/ticketeria/PeDoChat";
 import type { SituacaoDoCupom } from "@/lib/ticketeria/cupom";
 import { CABECALHO, CELULA, Etiqueta, LINHAS, LISTA, SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
 
@@ -29,7 +30,7 @@ export function CuponsDaLoja({ cupons, onEditar, marcado, convite, recortada = f
         <div className="flex flex-col items-center px-4 py-20 text-center">
           <Tag size={28} className="mb-3 text-black/15" aria-hidden="true" />
           <p className="text-[0.875rem] font-medium text-[#282525]">{recortada ? "Nenhum cupom assim" : "Nenhum cupom ainda"}</p>
-          {!recortada && <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/50">Escreva no chat: “20% para estudante até sexta, 50 usos”. Quem digitar o código na compra paga menos.</p>}
+          {!recortada && <p className="mt-1.5 max-w-sm text-[0.75rem] leading-relaxed text-black/50">Quem digita o código na compra paga menos. Peça assim: <ExemploDoChat frase="20% para estudante até sexta, 50 usos" /></p>}
           {convite && <div className="mt-5">{convite}</div>}
         </div>
       </div>
