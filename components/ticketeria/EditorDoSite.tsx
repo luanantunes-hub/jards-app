@@ -20,7 +20,9 @@ import { perguntarATela, useReescrita } from "@/components/ticketeria/useReescri
 import { entenderNoSite, nomeDoBloco, trocarNosBlocos, type ContextoDoSite, type DoSite, type EntendidoNoSite } from "@/lib/ticketeria/chat-do-site";
 import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import type { JeitoDoTexto } from "@/lib/ticketeria/texto-do-site";
-import { blocosDoJson, lerBloco, lerSeo, ordemDasPaginas, ROTULO_DO_LAYOUT_DA_AGENDA, ROTULO_DO_LAYOUT_DO_DESTAQUE, ROTULO_DO_TIPO_DE_BLOCO, slugDaPagina, type Bloco, type TipoDeBloco } from "@/lib/ticketeria/site";
+import { blocosDoJson, lerBloco, lerSeo, ordemDasPaginas, ROTULO_DO_JEITO, ROTULO_DO_LAYOUT_DA_AGENDA, ROTULO_DO_LAYOUT_DO_DESTAQUE, ROTULO_DO_TIPO_DE_BLOCO, slugDaPagina, type Bloco, type TipoDeBloco } from "@/lib/ticketeria/site";
+import { lerConteudo } from "@/lib/ticketeria/conteudos";
+import type { ConteudoDaCasa } from "@/lib/ticketeria/chat-do-site";
 import { EscolherBloco, FormaDoBloco, TIPOS_DAS_FORMAS_NOVAS } from "@/components/ticketeria/BlocosDoSite";
 
 /** Um evento da loja: a fonte de um bloco de ingressos. */
@@ -38,7 +40,7 @@ const BOTAO = "inline-flex h-9 items-center gap-1.5 rounded-xl border border-bla
 
 const ICONE = "flex h-8 w-7 items-center justify-center rounded-xl text-black/45 hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5] disabled:opacity-30 sm:w-8";
 
-const resumoDoBloco = (bloco: Bloco, espacos: readonly EspacoDaProgramacao[], eventos: readonly EventoParaBloco[] = []): string => {
+const resumoDoBloco = (bloco: Bloco, espacos: readonly EspacoDaProgramacao[], eventos: readonly EventoParaBloco[] = [], conteudos: readonly ConteudoDaCasa[] = []): string => {
   switch (bloco.tipo) {
     case "titulo": case "texto": return bloco.texto.slice(0, 120);
     case "imagem": return bloco.alt;
@@ -50,6 +52,10 @@ const resumoDoBloco = (bloco: Bloco, espacos: readonly EspacoDaProgramacao[], ev
     case "ingressos": {
       const evento = eventos.find(item => item.id === bloco.evento_id);
       return [bloco.titulo, evento ? `as sessões de ${evento.titulo}${evento.situacao === "publicado" ? "" : " (o evento ainda não está publicado: o bloco não mostra nada)"}` : "sem evento: o bloco não mostra nada"].filter(Boolean).join(" · ");
+    }
+    case "conteudos": {
+      const conteudo = conteudos.find(item => item.id === bloco.conteudo_id);
+      return [bloco.titulo, conteudo ? `${bloco.limite ? `${bloco.limite} de ` : "tudo em "}${conteudo.nome} · ${ROTULO_DO_JEITO[bloco.layout].nome.toLowerCase()}` : "sem conteúdo: o bloco não mostra nada"].filter(Boolean).join(" · ");
     }
     case "contato": return [bloco.endereco, bloco.telefone, bloco.email].filter(Boolean).join(" · ");
     case "capa": return [ROTULO_DO_LAYOUT_DO_DESTAQUE[bloco.layout].nome, bloco.layout === "carrossel" ? `${bloco.slides.length} ${bloco.slides.length === 1 ? "destaque" : "destaques"}` : bloco.layout === "proximo" ? "o próximo evento" : bloco.titulo, bloco.layout === "carrossel" || bloco.layout === "proximo" ? "" : bloco.subtitulo].filter(Boolean).join(" · ");
@@ -228,6 +234,7 @@ export type ConversaDoSite = {
  */
 export function EditorDoSite({ lojaId, siteId, nomeDoSite, organizationId, podeEditar, espacos, eventos = [], fraseInicial = null, conversa, versaoDoSite = 0, onFechar }: { lojaId: string; siteId: string; nomeDoSite: string; organizationId: string; podeEditar: boolean; espacos: readonly EspacoDaProgramacao[]; eventos?: readonly EventoParaBloco[]; /** O pedido feito na tela do site, para o editor atender ao abrir. */ fraseInicial?: string | null; conversa: ConversaDoSite; /** Sobe quando o tema, o menu ou a cor mudam: a prévia recarrega. */ versaoDoSite?: number; onFechar: () => void }) {
   const [paginas, setPaginas] = useState<Pagina[] | null>(null);
+  const [conteudos, setConteudos] = useState<ConteudoDaCasa[]>([]);
   const [slug, setSlug] = useState("inicio");
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -260,6 +267,13 @@ export function EditorDoSite({ lojaId, siteId, nomeDoSite, organizationId, podeE
     })();
     return () => { ativo = false; };
   }, [siteId, versao]);
+
+  // Os conteúdos da casa que um bloco pode mostrar. Sem eles, o bloco nem aparece para escolher.
+  useEffect(() => {
+    let ativo = true;
+    void clienteDaTicketeria(createClient()).from("ticketeria_conteudos").select("id, nome, singular, jeito, ordenar, slug, campos, no_menu, ordem").eq("loja_id", lojaId).order("ordem").then(({ data }) => { if (ativo && data) setConteudos(data.map(lerConteudo)); });
+    return () => { ativo = false; };
+  }, [lojaId]);
 
   const atual = useMemo(() => paginas?.find(pagina => pagina.slug === slug) ?? paginas?.[0] ?? null, [paginas, slug]);
   const publicadaIgual = atual !== null && atual.blocos_publicados !== null && JSON.stringify(atual.blocos_publicados) === JSON.stringify(atual.blocos);
@@ -375,7 +389,7 @@ export function EditorDoSite({ lojaId, siteId, nomeDoSite, organizationId, podeE
       default: return conversa.aplicarNoSite(e, frase);
     }
   }
-  const ctx: ContextoDoSite = { noEditor: true, paginas: paginas ?? [], atual: atual?.slug ?? "inicio", blocos: atual?.blocos ?? [], aberto: aberto?.tipo === "bloco" ? aberto.indice : null, esperando: conversa.esperando, eventos, espacos };
+  const ctx: ContextoDoSite = { noEditor: true, paginas: paginas ?? [], atual: atual?.slug ?? "inicio", blocos: atual?.blocos ?? [], aberto: aberto?.tipo === "bloco" ? aberto.indice : null, esperando: conversa.esperando, eventos, espacos, conteudos };
   async function pedir(frase: string): Promise<{ aviso?: string; conversar?: boolean }> {
     if (!atual) return { aviso: "Espere a página carregar." };
     const e = entenderNoSite(frase, ctx);
@@ -383,7 +397,7 @@ export function EditorDoSite({ lojaId, siteId, nomeDoSite, organizationId, podeE
     limpar();
     if (e) { await aplicar(e, frase); return {}; }
     // A IA vê os títulos das páginas e o começo de cada bloco (é o que está no site), e publicar ou apagar continua perguntando à pessoa.
-    const nomes = [...paginas!.map(p => `página ${p.titulo}`), ...atual.blocos.slice(0, 25).map((b, i) => `bloco ${i + 1} = ${nomeDoBloco(b)}`)];
+    const nomes = [...paginas!.map(p => `página ${p.titulo}`), ...atual.blocos.slice(0, 25).map((b, i) => `bloco ${i + 1} = ${nomeDoBloco(b)}`), ...conteudos.map(c => `conteúdo da casa ${c.nome}`)];
     return reescrever(frase, { nomes, tentar: async c => { const x = entenderNoSite(c, { ...ctx, esperando: false }); if (!x || x.tipo === "sim") return false; await aplicar(x, frase); return true; } });
   }
   useEffect(() => {
@@ -404,7 +418,7 @@ export function EditorDoSite({ lojaId, siteId, nomeDoSite, organizationId, podeE
       return gravar(lista, novo ? `Entrou na página: ${nomeDoBloco(b)}` : `Mudou: ${nomeDoBloco(b)}`);
     };
     const comuns = { bloco, novo, organizationId, onClose: () => setAberto(null), onSalvar: salvar };
-    return TIPOS_DAS_FORMAS_NOVAS.includes(a.tipoDeBloco) ? <FormaDoBloco key={a.vez} tipo={a.tipoDeBloco} {...comuns} /> : <FormaComum key={a.vez} tipoInicial={a.tipoDeBloco} jeito={a.jeito} espacos={espacos} eventos={eventos} {...comuns} />;
+    return TIPOS_DAS_FORMAS_NOVAS.includes(a.tipoDeBloco) ? <FormaDoBloco key={a.vez} tipo={a.tipoDeBloco} conteudos={conteudos} {...comuns} /> : <FormaComum key={a.vez} tipoInicial={a.tipoDeBloco} jeito={a.jeito} espacos={espacos} eventos={eventos} {...comuns} />;
   };
 
   // O bloco novo se preenche no lugar em que vai entrar; sem lugar dito, no pé da lista.
@@ -470,7 +484,7 @@ export function EditorDoSite({ lojaId, siteId, nomeDoSite, organizationId, podeE
                           {podeEditar && <span aria-hidden="true" title="Arraste para mudar a ordem" className="flex h-8 w-5 shrink-0 cursor-grab items-center justify-center text-black/30 active:cursor-grabbing"><GripVertical size={14} /></span>}
                           <button type="button" disabled={!podeEditar} aria-expanded={podeEditar ? editando !== null : undefined} onClick={() => (editando ? setAberto(null) : abrirBloco(indice, bloco.tipo))} className="min-w-0 flex-1 rounded-xl px-1 py-1 text-left transition enabled:hover:bg-black/[.03] focus-visible:outline-2 focus-visible:outline-[#7259B5]">
                             <span className="block truncate text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">{ROTULO_DO_TIPO_DE_BLOCO[bloco.tipo]}</span>
-                            <span className="block truncate text-[0.8125rem] text-[#282525]">{resumoDoBloco(bloco, espacos, eventos)}</span>
+                            <span className="block truncate text-[0.8125rem] text-[#282525]">{resumoDoBloco(bloco, espacos, eventos, conteudos)}</span>
                           </button>
                           {podeEditar && (
                             <span className="flex shrink-0 items-center">
@@ -490,7 +504,7 @@ export function EditorDoSite({ lojaId, siteId, nomeDoSite, organizationId, podeE
               {podeEditar && atual.blocos.length < 60 && (
                 <div className="mt-3">
                   {aberto?.tipo === "bloco" && aberto.indice === null && novoAqui === null ? forma(aberto, atual)
-                    : aberto?.tipo === "escolher" ? <EscolherBloco temEspacos={espacos.length > 0} temEventos={eventos.length > 0} onClose={() => setAberto(null)} onEscolher={tipoDeBloco => abrirNovo(tipoDeBloco)} />
+                    : aberto?.tipo === "escolher" ? <EscolherBloco temEspacos={espacos.length > 0} temEventos={eventos.length > 0} temConteudos={conteudos.length > 0} onClose={() => setAberto(null)} onEscolher={tipoDeBloco => abrirNovo(tipoDeBloco)} />
                     : <button type="button" onClick={() => abrir({ tipo: "escolher" })} className={BOTAO}><Plus size={13} aria-hidden="true" /> Acrescentar bloco</button>}
                 </div>
               )}

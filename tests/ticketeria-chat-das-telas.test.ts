@@ -1,3 +1,5 @@
+import { entenderNosConteudos } from "../lib/ticketeria/chat-dos-conteudos";
+import { MODELOS } from "../lib/ticketeria/conteudos";
 import { test } from "node:test";
 import { entenderNoSite, type ContextoDoSite } from "../lib/ticketeria/chat-do-site";
 import type { Bloco } from "../lib/ticketeria/site";
@@ -255,12 +257,16 @@ test("toda forma que a IA pode devolver é entendida pelo leitor da tela", () =>
   leitores.integracoes = f => integ(trocar(f, { REDE: "Google", ACONTECIMENTO: "venda", NOME: "hooks.zapier.com" }));
   // O site: a mesma lista vale na tela dele e no editor; o que é de página, na tela, abre o editor com o pedido.
   const pagina: Bloco[] = [{ tipo: "titulo", texto: "Nossa casa" }, { tipo: "mapa", titulo: "", endereco: "Rua A, 1" }, { tipo: "texto", texto: "O Teatro Central abriu em 1987." }];
-  const doSite: ContextoDoSite = { noEditor: true, paginas: [{ titulo: "Início", slug: "inicio" }, { titulo: "Elenco", slug: "elenco" }], atual: "elenco", blocos: pagina, aberto: null, esperando: false, eventos: [{ id: "e1", titulo: "Hamlet" }], espacos: [] };
+  const doSite: ContextoDoSite = { noEditor: true, paginas: [{ titulo: "Início", slug: "inicio" }, { titulo: "Elenco", slug: "elenco" }], atual: "elenco", blocos: pagina, aberto: null, esperando: false, eventos: [{ id: "e1", titulo: "Hamlet" }], espacos: [], conteudos: [{ id: "c1", nome: "Notícias", singular: "notícia", jeito: "cartoes", ordenar: "recentes" }] };
   leitores.site = f => {
-    const frase = trocar(f.replace("PALAVRA por PALAVRA", "Teatro Central por Teatro Novo").replace(/^acrescente BLOCO/, "acrescente uma galeria"), { TEMA: "noite", MENU: "duas camadas", RODAPE: "newsletter", DOMINIO: "www.teatro.com.br", POSICAO: "antes do título", BLOCO: "o mapa", JEITO: "caloroso", COR: "vinho", TEXTO: "Casa Nova", TITULO: "Elenco" });
+    const frase = trocar(f.replace("PALAVRA por PALAVRA", "Teatro Central por Teatro Novo").replace("as N últimas CONTEUDO", "as 3 últimas notícias").replace(/^acrescente BLOCO/, "acrescente uma galeria"), { TEMA: "noite", MENU: "duas camadas", RODAPE: "newsletter", DOMINIO: "www.teatro.com.br", POSICAO: "antes do título", BLOCO: "o mapa", JEITO: "caloroso", COR: "vinho", TEXTO: "Casa Nova", TITULO: "Elenco" });
     const [fora, dentro] = [false, true].map(noEditor => entenderNoSite(frase, { ...doSite, noEditor }));
     return fora && fora.tipo !== "duvida" ? dentro : fora;
   };
+  const elenco = { ...MODELOS.find(m => m.id === "elenco")!.ficha, id: "c1", slug: "elenco", ordem: 0 };
+  const pessoas = ["Maria Silva", "João Reis"].map((titulo, i) => ({ id: `i${i}`, slug: `i${i}`, titulo, valores: {}, eventos: [], ordem: i, no_ar: i ? { titulo, valores: {}, eventos: [] } : null, no_ar_em: null, criado_em: "2026-12-01" }));
+  leitores.conteudos = f => entenderNosConteudos(trocar(f, { "de NOME com CAMPO, CAMPO e CAMPO": "de prêmios com foto, ano e texto", "campo NOME de NOME": f.startsWith("tire") ? "campo papel" : "campo papel de Personagem", "tire o campo NOME": "tire o campo papel", "o campo NOME": "o campo Instagram", "abra NOME": "abra Maria Silva", "TÍTULO": "Ana Lima", CAMPO: "papel", "tire ITEM": "tire João Reis", ITEM: "Maria Silva", TEXTO: "Ofélia" }),
+    { conteudos: [{ ...elenco, no_menu: f.startsWith("tire do menu") }], aberto: elenco, itens: pessoas, item: null, esperando: false });
   // O menu, as telas da pessoa e a memória: valem em todas as páginas.
   const minha = { id: "minha-abc123", nome: "Caixa", padrao: [{ peca: "resumo" }] };
   const doApp = (f: string, caminho: string) => entenderNoApp(trocar(f, { "PÁGINA, PÁGINA": "Pedidos, Cupons", "antes de PÁGINA": "antes de Vendas", "depois de PÁGINA": "depois de Vendas", "PÁGINA": "Marketing", "NOVO NOME": "Divulgação", PEDIDO: "o dia do show", FATO: "a casa fecha às segundas" }), { espaco: { menu: f.startsWith("ponha") ? [{ href: "/ingressos/divulgacao", fora: true }] : f.startsWith("volte") ? [{ href: "/ingressos/cupons" }] : [], telas: [minha], memoria: [] }, caminho });

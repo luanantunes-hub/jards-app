@@ -64,6 +64,7 @@ export const PAGINAS_DO_MENU: readonly PaginaDoMenu[] = [
   { href: "/ingressos/porta", rotulo: "Controle de entrada", chamam: ["controle de entrada", "porta", "entrada"] },
   { href: "/ingressos/bilheteria", rotulo: "Bilheteria", chamam: ["bilheteria"] },
   { href: "/ingressos/site", rotulo: "Loja online", chamam: ["loja online", "loja", "site"] },
+  { href: "/ingressos/conteudos", rotulo: "Conteúdos", chamam: ["conteudos", "conteudo", "noticias", "elenco"] },
   { href: "/ingressos/cupons", rotulo: "Cupons", chamam: ["cupons", "cupom"] },
   { href: "/ingressos/espera", rotulo: "Lista de espera", chamam: ["lista de espera", "espera"] },
   { href: "/ingressos/publico", rotulo: "Público", chamam: ["publico", "contatos"] },
@@ -106,5 +107,6 @@ export function escolhasDoComecar(atual: EscolhasDaLoja, respondeu: { canais: re
 /** As páginas de cada caixa de Vendas (a Bilheteria, a Loja online) não têm barra de abas: têm um "← Vendas" que leva de volta à página de caixas. */
 const PAGINAS_DAS_CAIXAS = ["/ingressos/bilheteria", "/ingressos/site"];
 export function voltaDaRota(path: string): { rotulo: string; href: string } | null {
+  if (path === "/ingressos/conteudos") return { rotulo: "Loja online", href: "/ingressos/site" };
   return PAGINAS_DAS_CAIXAS.some(rota => path === rota || path.startsWith(rota + "/")) ? { rotulo: "Vendas", href: "/ingressos/vender" } : null;
 }

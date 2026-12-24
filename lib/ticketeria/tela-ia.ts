@@ -13,7 +13,7 @@ import { idDoItem, nomeDoDado, telaPorId, type Montagem } from "@/lib/ticketeria
 const PedidoZ = z.object({ acao: z.enum(["comando", "montar", "fora"]), comando: z.string(), nao_da: z.string(), ordem: z.array(z.string()), trazer: z.string() });
 
 /** O que são os nomes que a tela manda, quando não são eventos. */
-const NOMES: Record<string, string> = { integracoes: "Endereços cadastrados", site: "Páginas do site e blocos da página aberta", menu: "Páginas do sistema" };
+const NOMES: Record<string, string> = { integracoes: "Endereços cadastrados", site: "Páginas do site e blocos da página aberta", menu: "Páginas do sistema", conteudos: "Cadastros da casa, os campos do que está aberto e os itens dele" };
 const sistema = (tela: string) => {
   const c = COMANDOS[tela], monta = telaPorId(tela) !== null;
   return [

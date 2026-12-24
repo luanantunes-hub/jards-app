@@ -160,6 +160,12 @@ export function entenderNoApp(frase: string, { espaco, caminho }: ContextoDoApp)
     const pagina = EM_ESTA.test(limparFrase(nomeia[1])) ? [...montarMenu(espaco).dentro, ...montarMenu(espaco).fora].find(i => i.href === caminho) : undefined;
     if (pagina && nome) return { tipo: "menu", menu: nomearNoMenu(lerMenu(espaco.menu, espaco.telas), espaco, pagina.href, nome), texto: `${pagina.rotulo} agora se chama ${nome} no menu` };
   }
+  // O site e o que ele mostra são duas páginas que se chamam uma à outra; os outros nomes (“abra as vendas”) podem ser pedido da tela aberta.
+  const entreAsDuas = /^(?:(?:me\s+)?(?:abr\w+|lev\w+)|volt\w+|v(?:a|ai|amos)|ir|quero\s+(?:abrir|ir))\s+(?:(?:para|pra|a|ate|em)\s+)?(?:(?:[ao]s?|tela|pagina)\s+)*(?:de\s+)?(conteudos(?:\s+da\s+casa)?|loja\s+online)$/.exec(f);
+  if (entreAsDuas) {
+    const pagina = entreAsDuas[1].startsWith("c") ? { href: "/ingressos/conteudos", nome: "Conteúdos" } : { href: "/ingressos/site", nome: "Loja online" };
+    if (pagina.href !== caminho) return { tipo: "abrir", ...pagina };
+  }
   const vai = /^(?:(?:me\s+)?(?:abr\w+|mostr\w+|lev\w+)|v(?:a|ai|amos|er)|ir|quero\s+ver)\s+(?:(?:para|pra|a|ate)\s+)?(?:[ao]\s+)?(.+)$/.exec(f);
   if (vai) {
     const alvo = citada(vai[1]);

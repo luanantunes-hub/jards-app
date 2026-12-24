@@ -3173,6 +3173,129 @@ export type BancoDaTicketeria = {
         Update: { organization_id?: string; mes?: string; gasto_reais?: number; chamadas?: number; updated_at?: string };
         Relationships: [];
       };
+      ticketeria_conteudos: {
+        Row: {
+          id: string;
+          organization_id: string;
+          loja_id: string;
+          nome: string;
+          singular: string;
+          slug: string;
+          campos: Json;
+          jeito: string;
+          ordenar: string;
+          no_menu: boolean;
+          ordem: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          loja_id: string;
+          nome: string;
+          singular: string;
+          slug: string;
+          campos?: Json;
+          jeito?: string;
+          ordenar?: string;
+          no_menu?: boolean;
+          ordem?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          loja_id?: string;
+          nome?: string;
+          singular?: string;
+          slug?: string;
+          campos?: Json;
+          jeito?: string;
+          ordenar?: string;
+          no_menu?: boolean;
+          ordem?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ticketeria_conteudos_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ticketeria_conteudos_loja_id_fkey";
+            columns: ["loja_id"];
+            isOneToOne: false;
+            referencedRelation: "ticketeria_lojas";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      ticketeria_conteudo_itens: {
+        Row: {
+          id: string;
+          organization_id: string;
+          conteudo_id: string;
+          slug: string;
+          titulo: string;
+          valores: Json;
+          eventos: string[];
+          ordem: number;
+          no_ar: Json | null;
+          no_ar_em: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          organization_id: string;
+          conteudo_id: string;
+          slug: string;
+          titulo: string;
+          valores?: Json;
+          eventos?: string[];
+          ordem?: number;
+          no_ar?: Json | null;
+          no_ar_em?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          organization_id?: string;
+          conteudo_id?: string;
+          slug?: string;
+          titulo?: string;
+          valores?: Json;
+          eventos?: string[];
+          ordem?: number;
+          no_ar?: Json | null;
+          no_ar_em?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ticketeria_conteudo_itens_organization_id_fkey";
+            columns: ["organization_id"];
+            isOneToOne: false;
+            referencedRelation: "organizations";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "ticketeria_conteudo_itens_conteudo_id_fkey";
+            columns: ["conteudo_id"];
+            isOneToOne: false;
+            referencedRelation: "ticketeria_conteudos";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       ticketeria_montagens: {
         Row: { loja_id: string; user_id: string; tela: string; organization_id: string; montagem: Json; updated_at: string };
         Insert: { loja_id: string; user_id: string; tela: string; organization_id: string; montagem: Json; updated_at?: string };
@@ -3675,6 +3798,8 @@ export type BancoDaTicketeria = {
       [_ in never]: never;
     };
     Functions: {
+      // Põe itens de conteúdo no ar, ou tira (lib/ticketeria/conteudos.ts).
+      fn_ticketeria_conteudo_publicar: { Args: { p_itens: string[]; p_no_ar: boolean }; Returns: number };
       // O teto de IA do mês (lib/ticketeria/gasto-da-ia.ts). Só o servidor chama.
       fn_ticketeria_ia_abrir: {
         Args: { p_organization_id: string; p_mes: string; p_semana: string; p_horas: number; p_valor: number; p_limite_janela: number; p_limite_semana: number; p_limite_mes: number };

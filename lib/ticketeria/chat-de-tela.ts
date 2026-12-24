@@ -150,6 +150,26 @@ export const COMANDOS: Record<string, ComandosDaTela> = {
     ],
     naoFaz: "criar, publicar, pausar ou mudar anúncios e posts, escrever textos ou artes, mandar mensagem para o público (isso é na tela Público), agendar posts",
   },
+  conteudos: {
+    sobre: "Conteúdos da casa: cadastros que o site mostra (notícias, elenco, oficinas, temporadas, patrocinadores…). Cada cadastro tem campos (foto, data, papel, biografia) e itens, que ficam em rascunho ou no ar.",
+    formas: [
+      { forma: "crie um cadastro de NOME com CAMPO, CAMPO e CAMPO", quando: "guardar um tipo de coisa que ainda não tem cadastro; sem campos na frase, escreva só “crie um cadastro de NOME”" },
+      { forma: "abra NOME", quando: "ver um cadastro ou um item" },
+      { forma: "cadastre TÍTULO", quando: "pôr um item novo; se a frase diz o papel de uma pessoa, escreva “cadastre NOME como PAPEL”" },
+      { forma: "mude CAMPO de ITEM para TEXTO", quando: "trocar o que um item diz; sem o texto novo, escreva só “mude CAMPO de ITEM”" },
+      { forma: "publique ITEM", quando: "mostrar no site; “publique tudo” para todos" },
+      { forma: "tire ITEM do ar", quando: "esconder do site sem apagar" },
+      { forma: "apague ITEM", quando: "não quer mais o item" },
+      { forma: "acrescente o campo NOME", quando: "guardar mais uma informação em cada item" },
+      { forma: "tire o campo NOME", quando: "não usar mais uma informação" },
+      { forma: "chame o campo NOME de NOME", quando: "trocar o nome de uma informação" },
+      { forma: "ordene por nome", quando: "a ordem no site; ou “ordene pelos mais recentes”, ou “ordene na minha ordem”" },
+      { forma: "mostre em cartões", quando: "o jeito no site; ou “mostre em retratos”, ou “mostre em lista”" },
+      { forma: "ponha no menu do site", quando: "o cadastro ganha um lugar no menu do site; ou “tire do menu do site”" },
+      { forma: "cole uma lista", quando: "tem vários de uma vez, numa lista, planilha ou texto" },
+    ],
+    naoFaz: "escrever a notícia ou a biografia sozinha, achar ou gerar fotos, traduzir, agendar a publicação, mandar e-mail, mexer nas páginas do site (isso é na Loja online)",
+  },
   integracoes: {
     sobre: "Integrações: o código que mostra os ingressos no site da casa, a chave da loja, os endereços de outros sistemas que o Jards avisa quando algo acontece (ERP, CRM, Zapier, Make) e os pixels de anúncio (Meta, TikTok, Google).",
     formas: [
@@ -182,6 +202,7 @@ export const COMANDOS: Record<string, ComandosDaTela> = {
       { forma: "tire o site do ar", quando: "fechar o site" },
       { forma: "conecte o domínio DOMINIO", quando: "o endereço do site" },
       { forma: "acrescente BLOCO POSICAO", quando: "algo novo na página; BLOCO é um destes: um destaque, um título, um texto, duas colunas, uma imagem, uma galeria, um vídeo, um mapa, um botão, uma contagem, perguntas, os patrocinadores, os ingressos, a agenda, o contato; POSICAO é no começo, no fim, antes do BLOCO, depois do BLOCO, ou nada" },
+      { forma: "ponha as N últimas CONTEUDO POSICAO", quando: "mostrar um conteúdo da casa (notícias, elenco, oficinas); sem número, “ponha CONTEUDO”; os cadastrados estão nos nomes" },
       { forma: "acrescente um texto dizendo: TEXTO", quando: "a pessoa já disse o que o texto diz" },
       { forma: "leve BLOCO POSICAO", quando: "mudar a ordem" },
       { forma: "tire BLOCO", quando: "tirar da página" },
@@ -196,7 +217,7 @@ export const COMANDOS: Record<string, ComandosDaTela> = {
       { forma: "publique a página", quando: "pôr no ar as mudanças da página aberta" },
       { forma: "mostre as versões", quando: "voltar a como a página estava antes" },
     ],
-    naoFaz: "criar imagens ou vídeos, comprar domínio, mudar letra ou tamanho de um trecho só, pôr código próprio, criar blog, vender produtos, mudar o nome de uma página",
+    naoFaz: "criar imagens ou vídeos, comprar domínio, mudar letra ou tamanho de um trecho só, pôr código próprio, escrever ou cadastrar notícias e elenco (isso é em Conteúdos), vender produtos, mudar o nome de uma página",
   },
   sala: {
     sobre: "Mapa de lugares: o produtor descreve a sala com as palavras dele e ela aparece desenhada (fileiras de cadeiras, mesas, camarotes e pistas, cada parte num setor).",

@@ -1,13 +1,14 @@
 "use client";
 
 import { useId, useState } from "react";
-import { WalletCards, CalendarClock, Clock, Columns2, HelpCircle, Image as IconeImagem, ImagePlus, LayoutGrid, MapPin, MousePointerClick, Phone, Play, Store, Ticket, Type, AlignLeft, CalendarDays, Plus, Trash2, type LucideIcon } from "lucide-react";
+import { WalletCards, CalendarClock, Clock, Columns2, HelpCircle, Image as IconeImagem, ImagePlus, LayoutGrid, MapPin, MousePointerClick, Newspaper, Phone, Play, Store, Ticket, Type, AlignLeft, CalendarDays, Plus, Trash2, type LucideIcon } from "lucide-react";
 import { Aviso, AREA, CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
 import { MelhorarTexto } from "@/components/ticketeria/MelhorarTexto";
 import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import { CampoDeImagem } from "@/components/ticketeria/CampoDeImagem";
 import { instanteNoFuso, partesNoFuso } from "@/lib/ticketeria/eventos";
-import { BLOCOS_EM_BREVE, GRUPOS_DE_BLOCOS, LAYOUTS_DO_DESTAQUE, LAYOUT_PADRAO_DO_DESTAQUE, MAX_SLIDES_DO_DESTAQUE, ROTULO_DO_LAYOUT_DO_DESTAQUE, type LayoutDoDestaque, type SlideDoDestaque, LAYOUTS_DA_AGENDA, LAYOUT_PADRAO_DA_AGENDA, ROTULO_DO_LAYOUT_DA_AGENDA, ROTULO_DO_TIPO_DE_BLOCO, lerBloco, type Bloco, type LayoutDaAgenda, type TipoDeBloco } from "@/lib/ticketeria/site";
+import { blocoDoConteudo, type ConteudoDaCasa } from "@/lib/ticketeria/chat-do-site";
+import { JEITOS_DOS_CONTEUDOS, ROTULO_DO_JEITO, type JeitoDosConteudos, BLOCOS_EM_BREVE, GRUPOS_DE_BLOCOS, LAYOUTS_DO_DESTAQUE, LAYOUT_PADRAO_DO_DESTAQUE, MAX_SLIDES_DO_DESTAQUE, ROTULO_DO_LAYOUT_DO_DESTAQUE, type LayoutDoDestaque, type SlideDoDestaque, LAYOUTS_DA_AGENDA, LAYOUT_PADRAO_DA_AGENDA, ROTULO_DO_LAYOUT_DA_AGENDA, ROTULO_DO_TIPO_DE_BLOCO, lerBloco, type Bloco, type LayoutDaAgenda, type TipoDeBloco } from "@/lib/ticketeria/site";
 
 // O seletor de blocos e as formas dos blocos do construtor (capa, duas colunas, galeria, vídeo, mapa, contagem regressiva, perguntas e patrocinadores), abertos na própria lista do editor
 // (Luan, 23/12/2026: sem janelas). Os blocos antigos têm a forma deles em EditorDoSite.tsx.
@@ -16,22 +17,24 @@ const FUSO = "America/Sao_Paulo";
 const LINK = "rounded-xl text-[0.75rem] text-black/55 underline-offset-2 transition hover:text-black/75 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 
 /** Os tipos que `FormaDoBloco` edita (os outros têm forma própria em EditorDoSite.tsx). */
-export const TIPOS_DAS_FORMAS_NOVAS: readonly TipoDeBloco[] = ["capa", "colunas", "galeria", "video", "mapa", "contagem", "faq", "patrocinadores", "agenda"];
+export const TIPOS_DAS_FORMAS_NOVAS: readonly TipoDeBloco[] = ["capa", "colunas", "galeria", "video", "mapa", "contagem", "faq", "patrocinadores", "agenda", "conteudos"];
 
 const ICONE_DO_TIPO: Record<TipoDeBloco, LucideIcon> = {
   capa: IconeImagem, titulo: Type, texto: AlignLeft, colunas: Columns2, imagem: ImagePlus, galeria: LayoutGrid, video: Play, mapa: MapPin, contato: Phone,
-  ingressos: Ticket, agenda: CalendarClock, botao: MousePointerClick, contagem: Clock, faq: HelpCircle, patrocinadores: Store, programacao: CalendarDays,
+  ingressos: Ticket, agenda: CalendarClock, botao: MousePointerClick, contagem: Clock, faq: HelpCircle, patrocinadores: Store, programacao: CalendarDays, conteudos: Newspaper,
 };
 
-const NOME_CURTO: Partial<Record<TipoDeBloco, string>> = { agenda: "Agenda", programacao: "Programação", botao: "Botão", contagem: "Contagem", faq: "Perguntas" };
+const escolha = (sim: boolean) => `min-h-9 rounded-full border px-3 text-[0.8125rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50 ${sim ? "border-[#7259B5] bg-[#F5F2FB] text-[#1C0E33]" : "border-black/[.12] bg-white text-[#282525] hover:border-[#7259B5]/50"}`;
 
-/** O seletor "Acrescentar bloco", no pé da lista: os blocos em grupos, cada um com seu ícone. Programação só aparece com espaço da Produção, e ingressos só com evento na loja. */
-export function EscolherBloco({ temEspacos, temEventos, onEscolher, onClose }: { temEspacos: boolean; temEventos: boolean; onEscolher: (tipo: TipoDeBloco) => void; onClose: () => void }) {
+const NOME_CURTO: Partial<Record<TipoDeBloco, string>> = { agenda: "Agenda", programacao: "Programação", botao: "Botão", contagem: "Contagem", faq: "Perguntas", conteudos: "Notícias, elenco…" };
+
+/** O seletor "Acrescentar bloco", no pé da lista: os blocos em grupos, cada um com seu ícone. Programação só aparece com espaço da Produção, ingressos só com evento na loja e conteúdos só com algum cadastrado. */
+export function EscolherBloco({ temEspacos, temEventos, temConteudos = false, onEscolher, onClose }: { temEspacos: boolean; temEventos: boolean; temConteudos?: boolean; onEscolher: (tipo: TipoDeBloco) => void; onClose: () => void }) {
   return (
     <NaPagina titulo="Acrescentar bloco" aoFechar={onClose}>
       <div className="space-y-4">
         {GRUPOS_DE_BLOCOS.map(grupo => {
-          const tipos = grupo.tipos.filter(t => (t !== "programacao" || temEspacos) && ((t !== "ingressos" && t !== "agenda") || temEventos));
+          const tipos = grupo.tipos.filter(t => (t !== "programacao" || temEspacos) && ((t !== "ingressos" && t !== "agenda") || temEventos) && (t !== "conteudos" || temConteudos));
           if (tipos.length === 0) return null;
           return (
             <section key={grupo.titulo} aria-label={grupo.titulo}>
@@ -134,8 +137,20 @@ function MiniaturaDaAgenda({ layout }: { layout: LayoutDaAgenda }) {
   );
 }
 
+/** A miniatura de cada jeito de mostrar um conteúdo da casa. */
+function MiniaturaDoConteudo({ layout }: { layout: JeitoDosConteudos }) {
+  const caixa = "rounded-[3px] bg-[#7259B5]/25", linha = "h-1 rounded-full bg-[#7259B5]/45";
+  return (
+    <span aria-hidden="true" className="flex h-14 w-full items-stretch gap-1.5 overflow-hidden rounded-lg bg-black/[.04] p-1.5">
+      {layout === "cartoes" && [0, 1, 2].map(i => <span key={i} className="flex flex-1 flex-col gap-1"><span className={`${caixa} flex-1`} /><span className={`${linha} w-3/4`} /></span>)}
+      {layout === "retratos" && [0, 1, 2, 3].map(i => <span key={i} className="flex flex-1 flex-col items-center gap-1"><span className={`${caixa} w-full flex-1`} /><span className={`${linha} w-2/3`} /></span>)}
+      {layout === "lista" && <span className="flex w-full flex-col justify-center gap-2">{[0, 1, 2].map(i => <span key={i} className="flex gap-1.5"><span className={`${linha} w-1/5 opacity-60`} /><span className={`${linha} flex-1`} /></span>)}</span>}
+    </span>
+  );
+}
+
 /** A forma de um bloco, no lugar dele na lista. `tipo` é um de TIPOS_DAS_FORMAS_NOVAS; `novo`: ainda não está na página (`bloco` traz o que o chat já entendeu). */
-export function FormaDoBloco({ bloco, novo = !bloco, tipo, organizationId, onClose, onSalvar }: { bloco?: Bloco; novo?: boolean; tipo: TipoDeBloco; organizationId: string; onClose: () => void; onSalvar: (bloco: Bloco) => Promise<string | null> }) {
+export function FormaDoBloco({ bloco, novo = !bloco, tipo, organizationId, conteudos = [], onClose, onSalvar }: { /** Os conteúdos da casa que o bloco pode mostrar. */ conteudos?: readonly ConteudoDaCasa[]; bloco?: Bloco; novo?: boolean; tipo: TipoDeBloco; organizationId: string; onClose: () => void; onSalvar: (bloco: Bloco) => Promise<string | null> }) {
   const id = useId();
   const b = bloco?.tipo === tipo ? bloco : undefined;
   const [titulo, setTitulo] = useState(b && "titulo" in b ? b.titulo : "");
@@ -156,6 +171,9 @@ export function FormaDoBloco({ bloco, novo = !bloco, tipo, organizationId, onClo
   const [video, setVideo] = useState(b?.tipo === "video" ? (b.provedor === "youtube" ? `https://www.youtube.com/watch?v=${b.id}` : `https://vimeo.com/${b.id}`) : "");
   const [endereco, setEndereco] = useState(b?.tipo === "mapa" ? b.endereco : "");
   const [layoutAgenda, setLayoutAgenda] = useState<LayoutDaAgenda>(b?.tipo === "agenda" ? b.layout : LAYOUT_PADRAO_DA_AGENDA);
+  const doConteudo = b?.tipo === "conteudos" ? b : tipo === "conteudos" && conteudos[0] ? blocoDoConteudo(conteudos[0]) : null;
+  const [conteudoId, setConteudoId] = useState(doConteudo?.conteudo_id ?? ""), [jeito, setJeito] = useState<JeitoDosConteudos>(doConteudo?.layout ?? "cartoes"), [limite, setLimite] = useState(doConteudo?.limite ?? 0);
+  const [tituloDoConteudo, setTituloDoConteudo] = useState(doConteudo?.titulo ?? "");
   const inicial = b?.tipo === "contagem" ? partesNoFuso(b.ate, FUSO) : { dia: "", hora: "20:00" };
   const [dia, setDia] = useState(inicial.dia);
   const [hora, setHora] = useState(inicial.hora);
@@ -175,6 +193,7 @@ export function FormaDoBloco({ bloco, novo = !bloco, tipo, organizationId, onClo
       case "faq": return { tipo, titulo, itens: perguntas };
       case "patrocinadores": return { tipo, titulo, itens: patrocinadores };
       case "agenda": return { tipo, titulo, layout: layoutAgenda };
+      case "conteudos": return { tipo, titulo: tituloDoConteudo, conteudo_id: conteudoId, layout: jeito, limite };
       default: return { tipo };
     }
   }
@@ -336,6 +355,37 @@ export function FormaDoBloco({ bloco, novo = !bloco, tipo, organizationId, onClo
               </div>
             </fieldset>
             <p className="text-[0.75rem] text-black/55">Os eventos publicados da loja com sessão por vir entram sozinhos e a lista se atualiza sozinha. Trocar o layout não muda nada além da forma.</p>
+          </>
+        )}
+        {tipo === "conteudos" && (
+          <>
+            <fieldset>
+              <legend className={ROTULO}>O que mostrar</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {conteudos.map(c => <button key={c.id} type="button" aria-pressed={c.id === conteudoId} disabled={salvando} onClick={() => { const novoBloco = blocoDoConteudo(c), antes = conteudos.find(x => x.id === conteudoId); setConteudoId(c.id); setJeito(novoBloco.layout); setLimite(novoBloco.limite); if (!tituloDoConteudo || tituloDoConteudo === antes?.nome) setTituloDoConteudo(c.nome); }} className={escolha(c.id === conteudoId)}>{c.nome}</button>)}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className={ROTULO}>Quantos</legend>
+              <div className="flex flex-wrap gap-1.5">
+                {[...new Set([3, 4, 6, 8, 12, limite])].filter(n => n > 0).sort((x, y) => x - y).map(n => <button key={n} type="button" aria-pressed={n === limite} disabled={salvando} onClick={() => setLimite(n)} className={escolha(n === limite)}>{n}</button>)}
+                <button type="button" aria-pressed={limite === 0} disabled={salvando} onClick={() => setLimite(0)} className={escolha(limite === 0)}>todos</button>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className={ROTULO}>Como mostrar</legend>
+              <div className="grid grid-cols-3 gap-2">
+                {JEITOS_DOS_CONTEUDOS.map(opcao => (
+                  <label key={opcao} className={`flex cursor-pointer flex-col gap-1.5 rounded-xl border p-2 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#7259B5] ${jeito === opcao ? "border-[#7259B5] bg-[#7259B5]/[.06] ring-1 ring-[#7259B5]" : "border-black/[.12] hover:bg-black/[.02]"}`}>
+                    <input type="radio" name={`${id}-jeito`} value={opcao} checked={jeito === opcao} onChange={() => setJeito(opcao)} disabled={salvando} className="sr-only" />
+                    <MiniaturaDoConteudo layout={opcao} />
+                    <span className="text-[0.8125rem] font-normal text-[#282525]">{ROTULO_DO_JEITO[opcao].nome}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <div><label className={ROTULO} htmlFor={`${id}-tc`}>Título (opcional)</label><input id={`${id}-tc`} className={CAMPO} value={tituloDoConteudo} onChange={e => setTituloDoConteudo(e.target.value)} maxLength={120} disabled={salvando} /></div>
+            <p className="text-[0.75rem] text-black/55">Aparece o que está no ar em Conteúdos, e muda sozinho quando você muda lá.</p>
           </>
         )}
         {tipo === "patrocinadores" && (

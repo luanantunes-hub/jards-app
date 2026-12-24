@@ -1,5 +1,16 @@
 # Ticketeria: o CMS próprio e as integrações com outros CMS
 
+> **Atualização de 23/12/2026.** Boa parte de I0, C1 e C2 já existe (API pública, widget, webhooks, 17 blocos, temas, versões, página de cada evento, pixels). O dono pediu "um CMS poderoso" e aprovou este caminho:
+>
+> 1. **Conteúdos da casa** (feito, espera as tabelas no banco): a pessoa diz o que quer guardar (notícias, elenco, oficinas, prêmios) e o cadastro se monta; colar uma lista, uma planilha ou o texto do programa preenche. Tela `/ingressos/conteudos`, regras em `lib/ticketeria/conteudos.ts`, chat em `chat-dos-conteudos.ts`, tabelas `ticketeria_conteudos` e `ticketeria_conteudo_itens`.
+> 2. **Páginas que se montam sozinhas** (feito, junto do 1): cada item tem a sua página, a lista abre em `/noticias`, entra no menu e no sitemap, e o bloco "Conteúdos da casa" a mostra em qualquer página. O site lê só o que está no ar (`no_ar`), nunca o rascunho.
+> 3. **Ligação com os eventos** (a coluna `eventos` já existe): a página de Hamlet traz o elenco e as notícias dele.
+> 4. **Formulários** que levam ao Público, com o aceite de receber mensagens.
+> 5. **Rotina de publicação**: data para entrar e sair, aprovação antes de publicar.
+> 6. **Idiomas** e saída dos conteúdos para outros sites.
+>
+> Fora de propósito: código livre (HTML) nas páginas. Os itens 3 a 6 só começam com o ok do dono.
+
 Pedido do dono (20/11/2026): "melhorar o CMS, hoje ele é muito simples; integrar com todos os CMS que têm integração e, além disso, criar o nosso próprio". Respostas dele às perguntas de escopo: o que mais pesa hoje é **tudo** (visual e layout, poder de edição, venda e conversão, vários eventos); a integração é por **plugins nativos por CMS**; o CMS próprio é um **construtor de sites completo**. Este documento é a proposta de caminho. **Nada foi construído**; cada fase com tela passa pelo ok do dono nas imagens, e cada migration, pelo "sim" dele.
 
 ## Onde estamos

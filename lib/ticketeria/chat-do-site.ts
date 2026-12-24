@@ -7,9 +7,14 @@ import type { LayoutDoMenu, LayoutDoRodape } from "@/lib/ticketeria/aparencia";
 import type { TemaDoSite } from "@/lib/ticketeria/estados";
 import type { IdDoModelo } from "@/lib/ticketeria/modelos-de-site";
 import { LAYOUT_PADRAO_DA_AGENDA, LAYOUT_PADRAO_DO_DESTAQUE, ROTULO_DO_TIPO_DE_BLOCO, lerDominio, lerVideo, type Bloco, type LayoutDaAgenda, type LayoutDoDestaque, type TipoDeBloco } from "@/lib/ticketeria/site";
+import { MODELOS as CONTEUDOS_PRONTOS, type Conteudo } from "@/lib/ticketeria/conteudos";
+import type { JeitoDosConteudos } from "@/lib/ticketeria/site";
 import type { JeitoDoTexto } from "@/lib/ticketeria/texto-do-site";
 
+/** Um conteúdo da casa (notícias, elenco) que um bloco pode mostrar. */
+export type ConteudoDaCasa = Pick<Conteudo, "id" | "nome" | "singular" | "jeito" | "ordenar">;
 export type ContextoDoSite = {
+  /** Os conteúdos já cadastrados. */ conteudos?: readonly ConteudoDaCasa[];
   /** Ainda não há site: o chat ajuda a criar. */ semSite?: boolean; noEditor: boolean; paginas: readonly { titulo: string; slug: string }[]; /** O endereço da página aberta. */ atual: string; blocos: readonly Bloco[];
   /** O bloco aberto na lista. */ aberto: number | null; esperando: boolean; eventos: readonly { id: string; titulo: string }[]; espacos: readonly { id: string; nome: string }[];
 };
@@ -34,14 +39,40 @@ const TIPOS: [TipoDeBloco, RegExp][] = [
   ["botao", /\bbotao\b/], ["contato", /\bcontatos?\b/], ["titulo", /\btitulo\b/], ["texto", /\btexto\b|\bparagrafo\b/], ["imagem", /\bimagem\b|\bfoto\b|\bfigura\b/],
 ];
 /** Como se pede cada bloco no chat. */
-const NO_CHAT: Record<TipoDeBloco, string> = { capa: "um destaque", titulo: "um título", texto: "um texto", colunas: "duas colunas", imagem: "uma imagem", galeria: "uma galeria", video: "um vídeo", mapa: "um mapa", botao: "um botão", contagem: "uma contagem", faq: "perguntas", patrocinadores: "os patrocinadores", programacao: "a programação", ingressos: "os ingressos", agenda: "a agenda", contato: "o contato" };
+const NO_CHAT: Record<TipoDeBloco, string> = { capa: "um destaque", titulo: "um título", texto: "um texto", colunas: "duas colunas", imagem: "uma imagem", galeria: "uma galeria", video: "um vídeo", mapa: "um mapa", botao: "um botão", contagem: "uma contagem", faq: "perguntas", patrocinadores: "os patrocinadores", programacao: "a programação", ingressos: "os ingressos", agenda: "a agenda", contato: "o contato", conteudos: "os conteúdos" };
 const primeiro = <T,>(lista: [T, RegExp][], f: string): T | null => lista.find(([, r]) => r.test(f))?.[0] ?? null;
-/** O tipo de bloco que aparece antes na frase: “um botão para os ingressos” é um botão. */
-function tipoDito(f: string): { tipo: TipoDeBloco; em: number; fim: number } | null {
-  let achado: { tipo: TipoDeBloco; em: number; fim: number } | null = null;
+type TipoDito = { tipo: TipoDeBloco; em: number; fim: number; conteudo?: ConteudoDaCasa };
+const semRegex = (t: string) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+/** O tipo de bloco que aparece antes na frase: “um botão para os ingressos” é um botão. Um conteúdo da casa vale pelo nome dele: “as últimas notícias”, “o elenco”. */
+function tipoDito(f: string, conteudos: readonly ConteudoDaCasa[] = []): TipoDito | null {
+  let achado: TipoDito | null = null;
+  for (const c of conteudos) {
+    const m = new RegExp(`\\b(?:${[c.nome, c.singular].map(limparFrase).filter(Boolean).map(semRegex).join("|")})\\b`).exec(f);
+    if (m && (!achado || m.index < achado.em)) achado = { tipo: "conteudos", em: m.index, fim: m.index + m[0].length, conteudo: c };
+  }
+  if (!achado && conteudos.length) { const m = /\bconteudos?\b/.exec(f); if (m) achado = { tipo: "conteudos", em: m.index, fim: m.index + m[0].length }; }
   for (const [tipo, r] of TIPOS) { const m = r.exec(f); if (m && (!achado || m.index < achado.em)) achado = { tipo, em: m.index, fim: m.index + m[0].length }; }
   return achado;
 }
+
+/** O bloco de um conteúdo, já no jeito dele: das notícias, as 3 mais novas; do elenco, todos. */
+export const blocoDoConteudo = (c: ConteudoDaCasa): Extract<Bloco, { tipo: "conteudos" }> => ({ tipo: "conteudos", titulo: c.nome, conteudo_id: c.id, layout: c.jeito, limite: c.ordenar === "recentes" ? 3 : 0 });
+const JEITOS: [JeitoDosConteudos, RegExp][] = [["retratos", /\bretratos?\b/], ["cartoes", /\bcart(?:ao|oes)\b|\bcards?\b/], ["lista", /\b(?:em|de|numa|como)\s+lista\b/]];
+const NUMEROS = ["", "", "duas|dois", "tres", "quatro", "cinco", "seis", "sete", "oito", "nove", "dez", "onze", "doze"];
+/** Quantos itens a frase pede: “as 3 últimas”, “seis notícias”, “todas”. null: não disse. */
+function quantosDitos(f: string): number | null {
+  if (/\btod[oa]s?\b/.test(f)) return 0;
+  const d = /\b(\d{1,2})\b/.exec(f);
+  if (d) return Math.min(24, Math.max(1, Number(d[1])));
+  const n = NUMEROS.findIndex(p => p !== "" && new RegExp(`\\b(?:${p})\\b`).test(f));
+  return n > 0 ? n : /\b(?:a|o|mais)\s+(?:ultim[oa]|recente)\b/.test(f) ? 1 : null;
+}
+/** O que a frase muda na lista: quantos e de que jeito. */
+function ajusteDaLista(f: string): Partial<{ limite: number; layout: JeitoDosConteudos }> {
+  const limite = quantosDitos(f.replace(/\bbloco\s+\d+\b/g, " ")), layout = primeiro(JEITOS, f);
+  return { ...(limite === null ? {} : { limite }), ...(layout ? { layout } : {}) };
+}
+const MOSTRA = /\bmostr\w*|\btra(?:ga|z|zer)\b|\bexib\w*|\blist(?:e|ar)\b/;
 
 const TIRA = /\b(?:tir(?:e|a|ar)|remov\w*|apag\w*|exclu\w*|delet\w*|elimin\w*)\b/, ACRESCENTA = /\b(?:acrescent\w*|adicion\w*|inclu\w*|insir\w*|inser\w*|cri(?:e|a|ar)|nov[oa]|quero|preciso|faz(?:er)?|faca)\b/, POE = /\b(?:coloqu\w*|coloc\w*|ponh\w*|por|poe|bot(?:e|a|ar))\b/;
 const LEVA = /\b(?:mov(?:a|e|er)|lev(?:e|a|ar)|pass(?:e|a|ar)|jog(?:ue|a|ar))\b/, SOBE = /\bsub(?:a|ir)\b|\bsobe\b/, DESCE = /\bdes(?:ca|ce|cer)\b/, MUDA = /\b(?:mud\w*|troqu\w*|troc\w*|alter\w*|edit\w*|abr(?:a|e|ir)|arrum\w*|ajust\w*|mex\w*|deix\w*|atualiz\w*|escrev\w*)\b/;
@@ -98,8 +129,11 @@ const ORDEM: [number, RegExp][] = [[0, /\bprimeir[oa]\b/], [1, /\bsegund[oa]\b/]
 function acharBlocos(f: string, ctx: ContextoDoSite): number[] {
   const n = /\bbloco\s+(\d{1,2})\b/.exec(f);
   if (n) return ctx.blocos[Number(n[1]) - 1] ? [Number(n[1]) - 1] : [];
-  const t = tipoDito(f), todos = ctx.blocos.map((_, i) => i), ordem = primeiro(ORDEM, f);
-  const doTipo = t ? todos.filter(i => ctx.blocos[i].tipo === t.tipo) : [];
+  const todos = ctx.blocos.map((_, i) => i), ordem = primeiro(ORDEM, f);
+  const dele = (x: TipoDito | null) => (x ? todos.filter(i => { const b = ctx.blocos[i]; return b.tipo === x.tipo && (b.tipo !== "conteudos" || !x.conteudo || b.conteudo_id === x.conteudo.id); }) : []);
+  // “Os patrocinadores” pode ser o conteúdo da casa ou o bloco de logos: vale o que está na página.
+  const comConteudo = tipoDito(f, ctx.conteudos), t = comConteudo?.tipo === "conteudos" && !dele(comConteudo).length ? tipoDito(f) ?? comConteudo : comConteudo;
+  const doTipo = dele(t);
   if (t && !doTipo.length) return [];
   if (ctx.aberto !== null && (!t || doTipo.includes(ctx.aberto)) && /\b(?:este|esse|isto|isso|aqui|dele|nele)\b/.test(f)) return [ctx.aberto];
   if (ordem !== null && (t || /\bblocos?\b/.test(f))) { const l = t ? doTipo : todos, i = l.at(ordem); return i === undefined ? [] : [i]; }
@@ -155,8 +189,10 @@ export function entenderNoSite(frase: string, ctx: ContextoDoSite): EntendidoNoS
     return ctx.noEditor ? { tipo: "publicar_pagina", slug: slugCitado ?? ctx.atual } : { tipo: "no_editor" };
   }
 
-  const alvo = tipoDito(f);
+  const alvo = tipoDito(f, ctx.conteudos), pronto = CONTEUDOS_PRONTOS.find(m => m.chamam.test(f)) ?? null;
   if (!ctx.noEditor) {
+    // “Ponha as 3 últimas notícias na página”: quem sabe o que já está cadastrado é o editor.
+    if (!alvo && pronto && (ACRESCENTA.test(verbo) || POE.test(f) || MOSTRA.test(f) || TIRA.test(f))) return { tipo: "no_editor" };
     if (/\beditor\b|\b(?:edit\w*|mont\w*|mex\w*|abr\w*|ver|veja)\s+(?:n?as\s+)?paginas\b/.test(f)) return { tipo: "abrir_editor" };
     const doEditor = ((alvo || /\bblocos?\b|\bpaginas?\b/.test(f)) && (TIRA.test(f) || ACRESCENTA.test(verbo) || POE.test(f) || LEVA.test(f) || SOBE.test(f) || DESCE.test(f) || MUDA.test(f) || MELHORA.test(f) || /\bdupli[cq]\w*|\bcopi\w*/.test(f))) || /\btro(?:que|ca|car)\s+\S.*\s+por\s+\S/.test(f) || /\bversoes?\b|^(?:va|vai|ir)\b.*\bpagina\b/.test(f);
     return doEditor ? { tipo: "no_editor" } : null;
@@ -189,13 +225,14 @@ export function entenderNoSite(frase: string, ctx: ContextoDoSite): EntendidoNoS
   // Onde: “no começo”, “antes do mapa”, “embaixo do texto”.
   const ref = /\b(?:(antes|acima|em\s+cima)|(?:logo\s+)?(?:depois|abaixo|embaixo|debaixo|apos))\s+(?:d[aeo]s?\s+)?(?!tudo\b)(\S.*)$/.exec(f);
   const noComeco = /\b(?:n?o|pr[ao]|ao)\s+(?:comeco|inicio|alto|topo)\b|\bem\s+primeiro\b|\b(?:acima|em\s+cima|antes)\s+de\s+tudo\b/, noFim = /\b(?:n?o|pr[ao]|ao)\s+(?:fim|final|pe)\b|\bpor\s+ultimo\b|\b(?:embaixo|abaixo|depois)\s+de\s+tudo\b/;
-  const main = f.slice(0, ref?.index ?? Infinity).replace(noComeco, " ").replace(noFim, " ").trim(), oQue = tipoDito(main);
+  const main = f.slice(0, ref?.index ?? Infinity).replace(noComeco, " ").replace(noFim, " ").trim(), oQue = tipoDito(main, ctx.conteudos);
   const achados = acharBlocos(main, ctx), refs = ref ? acharBlocos(ref[2], ctx) : [];
   const lugar: { ok: true; onde: "comeco" | "fim" | { indice: number; antes: boolean } | null } | { ok: false } = ref ? (refs.length ? { ok: true, onde: { indice: ref[1] ? refs[0] : refs[refs.length - 1], antes: Boolean(ref[1]) } } : { ok: false }) : { ok: true, onde: noComeco.test(f) ? "comeco" : noFim.test(f) ? "fim" : null };
   /** Faz com o bloco de que a frase fala; mais de um: pergunta qual. */
+  const nomeDito = oQue?.conteudo?.nome ?? (oQue ? ROTULO_DO_TIPO_DE_BLOCO[oQue.tipo].toLowerCase() : "");
   const comOBloco = (fazer: (i: number) => EntendidoNoSite, dizer: (n: number) => string): EntendidoNoSite => {
     if (achados.length === 1) return fazer(achados[0]);
-    if (!achados.length) return duvida(oQue ? `Esta página não tem ${ROTULO_DO_TIPO_DE_BLOCO[oQue.tipo].toLowerCase()}.` : "Qual bloco?", oQue ? [{ rotulo: `Acrescentar ${ROTULO_DO_TIPO_DE_BLOCO[oQue.tipo].toLowerCase()}`, frase: `acrescente ${NO_CHAT[oQue.tipo]}` }] : ctx.blocos.slice(0, 6).map((b, i) => ({ rotulo: nomeDoBloco(b), frase: dizer(i + 1) })));
+    if (!achados.length) return duvida(oQue ? `Esta página não tem ${nomeDito}.` : "Qual bloco?", oQue ? [{ rotulo: `Acrescentar ${nomeDito}`, frase: `acrescente ${oQue.conteudo?.nome ?? NO_CHAT[oQue.tipo]}` }] : ctx.blocos.slice(0, 6).map((b, i) => ({ rotulo: nomeDoBloco(b), frase: dizer(i + 1) })));
     return duvida("Qual deles?", achados.slice(0, 6).map(i => ({ rotulo: nomeDoBloco(ctx.blocos[i]), frase: dizer(i + 1) })));
   };
   const temAlvo = oQue !== null || /\bbloco\b/.test(main) || achados.length > 0;
@@ -223,19 +260,32 @@ export function entenderNoSite(frase: string, ctx: ContextoDoSite): EntendidoNoS
     }, n => `leve o bloco ${n} ${resto}`);
   }
 
-  if ((ACRESCENTA.test(verbo) && ACRESCENTA.test(main)) || (POE.test(main) && oQue)) {
+  const mostra = MOSTRA.test(main), deConteudo = oQue?.tipo === "conteudos", ajuste = deConteudo ? ajusteDaLista(main) : {};
+  // “Mostre 6 notícias”, “deixe o elenco em lista”: a lista que já está na página muda.
+  if (deConteudo && achados.length === 1 && Object.keys(ajuste).length && (mostra || MUDA.test(main)) && !ACRESCENTA.test(verbo)) {
+    const b = ctx.blocos[achados[0]];
+    if (b.tipo === "conteudos") return { tipo: "trocar", indice: achados[0], bloco: { ...b, ...ajuste } };
+  }
+  // Notícias, elenco: ainda não há esse cadastro na casa.
+  if (!oQue && pronto && pronto.chamam.test(main) && (ACRESCENTA.test(verbo) || POE.test(main) || mostra)) return duvida(`Ainda não há um cadastro de ${pronto.ficha.nome.toLowerCase()}. Em Conteúdos você escreve uma vez, e o site mostra onde for preciso.`, [{ rotulo: "Abrir Conteúdos", frase: "abra conteúdos" }]);
+  if ((ACRESCENTA.test(verbo) && ACRESCENTA.test(main)) || (POE.test(main) && oQue) || (mostra && deConteudo)) {
     if (!oQue) return /\bblocos?\b/.test(main) ? { tipo: "escolher_bloco" } : null;
     if (!lugar.ok) return duvida("Não achei o bloco de referência nesta página.");
     if ((oQue.tipo === "ingressos" || oQue.tipo === "agenda") && !ctx.eventos.length) return duvida("Os ingressos vêm dos eventos da loja, e ainda não há nenhum. Crie um evento em Programação.");
     if (oQue.tipo === "programacao" && !ctx.espacos.length) return duvida("A programação vem dos espaços da Produção, e ainda não há nenhum. A agenda mostra os eventos da loja.", ctx.eventos.length ? [{ rotulo: "Acrescentar a agenda", frase: "acrescente a agenda" }] : []);
+    const ondeEntra = lugar.onde === "comeco" ? 0 : !lugar.onde || lugar.onde === "fim" ? null : lugar.onde.antes ? lugar.onde.indice : lugar.onde.indice + 1;
+    if (deConteudo) {
+      const c = oQue.conteudo ?? (ctx.conteudos?.length === 1 ? ctx.conteudos[0] : null);
+      if (!c) return duvida("Qual conteúdo?", (ctx.conteudos ?? []).slice(0, 6).map(x => ({ rotulo: x.nome, frase: `acrescente ${x.nome}` })));
+      return { tipo: "bloco_novo", tipoDeBloco: "conteudos", inicial: { ...blocoDoConteudo(c), ...ajuste, ...(ditado ? { titulo: ditado } : {}) }, posicao: ondeEntra };
+    }
     const cauda = veio.slice(oQue.fim, main.length || undefined).replace(/^\s*(?:d[aeo]s?|com\s+o\s+endere[cç]o(?:\s+d[aeo])?|para|em|na|no|chamad[oa]|com|sobre)\s+/i, "").replace(/\s+(?:para|que\s+leva\s+(?:para|a)|em|n[ao])\s*$/i, "").trim();
     const comCauda = ["titulo", "botao", "mapa", "imagem", "contato"].includes(oQue.tipo), dito = ditado ?? (comCauda ? cauda : "");
-    const o = lugar.onde, posicao = !o || o === "fim" ? null : o === "comeco" ? 0 : o.antes ? o.indice : o.indice + 1;
-    return { tipo: "bloco_novo", tipoDeBloco: oQue.tipo, inicial: rascunho(oQue.tipo, dito, url, veio, ctx), posicao };
+    return { tipo: "bloco_novo", tipoDeBloco: oQue.tipo, inicial: rascunho(oQue.tipo, dito, url, veio, ctx), posicao: ondeEntra };
   }
   if (MUDA.test(main) && temAlvo) {
     // “Mude o título da galeria para X” fala da galeria.
-    const dono = oQue?.tipo === "titulo" ? /\btitulo\s+d[aeo]s?\s+(.+)$/.exec(main.split(/\s+(?:para|pra|por)\s+/)[0]) : null, doDono = dono && tipoDito(dono[1]) ? acharBlocos(dono[1], ctx) : null;
+    const dono = oQue?.tipo === "titulo" ? /\btitulo\s+d[aeo]s?\s+(.+)$/.exec(main.split(/\s+(?:para|pra|por)\s+/)[0]) : null, doDono = dono && tipoDito(dono[1], ctx.conteudos) ? acharBlocos(dono[1], ctx) : null;
     if (doDono) achados.splice(0, achados.length, ...doDono);
     const novo = novoTexto();
     return comOBloco(indice => {

@@ -47,7 +47,7 @@ export async function pedirAProgramacao(lojaId: string, corpo: { pergunta: strin
  * pedido leva a uma tela, filtra, foca um item ou muda um dado, e a linha que mudou fica marcada (na página). O filtro ou o item em
  * foco aparece como etiqueta dentro do campo; o que não deu aparece no lugar do texto de exemplo. `pedir` fala com a rota.
  */
-export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder, aoAtender, className = "sm:w-[19rem]", acao }: { /** O pedido foi do menu, de uma tela criada ou da memória: o que a tela dizia em cima do campo já não vale. */ aoAtender?: () => void; pedir: (pergunta: string) => Promise<R>; /** Um exemplo, ou vários que se revezam no campo vazio (o chat não é só filtro: cria, edita, informa, molda a lista). */ dica: string | readonly string[]; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void; className?: string; /** Botão que mora dentro do campo, à esquerda do microfone (o "Novo evento" da Programação). */ acao?: ReactNode }) {
+export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder, aoAtender, className = "sm:w-[19rem]", acao, aoColar }: { /** Um texto de várias linhas colado no campo: true = a tela ficou com ele. */ aoColar?: (texto: string) => boolean; /** O pedido foi do menu, de uma tela criada ou da memória: o que a tela dizia em cima do campo já não vale. */ aoAtender?: () => void; pedir: (pergunta: string) => Promise<R>; /** Um exemplo, ou vários que se revezam no campo vazio (o chat não é só filtro: cria, edita, informa, molda a lista). */ dica: string | readonly string[]; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void; className?: string; /** Botão que mora dentro do campo, à esquerda do microfone (o "Novo evento" da Programação). */ acao?: ReactNode }) {
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -87,7 +87,7 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
         </span>
       )}
       <label htmlFor="assistente-programacao" className="sr-only">Pedir ao assistente</label>
-      <input id="assistente-programacao" value={texto} onChange={e => { setTexto(e.target.value); setAviso(null); }} autoComplete="off" maxLength={300}
+      <input id="assistente-programacao" value={texto} onChange={e => { setTexto(e.target.value); setAviso(null); }} onPaste={e => { const colado = e.clipboardData.getData("text/plain"); if (/\n|\t/.test(colado.trim()) && aoColar?.(colado)) { e.preventDefault(); setTexto(""); } }} autoComplete="off" maxLength={300}
         placeholder={ditado.ouvindo ? "Ouvindo…" : aviso ?? (exemplos.length ? exemplos[vez % exemplos.length] : "Pergunte ou peça")} title={aviso ?? exemplos.join(" · ")}
         className={`min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.875rem] text-[#282525] outline-none ${aviso ? "placeholder:text-[#B23B3B]/80" : "placeholder:text-black/40"}`} />
       <span role="status" aria-live="polite" className="sr-only">{aviso ?? ""}</span>

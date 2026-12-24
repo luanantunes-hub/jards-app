@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { FileText, Globe, Landmark, Music, PencilLine, Users, type LucideIcon } from "lucide-react";
+import Link from "next/link";
+import { FileText, Globe, Landmark, Music, Newspaper, PencilLine, Users, type LucideIcon } from "lucide-react";
 import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaProducao } from "@/lib/producao/cliente";
@@ -14,7 +15,7 @@ import { DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
 import { ChatDaTela, type Marca } from "@/components/ticketeria/ChatDaTela";
 import { ConfirmarAqui } from "@/components/ticketeria/ConfirmarAqui";
 import { FraseComLacunas } from "@/components/ticketeria/FraseComLacunas";
-import { FAZER } from "@/components/ticketeria/NaPagina";
+import { AJUDAR, FAZER } from "@/components/ticketeria/NaPagina";
 import { PreviaDoSite } from "@/components/ticketeria/PreviaDoSite";
 import { EscolherTema } from "@/components/ticketeria/TemaDoSite";
 import { EditarMenu, EditarRodape, type GravarAparencia } from "@/components/ticketeria/AparenciaDoSite";
@@ -303,6 +304,13 @@ export default function SiteDaLojaPage() {
                 <p className="mt-0.5 text-[0.75rem] leading-relaxed text-black/55">Monte as páginas com a prévia ao lado, em tela inteira: o editor à esquerda e a página de verdade à direita.</p>
               </div>
               <button type="button" onClick={() => abrirEditor(null)} className={`inline-flex items-center gap-2 ${FAZER}`}><PencilLine size={13} aria-hidden="true" /> {podeEditar ? "Abrir o editor" : "Ver as páginas"}</button>
+            </section>
+            <section aria-labelledby="conteudos-da-casa" className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border bg-white px-4 py-4" style={{ borderColor: "rgba(13,13,13,.08)" }}>
+              <div className="min-w-0 flex-1 basis-60">
+                <h2 id="conteudos-da-casa" className="text-[0.875rem] font-medium text-[#282525]">Conteúdos</h2>
+                <p className="mt-0.5 text-[0.75rem] leading-relaxed text-black/55">Notícias, elenco, oficinas e patrocinadores. Você escreve uma vez e o site mostra em todas as páginas.</p>
+              </div>
+              <Link href="/ingressos/conteudos" className={`inline-flex items-center gap-2 ${AJUDAR}`}><Newspaper size={13} aria-hidden="true" /> Abrir conteúdos</Link>
             </section>
             <DominiosDoSite key={dominio.vez} siteId={site.id} podeEditar={podeEditar} sugerido={dominio.texto} />
             {podeEditar && <div className="mt-10"><ConfirmarAqui rotulo="Apagar este site" pergunta={PERGUNTA_DE_APAGAR} sim="Apagar o site" ocupado={salvando} onSim={() => void apagar()} className="text-[0.75rem] font-normal text-black/45 underline underline-offset-2 hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]" /></div>}

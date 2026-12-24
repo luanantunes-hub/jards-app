@@ -8,6 +8,8 @@ import { MenuDoSite, RodapeDoSite } from "@/components/ticketeria/MenuERodapeDoS
 import type { AparenciaDoSite } from "@/lib/ticketeria/aparencia";
 import { DestaqueDoSite } from "@/components/ticketeria/DestaqueDoSite";
 import type { ItemDaAgenda } from "@/lib/ticketeria/evento-site";
+import { ListaDeConteudo } from "@/components/ticketeria/ConteudosDoSite";
+import type { ConteudoPublico } from "@/lib/ticketeria/conteudos";
 import { diaPorExtenso } from "@/components/producao/ProgramacaoPublicaView";
 
 export type SiteParaDesenhar = {
@@ -27,6 +29,8 @@ export type SiteParaDesenhar = {
   programacoes: Record<string, DiaPublico[]>;
   /** As sessões de cada evento citado num bloco de ingressos, pelo id do evento. */
   ingressos?: Record<string, { id: string; quando: string; local: string; url: string }[]>;
+  /** Os conteúdos da casa citados num bloco (notícias, elenco), pelo id. */
+  conteudos?: Record<string, ConteudoPublico>;
 };
 
 /** O endereço de uma página do site: a de início é a raiz; as outras, /slug (no domínio da pessoa ou na prévia). */
@@ -125,7 +129,7 @@ function TituloDoBloco({ titulo }: { titulo: string }) {
 
 const SANDBOX_DO_QUADRO = "allow-scripts allow-same-origin allow-popups allow-presentation";
 
-function BlocoDoSite({ bloco, cor, agora, base, semLinksDeEvento, agenda, programacoes, ingressos }: { bloco: Bloco; cor: string; agora: number; base: string; semLinksDeEvento: boolean; agenda: ItemDaAgenda[]; programacoes: Record<string, DiaPublico[]>; ingressos: Record<string, { id: string; quando: string; local: string; url: string }[]> }) {
+function BlocoDoSite({ bloco, cor, agora, base, semLinksDeEvento, agenda, programacoes, ingressos, conteudos }: { conteudos: Record<string, ConteudoPublico>; bloco: Bloco; cor: string; agora: number; base: string; semLinksDeEvento: boolean; agenda: ItemDaAgenda[]; programacoes: Record<string, DiaPublico[]>; ingressos: Record<string, { id: string; quando: string; local: string; url: string }[]> }) {
   switch (bloco.tipo) {
     case "titulo":
       return <h2 className="text-[1.5rem] font-medium tracking-[-.02em]">{bloco.texto}</h2>;
@@ -207,6 +211,10 @@ function BlocoDoSite({ bloco, cor, agora, base, semLinksDeEvento, agenda, progra
       return <Programacao titulo={bloco.titulo} dias={bloco.espaco_id ? programacoes[bloco.espaco_id] ?? null : null} />;
     case "ingressos":
       return <IngressosDoEvento titulo={bloco.titulo} sessoes={bloco.evento_id ? ingressos[bloco.evento_id] ?? null : null} />;
+    case "conteudos": {
+      const conteudo = bloco.conteudo_id ? conteudos[bloco.conteudo_id] : undefined;
+      return conteudo ? <ListaDeConteudo conteudo={conteudo} titulo={bloco.titulo} layout={bloco.layout} limite={bloco.limite} base={base} /> : null;
+    }
     case "contato":
       return (
         <dl className="space-y-1.5 text-[1rem]">
@@ -243,7 +251,7 @@ export function SiteView({ site, base, previa }: { site: SiteParaDesenhar; base:
         <p className="text-[0.9375rem] opacity-60">Esta página ainda não tem conteúdo.</p>
       ) : (
         <div className="space-y-8">
-          {site.pagina.blocos.map((bloco, indice) => <BlocoDoSite key={indice} bloco={bloco} cor={site.cor} agora={site.agora} base={base} semLinksDeEvento={Boolean(previa)} agenda={site.agenda ?? []} programacoes={site.programacoes} ingressos={site.ingressos ?? {}} />)}
+          {site.pagina.blocos.map((bloco, indice) => <BlocoDoSite key={indice} bloco={bloco} cor={site.cor} agora={site.agora} base={base} semLinksDeEvento={Boolean(previa)} agenda={site.agenda ?? []} programacoes={site.programacoes} ingressos={site.ingressos ?? {}} conteudos={site.conteudos ?? {}} />)}
         </div>
       )}
     </QuadroDoSite>
