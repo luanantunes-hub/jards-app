@@ -53,11 +53,11 @@ export async function POST(req: NextRequest, rota: { params: Promise<{ id: strin
   const enderecos = (locais ?? []).map(l => [l.nome, l.endereco, [l.cidade, l.uf].filter(Boolean).join("/")].filter(Boolean).join(", ")).filter(e => e.length > 0);
 
   const antes = lerPaginaDeCompra(evento.pagina_compra);
-  const r = await ajustarPaginaComClaude(frase, antes, {
+  const r = await ajustarPaginaComClaude(a.loja.organization_id, frase, antes, {
     titulo: evento.titulo, descricao: evento.descricao, imagem: evento.imagem_url,
     classificacao: evento.classificacao ? ROTULO_DA_CLASSIFICACAO[evento.classificacao] ?? null : null, enderecos,
   });
-  if (r.tipo === "erro") return resposta({ aviso: MENSAGEM[r.motivo] });
+  if (r.tipo === "erro") return resposta(r.motivo === "teto" ? { teto: true } : { aviso: MENSAGEM[r.motivo] });
   if (r.tipo === "fora") return resposta({ fora: true, aviso: "Isso não é da página de compra. Ex.: põe um aviso de que não entra comida" });
   if (!(await gravar(a, evento.id, r.blocos))) return resposta({ error: "falha_ao_gravar" }, 500);
   return resposta({ blocos: r.blocos, antes, resposta: r.resposta });

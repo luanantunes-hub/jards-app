@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { CadastroDaContaSheet, CartaoDaConta, TrocaDaContaSheet } from "../components/ticketeria/ContaDeRecebimento";
+import { CadastroDaConta, CartaoDaConta, TrocaDaConta } from "../components/ticketeria/ContaDeRecebimento";
 
 // As telas de Recebimentos desenhadas no servidor (sem navegador): nenhuma quebra ao montar, e o que o dono aprovou em 19/11/2026 está lá.
 
@@ -11,21 +11,21 @@ const ativa: Parameters<typeof CartaoDaConta>[0]["conta"] = { situacao: "aprovad
 test("o cartão da conta: em análise, ativa e com atenção, cada um com a sua etiqueta e o seu texto", () => {
   const html = (situacao: string) => renderToStaticMarkup(createElement(CartaoDaConta, { conta: { ...ativa, situacao } }));
   const analise = html("pendente");
-  assert.match(analise, /ATIVAR NO ASAAS/);
+  assert.match(analise, /Ativar no Asaas/);
   assert.match(analise, /Falta ativar a conta no Asaas: abra o e-mail que o Asaas enviou ao titular/);
   assert.match(analise, /as vendas ficam pausadas/);
   assert.doesNotMatch(analise, /Conta para saques/, "em análise não mostra a conta de saque");
   const ok = html("aprovada");
-  assert.match(ok, /ATIVA/);
+  assert.match(ok, /Ativa/);
   for (const texto of ["CNPJ 12.345.678/0001-95", "Banco do Brasil · 0001 · 123456-7", "18h do dia seguinte ao evento", "Titular", "Conta para saques", "Liberação"]) assert.ok(ok.includes(texto), texto);
   const atencao = html("bloqueada");
-  assert.match(atencao, /PRECISA DE ATENÇÃO/);
+  assert.match(atencao, /Precisa de atenção/);
   assert.match(atencao, /As vendas ficam pausadas/);
   assert.doesNotMatch(ok + analise + atencao, /Alterar conta/, "sem permissão de editar, não há botão de alterar a conta de saques");
 });
 
-test("a folha de cadastro monta com os campos aprovados e o aviso dos saques", () => {
-  const html = renderToStaticMarkup(createElement(CadastroDaContaSheet, { organizationId: "org", nomeDaOrganizacao: "Org", onClose: () => {}, onSaved: () => {} }));
+test("o cadastro monta na página, com os campos aprovados e o aviso dos saques", () => {
+  const html = renderToStaticMarkup(createElement(CadastroDaConta, { organizationId: "org", nomeDaOrganizacao: "Org", onClose: () => {}, onSaved: () => {} }));
   for (const texto of ["Cadastrar conta", "Nome ou razão social", "CPF ou CNPJ", "Tipo de empresa", "E-mail", "Celular", "Faturamento mensal", "Endereço", "CEP", "Bairro", "Número", "Conta para saques", "Banco", "Agência", "Conta", "Dígito", "Os saques só saem para esta conta.", "Mais detalhes", "Cancelar"]) {
     assert.ok(html.includes(texto), `falta: ${texto}`);
   }
@@ -63,9 +63,9 @@ test("troca esperando o código: quem pediu pode digitar o código", () => {
   assert.match(html(false), /Cancelar troca/);
 });
 
-test("a folha da troca: primeiro a conta nova e o envio do código; depois o código", () => {
-  const passo1 = renderToStaticMarkup(createElement(TrocaDaContaSheet, { lojaId: "l", retomar: false, onClose: () => {}, onDone: () => {} }));
+test("a troca, na página: primeiro a conta nova e o envio do código; depois o código", () => {
+  const passo1 = renderToStaticMarkup(createElement(TrocaDaConta, { lojaId: "l", retomar: false, onClose: () => {}, onDone: () => {} }));
   for (const texto of ["Alterar conta para saques", "Banco", "Agência", "Conta", "Dígito", "Enviamos um código para o seu e-mail", "24 horas", "Enviar código", "Cancelar"]) assert.ok(passo1.includes(texto), `falta: ${texto}`);
-  const passo2 = renderToStaticMarkup(createElement(TrocaDaContaSheet, { lojaId: "l", retomar: true, onClose: () => {}, onDone: () => {} }));
+  const passo2 = renderToStaticMarkup(createElement(TrocaDaConta, { lojaId: "l", retomar: true, onClose: () => {}, onDone: () => {} }));
   for (const texto of ["Digite o código", "Código de 6 números", "Ele vale por 15 minutos", "Confirmar troca", "Pedir outro código"]) assert.ok(passo2.includes(texto), `falta: ${texto}`);
 });

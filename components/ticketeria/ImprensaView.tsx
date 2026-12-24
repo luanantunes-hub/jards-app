@@ -1,30 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { DIAS_DEPOIS, fraseDoEfeito, fraseDoPico, type PicoSemExplicacao } from "@/lib/ticketeria/imprensa";
 import type { ImprensaDaLoja } from "@/lib/ticketeria/imprensa-servidor";
+import { CABECALHO, CELULA, LINHAS, LISTA } from "@/components/ticketeria/EstiloDaTela";
 
 // A imprensa na aba Ações e gasto (lib/ticketeria/imprensa.ts): o aviso de venda que subiu sem anúncio a mais ("saiu algo na imprensa?") e cada crítica ou matéria com o que as vendas
 // mostraram, mais o peso de cada veículo na casa. Os dados vêm de GET /api/ticketeria/lojas/{id}/imprensa (só quem edita a Ticketeria).
 
 const BORDA = "rgba(13,13,13,.08)";
-const CABECALHO = "px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
 
 /** A imprensa da loja; null enquanto carrega ou quando não dá para ler (a aba segue sem ela). */
 export function useImprensa(lojaId: string | null, versao = 0): ImprensaDaLoja | null {
-  const [dados, setDados] = useState<{ chave: string; imprensa: ImprensaDaLoja } | null>(null);
-  const chave = `${lojaId}|${versao}`;
+  const [dados, setDados] = useState<{ lojaId: string; imprensa: ImprensaDaLoja } | null>(null);
   useEffect(() => {
     if (!lojaId) return;
     let ativo = true;
     void fetch(`/api/ticketeria/lojas/${lojaId}/imprensa`)
       .then(r => (r.ok ? (r.json() as Promise<ImprensaDaLoja>) : null))
-      .then(i => { if (ativo && i) setDados({ chave, imprensa: i }); })
+      .then(i => { if (ativo && i) setDados({ lojaId, imprensa: i }); })
       .catch(() => {});
     return () => { ativo = false; };
-  }, [lojaId, chave]);
-  return dados?.chave === chave ? dados.imprensa : null;
+  }, [lojaId, versao]);
+  // Enquanto lê de novo, a de antes fica na tela: a marcação aberta não some no meio da edição.
+  return dados?.lojaId === lojaId ? dados.imprensa : null;
 }
 
 /** As vendas subiram sem anúncio a mais: saiu algo na imprensa? */
@@ -46,17 +45,17 @@ export function PicoSemExplicacaoAviso({ pico, onRegistrar, onDescartar }: { pic
 const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 
 /** As críticas e matérias marcadas, com o que as vendas mostraram em cada uma, e o peso de cada veículo na casa. Nada aparece sem marcação. */
-export function ImprensaDaLojaView({ imprensa, onAbrir }: { imprensa: ImprensaDaLoja; onAbrir?: (id: string) => void }) {
+export function ImprensaDaLojaView({ imprensa, aberta = null, editor, onAbrir }: { imprensa: ImprensaDaLoja; /** A marcação aberta para mexer, ali na linha dela. */ aberta?: string | null; editor?: ReactNode; onAbrir?: (id: string) => void }) {
   if (imprensa.marcacoes.length === 0) return null;
   const medidos = imprensa.veiculos.filter(v => v.media !== null);
   return (
     <section aria-labelledby="imprensa-da-loja" className="space-y-2">
-      <h3 id="imprensa-da-loja" className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Imprensa</h3>
-      <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+      <h3 id="imprensa-da-loja" className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Imprensa</h3>
+      <div className="@container overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
         <table className="w-full min-w-[40rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Veículo e assunto</th><th className={CABECALHO}>Saiu em</th><th className={CABECALHO}>Evento</th><th className={CABECALHO}>O que as vendas mostraram</th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
-            {imprensa.marcacoes.map(m => (
+          <thead><tr><th className={CABECALHO}>Veículo e assunto</th><th className={CABECALHO}>Saiu em</th><th className={CABECALHO}>Evento</th><th className={CABECALHO}>O que as vendas mostraram</th></tr></thead>
+          <tbody className={LINHAS}>
+            {imprensa.marcacoes.map(m => aberta === m.id && editor ? <tr key={m.id}><td colSpan={4} className="p-0"><div className="sticky left-0 w-[100cqw] p-2">{editor}</div></td></tr> : (
               <tr key={m.id} className={onAbrir ? "cursor-pointer hover:bg-black/[.02]" : undefined} onClick={onAbrir ? () => onAbrir(m.id) : undefined}>
                 <td className={CELULA}>{m.veiculo}{m.assunto && <span className="text-black/45"> · {m.assunto}</span>}</td>
                 <td className={`${CELULA} tabular-nums`}>{diaMes(m.dia)}</td>
@@ -120,12 +119,12 @@ export function AchadosDaImprensaView({ aConfirmar, registrados, hoje, ocupado, 
   const texto = "text-[0.75rem] text-black/40 transition hover:text-black/60 focus-visible:outline-2 focus-visible:outline-[#7259B5] disabled:opacity-40";
   return (
     <section aria-labelledby="achados-da-imprensa" className="space-y-2">
-      <h3 id="achados-da-imprensa" className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Encontramos na imprensa</h3>
+      <h3 id="achados-da-imprensa" className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Encontramos na imprensa</h3>
       {aConfirmar.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+        <div className={LISTA}>
           <table className="w-full min-w-[44rem] border-collapse">
-            <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Precisa da sua confirmação</th><th className={CABECALHO}>Evento</th><th className={CABECALHO}>Quando</th><th className={CABECALHO} /></tr></thead>
-            <tbody className="divide-y divide-black/[.08]">{aConfirmar.map(a => linha(a, <>
+            <thead><tr><th className={CABECALHO}>Precisa da sua confirmação</th><th className={CABECALHO}>Evento</th><th className={CABECALHO}>Quando</th><th className={CABECALHO} /></tr></thead>
+            <tbody className={LINHAS}>{aConfirmar.map(a => linha(a, <>
               <button type="button" disabled={ocupado === a.id} onClick={() => onDecidir(a.id, "descartar")} className={`mr-3.5 ${texto}`}>Não é sobre o evento</button>
               <button type="button" disabled={ocupado === a.id} onClick={() => onDecidir(a.id, "confirmar")} className="inline-flex h-8 items-center rounded-xl bg-[#7259B5] px-3 text-[0.75rem] font-normal text-white transition hover:bg-[#634CA3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50">É, registrar</button>
             </>))}</tbody>
@@ -133,10 +132,10 @@ export function AchadosDaImprensaView({ aConfirmar, registrados, hoje, ocupado, 
         </div>
       )}
       {registrados.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+        <div className={LISTA}>
           <table className="w-full min-w-[44rem] border-collapse">
-            <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Registrado sozinho</th><th className={CABECALHO}>Evento</th><th className={CABECALHO}>Quando</th><th className={CABECALHO} /></tr></thead>
-            <tbody className="divide-y divide-black/[.08]">{registrados.map(a => linha(a, <>
+            <thead><tr><th className={CABECALHO}>Registrado sozinho</th><th className={CABECALHO}>Evento</th><th className={CABECALHO}>Quando</th><th className={CABECALHO} /></tr></thead>
+            <tbody className={LINHAS}>{registrados.map(a => linha(a, <>
               <span className="mr-3 inline-flex rounded-xl border px-2 py-0.5 text-[0.625rem] text-[#2E8932]" style={{ borderColor: "#2E893247" }}>registrado sozinho</span>
               <button type="button" disabled={ocupado === a.id} onClick={() => onDecidir(a.id, "desfazer")} className={texto}>Desfazer</button>
             </>))}</tbody>
@@ -170,7 +169,7 @@ export function VeiculosAcompanhadosView({ veiculos, sugestoes, onAcompanhar, on
   }
   return (
     <section aria-labelledby="veiculos-acompanhados" className="space-y-2">
-      <h3 id="veiculos-acompanhados" className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Veículos que o Jards acompanha</h3>
+      <h3 id="veiculos-acompanhados" className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Veículos que o Jards acompanha</h3>
       <form className="flex flex-wrap items-center gap-2.5" onSubmit={e => { e.preventDefault(); void acompanhar(); }}>
         <input aria-label="Endereço do site" value={site} onChange={e => setSite(e.target.value)} maxLength={300} disabled={salvando} placeholder="Cole o endereço do site (ex.: portaldacidade.com.br)"
           className="h-10 min-w-0 flex-1 basis-72 rounded-xl border bg-white px-3.5 text-[0.8125rem] text-[#282525] outline-none transition focus:border-[#7259B5]" style={{ borderColor: BORDA }} />
@@ -179,10 +178,10 @@ export function VeiculosAcompanhadosView({ veiculos, sugestoes, onAcompanhar, on
       {erro && <p role="alert" className="text-[0.75rem] text-[#B23B3B]">{erro}</p>}
       {sugestoes.length > 0 && <p className="text-[0.75rem] text-black/50">Você marcou à mão: {sugestoes.map((s, i) => <span key={s.nome}>{i > 0 && ", "}<span className="text-[#282525]">{s.nome}</span> ({s.vezes === 1 ? "1 vez" : `${s.vezes} vezes`})</span>)}. Cole o site para o Jards acompanhar.</p>}
       {veiculos.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+        <div className={LISTA}>
           <table className="w-full min-w-[40rem] border-collapse">
-            <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Veículo</th><th className={CABECALHO}>Situação</th><th className={`${CABECALHO} text-right`}>Nos últimos 30 dias</th><th className={CABECALHO} /></tr></thead>
-            <tbody className="divide-y divide-black/[.08]">
+            <thead><tr><th className={CABECALHO}>Veículo</th><th className={CABECALHO}>Situação</th><th className={`${CABECALHO} text-right`}>Nos últimos 30 dias</th><th className={CABECALHO} /></tr></thead>
+            <tbody className={LINHAS}>
               {veiculos.map(v => {
                 const s = ROTULO_DA_SITUACAO[v.situacao];
                 const bloqueio = v.situacao === "bloqueado" || v.situacao === "sem_rss";

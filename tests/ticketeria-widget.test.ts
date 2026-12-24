@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { IngressosEmbutidos } from "../components/ticketeria/IngressosEmbutidos";
-import { CartaoDaChave, CartaoDoCodigo, GirarChaveSheet } from "../components/ticketeria/IntegracoesView";
+import { CartaoDaChave, CartaoDoCodigo, PERGUNTA_DA_CHAVE } from "../components/ticketeria/IntegracoesView";
 import { chaveResumida, codigoDoWidget, poucosNaSessao, type ListaDeEventosNaApi, type SessaoNaApi } from "../lib/ticketeria/integracao";
 
 // O widget de ingressos (script, iframe, lista embutida) e a tela Integrações. Desenhos aprovados pelo dono em 20/11/2026.
@@ -110,15 +110,14 @@ test("as contas da tela: poucos na sessão, a chave resumida e o código do widg
 
 test("a tela Integrações: a chave resumida, o código e os botões só para quem edita", () => {
   const cartao = (podeEditar: boolean, ativa = true) => renderToStaticMarkup(createElement(CartaoDaChave, { chave: { chave: CHAVE, ativa }, podeEditar }));
-  assert.ok(cartao(true).includes("tkp_abab…abab") && cartao(true).includes("LIGADA") && cartao(true).includes("Desligar") && cartao(true).includes("Gerar outra chave") && cartao(true).includes("Copiar"));
+  assert.ok(cartao(true).includes("tkp_abab…abab") && cartao(true).includes("Ligada") && cartao(true).includes("Desligar") && cartao(true).includes("Gerar outra chave") && cartao(true).includes("Copiar"));
   assert.equal(cartao(true).includes(CHAVE), false, "a chave inteira não aparece na tela");
-  assert.ok(cartao(true, false).includes("DESLIGADA") && cartao(true, false).includes("Ligar") && cartao(true, false).includes("não mostram os seus ingressos"));
+  assert.ok(cartao(true, false).includes("Desligada") && cartao(true, false).includes("Ligar") && cartao(true, false).includes("não mostram os seus ingressos"));
   assert.equal(cartao(false).includes("Desligar") || cartao(false).includes("Gerar outra chave"), false, "quem só lê não muda a chave");
   const codigo = renderToStaticMarkup(createElement(CartaoDoCodigo, { chave: CHAVE, origem: "https://app.jards.com.br" }));
   assert.ok(codigo.includes("Mostrar os ingressos no seu site") && codigo.includes("Copiar código") && codigo.includes(CHAVE) && codigo.includes("/widget/ingressos.js"), "o código mostra a chave inteira, para copiar");
   assert.ok(codigo.includes("Em breve: plugins do WordPress, Wix e Webflow") && codigo.includes("WordPress, Wix, Webflow, Squarespace"));
-  const folha = renderToStaticMarkup(createElement(GirarChaveSheet, { onClose: () => {}, onGirar: async () => null }));
-  assert.ok(folha.includes("A chave atual deixa de valer na hora") && folha.includes("Gerar outra chave") && folha.includes("Cancelar"));
+  assert.match(PERGUNTA_DA_CHAVE, /deixa de valer na hora/);
 });
 
 test("o proxy deixa o script do widget abrir sem login e as abas têm Integrações", () => {

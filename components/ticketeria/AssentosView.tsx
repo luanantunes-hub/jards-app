@@ -1,12 +1,11 @@
 "use client";
 
 import { Fragment, useState } from "react";
-import { RightSheet } from "@/components/ui/RightSheet";
-import { Aviso, Rodape } from "@/components/ticketeria/FolhasDosEventos";
+import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { Moldura, type EventoParaComprar } from "@/components/ticketeria/CompraView";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import type { AssentoDoMapa, EstadoDoAssento, FileiraDoMapa } from "@/lib/ticketeria/mapa";
-import { SELO_DO_TIPO, TIPO_CURTO, TIPO_EM_TEXTO, TIPOS_DE_LUGAR, conferirAcessibilidade, contarTipos, frasesDaAcessibilidade, tiposPresentes, type TipoDeLugar } from "@/lib/ticketeria/mapa-acessibilidade";
+import { SELO_DO_TIPO, TIPO_CURTO, TIPO_EM_TEXTO, TIPOS_DE_LUGAR, conferirAcessibilidade, contarTipos, tiposPresentes, type TipoDeLugar } from "@/lib/ticketeria/mapa-acessibilidade";
 import { tiposDoMapa } from "@/lib/ticketeria/mapa";
 import { LegendaDeTiposDoMapa, MapaPorLayout, chaveDoLugar } from "@/components/ticketeria/MapaPorLayout";
 import type { Layout } from "@/lib/ticketeria/mapa-layout";
@@ -286,7 +285,7 @@ export function PainelDeAcessibilidade({ fileiras }: { fileiras: FileiraDoMapa[]
 
 /**
  * O editor do mapa de um setor, sem moldura: as fileiras com a quantidade de lugares de cada uma, e os lugares que se bloqueiam tocando neles. É o mesmo na
- * folha do setor (MapaEditorSheet) e no onboarding (passo "Monte o auditório"): o que se desenha num vale no outro.
+ * página do setor, em Espaços, e no onboarding (passo "Monte o auditório"): o que se desenha num vale no outro.
  */
 export function EditorDoMapa({ fileiras, lugares, bloqueados, vendidos, corredor = true, onCorredor, onAlternar, onAdicionarFileira, onMaisLugares, onMenosLugares, erro, onMarcarTipo, layout = null, onLayout, blocoEscolhido = null, onEscolherBloco, historico, ferramentaInicial = "bloquear", tipoInicial = "cadeira_rodas" }: PropsDoEditor) {
   const [ferramenta, setFerramenta] = useState<"bloquear" | "tipo" | "desenho">(ferramentaInicial);
@@ -350,15 +349,6 @@ export function EditorDoMapa({ fileiras, lugares, bloqueados, vendidos, corredor
         </div>
       </div>
     
-  );
-}
-
-/** O editor do mapa numa folha: o mesmo EditorDoMapa, com o botão de salvar. */
-export function MapaEditorSheet({ setor, local, onClose, onSalvar, salvando, ...editor }: PropsDoEditor & { setor: string; local: string; onClose: () => void; onSalvar?: () => void; salvando?: boolean }) {
-  return (
-    <RightSheet titulo={`Mapa de ${setor}`} etiqueta={local} largura="46rem" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={!!salvando} rotulo="Salvar mapa" onSalvar={() => onSalvar?.()} />}>
-      <EditorDoMapa {...editor} />
-    </RightSheet>
   );
 }
 

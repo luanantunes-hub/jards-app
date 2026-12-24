@@ -83,6 +83,7 @@ O texto segue `docs/ux-writing.md`, que parte de dois livros: *Writing Is Design
 
 - raio padrão do produto: `rounded` (4px);
 - exceção, módulo Ticketeria (painel em `/ingressos`, páginas públicas de compra e pedido): `rounded-xl` (12px), a pedido do dono em 19/11/2026; o menu lateral fica sempre aberto nesse módulo. A fonte é a mesma do resto do Jards (Satoshi), desde 09/12/2026;
+- telas da Ticketeria (23/12/2026): o estilo vem de `components/ticketeria/EstiloDaTela.tsx`, sem copiar classes. Listas soltas, sem caixa nem divisória, com cinza só ao passar o mouse; títulos de coluna em letra normal (`0.75rem`, `text-black/55`); números juntos numa superfície `#F7F7F5`, o valor antes do rótulo; situação em palavra colorida, sem moldura nem caixa alta; conteúdo, ações do cabeçalho e chat com os mesmos 68rem, encostados à esquerda; carregamento por `TelaCarregando`, sempre no mesmo ponto;
 - raios maiores ficam restritos a experiências de marca, autenticação, ilustrações e às folhas (veja "Modais, sheets e menus");
 - alturas usuais de controle: 36–44px;
 - áreas clicáveis devem ter pelo menos 40px quando isoladas;

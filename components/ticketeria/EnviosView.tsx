@@ -3,29 +3,26 @@
 import { CustomDropdown } from "@/components/ui/CustomDropdown";
 import { useEffect, useState } from "react";
 import { Send } from "lucide-react";
-import { Dropdown } from "@/components/ui/Dropdown";
-import { RightSheet } from "@/components/ui/RightSheet";
-import { MAX_ASSUNTO, MAX_MENSAGEM, acaoDoEnvio, enderecoDeCompraDoEnvio, type CanalDoEnvio, type PessoaDoWhatsapp, type Segmento } from "@/lib/ticketeria/envios";
+import { FraseComLacunas } from "@/components/ticketeria/FraseComLacunas";
+import { AJUDAR, DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
+import { COR_DO_BOTAO_DO_EMAIL, MAX_ASSUNTO, MAX_MENSAGEM, acaoDoEnvio, enderecoDeCompraDoEnvio, type CanalDoEnvio, type PessoaDoWhatsapp } from "@/lib/ticketeria/envios";
 import { porcentagem } from "@/lib/ticketeria/eventos-de-email";
 import { whatsappEmTexto } from "@/lib/ticketeria/publico";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
-import { AREA, Aviso, CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
+import { faltaNoEnvio, quemRecebe, segmentosDoCanal, trocarCanal, type OpcoesDoEnvio, type RascunhoDoEnvio, type SessaoDoEnvio } from "@/lib/ticketeria/chat-do-publico";
+import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { SeloDePrecisao } from "@/components/ticketeria/PainelView";
 import type { EfeitoDoEnvio } from "@/lib/ticketeria/envios-controle";
 import type { ParaQuemFunciona } from "@/lib/ticketeria/envios-controle-servidor";
+import { CABECALHO, CELULA, LINHAS, LISTA } from "@/components/ticketeria/EstiloDaTela";
 
-// Os envios do Público (a tela do produtor): a lista com o resultado em vendas e a folha de um novo envio. Só desenho: os dados e as ações chegam por props.
+// Os envios do Público (a tela do produtor): a lista com o resultado em vendas e, na própria página, um novo envio: uma frase com lacunas, o e-mail como ele chega e o plano antes de sair. Só desenho: os dados e as ações chegam por props.
 
 const BORDA = "rgba(13,13,13,.08)";
-// `relative`: o texto `sr-only` do cabeçalho (posicionado de forma absoluta) fica dentro da célula; solto, contava como parte da página e criava um segundo scroll, com espaço em branco, em listas compridas.
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
-const CANCELAR = "rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const SECUNDARIO = "rounded-xl border bg-white px-3.5 py-2.5 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
-const FINAL = "rounded-xl acao-principal px-4 py-2.5 text-[0.75rem] font-normal text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-[.98] disabled:opacity-50";
 
 export type EnvioParaLista = { /** O que o envio trouxe a mais (grupo de comparação) e os ingressos de quem recebeu em 90 dias (lib/ticketeria/envios-controle.ts). */ efeito?: EfeitoDoEnvio | null; de_quem_recebeu?: number | null; id: string; assunto: string; canal: string; quando: string; destinatarios: number; enviados: number; falhas: number; abertos?: number; cliques?: number; devolvidos?: number; situacao: string; ingressos: number; vendido_centavos: number };
-export type SessaoParaEscolher = { id: string; evento: string; quando: string };
+export type SessaoParaEscolher = SessaoDoEnvio;
 
 const dia = (iso: string) => { try { return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(iso)).replace(",", " às"); } catch { return iso; } };
 
@@ -39,16 +36,16 @@ function Taxa({ canal, parte, total }: { canal: string; parte: number; total: nu
 /** Os envios feitos, do mais novo ao mais antigo, com o que cada um vendeu. */
 export function EnviosDaLoja({ envios, onContinuar }: { envios: EnvioParaLista[]; onContinuar?: (id: string) => void }) {
   return (
-    <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+    <div className={LISTA}>
       {envios.length === 0 ? (
-        <div className="flex flex-col items-center px-4 py-20 text-center">
+        <div className="flex flex-col items-center px-4 py-10 text-center">
           <Send size={28} className="mb-3 text-black/15" aria-hidden="true" />
-          <p className="text-[0.875rem] font-medium text-black/55">Nenhum envio ainda</p>
+          <p className="text-[0.875rem] font-medium text-[#282525]">Nenhum envio ainda</p>
         </div>
       ) : (
         <table className="w-full min-w-[52rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Envio</th><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Enviados</th><th className={`${CABECALHO} text-right`}>Abriram</th><th className={`${CABECALHO} text-right`}>Clicaram</th><th className={`${CABECALHO} text-right`}>Ingressos de quem recebeu</th><th className={`${CABECALHO} text-right`}>Trouxe a mais</th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <thead><tr><th className={CABECALHO}>Envio</th><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Enviados</th><th className={`${CABECALHO} text-right`}>Abriram</th><th className={`${CABECALHO} text-right`}>Clicaram</th><th className={`${CABECALHO} text-right`}>Ingressos de quem recebeu</th><th className={`${CABECALHO} text-right`}>Trouxe a mais</th></tr></thead>
+          <tbody className={LINHAS}>
             {envios.map(e => (
               <tr key={e.id}>
                 <td className={CELULA}><p>{e.assunto}</p><p className="text-[0.6875rem] text-black/45">{dia(e.quando)}</p></td>
@@ -90,7 +87,7 @@ export function ParaQuemFuncionaView({ dados }: { dados: ParaQuemFunciona | null
         </div>
         <ul className="divide-y divide-black/[.08] border-t" style={{ borderColor: BORDA }}>
           {dados.tipos.map(t => (
-            <li key={t.tipo} className="grid grid-cols-[minmax(10rem,16rem)_1fr_auto] items-center gap-4 px-4 py-2.5">
+            <li key={t.tipo} className="grid grid-cols-[minmax(7rem,16rem)_1fr_auto] items-center gap-3 sm:gap-4 px-4 py-2.5">
               <span className="text-[0.8125rem] text-[#282525]">{t.rotulo}<span className="block text-[0.6875rem] text-black/45">{t.pessoas.toLocaleString("pt-BR")} {t.pessoas === 1 ? "pessoa" : "pessoas"}</span></span>
               <span className="h-2.5 rounded-full" style={{ width: `${Math.max(2, (Math.max(0, t.porCem) / maior) * 100)}%`, background: t.pesa ? "#7259B5" : "#D9D6DE" }} aria-hidden="true" />
               <span className="text-right text-[0.8125rem] tabular-nums text-[#282525]">{t.porCem > 0 ? `+${umaCasa(t.porCem)}` : umaCasa(t.porCem)}<span className="block text-[0.6875rem] text-black/45">{t.pesa ? "a cada 100 e-mails" : "não faz diferença"}</span></span>
@@ -104,110 +101,152 @@ export function ParaQuemFuncionaView({ dados }: { dados: ParaQuemFunciona | null
   );
 }
 
+/** "Últimas vagas" → "{nome}, últimas vagas". */
+export const comNomeNoAssunto = (a: string) => (/\{nome\}/i.test(a) ? a : `{nome}, ${a.trim().charAt(0).toLowerCase()}${a.trim().slice(1)}`.trim());
+
 /** O limite de e-mails de divulgação por pessoa em 7 dias, com o botão de mudar. */
 export function LimitePorSemana({ limite, onMudar }: { limite: number; onMudar: (n: number) => void }) {
   return (
-    <p className="text-[0.75rem] text-black/50">Limite: cada pessoa recebe no máximo
+    <div className="text-[0.75rem] text-black/50">Limite: cada pessoa recebe no máximo
       <CustomDropdown value={String(limite)} onChange={v => onMudar(Number(v))} emphasized={false} compact
         options={Array.from({ length: 14 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }))}
-        className="mx-1.5 inline-block w-[4.25rem] align-middle [&>button]:rounded-lg [&>button]:px-2 [&>button]:py-1" />
+        className="mx-1.5 inline-block w-[3.25rem] align-middle [&>button]:rounded-lg [&>button]:px-2 [&>button]:py-1" />
       {limite === 1 ? "e-mail" : "e-mails"} seus por semana. Quem já recebeu fica de fora do próximo envio.
-    </p>
+    </div>
   );
 }
 
 export type PreviaDoEnvio = { segmento: number; enviar: number; comparacao: number; fora_pelo_limite: number; fora_pelas_preferencias: number; limite: number; sugestao: { ficam: number; total: number } | null };
 export type DadosDoNovoEnvio = { canal: CanalDoEnvio; assunto: string; mensagem: string; sessao_id: string; segmento: string; comparacao: boolean; so_ultimo_ano: boolean };
+export const dadosDoRascunho = (r: RascunhoDoEnvio): DadosDoNovoEnvio => ({ canal: r.canal, assunto: r.assunto, mensagem: r.mensagem, sessao_id: r.sessao, segmento: r.segmento?.id ?? "", comparacao: r.comparacao, so_ultimo_ano: r.soUltimoAno });
 
-/** A folha de um novo envio: para quem, a sessão, o assunto e a mensagem; o teste para você e o envio, que pede uma confirmação com o número de pessoas. */
-export function NovoEnvioSheet({ segmentos, segmentosWhatsapp = [], canalInicial = "email", sessoes, ligado, motivoDoBloqueio, origem, erro, aviso, trabalhando, onTeste, onEnviar, onPrevia, onClose }: {
-  segmentos: Segmento[]; segmentosWhatsapp?: Segmento[]; canalInicial?: CanalDoEnvio; sessoes: SessaoParaEscolher[]; ligado: boolean; /** Por que o e-mail não pode sair agora (assinatura, domínio…); sem isso, o texto padrão de "não está ligado". */ motivoDoBloqueio?: string | null; origem: string; erro?: string | null; aviso?: string | null; trabalhando?: boolean;
-  onTeste?: (d: DadosDoNovoEnvio) => void; onEnviar?: (d: DadosDoNovoEnvio) => void; onClose: () => void;
-  /** O que o envio por e-mail mandaria (grupo de comparação, limite, preferências, sugestão); sem isto, a folha usa o total do segmento. */ onPrevia?: (d: DadosDoNovoEnvio) => Promise<PreviaDoEnvio | null>;
+const pessoas = (n: number) => `${n.toLocaleString("pt-BR")} ${n === 1 ? "pessoa" : "pessoas"}`;
+const LIGACAO = "text-[#7259B5] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
+/** O texto se edita no lugar dele, como vai chegar: sem caixa de formulário, só o fundo que aparece ao passar. */
+const NO_LUGAR = "block w-full rounded-lg bg-transparent px-2 -mx-2 text-[#282525] outline-none transition placeholder:text-black/35 enabled:hover:bg-[#7259B5]/[.05] focus:bg-[#7259B5]/[.06] focus-visible:ring-2 focus-visible:ring-[#7259B5]/50";
+
+/**
+ * Um novo envio na própria página. Em cima, a frase do que vai acontecer, com as lacunas que se trocam (canal, quem recebe, sessão); no meio, o e-mail ou a conversa como
+ * chega, com o texto editado no lugar; embaixo, o plano com o número de pessoas. Nada sai sem a confirmação. Quem guarda o rascunho é a tela: o chat escreve no mesmo.
+ */
+export function NovoEnvio({ rascunho, onMudar, opcoes, ligado, motivoDoBloqueio, origem, loja, remetente, erro, aviso, trabalhando, escrevendo, confirmando, onConfirmando, onEscrever, onTeste, onEnviar, onPrevia, onClose }: {
+  rascunho: RascunhoDoEnvio; onMudar: (r: RascunhoDoEnvio) => void; opcoes: OpcoesDoEnvio; ligado: boolean; /** Por que o e-mail não pode sair agora (assinatura, domínio…); sem isso, o texto padrão de "não está ligado". */ motivoDoBloqueio?: string | null;
+  origem: string; loja: string; /** De quem o e-mail vem: "Cia <ingressos@…>". */ remetente?: string | null; erro?: string | null; aviso?: string | null; trabalhando?: boolean; /** A IA está escrevendo o texto. */ escrevendo?: boolean;
+  /** Na última conferência, com o plano. */ confirmando: boolean; onConfirmando: (v: boolean) => void;
+  /** Pedir o texto à IA. */ onEscrever?: () => void; onTeste?: (d: DadosDoNovoEnvio) => void; onEnviar?: (d: DadosDoNovoEnvio) => void; onClose: () => void;
+  /** O que o envio por e-mail mandaria (grupo de comparação, limite, preferências, sugestão); sem isto, vale o total do grupo. */ onPrevia?: (d: DadosDoNovoEnvio) => Promise<PreviaDoEnvio | null>;
 }) {
-  const [canal, setCanal] = useState<CanalDoEnvio>(canalInicial);
-  const lista = canal === "whatsapp" ? segmentosWhatsapp : segmentos;
-  const [segmento, setSegmento] = useState((canalInicial === "whatsapp" ? segmentosWhatsapp : segmentos)[0]?.id ?? "");
-  const [sessao, setSessao] = useState(sessoes[0]?.id ?? "");
-  const [assunto, setAssunto] = useState("");
-  const [mensagem, setMensagem] = useState("Oi, {nome}!\n\n");
-  const [confirmando, setConfirmando] = useState(false);
-  const [comparacao, setComparacao] = useState(true);
-  const [soUltimoAno, setSoUltimoAno] = useState(false);
-  const [previa, setPrevia] = useState<{ chave: string; p: PreviaDoEnvio } | null>(null);
+  const { canal, assunto, mensagem, sessao, segmento, comparacao, soUltimoAno } = rascunho;
   const whatsapp = canal === "whatsapp";
-  const dados: DadosDoNovoEnvio = { canal, assunto, mensagem, sessao_id: sessao, segmento, comparacao, so_ultimo_ano: soUltimoAno };
+  const lista = segmentosDoCanal(opcoes, canal, segmento);
+  const [previa, setPrevia] = useState<{ chave: string; p: PreviaDoEnvio | null } | null>(null);
+  const grupo = segmento?.id ?? "";
   // A prévia do e-mail: quantas pessoas recebem de fato (grupo de comparação, limite da semana, preferências) e a sugestão de para quem mandar.
-  const chaveDaPrevia = `${segmento}|${sessao}|${comparacao}|${soUltimoAno}`;
+  const chaveDaPrevia = `${grupo}|${sessao}|${comparacao}|${soUltimoAno}`;
+  const temPrevia = !whatsapp && Boolean(onPrevia && grupo && sessao);
   useEffect(() => {
-    if (whatsapp || !onPrevia || !segmento || !sessao) return;
+    if (!temPrevia || !onPrevia) return;
     let ativo = true;
-    void onPrevia({ canal, assunto: "", mensagem: "", sessao_id: sessao, segmento, comparacao, so_ultimo_ano: soUltimoAno }).then(p => { if (ativo && p) setPrevia({ chave: chaveDaPrevia, p }); });
+    void onPrevia({ canal: "email", assunto: "", mensagem: "", sessao_id: sessao, segmento: grupo, comparacao, so_ultimo_ano: soUltimoAno }).then(p => { if (ativo) setPrevia({ chave: chaveDaPrevia, p }); });
     return () => { ativo = false; };
-  }, [whatsapp, onPrevia, segmento, sessao, comparacao, soUltimoAno, canal, chaveDaPrevia]);
-  const p = !whatsapp && previa?.chave === chaveDaPrevia ? previa.p : null;
-  const total = p ? p.enviar : lista.find(s => s.id === segmento)?.total ?? 0;
-  const funciona = whatsapp || ligado;
-  const pronto = funciona && total > 0 && sessao !== "" && assunto.trim() !== "" && mensagem.trim() !== "";
+  }, [temPrevia, onPrevia, grupo, sessao, comparacao, soUltimoAno, chaveDaPrevia]);
+  const lida = previa?.chave === chaveDaPrevia;
+  const p = temPrevia && lida ? previa.p : null;
+  const contando = temPrevia && !lida;
+  const total = contando ? null : p ? p.enviar : segmento?.total ?? null;
+  const travado = Boolean(trabalhando) || confirmando;
+  const falta = faltaNoEnvio(rascunho), completo = !falta;
+  const pronto = (whatsapp || ligado) && segmento !== null && total !== 0 && !contando && completo && !escrevendo;
   const link = sessao !== "" && assunto.trim() !== "" ? enderecoDeCompraDoEnvio(origem, sessao, acaoDoEnvio(assunto, new Date(), canal), canal) : null;
-  function mudarCanal(novo: CanalDoEnvio) {
-    setCanal(novo);
-    setSegmento((novo === "whatsapp" ? segmentosWhatsapp : segmentos)[0]?.id ?? "");
-  }
+  const mudar = (m: Partial<RascunhoDoEnvio>) => onMudar({ ...rascunho, ...m });
+  const da = opcoes.sessoes.find(s => s.id === sessao);
   return (
-    <RightSheet titulo="Novo envio" onClose={onClose} largura="40rem" footer={fechar => whatsapp ? (
+    <NaPagina titulo={confirmando ? "Conferir e enviar" : "Novo envio"} aoFechar={onClose} ocupado={trabalhando} pe={whatsapp ? (
       <>
-        <button type="button" onClick={fechar} disabled={trabalhando} className={CANCELAR}>Cancelar</button>
-        <button type="button" onClick={() => onEnviar?.(dados)} disabled={trabalhando || !pronto} className={FINAL}>{trabalhando ? "Preparando…" : total > 0 ? `Preparar envio para ${total.toLocaleString("pt-BR")} ${total === 1 ? "pessoa" : "pessoas"}` : "Preparar envio"}</button>
+        {falta && <span className="mr-auto text-[0.75rem] text-black/55 max-sm:w-full">{falta}</span>}
+        <button type="button" onClick={onClose} disabled={trabalhando} className={DESISTIR}>Cancelar</button>
+        <button type="button" onClick={() => onEnviar?.(dadosDoRascunho(rascunho))} disabled={trabalhando || !pronto} className={FAZER}>{trabalhando ? "Preparando…" : total ? `Preparar envio para ${pessoas(total)}` : "Preparar envio"}</button>
       </>
     ) : confirmando ? (
       <>
-        <button type="button" onClick={() => setConfirmando(false)} disabled={trabalhando} className={CANCELAR}>Voltar</button>
-        <button type="button" onClick={() => onEnviar?.(dados)} disabled={trabalhando} className={FINAL}>{trabalhando ? "Enviando…" : `Confirmar o envio para ${total.toLocaleString("pt-BR")} ${total === 1 ? "pessoa" : "pessoas"}`}</button>
+        <button type="button" onClick={() => onConfirmando(false)} disabled={trabalhando} className={DESISTIR}>Voltar</button>
+        <button type="button" onClick={() => onEnviar?.(dadosDoRascunho(rascunho))} disabled={trabalhando || !pronto} className={FAZER}>{trabalhando ? "Enviando…" : contando ? "Contando as pessoas…" : total ? `Confirmar o envio para ${pessoas(total)}` : "Confirmar o envio"}</button>
       </>
     ) : (
       <>
-        <button type="button" onClick={fechar} disabled={trabalhando} className={CANCELAR}>Cancelar</button>
-        <button type="button" onClick={() => onTeste?.(dados)} disabled={trabalhando || !ligado || sessao === "" || assunto.trim() === "" || mensagem.trim() === ""} className={SECUNDARIO} style={{ borderColor: BORDA }}>Enviar teste para mim</button>
-        <button type="button" onClick={() => setConfirmando(true)} disabled={trabalhando || !pronto} className={FINAL}>{total > 0 ? `Enviar para ${total.toLocaleString("pt-BR")} ${total === 1 ? "pessoa" : "pessoas"}` : "Enviar"}</button>
+        {falta && <span className="mr-auto text-[0.75rem] text-black/55 max-sm:w-full">{falta}</span>}
+        <button type="button" onClick={onClose} disabled={trabalhando} className={DESISTIR}>Cancelar</button>
+        <button type="button" onClick={() => onTeste?.(dadosDoRascunho(rascunho))} disabled={trabalhando || !ligado || !completo || escrevendo} className={AJUDAR}>Enviar teste para mim</button>
+        <button type="button" onClick={() => onConfirmando(true)} disabled={trabalhando || !pronto} className={FAZER}>{total ? `Enviar para ${pessoas(total)}` : "Enviar"}</button>
       </>
     )}>
       <div className="space-y-4">
-        <div>
-          <span className={ROTULO}>Canal</span>
-          <div className="flex gap-2" role="group" aria-label="Canal do envio">
-            {([["email", "E-mail"], ["whatsapp", "WhatsApp"]] as const).map(([id, rotulo]) => (
-              <button key={id} type="button" aria-pressed={canal === id} onClick={() => mudarCanal(id)} disabled={trabalhando || confirmando}
-                className={`rounded-xl border px-3 py-1.5 text-[0.8125rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${canal === id ? "border-[#7259B5] bg-[#F5F2FB] font-normal text-[#1C0E33]" : "bg-white text-black/60 hover:bg-black/[.04]"}`}
-                style={canal === id ? undefined : { borderColor: BORDA }}>{rotulo}</button>
-            ))}
-          </div>
-        </div>
         {!ligado && !whatsapp && <Aviso texto={motivoDoBloqueio ?? "O envio de e-mail ainda não está ligado. Fale com o suporte do Jards."} />}
         {erro && <Aviso texto={erro} />}
         {aviso && <p role="status" className="rounded-xl border bg-white px-3 py-2 text-[0.75rem] text-[#2E8932]" style={{ borderColor: "#2E893247" }}>{aviso}</p>}
-        <div><span className={ROTULO}>Para quem</span>{lista.length === 0 ? <p className="text-[0.8125rem] text-black/45">{whatsapp ? "Ninguém aceitou novidades e informou o WhatsApp ainda." : "Ninguém aceitou receber novidades ainda."}</p> : <Dropdown ariaLabel="Para quem" value={segmento} onChange={setSegmento} options={lista.map(s => ({ value: s.id, label: `${s.rotulo} (${s.total.toLocaleString("pt-BR")})` }))} disabled={trabalhando || confirmando} />}</div>
-        {!whatsapp && p && <BlocosDoControle p={p} soUltimoAno={soUltimoAno} comparacao={comparacao} desligado={!!trabalhando || confirmando} onSoUltimoAno={setSoUltimoAno} onComparacao={setComparacao} />}
-        <div><span className={ROTULO}>Sessão que você quer vender</span>{sessoes.length === 0 ? <p className="text-[0.8125rem] text-black/45">Nenhuma sessão à venda.</p> : <Dropdown ariaLabel="Sessão" value={sessao} onChange={setSessao} options={sessoes.map(s => ({ value: s.id, label: `${s.evento} · ${s.quando}` }))} disabled={trabalhando || confirmando} />}</div>
-        <div><label className={ROTULO} htmlFor="envio-assunto">{whatsapp ? "Nome do envio" : "Assunto"}</label><input id="envio-assunto" className={CAMPO} value={assunto} onChange={e => setAssunto(e.target.value)} maxLength={MAX_ASSUNTO} disabled={trabalhando || confirmando} />
-          {!whatsapp && <p className="mt-1.5 text-[0.75rem] text-black/45">{/\{nome\}/i.test(assunto) ? "O {nome} vira o primeiro nome de cada pessoa." : <>Com o nome da pessoa no assunto, mais gente abre e menos gente sai da lista. <button type="button" onClick={() => setAssunto(a => `{nome}, ${a.charAt(0).toLowerCase()}${a.slice(1)}`.trim())} disabled={trabalhando || confirmando} className="text-[#7259B5] hover:underline">Pôr o nome no assunto</button></>}</p>}</div>
-        <div><label className={ROTULO} htmlFor="envio-mensagem">Mensagem</label><textarea id="envio-mensagem" className={`${AREA} min-h-[9rem]`} value={mensagem} onChange={e => setMensagem(e.target.value)} maxLength={MAX_MENSAGEM} disabled={trabalhando || confirmando} /><p className="mt-1.5 text-[0.75rem] text-black/45">{"{nome}"} vira o primeiro nome da pessoa.</p></div>
-        {link && <p className="break-all rounded-xl bg-[#F6F5F8] px-3.5 py-2.5 text-[0.6875rem] leading-relaxed text-black/55">{link}</p>}
+        {confirmando ? <PlanoDoEnvio total={total} p={p} assunto={assunto} sessao={da ? `${da.evento} · ${da.quando}` : ""} quem={segmento ? quemRecebe(segmento.rotulo) : ""} soUltimoAno={soUltimoAno} /> : (
+          <>
+            <FraseComLacunas travada={travado} aoMudar={(chave, v) => {
+              if (chave === "canal") onMudar(trocarCanal(rascunho, v as CanalDoEnvio, opcoes));
+              else if (chave === "quem") mudar({ segmento: lista.find(x => x.id === v) ?? null });
+              else mudar({ sessao: v });
+            }} partes={[
+              "Mandar por ", { chave: "canal", rotulo: "Canal", valor: canal, opcoes: [{ value: "email", label: "e-mail" }, { value: "whatsapp", label: "WhatsApp" }], vazio: "escolher" },
+              " para ", { chave: "quem", rotulo: "Para quem", valor: grupo, opcoes: lista.map(x => ({ value: x.id, label: `${quemRecebe(x.rotulo)}${x.total === null ? "" : ` (${x.total.toLocaleString("pt-BR")})`}` })), vazio: "ninguém ainda" },
+              " com o link de ", { chave: "sessao", rotulo: "Sessão que você quer vender", valor: sessao, opcoes: opcoes.sessoes.map(x => ({ value: x.id, label: `${x.evento} · ${x.quando}` })), vazio: opcoes.sessoes.length ? "escolher a sessão" : "nenhuma sessão à venda" }, ".",
+            ]} />
+            <div aria-busy={escrevendo || undefined} className={`rounded-xl border border-black/[.08] bg-white px-4 py-3 transition sm:px-5 sm:py-4 ${escrevendo ? "animate-pulse motion-reduce:animate-none" : ""}`}>
+              <div className="mb-1 flex items-start justify-between gap-x-3 max-sm:flex-col">
+                <p className="min-w-0 pt-1 text-[0.75rem] text-black/50 [overflow-wrap:anywhere]">{whatsapp ? "A conversa que abre para cada pessoa" : `De ${remetente ?? loja}`}</p>
+                {onEscrever && <button type="button" onClick={onEscrever} disabled={travado || escrevendo} className="flex-none rounded-full px-2.5 py-1 text-[0.75rem] text-[#7259B5] max-sm:-ml-2.5 transition hover:bg-[#7259B5]/[.08] focus-visible:outline-2 focus-visible:outline-[#7259B5] disabled:opacity-50">{escrevendo ? "Escrevendo…" : "Escrever para mim"}</button>}
+              </div>
+              <input aria-label={whatsapp ? "Nome do envio" : "Assunto"} placeholder={whatsapp ? "Nome do envio, só para você achar depois" : "Assunto"} className={`${NO_LUGAR} py-1.5 text-[1rem] font-medium`} value={assunto} onChange={e => mudar({ assunto: e.target.value })} maxLength={MAX_ASSUNTO} disabled={travado || escrevendo} />
+              <textarea aria-label="Mensagem" placeholder="Escreva a mensagem, ou peça ao chat" className={`${NO_LUGAR} mt-1 min-h-[7rem] resize-none py-1.5 text-[0.9375rem] leading-relaxed [field-sizing:content]`} rows={5} value={mensagem} onChange={e => mudar({ mensagem: e.target.value })} maxLength={MAX_MENSAGEM} disabled={travado || escrevendo} />
+              {whatsapp
+                ? <p className="mt-2 text-[0.8125rem] leading-relaxed text-black/50 [overflow-wrap:anywhere]">{link ?? "O link de compra entra aqui"}<br />Para sair da lista de novidades de {loja}: o link de cada pessoa</p>
+                : <>
+                    <span className="mt-2 inline-block rounded-xl px-4 py-2.5 text-[0.8125rem] text-white" style={{ background: COR_DO_BOTAO_DO_EMAIL }} aria-hidden="true">Comprar ingressos</span>
+                    <p className="mt-3 text-[0.75rem] leading-relaxed text-black/45">O e-mail termina com o motivo de a pessoa receber e o link para sair da lista.{link && <span className="mt-1 block break-all text-[0.6875rem]">O botão leva a {link}</span>}</p>
+                  </>}
+            </div>
+            <p className="text-[0.75rem] text-black/50">{"{nome}"} vira o primeiro nome de cada pessoa.{!whatsapp && !/\{nome\}/i.test(assunto) && <> Com ele no assunto, mais gente abre e menos gente sai da lista. <button type="button" onClick={() => mudar({ assunto: comNomeNoAssunto(assunto) })} disabled={travado || escrevendo} className={LIGACAO}>Pôr o nome no assunto</button></>}</p>
+            {p && <BlocosDoControle p={p} soUltimoAno={soUltimoAno} comparacao={comparacao} desligado={travado} onSoUltimoAno={v => mudar({ soUltimoAno: v })} onComparacao={v => mudar({ comparacao: v })} />}
+          </>
+        )}
       </div>
-    </RightSheet>
+    </NaPagina>
+  );
+}
+
+/** O que vai acontecer, passo a passo, antes de sair (padrão Action plan do shapeof.ai): o número de pessoas, o que elas recebem e quem fica de fora. */
+function PlanoDoEnvio({ total, p, assunto, sessao, quem, soUltimoAno }: { total: number | null; p: PreviaDoEnvio | null; assunto: string; sessao: string; quem: string; soUltimoAno: boolean }) {
+  const fora = p ? p.fora_pelo_limite + p.fora_pelas_preferencias : 0;
+  const passos = [
+    <><span className="font-medium">{total === null ? "Contando as pessoas…" : pessoas(total)}</span> {total === 1 ? "recebe" : "recebem"} “{assunto.trim()}” em poucos minutos: {quem}{soUltimoAno ? ", só quem comprou no último ano" : ""}</>,
+    <>O botão do e-mail leva à compra de {sessao}</>,
+    ...(p && p.comparacao > 0 ? [<>{pessoas(p.comparacao)} {p.comparacao === 1 ? "sorteada não recebe" : "sorteadas não recebem"}, para o Jards medir em 90 dias o que o e-mail trouxe a mais</>] : []),
+    ...(fora > 0 ? [<>{pessoas(fora)} {fora === 1 ? "fica" : "ficam"} de fora, pelo limite da semana ou pelo que {fora === 1 ? "escolheu" : "escolheram"} receber</>] : []),
+  ];
+  return (
+    <div>
+      <ol className="space-y-2.5">
+        {passos.map((x, i) => <li key={i} className="flex gap-3 text-[0.9375rem] leading-relaxed text-[#282525]"><span aria-hidden="true" className="mt-0.5 grid size-5 flex-none place-items-center rounded-full bg-[#7259B5]/[.12] text-[0.6875rem] tabular-nums text-[#5B4596]">{i + 1}</span><span className="min-w-0 [overflow-wrap:anywhere]">{x}</span></li>)}
+      </ol>
+      <p className="mt-3 text-[0.8125rem] text-black/55">Depois de confirmar, não dá para trazer os e-mails de volta.</p>
+    </div>
   );
 }
 
 /** A lista de um envio por WhatsApp: cada pessoa com o botão que abre a conversa (a mensagem já escrita, o link de compra marcado e o link para sair da lista); ao abrir, ela fica "enviada". */
-export function ListaDoWhatsAppSheet({ assunto, pessoas, erro, onAbrir, onClose }: { assunto: string; pessoas: PessoaDoWhatsapp[]; erro?: string | null; onAbrir?: (p: PessoaDoWhatsapp) => void; onClose: () => void }) {
+export function ListaDoWhatsApp({ assunto, pessoas, erro, onAbrir, onClose }: { assunto: string; pessoas: PessoaDoWhatsapp[]; erro?: string | null; onAbrir?: (p: PessoaDoWhatsapp) => void; onClose: () => void }) {
   const enviadas = pessoas.filter(p => p.enviada).length;
   return (
-    <RightSheet titulo="Envio por WhatsApp" etiqueta={assunto} onClose={onClose} largura="40rem" footer={fechar => <button type="button" onClick={fechar} className={SECUNDARIO} style={{ borderColor: BORDA }}>Fechar</button>}>
+    <NaPagina titulo="Envio por WhatsApp" etiqueta={assunto} aoFechar={onClose}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         <p className="text-[0.75rem] text-black/55">{enviadas.toLocaleString("pt-BR")} de {pessoas.length.toLocaleString("pt-BR")} {pessoas.length === 1 ? "enviada" : "enviadas"}</p>
         {pessoas.length === 0 ? <p className="text-[0.8125rem] text-black/45">Ninguém na lista: quem saiu da lista depois de o envio ser preparado não aparece mais.</p> : (
-          <div className="overflow-hidden rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+          <div className="max-h-[28rem] overflow-y-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
             <ul className="divide-y divide-black/[.08]">
               {pessoas.map(p => (
                 <li key={p.id} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -221,7 +260,7 @@ export function ListaDoWhatsAppSheet({ assunto, pessoas, erro, onAbrir, onClose 
           </div>
         )}
       </div>
-    </RightSheet>
+    </NaPagina>
   );
 }
 

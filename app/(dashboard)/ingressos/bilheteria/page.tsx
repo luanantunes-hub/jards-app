@@ -1,134 +1,68 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOrganizationId, useOrganizationRole } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
-import { ENTRADA_DA_BILHETERIA, lerListaDeBilheteiros, lerNovoBilheteiro, mensagemDoErroDoCadastro, type BilheteiroParaLista } from "@/lib/ticketeria/bilheteria";
-import { ListContent, ListPageHeader, PrimaryListAction } from "@/components/list/ListPagePrimitives";
-import { BilheteiroSheet, BilheteirosDaLoja, EnderecoDaBilheteria, type FormularioDoBilheteiro } from "@/components/ticketeria/BilheteirosView";
+import { ENTRADA_DA_BILHETERIA, lerListaDeBilheteiros, mensagemDoErroDoCadastro, type BilheteiroParaLista } from "@/lib/ticketeria/bilheteria";
+import { acoesDaMontagem } from "@/lib/ticketeria/paineis-cliente";
+import { BilheteriaPeloChat, type AcoesDaBilheteria } from "@/components/ticketeria/BilheteriaPeloChat";
+import { TelaEsperando } from "@/components/ticketeria/TelaEsperando";
+import { perguntarATela } from "@/components/ticketeria/useReescrita";
 
-type Folha = { editando: string | null };
-const VAZIO: FormularioDoBilheteiro = { nome: "", email: "" };
+async function chamar(metodo: "POST" | "PATCH", endereco: string, corpo: object): Promise<string | null> {
+  try {
+    const r = await fetch(endereco, { method: metodo, headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
+    if (r.ok) return null;
+    const d = (await r.json().catch(() => ({}))) as { error?: string; mensagem?: string };
+    return d.mensagem ?? (r.status === 429 ? "Muitas tentativas seguidas. Espere um minuto." : mensagemDoErroDoCadastro(d.error));
+  } catch { return "Sem conexão. Tente de novo."; }
+}
 
 /** A bilheteria da loja: quem vende ingressos na porta. Lê e grava pelas rotas do servidor, que conferem quem edita a Ticketeria. */
 export default function BilheteriaPage() {
   const organizationId = useOrganizationId();
-  const papel = useOrganizationRole();
-  const podeEditar = podeEditarATicketeria(papel);
-  const [lojaId, setLojaId] = useState<string | null | undefined>(undefined);
+  const podeEditar = podeEditarATicketeria(useOrganizationRole());
+  const [loja, setLoja] = useState<{ id: string; pessoa: string } | null>(null);
   const [lista, setLista] = useState<BilheteiroParaLista[] | null>(null);
-  const [erro, setErro] = useState<string | null>(null);
-  const [folha, setFolha] = useState<Folha | null>(null);
-  const [valores, setValores] = useState<FormularioDoBilheteiro>(VAZIO);
-  const [erroDaFolha, setErroDaFolha] = useState<string | null>(null);
-  const [salvando, setSalvando] = useState(false);
-  const [origem, setOrigem] = useState("");
+  const [aviso, setAviso] = useState<{ texto: string; erro?: boolean } | null>(null);
+  const lojaId = loja?.id ?? "";
 
-  useEffect(() => { queueMicrotask(() => setOrigem(window.location.origin)); }, []);
-
-  const carregar = useCallback(async (loja: string) => {
-    try {
-      const r = await fetch(`/api/ticketeria/lojas/${loja}/bilheteiros`, { cache: "no-store" });
-      if (!r.ok) throw new Error(String(r.status));
-      setLista(lerListaDeBilheteiros(await r.json()));
-      setErro(null);
-    } catch {
-      setLista([]);
-      setErro("Não foi possível carregar a bilheteria. Só quem edita a Ticketeria vê esta página.");
-    }
+  const ler = useCallback(async (id: string) => {
+    const r = await fetch(`/api/ticketeria/lojas/${id}/bilheteiros`, { cache: "no-store" });
+    if (!r.ok) throw new Error(String(r.status));
+    return lerListaDeBilheteiros(await r.json());
   }, []);
 
   useEffect(() => {
     if (!organizationId) return;
     let ativo = true;
     void (async () => {
-      const { data: loja, error } = await clienteDaTicketeria(createClient()).from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle();
+      const supabase = createClient();
+      const [{ data, error }, { data: sessao }] = await Promise.all([clienteDaTicketeria(supabase).from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle(), supabase.auth.getSession()]);
       if (!ativo) return;
-      if (error) { setErro("Não foi possível carregar a bilheteria. Recarregue a página."); setLista([]); return; }
-      if (!loja) { setLojaId(null); setLista([]); return; }
-      setLojaId(loja.id);
-      await carregar(loja.id);
+      if (error) return setAviso({ texto: "Não foi possível carregar a bilheteria. Recarregue a página.", erro: true });
+      if (!data) return setAviso({ texto: "Crie um evento primeiro: a bilheteria vende os ingressos dele." });
+      try {
+        const l = await ler(data.id);
+        if (ativo) { setAviso(null); setLista(l); setLoja({ id: data.id, pessoa: sessao.session?.user.id ?? "" }); }
+      } catch { if (ativo) setAviso({ texto: "Não foi possível carregar a bilheteria. Só quem edita a Ticketeria vê esta página.", erro: true }); }
     })();
     return () => { ativo = false; };
-  }, [organizationId, carregar]);
+  }, [organizationId, ler]);
 
-  function abrirNovo() { setValores(VAZIO); setErroDaFolha(null); setFolha({ editando: null }); }
-  function abrirEdicao(id: string) {
-    const b = lista?.find(x => x.id === id);
-    if (!b) return;
-    setValores({ nome: b.nome, email: b.email ?? "" });
-    setErroDaFolha(null);
-    setFolha({ editando: id });
-  }
-  function fechar() { setFolha(null); setErroDaFolha(null); }
+  const acoes = useMemo<AcoesDaBilheteria>(() => {
+    const base = `/api/ticketeria/lojas/${lojaId}/bilheteiros`;
+    return {
+      ...acoesDaMontagem(lojaId, organizationId ?? ""),
+      perguntarAIA: perguntarATela(lojaId, "bilheteria"),
+      cadastrar: p => chamar("POST", base, p),
+      mudar: (id, m) => chamar("PATCH", `${base}/${id}`, m),
+      recarregar: () => ler(lojaId).then(setLista).catch(() => undefined),
+    };
+  }, [lojaId, organizationId, ler]);
 
-  async function chamar(metodo: "POST" | "PATCH", endereco: string, corpo: object): Promise<boolean> {
-    setSalvando(true);
-    setErroDaFolha(null);
-    try {
-      const r = await fetch(endereco, { method: metodo, headers: { "content-type": "application/json" }, body: JSON.stringify(corpo) });
-      if (!r.ok) {
-        const d = (await r.json().catch(() => ({}))) as { error?: string; mensagem?: string };
-        setErroDaFolha(d.mensagem ?? mensagemDoErroDoCadastro(d.error));
-        return false;
-      }
-      return true;
-    } catch {
-      setErroDaFolha("Sem conexão. Tente de novo.");
-      return false;
-    } finally {
-      setSalvando(false);
-    }
-  }
-
-  async function salvar() {
-    if (!lojaId || !folha) return;
-    if (folha.editando) {
-      const nome = valores.nome.trim();
-      if (nome === "") { setErroDaFolha("Escreva o nome de quem vai vender."); return; }
-      if (!(await chamar("PATCH", `/api/ticketeria/lojas/${lojaId}/bilheteiros/${folha.editando}`, { nome }))) return;
-    } else {
-      const leitura = lerNovoBilheteiro(valores);
-      if (!leitura.ok) { setErroDaFolha(leitura.erro); return; }
-      if (!(await chamar("POST", `/api/ticketeria/lojas/${lojaId}/bilheteiros`, leitura.valor))) return;
-    }
-    fechar();
-    await carregar(lojaId);
-  }
-
-  async function alternar() {
-    if (!lojaId || !folha?.editando) return;
-    const atual = lista?.find(x => x.id === folha.editando);
-    if (!atual) return;
-    if (!(await chamar("PATCH", `/api/ticketeria/lojas/${lojaId}/bilheteiros/${folha.editando}`, { ativo: !atual.ativo }))) return;
-    fechar();
-    await carregar(lojaId);
-  }
-
-  const novo = podeEditar && lojaId ? <PrimaryListAction onClick={abrirNovo}><Plus size={13} aria-hidden="true" /> Nova bilheteira</PrimaryListAction> : undefined;
-  const aberta = folha?.editando ? lista?.find(x => x.id === folha.editando) : undefined;
-
-  return (
-    <>
-      <ListPageHeader title="Bilheteria" actions={novo} />
-      <ListContent>
-        {erro && <p role="alert" className="mb-4 rounded-xl border bg-white px-4 py-2.5 text-[0.75rem] text-[#B23B3B]" style={{ borderColor: "#B23B3B47" }}>{erro}</p>}
-        {lista === null ? (
-          <div className="h-32 rounded-xl border bg-black/[.02] motion-safe:animate-pulse" style={{ borderColor: "rgba(13,13,13,.06)" }} />
-        ) : lojaId === null ? (
-          <p className="rounded-xl border bg-white px-4 py-10 text-center text-[0.8125rem] text-black/55" style={{ borderColor: "rgba(13,13,13,.08)" }}>Crie um evento primeiro: a bilheteria vende os ingressos dele.</p>
-        ) : (
-          <>
-            {origem && <EnderecoDaBilheteria endereco={`${origem}${ENTRADA_DA_BILHETERIA}`} />}
-            <BilheteirosDaLoja bilheteiros={lista} onEditar={podeEditar ? abrirEdicao : undefined} />
-          </>
-        )}
-      </ListContent>
-      {folha && <BilheteiroSheet editando={folha.editando !== null} valores={valores} ativo={aberta?.ativo} erro={erroDaFolha} salvando={salvando}
-        onMudar={(campo, valor) => setValores(v => ({ ...v, [campo]: valor }))} onClose={fechar} onSalvar={() => void salvar()} onAlternar={() => void alternar()} />}
-    </>
-  );
+  if (!loja || !lista) return <TelaEsperando titulo="Bilheteria" aviso={aviso} carregando="Carregando a bilheteria" />;
+  return <div className="flex min-h-full flex-col"><BilheteriaPeloChat lojaId={loja.id} pessoa={loja.pessoa} endereco={`${window.location.origin}${ENTRADA_DA_BILHETERIA}`} bilheteiros={lista} podeEditar={podeEditar} acoes={acoes} /></div>;
 }

@@ -13,6 +13,8 @@ export const LIMITE_DE_DESTINATARIOS = 5000;
 export const LIMITE_DE_DESTINATARIOS_WHATSAPP = 100;
 export type CanalDoEnvio = "email" | "whatsapp";
 export const limiteDoCanal = (canal: CanalDoEnvio) => (canal === "whatsapp" ? LIMITE_DE_DESTINATARIOS_WHATSAPP : LIMITE_DE_DESTINATARIOS);
+/** O botão do e-mail que a pessoa recebe; a prévia na tela mostra esta mesma cor. */
+export const COR_DO_BOTAO_DO_EMAIL = "#282525";
 export const MAX_ASSUNTO = 150;
 export const MAX_MENSAGEM = 5000;
 export const SEGMENTO_TODOS = "aceitaram";
@@ -49,7 +51,7 @@ export function destinatariosDoSegmento(e: EntradaParaEnvio, segmento: string, c
   const contatos = montarPublico(e).contatos.filter(c => recebeNovidades(c) && (canal === "email" || !!c.whatsapp));
   const pessoa = (c: { email: string; nome: string; whatsapp: string | null }): Destinatario => ({ email: c.email, nome: c.nome, ...(canal === "whatsapp" ? { whatsapp: c.whatsapp } : {}) });
   if (segmento === SEGMENTO_TODOS) return contatos.map(pessoa);
-  // "evento:A" (compraram A) ou "evento:A:sem:B" (compraram A e não compraram B: o envio da aba Eventos em comum).
+  // "evento:A" (compraram A) ou "evento:A:sem:B" (compraram A e não compraram B: o envio do bloco Eventos em comum).
   const m = /^evento:([^:]+)(?::sem:([^:]+))?$/.exec(segmento);
   if (!m || !UUID.test(m[1]) || (m[2] !== undefined && !UUID.test(m[2]))) return [];
   const doEvento = (id: string) => new Set(e.pedidos.filter(p => e.eventoIdDaSessao[p.sessao_id] === id.toLowerCase()).map(p => p.comprador_email.trim().toLowerCase()));
@@ -111,7 +113,7 @@ export function emailDeDivulgacao(d: DadosDoEmail): { assunto: string; texto: st
   const paragrafos = corpo.split(/\n{2,}/).map(p => `<p style="margin:0 0 14px">${escapar(p).replace(/\n/g, "<br>")}</p>`).join("");
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;line-height:1.5;color:#282525">`
     + paragrafos
-    + `<p style="margin:0 0 22px"><a href="${escapar(d.enderecoDeCompra)}" style="display:inline-block;background:#282525;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:12px">Comprar ingressos</a></p>`
+    + `<p style="margin:0 0 22px"><a href="${escapar(d.enderecoDeCompra)}" style="display:inline-block;background:${COR_DO_BOTAO_DO_EMAIL};color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:12px">Comprar ingressos</a></p>`
     + `<p style="margin:0;color:#6b6767;font-size:13px">${escapar(rodape)} <a href="${escapar(d.enderecoParaSair)}">Escolher o que recebe ou sair da lista</a>.</p>`
     + `</div>`;
   // O {nome} também vale no assunto: com o nome no assunto, mais gente abre e menos gente sai da lista (Sahni, Wheeler e Chintagunta, Marketing Science 2018).
@@ -228,8 +230,8 @@ export function mensagemDoErroDoEnvio(codigo: string, extra?: { total?: number; 
     case "destinatarios_demais": return `Este envio teria ${extra?.total ?? "gente demais"} pessoas, e o limite por envio é ${extra?.limite ?? LIMITE_DE_DESTINATARIOS}. Escolha um grupo menor.`;
     case "email_nao_ativo":
       if (extra?.motivo === "cota_do_mes") return `Esse envio passa do limite de e-mails do mês${typeof extra.restante === "number" ? `: ainda dá para mandar ${extra.restante.toLocaleString("pt-BR")}` : ""}. Escolha um grupo menor ou espere a renovação.`;
-      if (extra?.motivo === "sem_dominio" || extra?.motivo === "dominio_nao_verificado") return "O e-mail ainda não está pronto: falta confirmar o seu domínio. Veja a aba E-mail.";
-      return "Ative o e-mail na aba E-mail para enviar.";
+      if (extra?.motivo === "sem_dominio" || extra?.motivo === "dominio_nao_verificado") return "O e-mail ainda não está pronto: falta confirmar o seu domínio. Veja o bloco E-mail da casa, no Público.";
+      return "Ative o e-mail no bloco E-mail da casa para enviar.";
     case "envio_repetido": return "Um envio igual a este acabou de sair. Espere alguns minutos antes de repetir.";
     case "sessao_indisponivel": return "Essa sessão não está mais à venda. Escolha outra.";
     case "teste_falhou": return "Não foi possível enviar o teste agora. Tente de novo em instantes.";

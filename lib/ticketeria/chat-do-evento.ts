@@ -30,6 +30,23 @@ const diaDa = (s: SessaoDoChat) => partesNoFuso(s.inicio, s.fuso).dia;
 const PORTAS = /\bportas?\b[^,;]*/;
 const FIM = /\b(?:fim|termin\w*|acab\w*|ate as)\b[^,;]*/;
 
+/** O que se abre na própria página do evento, já preenchido: uma pergunta para quem compra, ou o preço dinâmico. Null = não é disso que a frase fala. */
+export type AbrirNaPagina = { tipo: "pergunta"; /** O que perguntar, como vai aparecer. */ texto: string } | { tipo: "preco-dinamico" };
+export function abreNaPagina(frase: string): AbrirNaPagina | null {
+  const original = frase.normalize("NFC").replace(/\s+/g, " ").trim(), f = normalizar(original);
+  if (/\bprecos?\s+dinamicos?\b/.test(f) && !/^(?:o\s+que|como|por\s?que|qual|quais|quanto|vale|devo|me\s+explique)\b/.test(f)) return { tipo: "preco-dinamico" };
+  if (/\bperguntas?\s+frequentes\b|\bfaq\b/.test(f)) return null;
+  const pede = /^(?:quero\s+|preciso\s+)?(?:pergunt(?:e|ar)\b|(?:cri|adicion|inclu|coloc|ponh|poe|faz|faca|nova|mais)[a-z]*\s+(?:uma?\s+|a\s+|outra\s+|nova\s+)*pergunta\b|pergunta\s+nova\b|nova\s+pergunta\b)/.exec(f);
+  if (!pede) return null;
+  const texto = original.slice(pede[0].length)
+    .replace(/^\s*(?:(?:para|pra|a|ao?s?)\s+)?(?:(?:cada\s+)?(?:quem\s+(?:compra|for comprar|vai comprar)|compradora?e?s?|p[úu]blico|pessoas?|clientes?))\b/i, "").replace(/\s+(?:para|pra|a|ao)\s+(?:quem\s+compra|comprador(?:a|es)?|cada\s+pessoa)\s*[.!]?$/i, "")
+    .replace(/^\s*(?:na\s+(?:hora\s+da\s+)?compra)?\s*[:,–-]?\s*(?:sobre\s+|se\s+(?=.+)|qual\s+(?:é|e)\s+)?/i, m => (/\bqual\b/i.test(m) ? "Qual é " : ""))
+    .replace(/^[\s“"']+|[\s”"'.!]+$/g, "").trim();
+  if (!texto) return { tipo: "pergunta", texto: "" };
+  const t = texto.charAt(0).toUpperCase() + texto.slice(1);
+  return { tipo: "pergunta", texto: (/\?$/.test(t) || !/^(?:qual|quais|como|quant|onde|quando|quem|voc[êe]|tem|precisa|vai|prefere)/i.test(t) ? t : `${t}?`).slice(0, 140) };
+}
+
 /** O que a frase pede; `{ aviso }` quando entendeu o assunto mas falta algo; null quando não entendeu. */
 export function entenderNoEvento(frase: string, ctx: Contexto): AcaoDoEvento | { aviso: string } | null {
   const original = frase.normalize("NFC").replace(/\s+/g, " ").trim();

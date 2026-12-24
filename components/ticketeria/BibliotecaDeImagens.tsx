@@ -1,17 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { Upload } from "lucide-react";
-import { RightSheet } from "@/components/ui/RightSheet";
+import { Upload, X } from "lucide-react";
+import { ConfirmarAqui } from "@/components/ticketeria/ConfirmarAqui";
 import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { ESPACO_DAS_IMAGENS, MAX_IMAGENS_POR_ORGANIZACAO, caminhoDaImagem, descricaoDaImagem, lerImagens, mensagemDoErroDeImagem, nomeDaImagem, type ImagemDaBiblioteca } from "@/lib/ticketeria/imagens";
 import { ErroDaImagem, prepararImagem } from "@/lib/ticketeria/imagens-navegador";
 
-// A folha "Biblioteca de imagens": as imagens da loja em grade, com Enviar, Usar esta imagem e Apagar. Desenho aprovado pelo dono em 20/11/2026.
-// A folha é desenhada no <body> (portal): ela abre por cima de outra folha, e uma folha dentro de outra, que se move com transform, perderia a posição.
+// A biblioteca de imagens da loja, aberta logo abaixo de quem a pediu (Luan, 23/12/2026: sem janelas). Tocar numa imagem a usa na hora; o mesmo lugar envia e apaga.
 
 const LINK = "rounded-xl text-[0.75rem] text-black/55 underline-offset-2 transition hover:text-black/75 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 
@@ -19,8 +17,7 @@ export const urlDaImagem = (caminho: string) => createClient().storage.from(ESPA
 
 export function BibliotecaDeImagens({ organizationId, aoEscolher, onClose, aceitaPdf = false }: { organizationId: string; aoEscolher?: (url: string, nome: string) => void; onClose: () => void; /** Aceita também um PDF (a primeira página vira a imagem): para a planta da sala. */ aceitaPdf?: boolean }) {
   const [imagens, setImagens] = useState<ImagemDaBiblioteca[] | "erro" | null>(null);
-  const [escolhida, setEscolhida] = useState<string | null>(null);
-  const [apagando, setApagando] = useState<string | null>(null);
+  const [arrumando, setArrumando] = useState(false);
   const [trabalhando, setTrabalhando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
@@ -52,7 +49,8 @@ export function BibliotecaDeImagens({ organizationId, aoEscolher, onClose, aceit
         await cliente.storage.from(ESPACO_DAS_IMAGENS).remove([caminho]);
         throw new ErroDaImagem(mensagemDoErroDeImagem(error));
       }
-      setEscolhida(id);
+      // Quem envia já quer usar.
+      if (aoEscolher) { aoEscolher(urlDaImagem(caminho), nomeDaImagem(arquivo.name)); onClose(); return; }
       setVersao(v => v + 1);
     } catch (e) {
       setErro(e instanceof ErroDaImagem ? e.message : "Não foi possível enviar a imagem. Tente de novo.");
@@ -69,66 +67,39 @@ export function BibliotecaDeImagens({ organizationId, aoEscolher, onClose, aceit
     const { error } = await clienteDaTicketeria(cliente).from("ticketeria_site_imagens").delete().eq("id", imagem.id);
     setTrabalhando(false);
     if (error) { setErro(mensagemDoErroDeImagem(error)); return; }
-    setApagando(null);
-    if (escolhida === imagem.id) setEscolhida(null);
     setVersao(v => v + 1);
   }
 
   const lista = Array.isArray(imagens) ? imagens : [];
-  const atual = lista.find(i => i.id === escolhida) ?? null;
-  const alvo = typeof document === "undefined" ? null : document.body;
-  if (!alvo) return null;
 
-  return createPortal(
-    <RightSheet
-      titulo="Biblioteca de imagens"
-      largura="34rem"
-      onClose={onClose}
-      footer={fechar => (
-        <>
-          <button type="button" onClick={fechar} className="mr-auto rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">{aoEscolher ? "Cancelar" : "Fechar"}</button>
-          {aoEscolher && atual && <button type="button" onClick={() => { aoEscolher(urlDaImagem(atual.caminho), atual.nome); fechar(); }} disabled={trabalhando} className="rounded-xl acao-salvar px-4 py-2.5 text-[0.75rem] font-normal text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50">Usar esta imagem</button>}
-        </>
-      )}
-    >
-      <div className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <p className="text-[0.75rem] text-black/55">{Array.isArray(imagens) ? `${lista.length} de ${MAX_IMAGENS_POR_ORGANIZACAO} imagens` : ""}</p>
-          <button type="button" onClick={() => entrada.current?.click()} disabled={trabalhando || lista.length >= MAX_IMAGENS_POR_ORGANIZACAO} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#6450D2] px-3.5 text-[0.75rem] font-normal text-white transition hover:bg-[#5342BA] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50"><Upload size={13} aria-hidden="true" />{trabalhando ? "Enviando…" : "Enviar imagem"}</button>
-          <input ref={entrada} type="file" accept={aceitaPdf ? "image/jpeg,image/png,image/webp,application/pdf" : "image/jpeg,image/png,image/webp"} className="sr-only" aria-label="Escolher o arquivo da imagem" tabIndex={-1} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void enviar(f); }} />
-        </div>
-        {erro && <Aviso texto={erro} />}
-        {imagens === null && <p className="text-[0.8125rem] text-black/55">Carregando…</p>}
-        {imagens === "erro" && <Aviso texto="Não foi possível carregar as imagens. Tente de novo." />}
-        {Array.isArray(imagens) && lista.length === 0 && <p className="rounded-xl border border-black/[.1] px-4 py-5 text-[0.8125rem] text-black/55">Nenhuma imagem ainda. Envie a primeira: ela fica aqui para usar em qualquer bloco do site.</p>}
-        {lista.length > 0 && (
-          <ul className="grid grid-cols-3 gap-2" role="listbox" aria-label="Imagens da loja">
-            {lista.map(i => (
-              <li key={i.id}>
-                <button type="button" role="option" aria-selected={escolhida === i.id} onClick={() => { setEscolhida(i.id); setApagando(null); }} className={`block w-full rounded-xl border p-1 text-left transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${escolhida === i.id ? "border-[#1C0E33]" : "border-black/[.1] hover:border-black/25"}`}>
-                  {/* eslint-disable-next-line @next/next/no-img-element -- imagem da própria biblioteca (endereço público do armazenamento) */}
-                  <img src={urlDaImagem(i.caminho)} alt={i.nome} loading="lazy" className="h-16 w-full rounded-[0.55rem] bg-black/[.04] object-cover" />
-                  <span className="mt-1 block truncate text-[0.625rem] text-[#282525]">{i.nome}</span>
-                  <span className="block text-[0.625rem] text-black/50">{descricaoDaImagem(i)}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {atual && (
-          apagando === atual.id ? (
-            <div className="rounded-xl border border-black/[.1] px-3 py-2.5">
-              <p className="text-[0.75rem] leading-relaxed text-black/70">Apagar <span className="text-[#282525]">{atual.nome}</span>? Se ela estiver em algum bloco do site, o bloco fica sem a imagem.</p>
-              <div className="mt-2 flex items-center justify-end gap-4">
-                <button type="button" onClick={() => setApagando(null)} disabled={trabalhando} className="text-[0.75rem] text-black/45 transition hover:text-black/65 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Cancelar</button>
-                <button type="button" onClick={() => void apagar(atual)} disabled={trabalhando} className="text-[0.75rem] text-[#B23B3B] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50">{trabalhando ? "Apagando…" : "Apagar de vez"}</button>
-              </div>
-            </div>
-          ) : <div className="flex justify-end"><button type="button" onClick={() => setApagando(atual.id)} disabled={trabalhando} className={LINK}>Apagar esta imagem</button></div>
-        )}
-        <p className="text-[0.6875rem] leading-relaxed text-black/50">Aceita JPG, PNG e WebP, até 15 MB. O Jards reduz para no máximo 2000 pixels de largura, converte para WebP e tira os dados da foto (como o local onde foi tirada). As imagens são públicas: qualquer pessoa com o endereço as vê, como no site.</p>
+  return (
+    <section aria-label="Biblioteca de imagens" onKeyDown={e => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } }} className="painel-entra @container mt-2 space-y-3 rounded-xl border border-[#7259B5]/25 bg-[#FBFAFD] p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <p className="min-w-0 flex-1 text-[0.75rem] text-black/55">{Array.isArray(imagens) ? (lista.length === 0 ? "Nenhuma imagem ainda" : aoEscolher && !arrumando ? "Toque numa imagem para usar" : `${lista.length} de ${MAX_IMAGENS_POR_ORGANIZACAO} imagens`) : ""}</p>
+        {lista.length > 0 && <button type="button" onClick={() => setArrumando(v => !v)} disabled={trabalhando} aria-pressed={arrumando} className={LINK}>{arrumando ? "Pronto" : "Apagar imagens"}</button>}
+        <button type="button" onClick={() => entrada.current?.click()} disabled={trabalhando || lista.length >= MAX_IMAGENS_POR_ORGANIZACAO} className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#1C0E33] px-3.5 text-[0.75rem] font-normal text-white transition hover:bg-[#2a1748] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50"><Upload size={13} aria-hidden="true" />{trabalhando ? "Um instante…" : "Enviar imagem"}</button>
+        <button type="button" onClick={onClose} aria-label="Fechar a biblioteca" title="Fechar a biblioteca" className="grid size-8 flex-none place-items-center rounded-full text-black/40 transition hover:bg-black/[.05] hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5]"><X size={15} aria-hidden="true" /></button>
+        <input ref={entrada} type="file" accept={aceitaPdf ? "image/jpeg,image/png,image/webp,application/pdf" : "image/jpeg,image/png,image/webp"} className="sr-only" aria-label="Escolher o arquivo da imagem" tabIndex={-1} onChange={e => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void enviar(f); }} />
       </div>
-    </RightSheet>,
-    alvo,
+      {erro && <Aviso texto={erro} />}
+      {imagens === null && <p role="status" className="text-[0.8125rem] text-black/55">Carregando…</p>}
+      {imagens === "erro" && <Aviso texto="Não foi possível carregar as imagens. Tente de novo." />}
+      {lista.length > 0 && (
+        <ul className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto @xs:grid-cols-3 @xl:grid-cols-5" aria-label="Imagens da loja">
+          {lista.map(i => (
+            <li key={i.id} className="min-w-0">
+              <button type="button" disabled={arrumando || trabalhando || !aoEscolher} onClick={() => { aoEscolher?.(urlDaImagem(i.caminho), i.nome); onClose(); }} aria-label={`Usar ${i.nome}`} className="block w-full rounded-xl border border-black/[.1] bg-white p-1 text-left transition enabled:hover:border-[#7259B5]/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">
+                {/* eslint-disable-next-line @next/next/no-img-element -- imagem da própria biblioteca (endereço público do armazenamento) */}
+                <img src={urlDaImagem(i.caminho)} alt="" loading="lazy" className="h-16 w-full rounded-[0.55rem] bg-black/[.04] object-cover" />
+                <span className="mt-1 block truncate text-[0.625rem] text-[#282525]">{i.nome}</span>
+                <span className="block truncate text-[0.625rem] text-black/50">{descricaoDaImagem(i)}</span>
+              </button>
+              {arrumando && <ConfirmarAqui rotulo="Apagar" pergunta="Se ela estiver em algum bloco do site, o bloco fica sem a imagem" sim="Apagar de vez" ocupado={trabalhando} onSim={() => void apagar(i)} className="mt-1 rounded px-1 text-[0.75rem] text-[#B23B3B] underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-[#7259B5]" />}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="text-[0.6875rem] leading-relaxed text-black/50">JPG, PNG{aceitaPdf ? ", PDF" : ""} ou WebP, até 15 MB. O Jards reduz, converte para WebP e tira os dados da foto (como o local onde foi tirada). As imagens são públicas, como no site.</p>
+    </section>
   );
 }

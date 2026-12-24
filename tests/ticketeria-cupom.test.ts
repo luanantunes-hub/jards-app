@@ -3,7 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TelaDados, TelaEscolherIngressos } from "../components/ticketeria/CompraView";
-import { CupomSheet, CuponsDaLoja } from "../components/ticketeria/CuponsView";
+import { CuponsDaLoja } from "../components/ticketeria/CuponsView";
 import {
   codigoDoCupomValido, descontoDoIngresso, descontoEmTexto, descontoNasFaixas, lerCupom, lerCupomConferido, mensagemDoErroDeGravarCupom, mensagemDoErroDoCupom, normalizarCodigo, situacaoDoCupom, validadeEmTexto, validadeParaCampo, valorParaCampo,
 } from "../lib/ticketeria/cupom";
@@ -164,18 +164,12 @@ test("o resumo dos dados mostra o cupom entre os ingressos e o total", () => {
   assert.ok(!sem.includes("Cupom "));
 });
 
-test("a tela do produtor: a lista, o vazio e a folha", () => {
+test("a tela do produtor: a lista e o vazio", () => {
   const vazio = html(createElement(CuponsDaLoja, { cupons: [] }));
   assert.ok(vazio.includes("Nenhum cupom ainda"));
   const lista = html(createElement(CuponsDaLoja, { cupons: [
     { id: "1", codigo: "AMIGOS20", desconto: "20% de desconto", alcance: "Hamlet · todos os ingressos", usos: 3, limite: 50, validade: "31/12/2026", situacao: "ativo" },
     { id: "2", codigo: "VELHO", desconto: "R$ 10,00 de desconto por ingresso", alcance: "Hamlet · Inteira", usos: 1, limite: null, validade: null, situacao: "vencido" },
   ] }));
-  for (const t of ["AMIGOS20", "20% de desconto", "3", "de 50", "31/12/2026", "ATIVO", "VENCIDO", "Sem prazo"]) assert.ok(lista.includes(t), `falta: ${t}`);
-  const valores = { codigo: "", tipo: "percentual" as const, valor: "", evento: "e1", ingresso: "", limite: "", ate: "", ativo: true };
-  const folha = (editando: boolean, v = valores) => html(createElement(CupomSheet, { editando, valores: v, eventos: [{ value: "e1", label: "Hamlet" }], ingressos: [], onClose: () => {}, onDesativar: () => {} }));
-  assert.ok(folha(false).includes("Novo cupom") && folha(false).includes("Criar cupom") && !folha(false).includes("Desativar"));
-  const edicao = folha(true, { ...valores, codigo: "AMIGOS20", valor: "20" });
-  assert.ok(edicao.includes("Editar cupom") && edicao.includes("Desativar"));
-  assert.ok(folha(true, { ...valores, codigo: "AMIGOS20", valor: "20", ativo: false }).includes("Reativar"));
+  for (const t of ["AMIGOS20", "20% de desconto", "3", "de 50", "31/12/2026", "Ativo", "Vencido", "Sem prazo"]) assert.ok(lista.includes(t), `falta: ${t}`);
 });

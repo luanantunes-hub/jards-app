@@ -88,3 +88,18 @@ export async function enviarIngressosDoPedido(pedido: string, portas: PortasDoEn
     return "falhou";
   }
 }
+
+export type ResultadoDoReenvio = "enviado" | "sem_ingressos" | "sessao_cancelada" | "falhou";
+
+/** Manda DE NOVO o e-mail dos ingressos, a pedido de quem vende. Não mexe na vaga do primeiro envio, e só vai ao e-mail da compra. Nunca lança. */
+export async function reenviarIngressosDoPedido(pedido: string, portas: Omit<PortasDoEnvio, "reivindicar" | "liberar">, registrarErro?: (erro: unknown) => void): Promise<ResultadoDoReenvio> {
+  try {
+    const [dados, para] = await Promise.all([portas.ler(pedido), portas.destinatario(pedido)]);
+    if (!dados || !para || !dados.ingressos.some(i => !i.cancelado && i.codigo)) return "sem_ingressos";
+    if (dados.sessao_cancelada) return "sessao_cancelada";
+    return (await portas.enviarEmail(para, emailDosIngressos(dados, portas.enderecoDaPagina(pedido)))) ? "enviado" : "falhou";
+  } catch (erro) {
+    registrarErro?.(erro);
+    return "falhou";
+  }
+}

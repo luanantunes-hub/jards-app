@@ -3,6 +3,7 @@ import Link from "next/link";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import type { DadosDoPeriodo, InicioDaLoja, NaoConcluida, PeriodoDoInicio } from "@/lib/ticketeria/inicio";
 import type { ReembolsoDaLista, SessaoDeVendas } from "@/components/ticketeria/VendasView";
+import { Etiqueta } from "@/components/ticketeria/EstiloDaTela";
 
 // A página inicial da Ticketeria, no jeito do painel do Stripe: "Hoje" (o que entrou, ontem, saldos e a próxima sessão) e a "Visão geral" por período.
 // Só rótulos e números, sem texto explicativo. Os gráficos são SVG simples (sem biblioteca). A tela que lê os dados está em app/(dashboard)/ingressos/page.tsx.
@@ -126,7 +127,6 @@ const ETIQUETA_DO_REEMBOLSO: Record<ReembolsoDaLista["situacao"], { texto: strin
   estornando: { texto: "Estornando", cor: "#B07A14" }, estornado: { texto: "Estornado", cor: "#2E8932" }, falhou: { texto: "Falha", cor: "#D94A4A" }, fora_do_prazo: { texto: "Fora do prazo", cor: "#6B6767" },
   remetente_diferente: { texto: "Outro remetente", cor: "#6B6767" }, nao_elegivel: { texto: "Não elegível", cor: "#6B6767" }, ja_reembolsado: { texto: "Já reembolsado", cor: "#6B6767" },
 };
-function Etiqueta({ texto, cor }: { texto: string; cor: string }) { return <span className="inline-flex shrink-0 rounded-xl border px-2 py-0.5 text-[0.6875rem]" style={{ borderColor: cor + "47", color: cor, background: cor + "0F" }}>{texto}</span>; }
 
 function Linhas({ vazio, children }: { vazio: boolean; children: ReactNode }) {
   if (vazio) return <p className="m-0 text-[0.8125rem] text-black/35">—</p>;

@@ -137,8 +137,8 @@ test("os arquivos: a migration é aditiva (coluna, objeto, tamanho; sem DROP e s
   assert.ok(publico.includes("cor, tema, aparencia, situacao") && publico.includes("lerAparencia(site.aparencia)") && publico.includes("caminhoDoPrimeiroEvento(admin, site.loja_id"));
   assert.ok(readFileSync("app/previa-site/[id]/[[...pagina]]/page.tsx", "utf8").includes('caminhoDoPrimeiroEvento: "#"'));
   const tela = readFileSync("app/(dashboard)/ingressos/site/page.tsx", "utf8");
-  for (const t of ["MenuDoSiteSheet", "RodapeDoSiteSheet", "tema, aparencia, situacao", 'setFolhaDoMenu(qual)']) assert.ok(tela.includes(t), t);
-  const folhas = readFileSync("components/ticketeria/AparenciaDoSiteSheet.tsx", "utf8");
-  for (const t of ["Como mostrar o menu", "Como mostrar o rodapé", "lerCabecalhoParaSalvar", "lerRodapeParaSalvar", "Faixa fina", "Colunas de links", "A inscrição direto no site vem depois", 'from("ticketeria_sites").update({ aparencia']) assert.ok(folhas.includes(t), t);
+  for (const t of ["<EditarMenu", "<EditarRodape", "tema, aparencia, situacao", "setAberto(qual)", "{ ...lerAparencia(site?.aparencia), ...parte }"]) assert.ok(tela.includes(t), t);
+  const folhas = readFileSync("components/ticketeria/AparenciaDoSite.tsx", "utf8");
+  for (const t of ["Como mostrar o menu", "Como mostrar o rodapé", "lerCabecalhoParaSalvar", "lerRodapeParaSalvar", "Faixa fina", "Colunas de links", "A inscrição direto no site vem depois", "onGravar({ cabecalho: leitura.valor }", "onGravar({ rodape: leitura.valor }"]) assert.ok(folhas.includes(t), t);
   assert.ok(!/from "node:|server-only/.test(folhas + readFileSync("components/ticketeria/MenuERodapeDoSite.tsx", "utf8") + readFileSync("lib/ticketeria/aparencia.ts", "utf8")), "vai para o navegador");
 });

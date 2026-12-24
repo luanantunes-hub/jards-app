@@ -42,6 +42,7 @@ import {
   ClipboardCheck,
   HandCoins,
   Shield,
+  SlidersHorizontal,
   Sparkles,
   ArrowLeftRight,
   Home,
@@ -69,13 +70,17 @@ import { TaxonomiasComerciaisProvider } from "@/contexts/TaxonomiasComerciaisCon
 import { OnboardingModal } from "@/components/onboarding/OnboardingModal";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
 import { VisualizacoesDoMenu } from "@/components/ticketeria/VisualizacoesDoMenu";
+import { ArrumarMenu } from "@/components/ticketeria/ArrumarMenu";
+import { iconeDoMenu } from "@/components/ticketeria/icones-do-menu";
 import { SUBITENS_DO_MENU } from "@/lib/ticketeria/menu";
+import { montarMenu } from "@/lib/ticketeria/meu-espaco";
+import { arrumarOMenu, useMeuEspaco } from "@/lib/ticketeria/meu-espaco-guardado";
 import { SubitensDoMenu } from "@/components/ticketeria/SubitensDoMenu";
 import { AjudaFlutuante } from "@/components/suporte/AjudaFlutuante";
 import { SeletorDeModulo, type OpcaoDeModulo } from "@/components/navegacao/SeletorDeModulo";
 import { ConvitePrestacao } from "@/components/navegacao/ConvitePrestacao";
 import { DeleteConfirmProvider } from "@/contexts/DeleteConfirmContext";
-import { correspondeRota, hrefAtivoDoMenu, itemAtivoDoMenu } from "@/lib/navigation/rotas";
+import { correspondeRota, hrefAcesoNaTicketeria, hrefAtivoDoMenu, itemAtivoDoMenu } from "@/lib/navigation/rotas";
 import { destinoSemAcesso, moduloDaRota, moduloVisivel, modulosDaOrganizacao, modulosDisponiveis, normalizarModulos, paginaDeEntrada, podeUsarModulo, situacaoNoSeletor, type ModuloId } from "@/lib/modulos";
 import { TESTE_GRATIS_DIAS } from "@/lib/modulos-contrato";
 import { useModalDismiss } from "@/hooks/useModalDismiss";
@@ -463,7 +468,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     const modulo = moduloDaRota(path);
     setModuloAtivo(modulo);
     setMobileOpen(false);
+    arrumarOMenu(false);
   }, [path]);
+  // Fechar a gaveta do celular também termina a arrumação do menu.
+  const fecharGaveta = () => { setMobileOpen(false); arrumarOMenu(false); };
 
   // Quem não usa o módulo da rota vai para o módulo que usa (ex.: usuário só da
   // prestação abrindo /dashboard). A proteção dos dados continua no banco.
@@ -478,7 +486,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (destino && destino !== path) router.replace(destino);
   }, [path, modulosCarregados, papelAtual, isSuperAdmin, modulosOrg, modulosUser, router]);
 
-  useModalDismiss(() => setMobileOpen(false), { enabled: mobileOpen });
+  useModalDismiss(fecharGaveta, { enabled: mobileOpen });
 
   useEffect(() => {
     if (!orgSwitcherOpen) return;
@@ -552,16 +560,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const moduloDoMenu = modulosCarregados && !podeUsarModulo(acessoModulos, moduloAtivo)
     ? (modulosDisponiveis(acessoModulos)[0] ?? moduloAtivo)
     : moduloAtivo;
+  // Na Ticketeria cada pessoa arruma o seu menu (lib/ticketeria/meu-espaco.ts): a ordem, os nomes, o que sai, o que entra e as telas que ela criou.
+  const meu = useMeuEspaco(moduloDoMenu === "ticketeria" ? organizationId : null);
   const navGroups   = NAV_POR_MODULO[moduloDoMenu].map(grupo => ({
     ...grupo,
-    items: grupo.items.filter(item => isSuperAdmin || !ROTAS_SO_SUPER_ADMIN.includes(item.href)),
+    items: (moduloDoMenu === "ticketeria" ? montarMenu(meu.espaco).dentro.map(i => ({ label: i.rotulo, href: i.href, icon: iconeDoMenu(i.href) })) : grupo.items).filter(item => isSuperAdmin || !ROTAS_SO_SUPER_ADMIN.includes(item.href)),
   }));
   const usaCaptacao = podeUsarModulo(acessoModulos, "captacao");
   // No celular o menu lateral vira gaveta: sempre com rótulos quando aberto.
   // Na Ticketeria o menu fica sempre aberto (com rótulos) e o conteúdo se afasta dele; nos outros módulos abre ao passar o mouse.
   const menuFixoAberto = moduloDoMenu === "ticketeria";
+  const arrumando = menuFixoAberto && meu.arrumando;
   // Na Ticketeria o menu só fica nos ícones quando a pessoa o recolhe (e não abre ao passar o mouse); a gaveta do celular abre sempre com os nomes.
-  const isExpanded  = menuFixoAberto ? !menuRecolhido || mobileOpen : expanded || mobileOpen || seletorAberto;
+  const isExpanded  = menuFixoAberto ? !menuRecolhido || mobileOpen || arrumando : expanded || mobileOpen || seletorAberto;
+  // No celular, arrumar abre a gaveta do menu.
+  useEffect(() => { if (arrumando && window.matchMedia("(max-width: 767px)").matches) queueMicrotask(() => setMobileOpen(true)); }, [arrumando]);
   const larguraFixa = `${larguraDoMenu}px`;
   // Cantos de 12px em tudo na Ticketeria (menu, barra do topo, botões e os menus que abrem sobre a página, que saem do layout): a classe vai no body e a regra está em globals.css.
   useEffect(() => {
@@ -570,7 +583,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }, [menuFixoAberto]);
   const menuPath    = itemAtivoDoMenu(path);
   const telaCheia   = ROTAS_TELA_CHEIA.some(rota => correspondeRota(path, rota));
-  const hrefAtivo   = hrefAtivoDoMenu(menuPath, navGroups.flatMap(grupo => grupo.items.map(item => item.href)));
+  const hrefsDoMenu = navGroups.flatMap(grupo => grupo.items.map(item => item.href));
+  const hrefAtivo   = menuFixoAberto ? hrefAcesoNaTicketeria(path, hrefsDoMenu) : hrefAtivoDoMenu(menuPath, hrefsDoMenu);
   // Os grupos com `icone` viram seções que abrem e fecham. Com o menu recolhido (só ícones) cada seção mostra apenas o ícone; o da página aberta fica aceso.
   const gruposFixos = navGroups.filter(grupo => !grupo.icone && grupo.items.length > 0);
   const gruposEmSecao = navGroups.filter(grupo => grupo.icone && grupo.items.length > 0);
@@ -700,7 +714,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* Sidebar */}
       {mobileOpen && !telaCheia && (
-        <div className="fixed inset-0 z-20 veu md:hidden" aria-hidden="true" onClick={() => setMobileOpen(false)} />
+        <div className="fixed inset-0 z-[25] veu md:hidden" aria-hidden="true" onClick={fecharGaveta} />
       )}
       <aside
         id="menu-principal"
@@ -843,7 +857,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             </div>
           ) : (
             <>
-              {gruposFixos.map(desenharGrupo)}
+              {arrumando ? <ArrumarMenu orgId={organizationId} aoSair={fecharGaveta} /> : gruposFixos.map(desenharGrupo)}
               {gruposEmSecao.length > 0 && (
                 <div className={`space-y-0.5 ${gruposFixos.length > 0 ? "mt-4" : ""}`}>
                   {gruposEmSecao.map(grupo => {
@@ -918,6 +932,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               <Settings size={16} aria-hidden="true" />
             </Link>
+            {meu.carregado && !meu.falhou && (
+              <button type="button" onClick={() => arrumarOMenu(!arrumando)} aria-pressed={arrumando} aria-label="Arrumar o menu" title="Arrumar o menu"
+                className={`flex h-8 w-8 items-center justify-center rounded-full transition hover:bg-black/[.06] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${arrumando ? "bg-black/[.06] text-[#282525]" : "text-black/45 hover:text-[#282525]"}`}>
+                <SlidersHorizontal size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
         )}
         {/* Bottom */}

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { CalendarDays, Receipt, Search, Ticket } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
+import { enderecoDaTela } from "@/lib/ticketeria/meu-espaco";
+import { useMeuEspaco } from "@/lib/ticketeria/meu-espaco-guardado";
 
 // A barra de busca do topo da Ticketeria: acha páginas do módulo, eventos e compras (por nome, e-mail ou código) e leva até lá.
 // Os eventos carregam ao focar a barra; as compras (as 200 mais recentes) só quando a pessoa começa a digitar.
@@ -17,17 +19,18 @@ const PAGINAS: { rotulo: string; href: string }[] = [
   { rotulo: "Início", href: "/ingressos" }, { rotulo: "Programação", href: "/ingressos/eventos" }, { rotulo: "Vendas", href: "/ingressos/vender" }, { rotulo: "Pedidos", href: "/ingressos/vendas" },
   { rotulo: "Controle de entrada", href: "/ingressos/porta" }, { rotulo: "Bilheteria", href: "/ingressos/bilheteria" }, { rotulo: "Financeiro", href: "/ingressos/recebimentos" }, { rotulo: "Recebimentos", href: "/ingressos/recebimentos" },
   { rotulo: "Marketing", href: "/ingressos/divulgacao" }, { rotulo: "Cupons", href: "/ingressos/cupons" }, { rotulo: "Lista de espera", href: "/ingressos/espera" },
-  { rotulo: "Público", href: "/ingressos/publico" }, { rotulo: "Loja online", href: "/ingressos/site" }, { rotulo: "Integrações", href: "/ingressos/integracoes" }, { rotulo: "Espaços", href: "/ingressos/eventos?v=espacos" },
+  { rotulo: "Público", href: "/ingressos/publico" }, { rotulo: "Loja online", href: "/ingressos/site" }, { rotulo: "Conteúdos", href: "/ingressos/conteudos" }, { rotulo: "Integrações", href: "/ingressos/integracoes" }, { rotulo: "Espaços", href: "/ingressos/eventos?v=espacos" },
+  { rotulo: "Tela nova", href: "/ingressos/minhas/nova" }, { rotulo: "Memória da IA", href: "/ingressos/memoria" },
 ];
 
 /** Sem acento e em minúscula, para a busca não depender de como a pessoa digita. */
 export const normalizar = (texto: string) => texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim();
 
 /** Os resultados da busca para o texto digitado (puro, para os testes). */
-export function buscarNaTicketeria(texto: string, eventos: Evento[], compras: Compra[]): Resultado[] {
+export function buscarNaTicketeria(texto: string, eventos: Evento[], compras: Compra[], /** As telas que a pessoa criou. */ minhas: typeof PAGINAS = []): Resultado[] {
   const q = normalizar(texto);
   if (q.length === 0) return [];
-  const paginas = PAGINAS.filter(p => normalizar(p.rotulo).includes(q)).slice(0, 4).map(p => ({ chave: `p:${p.href}`, grupo: "Páginas" as const, rotulo: p.rotulo, href: p.href, icone: Ticket }));
+  const paginas = [...minhas, ...PAGINAS].filter(p => normalizar(p.rotulo).includes(q)).slice(0, 4).map(p => ({ chave: `p:${p.href}`, grupo: "Páginas" as const, rotulo: p.rotulo, href: p.href, icone: Ticket }));
   const dosEventos = eventos.filter(e => normalizar(e.titulo).includes(q)).slice(0, 4).map(e => ({ chave: `e:${e.id}`, grupo: "Eventos" as const, rotulo: e.titulo, href: `/ingressos/eventos/${e.id}`, icone: CalendarDays }));
   const dasCompras = compras.filter(c => normalizar(`${c.comprador} ${c.email} ${c.codigo}`).includes(q)).slice(0, 5)
     .map(c => ({ chave: `c:${c.id}`, grupo: "Compras" as const, rotulo: c.comprador, apoio: `${c.evento} · ${c.codigo}`, href: `/ingressos/vendas?compra=${c.id}`, icone: Receipt }));
@@ -35,7 +38,7 @@ export function buscarNaTicketeria(texto: string, eventos: Evento[], compras: Co
 }
 
 export function BuscaDoTopo({ organizationId }: { organizationId: string | null }) {
-  const router = useRouter();
+  const router = useRouter(), { espaco } = useMeuEspaco(organizationId);
   const idDaLista = useId();
   const caixa = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
@@ -76,7 +79,7 @@ export function BuscaDoTopo({ organizationId }: { organizationId: string | null 
     return () => document.removeEventListener("mousedown", fora);
   }, [aberta]);
 
-  const resultados = useMemo(() => buscarNaTicketeria(texto, eventos ?? [], compras ?? []), [texto, eventos, compras]);
+  const resultados = useMemo(() => buscarNaTicketeria(texto, eventos ?? [], compras ?? [], espaco.telas.map(t => ({ rotulo: t.nome, href: enderecoDaTela(t.id) }))), [texto, eventos, compras, espaco.telas]);
 
   function ir(r: Resultado) {
     setAberta(false); setTexto(""); setAtivo(0);

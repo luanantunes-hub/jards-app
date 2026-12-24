@@ -115,7 +115,7 @@ test("preparar a imagem: reduz às medidas certas, devolve WebP (ou JPEG) e recu
 
 test("a folha envia pelo storage com a regra do banco, desfaz o arquivo se o registro falha e apaga os dois", () => {
   const folha = readFileSync("components/ticketeria/BibliotecaDeImagens.tsx", "utf8");
-  for (const t of ["prepararImagem(arquivo, undefined, { aceitaPdf })", ".upload(caminho, pronta.blob", "cacheControl: \"31536000\"", "upsert: false", "ticketeria_site_imagens", ".insert({ id, organization_id: organizationId, caminho", ".remove([caminho])", ".remove([imagem.caminho])", ".delete().eq(\"id\", imagem.id)", "createPortal(", "Usar esta imagem", "Apagar de vez", "Enviar imagem", "Se ela estiver em algum bloco do site, o bloco fica sem a imagem", "tira os dados da foto", "As imagens são públicas", 'application/pdf" : "image/jpeg,image/png,image/webp"}']) assert.ok(folha.includes(t), t);
+  for (const t of ["prepararImagem(arquivo, undefined, { aceitaPdf })", ".upload(caminho, pronta.blob", "cacheControl: \"31536000\"", "upsert: false", "ticketeria_site_imagens", ".insert({ id, organization_id: organizationId, caminho", ".remove([caminho])", ".remove([imagem.caminho])", ".delete().eq(\"id\", imagem.id)", "Toque numa imagem para usar", "Apagar de vez", "Enviar imagem", "Se ela estiver em algum bloco do site, o bloco fica sem a imagem", "tira os dados da foto", "As imagens são públicas", 'application/pdf" : "image/jpeg,image/png,image/webp"}']) assert.ok(folha.includes(t), t);
   const remocaoAntes = folha.indexOf(".remove([imagem.caminho])"), delecao = folha.indexOf(".delete().eq(\"id\", imagem.id)");
   assert.ok(remocaoAntes > 0 && remocaoAntes < delecao, "o arquivo sai antes do registro");
   assert.doesNotMatch(folha, /from "node:|server-only/);
@@ -125,7 +125,7 @@ test("todo campo de imagem do editor ganhou o botão Biblioteca, e o endereço h
   const campo = readFileSync("components/ticketeria/CampoDeImagem.tsx", "utf8");
   assert.ok(campo.includes("Biblioteca") && campo.includes("escolhida da biblioteca") && campo.includes("aoEscolher={url => onChange(url)}") && campo.includes("placeholder = \"https://\""));
   const editor = readFileSync("components/ticketeria/EditorDoSite.tsx", "utf8");
-  const novos = readFileSync("components/ticketeria/BlocosNovosSheet.tsx", "utf8");
+  const novos = readFileSync("components/ticketeria/BlocosDoSite.tsx", "utf8");
   for (const [arquivoDoCodigo, textos] of [[editor, ['id="bl-url" rotulo="Endereço da imagem (https://…) ou da biblioteca"', 'id="seo-imagem"', "organizationId={organizationId}"]], [novos, ["-img`} rotulo=\"Imagem (https", "-sl-${i}", "-gal-${i}", "-pat-${i}", "-url`} ariaLabel={`Endereço da imagem da coluna"]]] as [string, string[]][]) for (const t of textos) assert.ok(arquivoDoCodigo.includes(t), t);
   assert.equal((novos.match(/<CampoDeImagem/g) ?? []).length, 5, "destaque, destaques do carrossel, colunas, galeria e patrocinadores");
   assert.equal(/<input[^>]*Endereço da imagem/.test(novos) || /<input[^>]*Endereço do logo/.test(novos), false, "nenhum campo de imagem ficou sem o botão");

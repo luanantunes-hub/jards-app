@@ -1,6 +1,8 @@
+import { ListaDeConteudo } from "@/components/ticketeria/ConteudosDoSite";
 import { Capa, QuadroDoSite } from "@/components/ticketeria/SiteView";
 import { contagemParaOEvento, dadosEstruturadosDoEvento, enderecoDaCompra, enderecoDoEvento, jsonParaScript, type BuscaDaPagina } from "@/lib/ticketeria/evento-site";
 import type { EventoNaApi, SessaoNaApi } from "@/lib/ticketeria/integracao";
+import { ehElenco } from "@/lib/ticketeria/conteudos";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import type { EventoPublicoDoDominio } from "@/lib/ticketeria/site-publico";
 
@@ -39,7 +41,7 @@ export function EventoDoSiteView({ dados, host, busca = {} }: { dados: EventoPub
   const local = e.sessoes[0]?.local ?? "";
   const subtitulo = [e.classificacao, local].filter(Boolean).join(" · ");
   const imagem = e.imagem && /^https:\/\//.test(e.imagem) ? e.imagem : "";
-  const estruturados = dadosEstruturadosDoEvento(e, enderecoDoEvento(host, e.slug), dados.organizacao || dados.titulo);
+  const estruturados = dadosEstruturadosDoEvento(e, enderecoDoEvento(host, e.slug), dados.organizacao || dados.titulo, dados.conteudos.filter(c => ehElenco(c.nome)).flatMap(c => c.itens.map(i => i.titulo)));
   return (
     <QuadroDoSite site={dados} base="" paginaAtual="">
       <article className="space-y-8">
@@ -53,6 +55,7 @@ export function EventoDoSiteView({ dados, host, busca = {} }: { dados: EventoPub
             ? <p className="rounded-[var(--site-raio)] border border-[color:var(--site-borda)] px-4 py-5 text-[0.9375rem] opacity-70">Nenhuma sessão à venda por enquanto. Volte em breve.</p>
             : <ul className="space-y-2.5">{e.sessoes.map(s => <Sessao key={s.id} sessao={s} busca={busca} />)}</ul>}
         </section>
+        {dados.conteudos.map(c => <ListaDeConteudo key={c.id} conteudo={c} titulo={c.nome} layout={c.jeito} limite={c.jeito === "retratos" ? 0 : 6} base="" />)}
       </article>
       {estruturados.length > 0 && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonParaScript(estruturados) }} />}
     </QuadroDoSite>

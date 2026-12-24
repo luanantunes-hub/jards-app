@@ -9,22 +9,24 @@ import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 import type { ClassificacaoIndicativa, SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { ROTULO_DA_CLASSIFICACAO, ROTULO_DA_SITUACAO_DO_EVENTO, mensagemDoErroDoEvento, partesNoFuso, quandoDaSessao, situacaoDaSessao } from "@/lib/ticketeria/eventos";
+import { ConteudosDoEvento } from "@/components/ticketeria/ConteudosDoEvento";
 import { PaginaDoEventoNoSite } from "@/components/ticketeria/PaginaDoEventoNoSite";
-import { DetailBackLink, DetailNotFound, DetailPageContent, DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
+import { DetailBackLink, DetailNotFound, DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
 import { SecondaryListAction } from "@/components/list/ListPagePrimitives";
 import { CatalogoDoEvento, useCatalogoDoEvento } from "@/components/ticketeria/CatalogoDoEvento";
 import { temVariasSalas, type SalaDoEspaco } from "@/lib/ticketeria/salas";
 import { QuadroDePrecificacao } from "@/components/ticketeria/QuadroDePrecificacao";
 import { PrecoDinamicoDoEvento } from "@/components/ticketeria/PrecoDinamicoDoEvento";
 import { LinkDeVenda } from "@/components/ticketeria/LinkDeVenda";
-import { SubAbas } from "@/components/producao/SubAbas";
 import { abaDoEndereco, abasDoEvento, type AbaDoEvento } from "@/lib/ticketeria/abas-do-evento";
 import { Aviso, type EventoEditavel, type LocalDaSessao, type SessaoEditavel } from "@/components/ticketeria/FolhasDosEventos";
 import { ProcuraSobrandoAviso, VendaDaSessao, usePrevisaoDaSessao } from "@/components/ticketeria/PrevisaoDeSessaoView";
 import { ChatDoEvento, fraseDaSessao, type Confirmacao, type FocoDoChat } from "@/components/ticketeria/ChatDoEvento";
+import type { AbrirNaPagina } from "@/lib/ticketeria/chat-do-evento";
 import { PaginaDeCompraDoEvento } from "@/components/ticketeria/PaginaDeCompraDoEvento";
 import { PerguntasDaCompra } from "@/components/ticketeria/PerguntasDaCompra";
 import { PortaDoEvento } from "@/components/ticketeria/PortaDoEvento";
+import { CONTEUDO, Escolhas, SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
 
 type Evento = EventoEditavel & { situacao: SituacaoDoEvento; loja_id: string; slug: string };
 type Sessao = SessaoEditavel & { cancelada_em: string | null };
@@ -61,6 +63,8 @@ export default function EventoPage() {
   const [salas, setSalas] = useState<SalaDoEspaco[]>([]);
   const [foco, setFoco] = useState<FocoDoChat | null>(null);
   const [dica, setDica] = useState<readonly string[]>(() => (typeof window !== "undefined" && window.location.hash === "#compra" ? DICA_DA_PAGINA : typeof window !== "undefined" && window.location.hash === "#porta" ? DICA_DA_PORTA : DICA_DO_EVENTO));
+  // O que o chat pediu para abrir na página: uma pergunta para quem compra ou o preço dinâmico.
+  const [pedido, setPedido] = useState<AbrirNaPagina | null>(null);
   const [versaoDaPagina, setVersaoDaPagina] = useState(0);
   const [confirmar, setConfirmar] = useState<Confirmacao | null>(null);
   const pedirAoChat = (novaDica: readonly string[], novoFoco: FocoDoChat | null = null) => { setDica(novaDica); setFoco(novoFoco); setConfirmar(null); focarChat(); };
@@ -136,17 +140,17 @@ export default function EventoPage() {
   const editavel = podeEditar && evento.situacao !== "cancelado";
   // A Precificação é só de quem edita; quem não pode vê-la cai em Sessões (mesmo que o endereço peça a outra).
   const aba: AbaDoEvento = abasDoEvento(editavel).some(item => item.id === abaPedida) ? abaPedida : "sessoes";
-  const escolherAba = (nova: AbaDoEvento) => { setAbaPedida(nova); window.history.replaceState(null, "", `#${nova}`); if (nova === "compra" || nova === "porta") { setFoco(null); setDica(nova === "compra" ? DICA_DA_PAGINA : DICA_DA_PORTA); } else if (aba === "compra" || aba === "porta") setDica(DICA_DO_EVENTO); };
+  const escolherAba = (nova: AbaDoEvento) => { setPedido(null); setAbaPedida(nova); window.history.replaceState(null, "", `#${nova}`); if (nova === "compra" || nova === "porta") { setFoco(null); setDica(nova === "compra" ? DICA_DA_PAGINA : DICA_DA_PORTA); } else if (aba === "compra" || aba === "porta") setDica(DICA_DO_EVENTO); };
   const resumo = [ROTULO_DA_SITUACAO_DO_EVENTO[evento.situacao], evento.classificacao ? ROTULO_DA_CLASSIFICACAO[evento.classificacao as ClassificacaoIndicativa] : null].filter(Boolean).join(" · ");
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="border-b" style={{ borderColor: "rgba(13,13,13,.06)" }}>
-        <div className="mx-auto max-w-pagina px-4 pb-6 pt-6 sm:px-6 lg:px-10 lg:pt-9">
+      <header>
+        <div className="max-w-[72rem] px-4 pt-6 md:px-8">
           <DetailBackLink href="/ingressos/eventos" label="Eventos" />
           <div className="mt-5 flex flex-wrap items-start justify-between gap-4">
             <div className="min-w-0">
-              <h1 className="text-[1.5rem] font-medium tracking-[-.02em] text-[#282525] [text-wrap:balance]">{evento.titulo}</h1>
+              <h1 className="leading-tight text-[1.75rem] font-medium tracking-[-.03em] text-[#282525] [text-wrap:balance]">{evento.titulo}</h1>
               <p className="mt-1 text-[0.75rem] text-black/45">{resumo}</p>
               {evento.descricao && <p className="mt-3 max-w-2xl whitespace-pre-line text-[0.8125rem] text-black/65 line-clamp-3">{evento.descricao}</p>}
             </div>
@@ -162,27 +166,27 @@ export default function EventoPage() {
           </div>
         </div>
       </header>
-      <DetailPageContent>
+      <main className={CONTEUDO}>
         <PaginaDoEventoNoSite lojaId={evento.loja_id} slug={evento.slug} publicado={evento.situacao === "publicado"} />
+        <ConteudosDoEvento lojaId={evento.loja_id} eventoId={evento.id} />
         {erro && <div className="mb-4"><Aviso texto={erro} /></div>}
-        {evento.situacao === "publicado" && <p className="mb-6 max-w-2xl text-[0.75rem] text-black/55">Publicado: o catálogo de ingressos está montado abaixo; a venda e o pagamento entram nas próximas etapas.</p>}
-        <div className="mb-6"><SubAbas ariaLabel="Partes do evento" itens={abasDoEvento(editavel)} ativo={aba} onChange={id => escolherAba(id as AbaDoEvento)} /></div>
+        <div className="mb-6"><Escolhas rotulo="Partes do evento" itens={abasDoEvento(editavel)} ativo={aba} aoEscolher={id => escolherAba(id as AbaDoEvento)} /></div>
         {aba === "sessoes" && (
         <section aria-labelledby="sessoes-do-evento">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 id="sessoes-do-evento" className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Sessões</h2>
+            <h2 id="sessoes-do-evento" className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Sessões</h2>
             {editavel && <SecondaryListAction onClick={() => pedirAoChat(DICA_DE_SESSAO_NOVA)}><CalendarPlus size={13} aria-hidden="true" /> Nova sessão</SecondaryListAction>}
           </div>
           {editavel && previsao?.procura && <ProcuraSobrandoAviso procura={previsao.procura} temOpcoes={previsao.opcoes.length > 0} onAbrir={() => pedirAoChat(previsao.opcoes.slice(0, 4).map(o => fraseDaSessao(o.dia, o.hora)))} />}
           {linhas.length === 0 ? (
-            <div className="rounded-xl border bg-white px-5 py-8 text-center" style={{ borderColor: "rgba(13,13,13,.08)" }}>
+            <div className={`px-5 py-8 text-center ${SUPERFICIE}`}>
               <p className="text-[0.8125rem] font-normal text-black/55">Nenhuma sessão ainda</p>
               <p className="mx-auto mt-1 max-w-sm text-[0.75rem] text-black/45">Cada sessão é um dia e uma hora num local. Os ingressos valem para as sessões no local do setor.</p>
             </div>
           ) : (
-            <ul className="divide-y divide-black/[.06] overflow-hidden rounded-xl border bg-white" style={{ borderColor: "rgba(13,13,13,.08)" }}>
+            <ul className="-mx-3 space-y-0.5">
               {linhas.map(({ sessao, local, sala, quando, situacao, detalhes }) => (
-                <li key={sessao.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 transition-colors ${foco?.tipo === "sessao" && foco.id === sessao.id ? "bg-[#7259B5]/[.06]" : ""}`}>
+                <li key={sessao.id} className={`flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg px-3 py-2.5 transition-colors hover:bg-black/[.03] ${foco?.tipo === "sessao" && foco.id === sessao.id ? "bg-[#7259B5]/[.06]" : ""}`}>
                   <span className="min-w-0 flex-1 basis-60">
                     <span className={`block text-[0.8125rem] font-normal tabular-nums ${situacao === "cancelada" ? "text-black/40 line-through" : "text-[#282525]"}`}>{quando}</span>
                     <span className="flex items-center gap-1.5 truncate text-[0.6875rem] text-black/45"><MapPin size={12} aria-hidden="true" className="shrink-0 text-black/40" />{[local?.nome ?? "Local", sala?.nome, detalhes].filter(Boolean).join(" · ")}</span>
@@ -211,13 +215,13 @@ export default function EventoPage() {
         {aba === "compra" && (
           <>
             <PaginaDeCompraDoEvento lojaId={evento.loja_id} eventoId={evento.id} versao={versaoDaPagina} editavel={editavel} aoMudar={() => setVersaoDaPagina(v => v + 1)} />
-            <PerguntasDaCompra eventoId={evento.id} editavel={editavel} />
+            <PerguntasDaCompra eventoId={evento.id} editavel={editavel} pedido={pedido?.tipo === "pergunta" ? pedido : null} />
           </>
         )}
         {aba === "precificacao" && editavel && (
           <div className="[&>section:first-child]:mt-0">
             <QuadroDePrecificacao lojaId={evento.loja_id} eventoId={evento.id} chave={versaoDoCatalogo} />
-            <PrecoDinamicoDoEvento lojaId={evento.loja_id} eventoId={evento.id} sessoes={sessoes.filter(s => !s.cancelada_em && aindaVai(s.inicio)).map(s => ({ id: s.id, inicio: s.inicio, fuso: locais.find(l => l.id === s.local_id)?.fuso ?? "America/Sao_Paulo" }))} onMudou={() => setVersaoDoCatalogo(v => v + 1)} />
+            <PrecoDinamicoDoEvento abrir={pedido?.tipo === "preco-dinamico" ? pedido : null} lojaId={evento.loja_id} eventoId={evento.id} sessoes={sessoes.filter(s => !s.cancelada_em && aindaVai(s.inicio)).map(s => ({ id: s.id, inicio: s.inicio, fuso: locais.find(l => l.id === s.local_id)?.fuso ?? "America/Sao_Paulo" }))} onMudou={() => setVersaoDoCatalogo(v => v + 1)} />
           </div>
         )}
         {editavel && (
@@ -227,9 +231,9 @@ export default function EventoPage() {
               : <button type="button" onClick={() => { setConfirmar({ tipo: "cancelar-evento" }); focarChat(); }} className="text-[0.75rem] font-normal text-black/45 underline underline-offset-2 hover:text-[#B23B3B] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Cancelar este evento</button>}
           </div>
         )}
-      </DetailPageContent>
+      </main>
       {editavel && (
-        <ChatDoEvento criadoAgora={criadoAgora} aoPedirDica={d => pedirAoChat([d])} lojaId={evento.loja_id} naPaginaDeCompra={aba === "compra"} naPorta={aba === "porta"} aoMudarPagina={() => setVersaoDaPagina(v => v + 1)} organizationId={organizationId} evento={evento} sessoes={sessoes} locais={locais} salas={salas} catalogo={catalogo.dados} foco={foco} aoLimparFoco={() => { setFoco(null); setDica(DICA_DO_EVENTO); }}
+        <ChatDoEvento aoAbrir={o => { escolherAba(o.tipo === "pergunta" ? "compra" : "precificacao"); setPedido(o); }} criadoAgora={criadoAgora} aoPedirDica={d => pedirAoChat([d])} lojaId={evento.loja_id} naPaginaDeCompra={aba === "compra"} naPorta={aba === "porta"} aoMudarPagina={() => setVersaoDaPagina(v => v + 1)} organizationId={organizationId} evento={evento} sessoes={sessoes} locais={locais} salas={salas} catalogo={catalogo.dados} foco={foco} aoLimparFoco={() => { setFoco(null); setDica(DICA_DO_EVENTO); }}
           dica={dica} confirmar={confirmar} setConfirmar={setConfirmar} onMudou={() => { recarregar(); setVersaoDoCatalogo(v => v + 1); }} aoMudarCatalogo={() => { setVersaoDoCatalogo(v => v + 1); if (aba === "sessoes") escolherAba("ingressos"); }} onApagado={() => router.push("/ingressos/eventos")} />
       )}
     </div>

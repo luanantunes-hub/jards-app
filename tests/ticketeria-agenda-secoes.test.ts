@@ -133,7 +133,7 @@ test("na prévia (sem links) nada leva a lugar nenhum; sem evento, a frase de es
 });
 
 test("o editor: escolher o layout por miniaturas, e o resumo do bloco diz qual", () => {
-  const folha = readFileSync("components/ticketeria/BlocosNovosSheet.tsx", "utf8");
+  const folha = readFileSync("components/ticketeria/BlocosDoSite.tsx", "utf8");
   for (const t of ["MiniaturaDaAgenda", "Como mostrar os eventos", "LAYOUTS_DA_AGENDA.map", 'type="radio"', "layoutAgenda", 'case "agenda": return { tipo, titulo, layout: layoutAgenda }']) assert.ok(folha.includes(t), t);
   const editor = readFileSync("components/ticketeria/EditorDoSite.tsx", "utf8");
   assert.ok(editor.includes("ROTULO_DO_LAYOUT_DA_AGENDA[bloco.layout].nome"));

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AcaoSheet, AcoesDaLoja, DivulgacaoDaLoja, LinkDeDivulgacaoSheet } from "../components/ticketeria/DivulgacaoView";
+import { AcaoNaFrase, AcoesDaLoja, DivulgacaoDaLoja, LinkDeDivulgacao } from "../components/ticketeria/DivulgacaoView";
 import { SEM_ORIGEM, agruparDivulgacao, canalDoPedido, canalPeloTexto, custoPorIngresso, diaNoFuso, enderecoDeDivulgacao, gastoParaCampo, ingressosPorDia, lerAcao, nomeDaAcaoNoLink, resultadoDasAcoes, resumirDivulgacao, serieDoGrafico, type AcaoDaLoja, type LinhaDaDivulgacao, type PedidoPagoParaOrigem, type SessaoParaDivulgar } from "../lib/ticketeria/divulgacao";
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]) => renderToStaticMarkup(el).replace(/ /g, " ");
@@ -74,16 +74,16 @@ test("a tela: números, tabela por canal, o vazio e o aviso", () => {
   assert.ok(vazio.includes("Nenhuma venda ainda") && vazio.includes("0%") && !vazio.includes("<table"));
 });
 
-test("a folha de criar link: só sessões à venda, o link já montado e o aviso quando não há sessão", () => {
-  const folha = html(createElement(LinkDeDivulgacaoSheet, { sessoes, origem: "https://jards.com.br", canalInicial: "instagram", acaoInicial: "Stories do lote 2", onClose: () => {} }));
-  assert.ok(folha.includes("Criar link de divulgação") && folha.includes("Copiar link") && folha.includes("Cancelar"));
+test("o link de divulgação, numa frase: só sessões à venda, o link já montado e o aviso quando não há sessão", () => {
+  const folha = html(createElement(LinkDeDivulgacao, { sessoes, origem: "https://jards.com.br", pedido: { canal: "instagram", acao: "Stories do lote 2" }, onClose: () => {} }));
+  assert.ok(folha.includes("Link de divulgação") && folha.includes("Copiar link") && folha.includes("Quero divulgar") && !folha.includes("role=\"dialog\""));
   assert.ok(folha.includes(`https://jards.com.br/comprar/${S1}?canal=instagram&amp;acao=stories-do-lote-2&amp;utm_source=instagram&amp;utm_medium=divulgacao&amp;utm_campaign=stories-do-lote-2`), "o link da sessão à venda");
   assert.ok(!folha.includes(S2), "sessão que já passou não entra");
-  for (const c of ["Instagram", "WhatsApp", "E-mail", "Anúncio pago", "Parceiro ou influenciador", "Outro"]) assert.ok(folha.includes(c), c);
-  const copiada = html(createElement(LinkDeDivulgacaoSheet, { sessoes, origem: "https://jards.com.br", copiadoDeInicio: true, onClose: () => {} }));
+  for (const c of ["no Instagram", "Stories do lote 2"]) assert.ok(folha.includes(c), c);
+  const copiada = html(createElement(LinkDeDivulgacao, { sessoes, origem: "https://jards.com.br", copiadoDeInicio: true, onClose: () => {} }));
   assert.ok(copiada.includes("Link copiado"));
-  const sem = html(createElement(LinkDeDivulgacaoSheet, { sessoes: [sessoes[1]], origem: "https://jards.com.br", onClose: () => {} }));
-  assert.ok(sem.includes("Nenhuma sessão à venda") && sem.includes("disabled"));
+  const sem = html(createElement(LinkDeDivulgacao, { sessoes: [sessoes[1]], origem: "https://jards.com.br", onClose: () => {} }));
+  assert.ok(sem.includes("Nenhuma sessão à venda") && !sem.includes("Copiar link"));
 });
 
 // ─── Ações e gasto (passo B) ────────────────────────────────────────────────
@@ -144,16 +144,16 @@ test("registrar ação: o formulário conferido", () => {
   assert.equal(gastoParaCampo(0), "");
 });
 
-test("a tela de ações: gráfico, tabela com custo por ingresso, o vazio e a folha", () => {
+test("a tela de ações: gráfico, tabela com custo por ingresso, o vazio e a ação numa frase", () => {
   const acoes = resultadoDasAcoes([acao("1", "Stories do lote 2", "instagram", "2026-11-18", "2026-11-20", 15000), acao("2", "E-mail", "email", "2026-11-03", "2026-11-03", 0)], [{ id: "a", total_centavos: 12000, origem_acao: "stories-do-lote-2" }], { a: 3 });
   const cheia = html(createElement(AcoesDaLoja, { acoes, por_dia: { "2026-11-19": 3 }, hoje: "2026-11-20" }));
   for (const t of ["Ingressos vendidos por dia", "Stories do lote 2", "Instagram", "18/11 a 20/11", "R$ 150,00", "R$ 50,00", "03/11", "<svg", "não prova que a ação causou"]) assert.ok(cheia.includes(t), `falta: ${t}`);
   const vazio = html(createElement(AcoesDaLoja, { acoes: [], por_dia: {}, hoje: "2026-11-20" }));
   assert.ok(vazio.includes("Nenhuma ação registrada") && vazio.includes("Registrar ação") && !vazio.includes("<table"));
   const valores = { nome: "Stories do lote 2", canal: "instagram", inicio: "2026-11-18", fim: "2026-11-20", gasto: "150,00" };
-  const nova = html(createElement(AcaoSheet, { editando: false, valores, onClose: () => {} }));
+  const nova = html(createElement(AcaoNaFrase, { editando: false, valores, onClose: () => {} }));
   assert.ok(nova.includes("Registrar ação") && nova.includes("stories-do-lote-2") && !nova.includes("Apagar"));
-  const edicao = html(createElement(AcaoSheet, { editando: true, valores, onClose: () => {}, onApagar: () => {} }));
-  assert.ok(edicao.includes("Editar ação") && edicao.includes("Apagar"));
-  assert.ok(html(createElement(AcaoSheet, { editando: false, valores, erro: "Dê um nome à ação", onClose: () => {} })).includes("Dê um nome à ação"));
+  const edicao = html(createElement(AcaoNaFrase, { editando: true, valores, onClose: () => {}, onApagar: () => {} }));
+  assert.ok(edicao.includes("Ação de divulgação") && edicao.includes("Apagar a ação") && edicao.includes("Pronto") && !edicao.includes("Registrar ação"), "a que já existe grava sozinha: só fecha ou apaga");
+  assert.ok(html(createElement(AcaoNaFrase, { editando: false, valores, erro: "Dê um nome à ação", onClose: () => {} })).includes("Dê um nome à ação"));
 });

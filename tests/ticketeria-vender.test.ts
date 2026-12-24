@@ -46,6 +46,6 @@ test("a página: todas as caixas aparecem, as que existem são botões e as que 
   for (const g of GRUPOS_DE_CAIXAS) assert.ok(html.includes(g.titulo), g.titulo);
   assert.equal((html.match(/<button/g) ?? []).length, 6, "seis caixas prontas são botões");
   assert.equal((html.match(/em breve"/g) ?? []).length, 10, "dez 'em breve' sem botão");
-  assert.equal((html.match(/Em breve/g) ?? []).length, 10);
+  assert.equal((html.match(/>Em breve</g) ?? []).length, GRUPOS_DE_CAIXAS.filter(g => CAIXAS.some(c => c.grupo === g.id && c.href === null)).length, "um título por grupo que tem o que ainda vem");
   assert.equal((html.match(/Em uso/g) ?? []).length, 1, "só a Bilheteria, que a loja escolheu");
 });

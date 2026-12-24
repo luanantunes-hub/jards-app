@@ -65,9 +65,9 @@ test("o quadro da prévia: a página de verdade num iframe da própria origem, c
 
 test("o editor liga arrastar, duplicar bloco, duplicar página e a prévia ao lado; os botões de subir e descer seguem", () => {
   const codigo = readFileSync("components/ticketeria/EditorDoSite.tsx", "utf8");
-  for (const t of ["draggable={podeEditar}", "onDragStart", "onDragOver", "onDrop", "reordenar(", 'aria-label="Duplicar o bloco"', "duplicarBloco(", "Duplicar a página", "duplicarPagina()", "copiaDeUmaPagina(", "PreviaDoSite", "telaInteira", 'aria-label="Subir o bloco"', 'aria-label="Descer o bloco"', "Ver em outra aba"]) assert.ok(codigo.includes(t), t);
-  assert.ok(codigo.includes("blocos: atual.blocos, descricao: atual.descricao, imagem_url: atual.imagem_url"), "a cópia leva os blocos, a descrição e a imagem, e nasce sem publicar");
-  assert.doesNotMatch(codigo, /blocos_publicados: atual/, "a cópia não herda o que está publicado");
+  for (const t of ["draggable={arrasta}", "arrasta = podeEditar && !editando", "onDragStart", "onDragOver", "onDrop", "void mover(arrastando, indice)", 'aria-label="Duplicar o bloco"', "duplicarBloco(", "Duplicar a página", "duplicarPagina(atual)", "copiaDeUmaPagina(", "PreviaDoSite", "telaInteira", 'aria-label="Subir o bloco"', 'aria-label="Descer o bloco"', "Ver em outra aba"]) assert.ok(codigo.includes(t), t);
+  assert.ok(codigo.includes("blocos: pagina.blocos, descricao: pagina.descricao, imagem_url: pagina.imagem_url"), "a cópia leva os blocos, a descrição e a imagem, e nasce sem publicar");
+  assert.doesNotMatch(codigo, /blocos_publicados: pagina/, "a cópia não herda o que está publicado");
 });
 
 test("a prévia só abre no próprio painel: o cabeçalho da rota permite a mesma origem e nada mais", () => {
@@ -79,12 +79,14 @@ test("a prévia só abre no próprio painel: o cabeçalho da rota permite a mesm
 
 test("o editor abre em TELA INTEIRA: por cima do painel, o editor à esquerda e a prévia à direita; em tela estreita um botão alterna; fechar volta ao site", () => {
   const editor = readFileSync("components/ticketeria/EditorDoSite.tsx", "utf8");
-  for (const t of ["fixed inset-0 z-[45]", "createPortal(tela, document.body)", 'lg:w-[440px]', "lg:flex-row", "<PreviaDoSite siteId={siteId} slug={atual.slug} versao={versao} telaInteira />", "Fechar o editor", "onFechar", "lg:hidden", 'hidden lg:block', 'document.body.style.overflow = "hidden"']) assert.ok(editor.includes(t), t);
+  for (const t of ["fixed inset-0 z-[45]", "createPortal(tela, document.body)", 'lg:grid-cols-[440px_minmax(0,1fr)]', "slug={atual.slug} versao={versao + versaoDoSite * 1000} modoInicial={modo?.modo} telaInteira />", "Fechar o editor", "onFechar", "lg:hidden", 'lg:block', 'document.body.style.overflow = "hidden"']) assert.ok(editor.includes(t), t);
   assert.ok(editor.indexOf("Publicar esta página") < editor.indexOf('role="tablist"'), "publicar fica no alto, as páginas logo abaixo");
-  const folhas = ["<VersoesSheet", "<AcrescentarBlocoSheet", "<BlocoSheet", "<NovaPaginaSheet"];
-  for (const f of folhas) assert.ok(editor.includes(f), `${f} segue ligada (as folhas abrem por cima do editor: z-50)`);
+  const folhas = ["<VersoesDaPagina", "<EscolherBloco", "<FormaComum", "<FormaDoBloco", "<PaginaNova"];
+  for (const f of folhas) assert.ok(editor.includes(f), `${f} abre dentro do editor`);
+  assert.doesNotMatch(editor, /RightSheet|role="dialog"|useDeleteConfirm/, "nada abre por cima do editor");
+  assert.match(editor, /const antes|blocos: antes/, "toda mudança de bloco deixa o Desfazer");
   const pagina = readFileSync("app/(dashboard)/ingressos/site/page.tsx", "utf8");
-  assert.ok(pagina.includes("const [editando, setEditando] = useState(false)") && pagina.includes("Abrir o editor") && pagina.includes("{editando && <EditorDoSite") && pagina.includes("onFechar={() => setEditando(false)}"), "a tela do site abre o editor por um botão");
+  assert.ok(pagina.includes("const [editando, setEditando] = useState(false)") && pagina.includes("Abrir o editor") && pagina.includes("{editando && lojaId && <EditorDoSite") && pagina.includes("const chat = podeEditar && !editando"), "a tela do site abre o editor por um botão");
   const html = renderToStaticMarkup(createElement(PreviaDoSite, { siteId: "s1", slug: "inicio", versao: 0, telaInteira: true }));
   for (const t of ["Prévia do rascunho", "Computador", "Celular", "/previa-site/s1", 'class="h-full w-full"']) assert.ok(html.includes(t), t);
   assert.ok(html.indexOf('aria-pressed="true"') < html.indexOf("Computador") + 200, "na tela inteira a prévia abre no tamanho do computador (largura da coluna)");

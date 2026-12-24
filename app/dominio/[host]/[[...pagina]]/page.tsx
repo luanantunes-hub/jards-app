@@ -5,9 +5,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { EventoDoSiteView } from "@/components/ticketeria/EventoDoSiteView";
+import { ConteudoDoSiteView } from "@/components/ticketeria/ConteudoDoSiteView";
 import { SiteView } from "@/components/ticketeria/SiteView";
-import { eventoPublicoDoDominio, paginaPublicaDoDominio, type EventoPublicoDoDominio, type SitePublico } from "@/lib/ticketeria/site-publico";
+import { conteudoPublicoDoDominio, eventoPublicoDoDominio, paginaPublicaDoDominio, type ConteudoPublicoDoDominio, type EventoPublicoDoDominio, type SitePublico } from "@/lib/ticketeria/site-publico";
 import { descricaoResumida, enderecoDoEvento } from "@/lib/ticketeria/evento-site";
+import { resumoDoItem } from "@/lib/ticketeria/conteudos";
 import { enderecoDaPagina, hostDoPedido } from "@/lib/ticketeria/site";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -39,6 +41,17 @@ async function carregar({ params }: Parametros): Promise<SitePublico | null> {
   }
 }
 
+/** A lista de um conteúdo da casa (/noticias) ou um item dela (/noticias/reforma). Uma página do site com o mesmo endereço vale antes. */
+async function carregarConteudo({ params }: Parametros): Promise<ConteudoPublicoDoDominio | null> {
+  const { host, pagina } = await params;
+  if (!pagina || pagina.length > 2 || ehEvento(pagina)) return null;
+  try {
+    return await conteudoPublicoDoDominio(createAdminClient(), decodeURIComponent(host), pagina[0], pagina[1] ?? null);
+  } catch {
+    return null;
+  }
+}
+
 export async function generateMetadata(entrada: Parametros): Promise<Metadata> {
   if (ehEvento((await entrada.params).pagina)) {
     const dados = await carregarEvento(entrada);
@@ -55,9 +68,20 @@ export async function generateMetadata(entrada: Parametros): Promise<Metadata> {
     };
   }
   const site = await carregar(entrada);
-  if (!site) return { title: "Página não encontrada", robots: { index: false, follow: false } };
   const { host } = await entrada.params;
   const dominio = hostDoPedido(decodeURIComponent(host));
+  if (!site) {
+    const dados = await carregarConteudo(entrada);
+    if (!dados) return { title: "Página não encontrada", robots: { index: false, follow: false } };
+    const { conteudo, item } = dados, resumo = item && resumoDoItem(conteudo.campos, item.valores);
+    const titulo = `${item?.titulo ?? conteudo.nome} · ${dados.titulo}`, endereco = `https://${dominio}/${conteudo.slug}${item ? `/${item.slug}` : ""}`;
+    const descricao = descricaoResumida(resumo?.texto ?? null) ?? undefined, imagens = resumo?.imagem ? [{ url: resumo.imagem.url, alt: resumo.imagem.alt }] : undefined;
+    return {
+      title: titulo, description: descricao, alternates: { canonical: endereco },
+      openGraph: { type: item && resumo?.data ? "article" : "website", url: endereco, title: titulo, description: descricao, siteName: dados.titulo, locale: "pt_BR", images: imagens },
+      twitter: { card: imagens ? "summary_large_image" : "summary", title: titulo, description: descricao, images: imagens?.map(i => i.url) },
+    };
+  }
   const titulo = site.pagina.slug === "inicio" ? site.titulo : `${site.pagina.titulo} · ${site.titulo}`;
   const endereco = enderecoDaPagina(dominio, site.pagina.slug);
   const imagens = site.pagina.imagem ? [{ url: site.pagina.imagem }] : undefined;
@@ -77,6 +101,10 @@ export default async function SiteDaPessoa(entrada: Parametros) {
     return <EventoDoSiteView dados={dados} host={hostDoPedido(decodeURIComponent((await entrada.params).host))} busca={await entrada.searchParams} />;
   }
   const site = await carregar(entrada);
-  if (!site) notFound();
+  if (!site) {
+    const dados = await carregarConteudo(entrada);
+    if (!dados) notFound();
+    return <ConteudoDoSiteView site={dados} conteudo={dados.conteudo} item={dados.item} emCartaz={dados.emCartaz} base="" />;
+  }
   return <SiteView site={site} base="" />;
 }

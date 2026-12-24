@@ -1,14 +1,20 @@
-// O carregamento da Ticketeria (Luan, 18/12/2026): cinco tentáculos de polvo que balançam em onda, como os do polvo da foto do Início.
-// Cada tentáculo gira em torno da própria base; o atraso de um para o outro faz a onda. Sem movimento para quem pede menos movimento
-// (os tentáculos ficam parados, levemente abertos). SVG e CSS puros: nada de imagem animada (ver o fantasma do WebP no Safari).
+// O carregamento da Ticketeria (Luan, 18/12/2026; refeito em 23/12/2026): tentáculos de polvo que se curvam em onda, da base para a ponta, como os do polvo
+// da foto do Início. As formas saem de lib/ticketeria/polvo.ts; o SVG passa de uma para a outra sozinho (animate), sem JavaScript rodando e sem imagem
+// animada (ver o fantasma do WebP no Safari). Para quem pede menos movimento, aparecem parados.
 
-const TENTACULOS = [
-  { d: "M20 78C14 60 30 48 22 32C18 24 8 26 11 34", base: "20px 78px", atraso: "0s" },
-  { d: "M42 78C38 58 50 44 46 22C44 12 32 14 35 22", base: "42px 78px", atraso: "-.18s" },
-  { d: "M60 78C60 56 70 40 64 16C61 6 49 10 53 18", base: "60px 78px", atraso: "-.36s" },
-  { d: "M78 78C82 58 70 44 74 22C76 12 88 14 85 22", base: "78px 78px", atraso: "-.54s" },
-  { d: "M100 78C106 60 90 48 98 32C102 24 112 26 109 34", base: "100px 78px", atraso: "-.72s" },
-];
+import { useId } from "react";
+import { QUADROS, quadrosDoTentaculo, TENTACULOS, TENTACULOS_PEQUENOS } from "@/lib/ticketeria/polvo";
+
+const GRANDES = TENTACULOS.map(quadrosDoTentaculo);
+const PEQUENOS = TENTACULOS_PEQUENOS.map(quadrosDoTentaculo);
+/** Até este tamanho, três tentáculos grossos e sem ventosas: cinco virariam um borrão. */
+const PEQUENO_ATE = 40;
+const DURACAO = "2.4s";
+const TEMPOS = Array.from({ length: QUADROS + 1 }, (_, i) => +(i / QUADROS).toFixed(4)).join(";");
+
+function Forma({ quadros, movendo, ...resto }: { quadros: string[]; movendo: boolean } & React.SVGProps<SVGPathElement>) {
+  return <path d={quadros[0]} {...resto}>{movendo && <animate attributeName="d" values={quadros.join(";")} keyTimes={TEMPOS} dur={DURACAO} repeatCount="indefinite" />}</path>;
+}
 
 /**
  * Os tentáculos animados. `claro` é para fundo escuro (o botão do chat); `rotulo` é o que o leitor de tela anuncia.
@@ -17,30 +23,46 @@ const TENTACULOS = [
 export function PolvoCarregando({ tamanho = 72, claro = false, rotulo = "Carregando", enfeite = false, className = "" }: {
   tamanho?: number; claro?: boolean; rotulo?: string; enfeite?: boolean; className?: string;
 }) {
-  const id = claro ? "polvo-claro" : "polvo-roxo";
+  // Um nome por desenho: com o mesmo nome em todos, o degradê some quando o primeiro da página está escondido.
+  const id = `polvo-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const pequeno = tamanho <= PEQUENO_ATE;
+  const tentaculos = pequeno ? PEQUENOS : GRANDES;
+  const grupo = (movendo: boolean) => (
+    <g className={movendo ? "polvo-movendo" : "polvo-parado"}>
+      {tentaculos.map((t, i) => (
+        <g key={i}>
+          <Forma quadros={t.contorno} movendo={movendo} fill={claro ? "#FFFFFF" : `url(#${id})`} />
+          {!pequeno && <Forma quadros={t.ventosas} movendo={movendo} fill={claro ? "#1C0E33" : "#EBD9F4"} />}
+        </g>
+      ))}
+    </g>
+  );
   return (
     <span role={enfeite ? undefined : "status"} aria-label={enfeite ? undefined : rotulo} aria-hidden={enfeite || undefined} className={`inline-flex ${className}`}>
       <svg viewBox="0 0 120 80" width={tamanho} height={(tamanho * 80) / 120} fill="none" aria-hidden="true" className="overflow-visible">
         <defs>
-          <linearGradient id={id} x1="0" y1="80" x2="0" y2="0" gradientUnits="userSpaceOnUse">
-            <stop offset="0" stopColor={claro ? "#FFFFFF" : "#5B3F9E"} />
-            <stop offset="1" stopColor={claro ? "#FFFFFF" : "#B47ACB"} stopOpacity={claro ? 0.75 : 1} />
-          </linearGradient>
+          <clipPath id={`${id}-corte`}><rect x="-20" y="-20" width="160" height="100" /></clipPath>
+          {!claro && (
+            <linearGradient id={id} x1="0" y1="80" x2="0" y2="0" gradientUnits="userSpaceOnUse">
+              <stop offset="0" stopColor="#5B3F9E" />
+              <stop offset="1" stopColor="#B47ACB" />
+            </linearGradient>
+          )}
         </defs>
-        {TENTACULOS.map(t => (
-          <path key={t.d} d={t.d} stroke={`url(#${id})`} strokeWidth={7} strokeLinecap="round" strokeLinejoin="round"
-            className="tentaculo-do-polvo" style={{ transformOrigin: t.base, animationDelay: t.atraso }} />
-        ))}
+        <g clipPath={`url(#${id}-corte)`}>
+          {grupo(true)}
+          {grupo(false)}
+        </g>
       </svg>
     </span>
   );
 }
 
-/** O lugar do conteúdo enquanto a tela da Ticketeria abre: o polvo no centro da área visível. */
+/** O lugar do conteúdo enquanto a tela da Ticketeria abre: o polvo sempre no mesmo ponto, o centro da área ao lado do menu, para não pular de uma etapa do carregamento para a outra. */
 export function TelaCarregando({ rotulo = "Carregando" }: { rotulo?: string }) {
   return (
-    <div aria-busy="true" className="grid min-h-[60vh] place-items-center">
-      <PolvoCarregando tamanho={84} rotulo={rotulo} />
+    <div aria-busy="true" className="pointer-events-none visible fixed inset-0 grid place-items-center md:left-[var(--menu-ticketeria,0px)]">
+      <PolvoCarregando tamanho={72} rotulo={rotulo} />
     </div>
   );
 }

@@ -208,6 +208,12 @@ function proximoIdDeBloco(d: DesenhoDaSala): string {
   for (let i = d.blocos.length + 1; ; i++) if (!usados.has(`b${i}`)) return `b${i}`;
 }
 
+/** O setor passa a ter outro id (o rascunho que acabou de ser criado no banco): os blocos, a pista e a cor vão junto. */
+export function trocarIdDoSetor(d: DesenhoDaSala, de: string, para: string): DesenhoDaSala {
+  const cores = Object.fromEntries(Object.entries(d.cores).map(([id, cor]) => [id === de ? para : id, cor]));
+  return { ...d, cores, blocos: d.blocos.map(b => (b.setor === de ? { ...b, setor: para } : b)), areas: d.areas.map(a => (a.setor === de ? { ...a, setor: para } : a)) };
+}
+
 /** Quantos lugares numerados cada setor tem no desenho (para mostrar na lista de setores). */
 export function lugaresPorSetor(d: DesenhoDaSala): Map<string, number> {
   const total = new Map<string, number>();

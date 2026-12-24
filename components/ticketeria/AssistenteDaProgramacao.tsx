@@ -3,6 +3,8 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { CornerDownLeft, Mic, Square, X } from "lucide-react";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
+import { RespostaDoApp } from "@/components/ticketeria/RespostaDoApp";
+import { tentarNoApp } from "@/lib/ticketeria/pedir-ao-app";
 import { useDitado } from "@/lib/ticketeria/ditado";
 
 import type { Destino } from "@/lib/ticketeria/assistente-programacao";
@@ -25,7 +27,7 @@ export type DadosDoEspaco = { cidade: string | null; uf: string | null; endereco
 export type FocoDoEspaco = { espaco: string; arquivado: boolean; sessoesPorVir: number };
 export type RespostaDosEspacos = { arquivados?: boolean; colunas?: PedidoDeColunas<ColunaDoEspaco>; foco?: FocoDoEspaco; mudanca?: MudancaDoEspaco };
 /** A resposta do chat: a tela (`alvo`) e o que mostrar nela; ou um `aviso`, que fica no campo. */
-export type RespostaDaProgramacao = { alvo?: Destino; eventos?: RespostaDosEventos; espacos?: RespostaDosEspacos; aviso?: string; desfeito?: boolean; /** O evento novo descrito com quando: volta como rascunho, para conferir antes de criar. */ rascunho?: EventoExtraido };
+export type RespostaDaProgramacao = { /** Os tokens de IA acabaram. */ teto?: boolean; alvo?: Destino; eventos?: RespostaDosEventos; espacos?: RespostaDosEspacos; aviso?: string; desfeito?: boolean; /** O evento novo descrito com quando: volta como rascunho, para conferir antes de criar. */ rascunho?: EventoExtraido };
 
 /** O que cada tela da Programação oferece ao chat: mostrar a resposta (devolve a etiqueta do campo), limpar o foco e criar. */
 export type AlcaDaTela<R> = { responder: (r: R) => string | null; limpar: () => void; novo: () => void };
@@ -45,7 +47,7 @@ export async function pedirAProgramacao(lojaId: string, corpo: { pergunta: strin
  * pedido leva a uma tela, filtra, foca um item ou muda um dado, e a linha que mudou fica marcada (na página). O filtro ou o item em
  * foco aparece como etiqueta dentro do campo; o que não deu aparece no lugar do texto de exemplo. `pedir` fala com a rota.
  */
-export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder, className = "sm:w-[19rem]", acao }: { pedir: (pergunta: string) => Promise<R>; /** Um exemplo, ou vários que se revezam no campo vazio (o chat não é só filtro: cria, edita, informa, molda a lista). */ dica: string | readonly string[]; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void; className?: string; /** Botão que mora dentro do campo, à esquerda do microfone (o "Novo evento" da Programação). */ acao?: ReactNode }) {
+export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, etiqueta, aoLimpar, aoResponder, aoAtender, className = "sm:w-[19rem]", acao, aoColar }: { /** Um texto de várias linhas colado no campo: true = a tela ficou com ele. */ aoColar?: (texto: string) => boolean; /** O pedido foi do menu, de uma tela criada ou da memória: o que a tela dizia em cima do campo já não vale. */ aoAtender?: () => void; pedir: (pergunta: string) => Promise<R>; /** Um exemplo, ou vários que se revezam no campo vazio (o chat não é só filtro: cria, edita, informa, molda a lista). */ dica: string | readonly string[]; etiqueta: string | null; aoLimpar: () => void; aoResponder: (r: R) => void; className?: string; /** Botão que mora dentro do campo, à esquerda do microfone (o "Novo evento" da Programação). */ acao?: ReactNode }) {
   const [texto, setTexto] = useState("");
   const [aviso, setAviso] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -65,6 +67,8 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
     if (ditado.ouvindo) ditado.parar();
     setOcupado(true);
     setAviso(null);
+    // O menu, as telas criadas pela pessoa e a memória valem em qualquer página: só o resto é com a tela aberta.
+    if (await tentarNoApp(pergunta)) { aoAtender?.(); setOcupado(false); setTexto(""); return; }
     const r = await pedir(pergunta);
     setOcupado(false);
     if (r.aviso) { setAviso(r.aviso); return; }
@@ -73,6 +77,8 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
   }
 
   return (
+    <>
+    <RespostaDoApp />
     <form onSubmit={e => void enviar(e)} className={`flex h-10 w-full items-center gap-1 rounded-full border border-black/12 bg-white pl-4 pr-1.5 transition-colors focus-within:border-[#282525]/40 ${className}`}>
       {etiqueta && (
         <span className="painel-entra inline-flex max-w-[45%] flex-none items-center gap-1 rounded-full bg-black/[.06] py-0.5 pl-2.5 pr-1 text-[0.75rem] text-[#282525]">
@@ -81,7 +87,7 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
         </span>
       )}
       <label htmlFor="assistente-programacao" className="sr-only">Pedir ao assistente</label>
-      <input id="assistente-programacao" value={texto} onChange={e => { setTexto(e.target.value); setAviso(null); }} autoComplete="off" maxLength={300}
+      <input id="assistente-programacao" value={texto} onChange={e => { setTexto(e.target.value); setAviso(null); }} onPaste={e => { const colado = e.clipboardData.getData("text/plain"); if (/\n|\t/.test(colado.trim()) && aoColar?.(colado)) { e.preventDefault(); setTexto(""); } }} autoComplete="off" maxLength={300}
         placeholder={ditado.ouvindo ? "Ouvindo…" : aviso ?? (exemplos.length ? exemplos[vez % exemplos.length] : "Pergunte ou peça")} title={aviso ?? exemplos.join(" · ")}
         className={`min-w-0 flex-1 border-0 bg-transparent p-0 text-[0.875rem] text-[#282525] outline-none ${aviso ? "placeholder:text-[#B23B3B]/80" : "placeholder:text-black/40"}`} />
       <span role="status" aria-live="polite" className="sr-only">{aviso ?? ""}</span>
@@ -98,5 +104,6 @@ export function AssistentePequeno<R extends { aviso?: string }>({ pedir, dica, e
         {ocupado ? <PolvoCarregando tamanho={20} claro enfeite /> : <CornerDownLeft size={14} aria-hidden="true" />}
       </button>
     </form>
+    </>
   );
 }

@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AcrescentarBlocoSheet, BlocoNovoSheet, TIPOS_DAS_FOLHAS_NOVAS } from "../components/ticketeria/BlocosNovosSheet";
+import { EscolherBloco, FormaDoBloco, TIPOS_DAS_FORMAS_NOVAS } from "../components/ticketeria/BlocosDoSite";
 import { SiteView, type SiteParaDesenhar } from "../components/ticketeria/SiteView";
 import { partesDaContagem } from "../lib/ticketeria/contagem";
 import { GRUPOS_DE_BLOCOS, ROTULO_DO_TIPO_DE_BLOCO, TIPOS_DE_BLOCO, blocosDoJson, enderecoDoMapa, enderecoDoVideo, lerBloco, lerBlocos, lerVideo, type Bloco } from "../lib/ticketeria/site";
@@ -19,7 +19,7 @@ test("os grupos do seletor cobrem todos os tipos, cada um uma vez, e cada tipo t
   assert.equal(new Set(nosGrupos).size, nosGrupos.length);
   assert.deepEqual(GRUPOS_DE_BLOCOS.map(g => g.titulo), ["Conteúdo", "Mídia e local", "Venda e confiança"]);
   for (const t of TIPOS_DE_BLOCO) assert.ok(ROTULO_DO_TIPO_DE_BLOCO[t].length > 0, t);
-  assert.equal(TIPOS_DE_BLOCO.length, 16);
+  assert.equal(TIPOS_DE_BLOCO.length, 17);
 });
 
 test("capa: título obrigatório, imagem https opcional, botão com texto e endereço juntos", () => {
@@ -157,7 +157,7 @@ test("o site desenha contagem, perguntas e patrocinadores", () => {
 });
 
 test("o seletor Acrescentar bloco: três grupos, programação e ingressos só quando há de onde tirar", () => {
-  const html = (temEspacos: boolean, temEventos: boolean) => renderToStaticMarkup(createElement(AcrescentarBlocoSheet, { temEspacos, temEventos, onEscolher: () => {}, onClose: () => {} }));
+  const html = (temEspacos: boolean, temEventos: boolean) => renderToStaticMarkup(createElement(EscolherBloco, { temEspacos, temEventos, onEscolher: () => {}, onClose: () => {} }));
   const completo = html(true, true);
   for (const t of ["Acrescentar bloco", "Conteúdo", "Mídia e local", "Venda e confiança", "Destaque do alto", "Título", "Texto", "Duas colunas", "Imagem", "Galeria", "Vídeo", "Mapa", "Contato", "Ingressos", "Botão", "Contagem", "Perguntas", "Patrocinadores", "Programação"]) assert.ok(completo.includes(t), t);
   const sem = html(false, false);
@@ -165,9 +165,9 @@ test("o seletor Acrescentar bloco: três grupos, programação e ingressos só q
   assert.ok(sem.includes("Galeria") && sem.includes("Mapa"));
 });
 
-test("as folhas dos blocos novos montam com os campos desenhados", () => {
-  const folha = (tipo: Parameters<typeof BlocoNovoSheet>[0]["tipo"], bloco?: Bloco) => renderToStaticMarkup(createElement(BlocoNovoSheet, { tipo, bloco, organizationId: "o1", onClose: () => {}, onSalvar: async () => null }));
-  assert.deepEqual([...TIPOS_DAS_FOLHAS_NOVAS].sort(), ["agenda", "capa", "colunas", "contagem", "faq", "galeria", "mapa", "patrocinadores", "video"]);
+test("as formas dos blocos montam com os campos desenhados", () => {
+  const folha = (tipo: Parameters<typeof FormaDoBloco>[0]["tipo"], bloco?: Bloco) => renderToStaticMarkup(createElement(FormaDoBloco, { tipo, bloco, organizationId: "o1", onClose: () => {}, onSalvar: async () => null }));
+  assert.deepEqual([...TIPOS_DAS_FORMAS_NOVAS].sort(), ["agenda", "capa", "colunas", "contagem", "conteudos", "faq", "galeria", "mapa", "patrocinadores", "video"]);
   const capa = folha("capa");
   for (const t of ["Novo bloco: Destaque do alto", "Como mostrar o destaque", "Título", "Frase de apoio (opcional)", "Imagem (https://…, opcional)", "Botão: texto (opcional)", "Botão: para onde leva", "Acrescentar", "Cancelar"]) assert.ok(capa.includes(t), t);
   for (const [tipo, textos] of [["colunas", ["Esquerda", "Direita", "uma em cima da outra"]], ["galeria", ["Imagem 1", "Imagem 2", "Outra imagem", "2 a 12"]], ["video", ["Endereço do vídeo (YouTube ou Vimeo)", "Só YouTube e Vimeo"]], ["mapa", ["Endereço", "mapa do Google"]], ["contagem", ["Dia do fim", "Hora", "Frase depois que acabar", "Brasília"]], ["faq", ["Pergunta 1", "Outra pergunta"]], ["patrocinadores", ["Patrocinador 1", "Outro patrocinador", "Site (https://…, opcional)"]]] as const) {
@@ -175,13 +175,15 @@ test("as folhas dos blocos novos montam com os campos desenhados", () => {
     for (const t of textos) assert.ok(h.includes(t), `${tipo}: ${t}`);
   }
   const editando = folha("capa", ok({ tipo: "capa", titulo: "Hamlet", subtitulo: "", imagem: "", botao_rotulo: "", botao_url: "" }));
-  assert.ok(editando.includes("Editar bloco: Destaque do alto") && editando.includes('value="Hamlet"') && editando.includes("Salvar"));
+  assert.ok(!editando.includes("Novo bloco") && editando.includes("Destaque do alto") && editando.includes('value="Hamlet"') && editando.includes("Salvar"));
+  const doChat = renderToStaticMarkup(createElement(FormaDoBloco, { tipo: "mapa", novo: true, bloco: ok({ tipo: "mapa", titulo: "", endereco: "Rua Augusta, 500" }), organizationId: "o1", onClose: () => {}, onSalvar: async () => null }));
+  assert.ok(doChat.includes("Novo bloco: Mapa") && doChat.includes("Rua Augusta, 500") && doChat.includes("Acrescentar"), "o que o chat entendeu chega preenchido, e a pessoa confirma");
   const contagem = folha("contagem", ok({ tipo: "contagem", titulo: "Faltam", ate: "2026-12-13T02:00:00.000Z", depois: "Já começou!" }));
   assert.ok(contagem.includes('value="2026-12-12"') && contagem.includes('value="23:00"'), "a data volta no fuso de Brasília");
 });
 
-test("o editor usa o seletor e as folhas novas, e o resumo de cada bloco novo cabe na lista", () => {
+test("o editor usa o seletor e as formas novas, e o resumo de cada bloco novo cabe na lista", () => {
   const editor = readFileSync("components/ticketeria/EditorDoSite.tsx", "utf8");
-  for (const t of ["AcrescentarBlocoSheet", "BlocoNovoSheet", "TIPOS_DAS_FOLHAS_NOVAS", 'folha?.tipo === "escolher"']) assert.ok(editor.includes(t), t);
+  for (const t of ["<EscolherBloco", "<FormaDoBloco", "TIPOS_DAS_FORMAS_NOVAS", 'aberto?.tipo === "escolher"']) assert.ok(editor.includes(t), t);
   for (const tipo of ["capa", "colunas", "galeria", "video", "mapa", "contagem", "faq", "patrocinadores"]) assert.ok(editor.includes(`case "${tipo}":`), `resumo de ${tipo}`);
 });

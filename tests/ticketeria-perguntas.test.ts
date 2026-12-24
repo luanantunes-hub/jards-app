@@ -7,7 +7,7 @@ import { ErroDaCompra, iniciarCompra, lerCorpoDaCompra, type PortasDaCompra } fr
 import type { ProvedorDePagamento } from "../lib/ticketeria/pagamento/provedor";
 import { VERSAO_DOS_TERMOS_DE_COMPRA } from "../lib/ticketeria/termos-de-compra";
 import { TelaDados } from "../components/ticketeria/CompraView";
-import { DetalheDaCompraSheet } from "../components/ticketeria/VendasView";
+import { IngressosDaCompra } from "../components/ticketeria/VendasView";
 
 // As perguntas que produtores de verdade fazem na compra.
 const CAMISETA: Pergunta = { id: "cam123", texto: "Qual o tamanho da sua camiseta?", tipo: "escolha", opcoes: ["P", "M", "G", "GG"], obrigatoria: true };
@@ -118,7 +118,7 @@ test("a tela do comprador mostra as perguntas: escrita num campo, escolha em bot
 });
 
 test("o detalhe da compra em Vendas mostra as respostas", () => {
-  const html = renderToStaticMarkup(createElement(DetalheDaCompraSheet, { onClose: () => {}, compra: {
+  const html = renderToStaticMarkup(createElement(IngressosDaCompra, { compra: {
     codigo: "ABCD2345", comprador: "Rita Teste", email: "rita@teste.com", evento: "Hamlet", quando: "Sáb., 29 nov. · 20h", situacao: "pago", pago_em: null,
     ingressos: [], total_centavos: 5000, taxa_centavos: 125, custo_do_pix_centavos: null, repasse_centavos: 4875, endereco_do_pedido: "/pedido/x",
     respostas: [{ pergunta: "Qual o tamanho da sua camiseta?", resposta: "GG" }],

@@ -36,7 +36,7 @@ export function PaginaDoEventoNoSite({ lojaId, slug, publicado }: { lojaId: stri
   return (
     <div className="mb-6 flex max-w-2xl items-center justify-between gap-3 rounded-xl border border-black/[.1] bg-white px-4 py-2.5">
       <div className="min-w-0">
-        <p className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">Página no site</p>
+        <p className="text-[0.75rem] font-normal text-black/55">Página no site</p>
         <a href={endereco} target="_blank" rel="noopener noreferrer" className="block break-all text-[0.8125rem] text-[#282525] underline-offset-2 hover:underline">{endereco.replace(/^https:\/\//, "")}</a>
       </div>
       <button type="button" onClick={() => void copiar()} aria-live="polite" className="inline-flex shrink-0 items-center gap-1.5 rounded-xl text-[0.75rem] text-black/55 underline-offset-2 transition hover:text-black/75 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">

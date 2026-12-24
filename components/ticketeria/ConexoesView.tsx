@@ -1,21 +1,21 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState, type ReactNode } from "react";
 import { Plug } from "lucide-react";
-import { RightSheet } from "@/components/ui/RightSheet";
+import { ConfirmarAqui } from "@/components/ticketeria/ConfirmarAqui";
 import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
+import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import { diaCurtoEHora } from "@/lib/ticketeria/vendas";
+import { Etiqueta } from "@/components/ticketeria/EstiloDaTela";
 
-// As conexões de mídia (a aba "Conexões" da Divulgação): o Meta Ads e o Google Ads (de onde o Jards lê o gasto todo dia) e o Google Analytics 4 (as visitas ao site), e a folha de escolher a conta. Só desenho: os dados e as ações
+// As conexões de mídia (a aba "Conexões" da Divulgação): o Meta Ads e o Google Ads (de onde o Jards lê o gasto todo dia) e o Google Analytics 4 (as visitas ao site), e a escolha da conta, que abre embaixo do cartão. Só desenho: os dados e as ações
 // chegam por props. Segue o DESIGN.md da Ticketeria: rótulos pequenos em caixa alta, cantos de 12px, sem cor fora de estado.
 
 const BORDA = "rgba(13,13,13,.08)";
-const ROTULO = "text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45";
+const ROTULO = "text-[0.75rem] font-normal text-black/55";
 const BOTAO = "rounded-xl border bg-white px-3.5 py-2 text-[0.75rem] font-normal text-[#282525] transition hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const TEXTO = "rounded-xl px-3 py-2 text-[0.75rem] font-normal text-black/40 transition hover:text-black/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
-const CANCELAR = "rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
-const SALVAR = "rounded-xl acao-salvar px-4 py-2.5 text-[0.75rem] font-normal text-white transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] active:scale-[.98] disabled:opacity-50";
 
 export type ConexaoDeMidia = {
   situacao: "escolher_conta" | "ativa" | "erro" | "desconectada"; conta_nome: string | null; moeda: string | null;
@@ -36,10 +36,6 @@ export type ContaParaEscolher = { id: string; nome: string; moeda: string; ativa
 
 const dataBr = (dia: string) => { const [a, m, d] = dia.split("-"); return `${d}/${m}/${a}`; };
 
-function Etiqueta({ texto, cor }: { texto: string; cor: string }) {
-  return <span className="inline-flex shrink-0 rounded-xl border bg-white px-2 py-1 text-[0.625rem] font-normal" style={{ borderColor: cor + "47", color: cor }}>{texto}</span>;
-}
-
 function Dado({ rotulo, valor, apoio }: { rotulo: string; valor: string; apoio?: string }) {
   return <div className="min-w-0"><p className={ROTULO}>{rotulo}</p><p className="mt-1.5 text-[0.8125rem] text-[#282525]">{valor}</p>{apoio && <p className="mt-0.5 text-[0.6875rem] text-black/40">{apoio}</p>}</div>;
 }
@@ -50,6 +46,7 @@ export function CartaoDeAnuncios({ provedor, estado, ocupado = false, onConectar
 }) {
   const c = estado.conexao;
   const { nome, subtitulo, fonte } = CARTOES[provedor];
+  const desconectar = <ConfirmarAqui rotulo="Desconectar" pergunta={`Parar de ler o ${fonte}? O que já foi lido fica guardado.`} sim="Desconectar" nao="Manter" ocupado={ocupado} onSim={onDesconectar} className={TEXTO} />;
   const cabecalho = (acao: React.ReactNode) => (
     <div className="flex items-center justify-between gap-3">
       <div><p className="text-[0.875rem] font-normal text-[#282525]">{nome}</p><p className="mt-0.5 text-[0.75rem] text-black/40">{subtitulo}</p></div>
@@ -73,16 +70,16 @@ export function CartaoDeAnuncios({ provedor, estado, ocupado = false, onConectar
   if (c.situacao === "erro") {
     return (
       <div className="rounded-xl border bg-white px-5 py-4" style={{ borderColor: BORDA }}>
-        {cabecalho(<Etiqueta texto="PRECISA CONECTAR DE NOVO" cor="#B07A14" />)}
+        {cabecalho(<Etiqueta texto="Precisa conectar de novo" cor="#B07A14" />)}
         <p role="alert" className="mt-3 text-[0.75rem] text-black/55">{c.ultimo_erro ?? `O acesso ao ${fonte} venceu ou foi retirado.`}</p>
-        <div className="mt-3 flex justify-end gap-2"><button type="button" onClick={onDesconectar} disabled={ocupado} className={TEXTO}>Desconectar</button><button type="button" onClick={onConectar} disabled={ocupado} className={BOTAO} style={{ borderColor: BORDA }}>Conectar de novo</button></div>
+        <div className="mt-3 flex justify-end gap-2">{desconectar}<button type="button" onClick={onConectar} disabled={ocupado} className={BOTAO} style={{ borderColor: BORDA }}>Conectar de novo</button></div>
       </div>
     );
   }
   const ga4 = provedor === "ga4";
   return (
     <div className="rounded-xl border bg-white px-5 py-4" style={{ borderColor: BORDA }}>
-      {cabecalho(<Etiqueta texto="CONECTADO" cor="#2E8932" />)}
+      {cabecalho(<Etiqueta texto="Conectado" cor="#2E8932" />)}
       <div className="mt-4 grid gap-4 border-t pt-4 sm:grid-cols-3" style={{ borderColor: BORDA }}>
         {ga4
           ? <Dado rotulo="Site" valor={c.conta_nome ?? "—"} />
@@ -94,7 +91,7 @@ export function CartaoDeAnuncios({ provedor, estado, ocupado = false, onConectar
       </div>
       {c.ultimo_erro && <p role="alert" className="mt-3 text-[0.75rem] text-[#B07A14]">{c.ultimo_erro}</p>}
       <div className="mt-4 flex flex-wrap items-center justify-end gap-2">
-        <button type="button" onClick={onDesconectar} disabled={ocupado} className={TEXTO}>Desconectar</button>
+        {desconectar}
         <button type="button" onClick={onEscolherConta} disabled={ocupado} className={BOTAO} style={{ borderColor: BORDA }}>{ga4 ? "Trocar site" : "Trocar conta"}</button>
         <button type="button" onClick={onLer} disabled={ocupado} className={BOTAO} style={{ borderColor: BORDA }}>{ocupado ? "Lendo…" : "Ler agora"}</button>
       </div>
@@ -108,7 +105,8 @@ export function CartaoDoMeta({ meta, ...resto }: { meta: EstadoDeMidia; ocupado?
 }
 
 /** A aba Conexões: o Meta Ads e o Google Ads (e, em breve, o TikTok). `aviso` é a frase quando a volta do login não deu certo; `ocupado` é o provedor que está lendo ou conectando. */
-export function ConexoesDaLoja({ estados, aviso, ocupado = null, onConectar, onEscolherConta, onLer, onDesconectar }: {
+export function ConexoesDaLoja({ estados, aviso, ocupado = null, escolha, onConectar, onEscolherConta, onLer, onDesconectar }: {
+  /** A escolha da conta aberta: aparece embaixo do cartão dela. */ escolha?: { provedor: ProvedorDoCartao; conteudo: ReactNode } | null;
   estados: Record<ProvedorDoCartao, EstadoDeMidia>; aviso?: string | null; ocupado?: ProvedorDoCartao | null;
   onConectar?: (p: ProvedorDoCartao) => void; onEscolherConta?: (p: ProvedorDoCartao) => void; onLer?: (p: ProvedorDoCartao) => void; onDesconectar?: (p: ProvedorDoCartao) => void;
 }) {
@@ -119,7 +117,10 @@ export function ConexoesDaLoja({ estados, aviso, ocupado = null, onConectar, onE
       <div className="space-y-2.5">
         <p className={ROTULO}>Anúncios pagos</p>
         {(["meta", "google_ads"] as const).map(p => (
-          <CartaoDeAnuncios key={p} provedor={p} estado={estados[p]} ocupado={ocupado === p} onConectar={() => onConectar?.(p)} onEscolherConta={() => onEscolherConta?.(p)} onLer={() => onLer?.(p)} onDesconectar={() => onDesconectar?.(p)} />
+          <Fragment key={p}>
+            <CartaoDeAnuncios provedor={p} estado={estados[p]} ocupado={ocupado === p} onConectar={() => onConectar?.(p)} onEscolherConta={() => onEscolherConta?.(p)} onLer={() => onLer?.(p)} onDesconectar={() => onDesconectar?.(p)} />
+            {escolha?.provedor === p && escolha.conteudo}
+          </Fragment>
         ))}
         <div className="flex items-center justify-between rounded-xl border bg-white px-5 py-4" style={{ borderColor: BORDA }}>
           <div><p className="text-[0.875rem] font-normal text-[#282525]">TikTok Ads</p><p className="mt-0.5 text-[0.75rem] text-black/40">Gasto e alcance</p></div>
@@ -129,22 +130,23 @@ export function ConexoesDaLoja({ estados, aviso, ocupado = null, onConectar, onE
       <div className="space-y-2.5">
         <p className={ROTULO}>Site e redes</p>
         <CartaoDeAnuncios provedor="ga4" estado={estados.ga4} ocupado={ocupado === "ga4"} onConectar={() => onConectar?.("ga4")} onEscolherConta={() => onEscolherConta?.("ga4")} onLer={() => onLer?.("ga4")} onDesconectar={() => onDesconectar?.("ga4")} />
+        {escolha?.provedor === "ga4" && escolha.conteudo}
       </div>
     </div>
   );
 }
 
-/** A folha de escolher a conta de anúncios. Conta em outra moeda (e conta que não está ativa na Meta) aparece apagada, sem poder escolher. */
-export function EscolherContaSheet({ fonte = "Meta", tipo = "gasto", contas, escolhida, erro, salvando, carregando, onEscolher, onClose, onSalvar }: {
+/** Escolher a conta de anúncios, embaixo do cartão da plataforma. Conta em outra moeda (e conta que não está ativa na Meta) aparece apagada, sem poder escolher. */
+export function EscolherConta({ fonte = "Meta", tipo = "gasto", contas, escolhida, erro, salvando, carregando, onEscolher, onClose, onSalvar }: {
   fonte?: string; tipo?: "gasto" | "visitas"; contas: ContaParaEscolher[] | null; escolhida: string | null; erro?: string | null; salvando?: boolean; carregando?: boolean; onEscolher?: (id: string) => void; onClose: () => void; onSalvar?: () => void;
 }) {
   const [interno, setInterno] = useState(escolhida);
   const atual = escolhida ?? interno;
   return (
-    <RightSheet titulo={tipo === "visitas" ? "Escolha o site do Analytics" : "Escolha a conta de anúncios"} onClose={onClose} footer={fechar => (
+    <NaPagina titulo={tipo === "visitas" ? "Escolha o site do Analytics" : "Escolha a conta de anúncios"} aoFechar={onClose} ocupado={salvando} pe={contas !== null && contas.length > 0 && (
       <>
-        <button type="button" onClick={fechar} disabled={salvando} className={CANCELAR}>Cancelar</button>
-        <button type="button" onClick={onSalvar} disabled={salvando || !atual} className={SALVAR}>{salvando ? "Conectando…" : "Conectar esta conta"}</button>
+        <button type="button" onClick={onClose} disabled={salvando} className={DESISTIR}>Cancelar</button>
+        <button type="button" onClick={onSalvar} disabled={salvando || !atual} className={FAZER}>{salvando ? "Conectando…" : tipo === "visitas" ? "Conectar este site" : "Conectar esta conta"}</button>
       </>
     )}>
       <div className="space-y-3">
@@ -172,6 +174,6 @@ export function EscolherContaSheet({ fonte = "Meta", tipo = "gasto", contas, esc
           </div>
         )}
       </div>
-    </RightSheet>
+    </NaPagina>
   );
 }

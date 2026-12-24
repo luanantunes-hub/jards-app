@@ -1,15 +1,18 @@
 import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/supabase/types";
+import { somarDias } from "@/lib/ticketeria/assistente";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
+import { casaComABusca, temRecorte, type RecorteDosPedidos, type SituacaoDoRecorte } from "@/lib/ticketeria/chat-dos-pedidos";
 import { montarInicio, type InicioDaLoja } from "@/lib/ticketeria/inicio";
 import { montarCompras, montarResumoDasVendas, type EntradaDasVendas, type LinhaDeIngressoEmitido, type LinhaDePedido, type LinhaDeReembolso, type LinhaDeSessao, type TotaisDasVendas, type VendasDaLoja } from "@/lib/ticketeria/vendas";
 
 type Admin = SupabaseClient<Database>;
 /** Quantas compras vêm por vez na lista de Vendas. */
 export const TAMANHO_DA_PAGINA_DE_COMPRAS = 50;
-export type FiltroDeCompras = "todas" | "pagas" | "aguardando";
-export type ComprasDaPagina = { compras: VendasDaLoja["compras"]; ha_mais: boolean };
+export type FiltroDeCompras = SituacaoDoRecorte;
+/** `soma`: o total do recorte inteiro, não só da página (só vem quando há recorte). `cortada`: a loja tem mais compras do que a busca lê; o total é parcial. */
+export type ComprasDaPagina = { compras: VendasDaLoja["compras"]; ha_mais: boolean; soma?: { compras: number; valor_centavos: number; cortada: boolean } };
 
 const COLUNAS_DO_PEDIDO = "id, codigo, comprador_nome, comprador_email, sessao_id, situacao, total_centavos, taxa_centavos, produtor_centavos, custo_meio_centavos, custo_meio_real_centavos, pago_em, created_at, respostas";
 
@@ -54,14 +57,72 @@ export async function comprasDaLoja(admin: Admin, lojaId: string, o: { pagina: n
   if (o.id) consulta = consulta.eq("id", o.id);
   else if (o.filtro === "pagas") consulta = consulta.eq("situacao", "pago");
   else if (o.filtro === "aguardando") consulta = consulta.eq("situacao", "aguardando_pagamento");
+  else if (o.filtro === "canceladas") consulta = consulta.eq("situacao", "cancelado");
   const de = Math.max(0, o.pagina) * TAMANHO_DA_PAGINA_DE_COMPRAS;
   // Uma linha a mais que a página: se ela vier, há outra página (sem contar tudo).
   const { data } = await consulta.order("created_at", { ascending: false }).order("id", { ascending: false }).range(de, de + TAMANHO_DA_PAGINA_DE_COMPRAS);
   const linhas = (data ?? []) as LinhaDePedido[];
   const ha_mais = !o.id && linhas.length > TAMANHO_DA_PAGINA_DE_COMPRAS;
-  const pedidos = linhas.slice(0, TAMANHO_DA_PAGINA_DE_COMPRAS);
-  if (pedidos.length === 0) return { compras: [], ha_mais: false };
+  return { compras: await comDetalhe(t, linhas.slice(0, TAMANHO_DA_PAGINA_DE_COMPRAS)), ha_mais };
+}
 
+const POR_LEITURA = 1000, LEITURAS_NO_MAXIMO = 20;
+
+/**
+ * As compras de um recorte do chat (evento, sessão, dias da compra, quem comprou): lê só o essencial das compras da loja, 1.000 por vez, separa as que
+ * casam (o nome é comparado sem acento, o que o banco não faz) e soma todas; o detalhe só vem para as da página.
+ */
+export async function comprasDoRecorte(admin: Admin, lojaId: string, r: RecorteDosPedidos, pagina: number): Promise<ComprasDaPagina> {
+  if (!temRecorte(r)) return comprasDaLoja(admin, lojaId, { pagina, filtro: r.situacao });
+  const t = clienteDaTicketeria(admin);
+  const vazia = { compras: [], ha_mais: false, soma: { compras: 0, valor_centavos: 0, cortada: false } };
+  let sessoes: Set<string> | null = null;
+  if (r.sessao) sessoes = new Set([r.sessao]);
+  else if (r.evento) {
+    const { data, error } = await t.from("ticketeria_sessoes").select("id").eq("evento_id", r.evento);
+    if (error) throw new Error(error.message);
+    sessoes = new Set((data ?? []).map(s => s.id));
+    if (sessoes.size === 0) return vazia;
+  }
+  // O código do ingresso (10 letras e números) leva à compra dele.
+  const codigo = r.busca?.replace(/[\s-]/g, "").toUpperCase() ?? "";
+  let peloIngresso: string | null = null;
+  if (/^[A-HJ-NP-Z2-9]{10}$/.test(codigo)) {
+    const { data } = await t.from("ticketeria_ingressos_emitidos").select("pedido_id").eq("codigo", codigo).maybeSingle();
+    peloIngresso = data?.pedido_id ?? null;
+  }
+  // "Pagas de ontem" é o dia em que o pagamento caiu; sem isso, o dia em que a compra foi feita.
+  const quando = r.situacao === "pagas" ? "pago_em" : "created_at";
+  const SITUACAO = { pagas: "pago", aguardando: "aguardando_pagamento", canceladas: "cancelado" } as const;
+  const achadas: string[] = [];
+  let valor = 0, cortada = false;
+  for (let i = 0; ; i++) {
+    if (i === LEITURAS_NO_MAXIMO) { cortada = true; break; }
+    let consulta = t.from("ticketeria_pedidos").select("id, codigo, comprador_nome, comprador_email, sessao_id, total_centavos").eq("loja_id", lojaId);
+    if (r.situacao !== "todas") consulta = consulta.eq("situacao", SITUACAO[r.situacao]);
+    if (r.sessao) consulta = consulta.eq("sessao_id", r.sessao);
+    if (r.de) consulta = consulta.gte(quando, `${r.de}T00:00:00-03:00`);
+    if (r.ate) consulta = consulta.lt(quando, `${somarDias(r.ate, 1)}T00:00:00-03:00`);
+    const { data, error } = await consulta.order("created_at", { ascending: false }).order("id", { ascending: false }).range(i * POR_LEITURA, (i + 1) * POR_LEITURA - 1);
+    if (error) throw new Error(error.message);
+    for (const p of data ?? []) {
+      if (sessoes && !sessoes.has(p.sessao_id)) continue;
+      if (r.busca && p.id !== peloIngresso && !casaComABusca(p, r.busca)) continue;
+      achadas.push(p.id);
+      valor += p.total_centavos;
+    }
+    if ((data ?? []).length < POR_LEITURA) break;
+  }
+  const de = pagina * TAMANHO_DA_PAGINA_DE_COMPRAS;
+  const ids = achadas.slice(de, de + TAMANHO_DA_PAGINA_DE_COMPRAS);
+  const { data: linhas, error } = ids.length ? await t.from("ticketeria_pedidos").select(COLUNAS_DO_PEDIDO).eq("loja_id", lojaId).in("id", ids) : { data: [], error: null };
+  if (error) throw new Error(error.message);
+  return { compras: await comDetalhe(t, (linhas ?? []) as LinhaDePedido[]), ha_mais: achadas.length > de + ids.length, soma: { compras: achadas.length, valor_centavos: valor, cortada } };
+}
+
+/** As compras com os ingressos, os itens e a sessão de cada uma, prontas para a tela (da mais recente). */
+async function comDetalhe(t: ReturnType<typeof clienteDaTicketeria>, pedidos: LinhaDePedido[]): Promise<VendasDaLoja["compras"]> {
+  if (pedidos.length === 0) return [];
   const ids = pedidos.map(p => p.id);
   const idsDasSessoes = [...new Set(pedidos.map(p => p.sessao_id))];
   const [{ data: itens }, { data: emitidos }, { data: sessoes }] = await Promise.all([
@@ -77,13 +138,10 @@ export async function comprasDaLoja(admin: Admin, lojaId: string, o: { pagina: n
   ]);
   const quantidadePorPedido: Record<string, number> = {};
   for (const it of itens ?? []) quantidadePorPedido[it.pedido_id] = (quantidadePorPedido[it.pedido_id] ?? 0) + it.quantidade;
-  return {
-    compras: montarCompras({
-      pedidos, quantidadePorPedido, emitidos: (emitidos ?? []) as LinhaDeIngressoEmitido[], sessoes: (sessoes ?? []) as LinhaDeSessao[],
-      tituloDoEvento: Object.fromEntries((eventos ?? []).map(e => [e.id, e.titulo])), fusoDoLocal: Object.fromEntries((locais ?? []).map(l => [l.id, l.fuso])),
-    }),
-    ha_mais,
-  };
+  return montarCompras({
+    pedidos, quantidadePorPedido, emitidos: (emitidos ?? []) as LinhaDeIngressoEmitido[], sessoes: (sessoes ?? []) as LinhaDeSessao[],
+    tituloDoEvento: Object.fromEntries((eventos ?? []).map(e => [e.id, e.titulo])), fusoDoLocal: Object.fromEntries((locais ?? []).map(l => [l.id, l.fuso])),
+  });
 }
 
 /** O que o produtor já pode sacar agora e o que já sacou (as transferências aprovadas pela validação de saque). Sem conta no Asaas, zero. */

@@ -1,5 +1,6 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { abrirGasto } from "@/lib/ticketeria/gasto-da-ia";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { z } from "zod/v4";
 import { AGRUPAMENTOS, CATALOGO, ESCALAS, MEDIDAS, PERIODOS, SITUACOES, VISUAIS, painelPronto, validarReceita, type Agrupamento, type FonteQueFalta, type Medida, type Periodo, type Receita, type Visual } from "@/lib/ticketeria/paineis";
@@ -30,7 +31,7 @@ const BlocoZ = z.object({
 // A API aceita no máximo 16 campos que podem ser nulos num formato de resposta: só os de lista fechada (enum) ficam nulos; texto vazio,
 // lista vazia, falso e limite 0 querem dizer "nada" (18/12/2026: com 19, toda pergunta que ia para a IA falhava com erro 400).
 const RespostaZ = z.object({
-  acao: z.enum(["usar", "novo", "falta", "fora"]),
+  acao: z.enum(["usar", "novo", "conversa", "falta", "fora"]),
   ajuste: z.boolean(),
   usar: z.string(),
   periodo: z.enum(chaves<Periodo>(PERIODOS)).nullable(),
@@ -47,15 +48,18 @@ export type ResultadoDaIa =
   | { tipo: "usar"; id: string; periodo?: Periodo; evento?: string }
   | { tipo: "novo"; receita: Receita; ajuste: boolean }
   | { tipo: "fora" }
+  /** Pede estimativa, plano, opinião ou explicação: quem responde é a conversa (conversa-ia.ts), em texto. */
+  | { tipo: "conversa" }
   | { tipo: "falta"; oQue: string; fonte: FonteQueFalta; alternativas: string[] }
-  | { tipo: "erro"; motivo: "desligada" | "ocupada" | "nao_entendi" | "falha" };
+  | { tipo: "erro"; motivo: "desligada" | "ocupada" | "nao_entendi" | "falha" | "teto" };
 
 const SISTEMA = [
   "Você transforma a pergunta de quem vende ingressos num painel. Nunca responde em texto: escolhe um painel pronto ou monta um novo com o vocabulário abaixo.",
   "Responda só o JSON pedido.",
   "- acao \"usar\": a pergunta é atendida por um painel pronto; ponha o id em usar (e periodo/evento se a pergunta disser).",
   "- acao \"novo\": monte titulo (curto, até 40 letras, sem ponto final), periodo, evento (o id, ou null) e de 1 a 6 blocos.",
-  "- acao \"falta\": a pergunta precisa de um dado que não está nas medidas nem nos agrupamentos abaixo (ex.: idade, gênero ou cidade de quem compra, curtidas e seguidores das redes, concorrentes). Não invente um painel parecido: diga em falta_o_que o que falta (curto, minúsculo, ex.: \"a idade de quem compra\"), em falta_fonte de onde viria (meta ou google_ads para anúncios dessas redes, anuncios para anúncios sem rede dita, nenhuma para o resto) e em alternativas até 3 perguntas curtas, sem ponto final, que os dados de hoje respondem e que chegam perto do que a pessoa queria.",
+  "- acao \"conversa\": a pergunta não se responde com um gráfico do que já foi vendido, e sim com raciocínio em texto: estimar, prever ou simular (demanda, público, preço ou receita de um show ou evento que ainda não existe ou não está à venda), planejar, decidir, pedir opinião, ideia, explicação ou comparação com o mercado. Ex.: \"quantas pessoas viriam num show de jazz\", \"previsão de demanda de um show novo\", \"dá para fazer duas sessões no sábado\", \"quanto cobrar por um festival\". Previsão nunca é \"falta\".",
+  "- acao \"falta\": a pergunta quer ver um dado que já teria de estar guardado e que não está nas medidas nem nos agrupamentos abaixo (ex.: idade, gênero ou cidade de quem compra, curtidas e seguidores das redes, concorrentes). Não invente um painel parecido: diga em falta_o_que o que falta (curto, minúsculo, ex.: \"a idade de quem compra\"), em falta_fonte de onde viria (meta ou google_ads para anúncios dessas redes, anuncios para anúncios sem rede dita, nenhuma para o resto) e em alternativas até 3 perguntas curtas, sem ponto final, que os dados de hoje respondem e que chegam perto do que a pessoa queria.",
   "- Com um painel aberto, a pergunta pode ser um ajuste dele (tirar, pôr ou trocar um bloco, mudar o desenho, a ordem, o período, o evento ou o título; ex.: \"tira o gráfico de cupom\", \"põe a lotação no começo\", \"troca a rosca por barras\"). Aí acao = novo, ajuste = true e a receita inteira volta com o resto igual (mesmo título, salvo se a pessoa pedir outro). Pergunta sobre outro assunto não é ajuste: ajuste = false.",
   "- acao \"fora\": a pergunta não é sobre vendas, compras, sessões, porta, público ou divulgação.",
   "Blocos (campos que não se aplicam ficam null). O bloco principal é o grafico, montado como Lego:",
@@ -77,6 +81,7 @@ const SISTEMA = [
 
 function interpretar(r: Resposta, idsDosEventos: string[]): ResultadoDaIa | string {
   if (r.acao === "fora") return { tipo: "fora" };
+  if (r.acao === "conversa") return { tipo: "conversa" };
   if (r.acao === "falta") {
     const alternativas = (r.alternativas ?? []).map(a => a.trim().replace(/[.?!]+$/, "").slice(0, 80)).filter(Boolean).slice(0, 3);
     return { tipo: "falta", oQue: (r.falta_o_que ?? "").trim().replace(/\.$/, "").slice(0, 80) || "esse dado", fonte: r.falta_fonte ?? "nenhuma", alternativas };
@@ -94,7 +99,7 @@ function interpretar(r: Resposta, idsDosEventos: string[]): ResultadoDaIa | stri
   return { tipo: "novo", receita, ajuste: r.ajuste === true };
 }
 
-export async function perguntarAoClaude(pergunta: string, eventos: { id: string; titulo: string }[], aberto: Receita | null): Promise<ResultadoDaIa> {
+export async function perguntarAoClaude(organizacao: string, pergunta: string, eventos: { id: string; titulo: string }[], aberto: Receita | null): Promise<ResultadoDaIa> {
   if (!process.env.ANTHROPIC_API_KEY) return { tipo: "erro", motivo: "desligada" };
   const cliente = new Anthropic();
   const contexto = [
@@ -105,27 +110,35 @@ export async function perguntarAoClaude(pergunta: string, eventos: { id: string;
   const ids = eventos.map(e => e.id);
   const mensagens: Anthropic.MessageParam[] = [{ role: "user", content: contexto }];
 
-  for (const modelo of [MODELO_RAPIDO, MODELO_RESERVA]) {
-    try {
-      const resposta = await cliente.messages.parse({
-        model: modelo,
-        max_tokens: 2000,
-        system: SISTEMA,
-        messages: mensagens,
-        output_config: { effort: "low", format: zodOutputFormat(RespostaZ) },
-      });
-      console.info(`[ticketeria] painel por IA (${modelo}): ${resposta.usage.input_tokens} + ${resposta.usage.output_tokens} tokens`);
-      const r = resposta.stop_reason === "refusal" ? null : resposta.parsed_output;
-      const resultado = r ? interpretar(r, ids) : "A resposta não veio no formato pedido.";
-      if (typeof resultado !== "string") return resultado;
-      // A segunda tentativa vê a primeira e o que estava errado.
-      mensagens.push({ role: "assistant", content: JSON.stringify(r ?? {}) }, { role: "user", content: `${resultado} Responda de novo.` });
-    } catch (erro) {
-      if (erro instanceof Anthropic.RateLimitError) return { tipo: "erro", motivo: "ocupada" };
-      if (erro instanceof Anthropic.AuthenticationError) { console.error("[ticketeria] chave da Anthropic recusada"); return { tipo: "erro", motivo: "desligada" }; }
-      console.error("[ticketeria] painel por IA:", erro instanceof Error ? erro.message : erro);
-      return { tipo: "erro", motivo: "falha" };
+  const gasto = await abrirGasto(organizacao, "leitura");
+  if (typeof gasto === "string") return { tipo: "erro", motivo: gasto };
+  try {
+    for (const modelo of [MODELO_RAPIDO, MODELO_RESERVA]) {
+      try {
+        const resposta = await cliente.messages.parse({
+          model: modelo,
+          max_tokens: 2000,
+          system: SISTEMA,
+          messages: mensagens,
+          output_config: { effort: "low", format: zodOutputFormat(RespostaZ) },
+        });
+        gasto.somar(resposta.model, resposta.usage);
+        console.info(`[ticketeria] painel por IA (${modelo}): ${resposta.usage.input_tokens} + ${resposta.usage.output_tokens} tokens`);
+        const r = resposta.stop_reason === "refusal" ? null : resposta.parsed_output;
+        const resultado = r ? interpretar(r, ids) : "A resposta não veio no formato pedido.";
+        if (typeof resultado !== "string") return resultado;
+        // A segunda tentativa vê a primeira e o que estava errado.
+        mensagens.push({ role: "assistant", content: JSON.stringify(r ?? {}) }, { role: "user", content: `${resultado} Responda de novo.` });
+      } catch (erro) {
+        gasto.falhou(erro);
+        if (erro instanceof Anthropic.RateLimitError) return { tipo: "erro", motivo: "ocupada" };
+        if (erro instanceof Anthropic.AuthenticationError) { console.error("[ticketeria] chave da Anthropic recusada"); return { tipo: "erro", motivo: "desligada" }; }
+        console.error("[ticketeria] painel por IA:", erro instanceof Error ? erro.message : erro);
+        return { tipo: "erro", motivo: "falha" };
+      }
     }
+  } finally {
+    await gasto.fechar();
   }
   return { tipo: "erro", motivo: "nao_entendi" };
 }

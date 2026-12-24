@@ -15,8 +15,8 @@ const sha256 = (texto: string) => createHash("sha256").update(texto).digest("hex
 type Resposta = { status: number; corpo: object };
 const erro = (e: unknown) => console.error("[ticketeria] reembolso pela página:", e instanceof Error ? e.message : e);
 
-/** O botão "Pedir reembolso": confere o pedido, grava o link e manda o e-mail ao endereço da compra. O estorno NÃO acontece aqui. */
-export async function pedirReembolsoPelaPagina(pedido: string): Promise<Resposta> {
+/** O botão "Pedir reembolso": confere o pedido, grava o link e manda o e-mail ao endereço da compra. O estorno NÃO acontece aqui. Com `organizador`, quem pediu foi a loja, pelo chat de Pedidos. */
+export async function pedirReembolsoPelaPagina(pedido: string, organizador?: string): Promise<Resposta> {
   const admin = createAdminClient();
   const t = clienteDaTicketeria(admin);
   // O código do link é sorteado aqui; no banco fica só o hash dele.
@@ -30,7 +30,7 @@ export async function pedirReembolsoPelaPagina(pedido: string): Promise<Resposta
     return { status: RECUSAS_DO_PEDIDO[motivo].status, corpo: { error: motivo, mensagem: RECUSAS_DO_PEDIDO[motivo].mensagem } };
   }
   if (!r.email || !r.nome || !r.codigo || !r.expira_em) { erro(new Error("resposta inesperada do banco ao pedir o link")); return { status: 500, corpo: { error: "falha", mensagem: "Não foi possível pedir o reembolso agora. Tente de novo em instantes." } }; }
-  const m = mensagemDoLinkDeReembolso({ nome: r.nome.split(" ")[0] || r.nome, codigo: r.codigo, endereco: `${appUrl()}/pedido/${pedido}/reembolso?c=${codigo}`, expiraEm: r.expira_em });
+  const m = mensagemDoLinkDeReembolso({ nome: r.nome.split(" ")[0] || r.nome, codigo: r.codigo, endereco: `${appUrl()}/pedido/${pedido}/reembolso?c=${codigo}`, expiraEm: r.expira_em, ...(organizador ? { organizador } : {}) });
   const envio = await sendTransactionalEmail({ to: r.email, subject: m.assunto, text: m.texto, html: m.html });
   if (!envio.ok) {
     // O e-mail não saiu: o link não serve para nada. Apaga, para a pessoa poder tentar de novo sem esperar.

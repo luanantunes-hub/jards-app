@@ -48,7 +48,28 @@ const TODAS: Record<GrupoId, Aba[]> = {
 export const SUBITENS_DO_MENU: Readonly<Record<string, readonly Aba[]>> = {
   "/ingressos/recebimentos": TODAS.financeiro,
   "/ingressos/divulgacao": TODAS.divulgacao,
+  "/ingressos/integracoes": [INTEGRACOES, { rotulo: "Memória da IA", href: "/ingressos/memoria" }],
 };
+
+/** Uma página que pode ir ao menu. `doMenu`: está nele de fábrica. `fixa`: o palito, com a frase que diz por que não sai (lib/ticketeria/meu-espaco.ts). */
+export type PaginaDoMenu = { href: string; rotulo: string; /** Como a pessoa a chama, sem acento. */ chamam: readonly string[]; doMenu?: true; fixa?: string };
+export const PAGINAS_DO_MENU: readonly PaginaDoMenu[] = [
+  { href: "/ingressos", rotulo: "Início", chamam: ["inicio", "pagina inicial"], doMenu: true, fixa: "O Início não sai: é por ele que se chega ao chat e se traz o resto de volta." },
+  { href: "/ingressos/eventos", rotulo: "Programação", chamam: ["programacao", "eventos", "agenda"], doMenu: true },
+  { href: "/ingressos/vender", rotulo: "Vendas", chamam: ["vendas", "vender"], doMenu: true },
+  { href: "/ingressos/recebimentos", rotulo: "Financeiro", chamam: ["financeiro", "recebimentos"], doMenu: true, fixa: "O Financeiro não sai: é por ele que se chega ao dinheiro, aos pedidos e à porta." },
+  { href: "/ingressos/divulgacao", rotulo: "Marketing", chamam: ["marketing", "divulgacao", "campanhas"], doMenu: true },
+  { href: "/ingressos/integracoes", rotulo: "Configurações", chamam: ["configuracoes", "configuracao", "integracoes"], doMenu: true },
+  { href: "/ingressos/vendas", rotulo: "Pedidos", chamam: ["pedidos", "compras"] },
+  { href: "/ingressos/porta", rotulo: "Controle de entrada", chamam: ["controle de entrada", "porta", "entrada"] },
+  { href: "/ingressos/bilheteria", rotulo: "Bilheteria", chamam: ["bilheteria"] },
+  { href: "/ingressos/site", rotulo: "Loja online", chamam: ["loja online", "loja", "site"] },
+  { href: "/ingressos/conteudos", rotulo: "Conteúdos", chamam: ["conteudos", "conteudo", "noticias", "elenco"] },
+  { href: "/ingressos/cupons", rotulo: "Cupons", chamam: ["cupons", "cupom"] },
+  { href: "/ingressos/espera", rotulo: "Lista de espera", chamam: ["lista de espera", "espera"] },
+  { href: "/ingressos/publico", rotulo: "Público", chamam: ["publico", "contatos"] },
+  { href: "/ingressos/locais", rotulo: "Espaços", chamam: ["espacos", "espaco", "locais"] },
+];
 
 /** As abas e os "+" de um grupo para esta loja. */
 export function barraDoGrupo(grupo: GrupoId, _loja: EscolhasDaLoja, ativa: Aba): BarraDeAbas {
@@ -86,5 +107,6 @@ export function escolhasDoComecar(atual: EscolhasDaLoja, respondeu: { canais: re
 /** As páginas de cada caixa de Vendas (a Bilheteria, a Loja online) não têm barra de abas: têm um "← Vendas" que leva de volta à página de caixas. */
 const PAGINAS_DAS_CAIXAS = ["/ingressos/bilheteria", "/ingressos/site"];
 export function voltaDaRota(path: string): { rotulo: string; href: string } | null {
+  if (path === "/ingressos/conteudos") return { rotulo: "Loja online", href: "/ingressos/site" };
   return PAGINAS_DAS_CAIXAS.some(rota => path === rota || path.startsWith(rota + "/")) ? { rotulo: "Vendas", href: "/ingressos/vender" } : null;
 }

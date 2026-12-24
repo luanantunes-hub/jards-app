@@ -4,7 +4,7 @@
 
 // ─── Blocos ─────────────────────────────────────────────────────────────────
 
-export const TIPOS_DE_BLOCO = ["capa", "titulo", "texto", "colunas", "imagem", "galeria", "video", "mapa", "botao", "contagem", "faq", "patrocinadores", "programacao", "ingressos", "agenda", "contato"] as const;
+export const TIPOS_DE_BLOCO = ["capa", "titulo", "texto", "colunas", "imagem", "galeria", "video", "mapa", "botao", "contagem", "faq", "patrocinadores", "programacao", "ingressos", "agenda", "conteudos", "contato"] as const;
 export type TipoDeBloco = (typeof TIPOS_DE_BLOCO)[number];
 
 /** Os cinco jeitos do destaque do alto da página (a biblioteca de seções, passo 3; desenhos aprovados pelo dono em 20/11/2026). O bloco segue com o tipo "capa" no banco. */
@@ -33,14 +33,25 @@ export const ROTULO_DO_LAYOUT_DA_AGENDA: Record<LayoutDaAgenda, { nome: string; 
   filtros: { nome: "Com filtros", frase: "Filtra por mês e por espaço, e busca pelo nome." },
 };
 
+/** Os jeitos de mostrar um conteúdo da casa (lib/ticketeria/conteudos.ts): notícias em cartões, elenco em retratos, temporadas em lista. */
+export const JEITOS_DOS_CONTEUDOS = ["cartoes", "retratos", "lista"] as const;
+export type JeitoDosConteudos = (typeof JEITOS_DOS_CONTEUDOS)[number];
+export const ROTULO_DO_JEITO: Record<JeitoDosConteudos, { nome: string; frase: string }> = {
+  cartoes: { nome: "Cartões", frase: "Imagem deitada, título e resumo." },
+  retratos: { nome: "Retratos", frase: "Fotos em pé, com o nome embaixo." },
+  lista: { nome: "Lista", frase: "Uma linha por item, com a data." },
+};
+/** Quantos itens um bloco mostra, no máximo; 0 = todos. */
+export const MAX_ITENS_DO_BLOCO = 24;
+
 export const ROTULO_DO_TIPO_DE_BLOCO: Record<TipoDeBloco, string> = {
   capa: "Destaque do alto", titulo: "Título", texto: "Texto", colunas: "Duas colunas", imagem: "Imagem", galeria: "Galeria", video: "Vídeo", mapa: "Mapa", botao: "Botão com link",
-  agenda: "Agenda de eventos", contagem: "Contagem regressiva", faq: "Perguntas frequentes", patrocinadores: "Patrocinadores", programacao: "Programação de um espaço (Produção)", ingressos: "Ingressos de um evento", contato: "Contato",
+  agenda: "Agenda de eventos", contagem: "Contagem regressiva", faq: "Perguntas frequentes", patrocinadores: "Patrocinadores", programacao: "Programação de um espaço (Produção)", ingressos: "Ingressos de um evento", conteudos: "Conteúdos da casa", contato: "Contato",
 };
 
 /** Os grupos do seletor "Acrescentar bloco", na ordem em que aparecem (desenho aprovado pelo dono em 20/11/2026). */
 export const GRUPOS_DE_BLOCOS: { titulo: string; tipos: readonly TipoDeBloco[] }[] = [
-  { titulo: "Conteúdo", tipos: ["capa", "titulo", "texto", "colunas", "imagem", "galeria"] },
+  { titulo: "Conteúdo", tipos: ["capa", "titulo", "texto", "colunas", "imagem", "galeria", "conteudos"] },
   { titulo: "Mídia e local", tipos: ["video", "mapa", "contato"] },
   { titulo: "Venda e confiança", tipos: ["ingressos", "agenda", "botao", "contagem", "faq", "patrocinadores", "programacao"] },
 ];
@@ -83,6 +94,8 @@ export type Bloco =
   | { tipo: "ingressos"; titulo: string; evento_id: string | null }
   /** A lista dos eventos publicados da loja com sessão por vir, cada um com a próxima sessão, o preço e o link para a página do evento. */
   | { tipo: "agenda"; titulo: string; layout: LayoutDaAgenda }
+  /** Os itens no ar de um conteúdo da casa (notícias, elenco…), os primeiros `limite`; sem conteúdo, ou de outra casa, o bloco não mostra nada. */
+  | { tipo: "conteudos"; titulo: string; conteudo_id: string | null; layout: JeitoDosConteudos; limite: number }
   | { tipo: "contato"; email: string; telefone: string; endereco: string };
 
 export const MAX_BLOCOS_POR_PAGINA = 60;
@@ -337,6 +350,14 @@ export function lerBloco(entrada: unknown): LeituraDoBloco {
       const layout = bruto === "" ? LAYOUT_PADRAO_DA_AGENDA : (bruto as LayoutDaAgenda);
       return titulo.length > 120 ? { ok: false, erro: "O título da agenda pode ter até 120 letras." } : { ok: true, bloco: { tipo: "agenda", titulo, layout } };
     }
+    case "conteudos": {
+      const titulo = texto(e.titulo), id = texto(e.conteudo_id), layout = texto(e.layout) || "cartoes", limite = e.limite === undefined || e.limite === null ? 0 : Number(e.limite);
+      if (titulo.length > 120) return { ok: false, erro: "O título pode ter até 120 letras." };
+      if (id !== "" && !UUID.test(id)) return { ok: false, erro: "Escolha um dos conteúdos da casa." };
+      if (!(JEITOS_DOS_CONTEUDOS as readonly string[]).includes(layout)) return { ok: false, erro: "Escolha cartões, retratos ou lista." };
+      if (!Number.isInteger(limite) || limite < 0 || limite > MAX_ITENS_DO_BLOCO) return { ok: false, erro: `Dá para mostrar de 1 a ${MAX_ITENS_DO_BLOCO} itens, ou todos.` };
+      return { ok: true, bloco: { tipo: "conteudos", titulo, conteudo_id: id || null, layout: layout as JeitoDosConteudos, limite } };
+    }
     default:
       return { ok: false, erro: "Escolha o tipo do bloco." };
   }
@@ -457,6 +478,11 @@ export function eventosDosBlocos(blocos: readonly Bloco[]): string[] {
   return [...new Set(blocos.flatMap(bloco => (bloco.tipo === "ingressos" && bloco.evento_id ? [bloco.evento_id] : [])))];
 }
 
+/** Os conteúdos da casa que os blocos mostram, sem repetir. */
+export function conteudosDosBlocos(blocos: readonly Bloco[]): string[] {
+  return [...new Set(blocos.flatMap(bloco => (bloco.tipo === "conteudos" && bloco.conteudo_id ? [bloco.conteudo_id] : [])))];
+}
+
 /** Ordem simples de um item do menu do site: início primeiro, o resto pela ordem e pelo título. */
 export function ordemDasPaginas<T extends { slug: string; ordem: number; titulo: string }>(paginas: readonly T[]): T[] {
   return [...paginas].sort((a, b) => Number(b.slug === "inicio") - Number(a.slug === "inicio") || a.ordem - b.ordem || a.titulo.localeCompare(b.titulo, "pt-BR"));
@@ -503,10 +529,12 @@ const escapaXml = (texto: string) => texto.replace(/&/g, "&amp;").replace(/</g, 
 export const enderecoDaPagina = (host: string, slug: string) => (slug === "inicio" ? `https://${host}/` : `https://${host}/${slug}`);
 
 /** O sitemap.xml do domínio: as páginas publicadas, com a data da última publicação. */
-export function sitemapDoSite(host: string, paginas: readonly { slug: string; publicada_em: string | null }[], eventos: readonly { slug: string; atualizado_em: string }[] = []): string {
+export function sitemapDoSite(host: string, paginas: readonly { slug: string; publicada_em: string | null }[], eventos: readonly { slug: string; atualizado_em: string }[] = [], conteudos: readonly { caminho: string; atualizado_em: string | null }[] = []): string {
   const daspaginas = paginas.map(pagina => `  <url><loc>${escapaXml(enderecoDaPagina(host, pagina.slug))}</loc>${pagina.publicada_em ? `<lastmod>${escapaXml(pagina.publicada_em.slice(0, 10))}</lastmod>` : ""}</url>`);
   const dosEventos = eventos.map(evento => `  <url><loc>${escapaXml(`https://${host}/e/${evento.slug}`)}</loc><lastmod>${escapaXml(evento.atualizado_em.slice(0, 10))}</lastmod></url>`);
-  const itens = [...daspaginas, ...dosEventos].join("\n");
+  // Uma página com o endereço de um conteúdo já está na lista.
+  const dosConteudos = conteudos.filter(c => !paginas.some(p => p.slug === c.caminho)).map(c => `  <url><loc>${escapaXml(`https://${host}/${c.caminho}`)}</loc>${c.atualizado_em ? `<lastmod>${escapaXml(c.atualizado_em.slice(0, 10))}</lastmod>` : ""}</url>`);
+  const itens = [...daspaginas, ...dosEventos, ...dosConteudos].join("\n");
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${itens}\n</urlset>\n`;
 }
 

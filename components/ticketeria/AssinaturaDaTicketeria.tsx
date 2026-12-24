@@ -4,6 +4,7 @@
 // (assinar com 30 dias de teste, gerenciar no portal do Stripe). Some enquanto a Ticketeria está em construção para a
 // organização que ainda não tem o módulo.
 
+import { SubirDePlano, type SituacaoDoPlano } from "@/components/ticketeria/TetoDaIA";
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { Check, ExternalLink } from "lucide-react";
@@ -24,6 +25,8 @@ export function AssinaturaDaTicketeria({ destacar, retorno }: { destacar: boolea
   const [erro, setErro] = useState("");
   const [esperando, setEsperando] = useState(retorno === "pago");
   const secao = useRef<HTMLElement>(null);
+  const [plano, setPlano] = useState<SituacaoDoPlano | null>(null);
+  const [vez, setVez] = useState(0);
 
   const recarregar = useCallback(async () => {
     if (!organizationId) return null;
@@ -43,6 +46,13 @@ export function AssinaturaDaTicketeria({ destacar, retorno }: { destacar: boolea
       .then(json => { if (ativo) { setSituacao(json); setCarregando(false); } });
     return () => { ativo = false; };
   }, [organizationId]);
+  // Os tokens de IA e a troca de plano; se não der para ler, o cartão segue sem essa parte.
+  useEffect(() => {
+    if (!organizationId || !situacao?.visivel) return;
+    let ativo = true;
+    fetch(`/api/ticketeria/assinatura/plano?organization_id=${organizationId}`).then(r => (r.ok ? r.json() as Promise<SituacaoDoPlano> : null)).catch(() => null).then(p => { if (ativo) setPlano(p); });
+    return () => { ativo = false; };
+  }, [organizationId, situacao?.visivel, vez]);
   useEffect(() => { if (destacar && situacao?.visivel) secao.current?.scrollIntoView({ block: "start" }); }, [destacar, situacao?.visivel]);
 
   // Volta do pagamento: o webhook grava o contrato em segundos.
@@ -88,7 +98,7 @@ export function AssinaturaDaTicketeria({ destacar, retorno }: { destacar: boolea
         <div>
           <h2 id="titulo-ticketeria" className="text-[0.6875rem] font-bold uppercase tracking-widest text-black/40">Ticketeria</h2>
           <p className="mt-3 text-[1.75rem] font-bold leading-none tracking-tight text-[#282525]">
-            {reais(situacao.preco)} <span className="text-[0.8125rem] font-normal tracking-normal text-black/45">por mês</span>
+            {reais(plano?.plano === "mais" ? plano.preco : situacao.preco)} <span className="text-[0.8125rem] font-normal tracking-normal text-black/45">por mês</span>
           </p>
           {descricao.comTeste && <p className="mt-1.5 text-[0.75rem] text-black/45">{situacao.diasDeTeste} dias de teste gratuito.</p>}
         </div>
@@ -116,6 +126,24 @@ export function AssinaturaDaTicketeria({ destacar, retorno }: { destacar: boolea
           <Link href="/ingressos" className="inline-block rounded text-[0.75rem] text-black/55 underline decoration-black/20 underline-offset-2 transition hover:text-black/80 focus-visible:outline-2 focus-visible:outline-[#7259B5]">
             Abrir a Ticketeria
           </Link>
+        )}
+        {plano && (
+          <div className="grid gap-2">
+            <p className="text-[0.75rem] font-medium text-black/70">Tokens de IA</p>
+            <div className="mb-1 grid gap-x-6 gap-y-3 sm:grid-cols-3">
+              {plano.limites.map(l => (
+                <div key={l.qual} className="grid content-start gap-1.5">
+                  <p id={`tokens-${l.qual}`} className="flex justify-between gap-x-3 text-[0.75rem] text-black/55"><span>{l.nome}</span><span className="tabular-nums">{l.usado}%</span></p>
+                  <div role="progressbar" aria-labelledby={`tokens-${l.qual}`} aria-valuenow={l.usado} aria-valuemin={0} aria-valuemax={100} className="h-1.5 overflow-hidden rounded-full bg-black/[.07]">
+                    <div className="h-full rounded-full" style={{ width: `${l.usado}%`, background: l.usado >= 80 ? "#B07A14" : "#7259B5" }} />
+                  </div>
+                  <p className="text-[0.6875rem] text-black/45">{l.volta ? `Zera ${l.volta}` : "Começa na próxima pergunta"}</p>
+                </div>
+              ))}
+            </div>
+            {plano.plano === "mais" ? <p className="text-[0.75rem] text-black/45">Para voltar ao plano de {reais(situacao.preco)}, fale com a gente.</p>
+              : plano.acabou === "mes" && plano.subir === "trocar" && organizationId && <SubirDePlano situacao={plano} organizacao={organizationId} aoSubir={() => { setVez(v => v + 1); void recarregar(); }} />}
+          </div>
         )}
         {!situacao.admin ? (
           <p className="text-[0.75rem] text-black/45">O administrador assina e gerencia a Ticketeria.</p>

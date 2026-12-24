@@ -100,7 +100,7 @@ test("o resultado mostra o que está dentro de “venderia de qualquer jeito”,
 // ─── A previsão: onde investir e o simulador de orçamento ───────────────────
 
 import { RecomendacaoDeInvestimento } from "../components/ticketeria/ModeloView";
-import { SimularOrcamentoSheet } from "../components/ticketeria/SimularOrcamentoSheet";
+import { SimularOrcamento } from "../components/ticketeria/SimularOrcamento";
 import { FATOR_DA_CURVA } from "../lib/ticketeria/modelo-recomendacao";
 
 const curvaDe = (beta: number, lam: number, testado: number) => Array.from({ length: 16 }, (_, i) => {
@@ -135,15 +135,15 @@ test("o resultado mostra a recomendação (confiança boa) só quando recebe o g
 });
 
 test("simular orçamento: o gasto de hoje, a divisão sugerida, o que esperar e o que a frase diz de gastar mais ou menos", () => {
-  const p = html(createElement(SimularOrcamentoSheet, { canais: comCurva, gastoSemanal: gasto, valorInicial: "300", onClose: () => {} }));
-  for (const x of ["Simular orçamento", "Gasto por semana (todos os canais, em reais)", "Em geral você gasta R$ 240,00 por semana", "Hoje", "Dividindo como sugerido", "Meta Ads", "Google Ads", "Ingressos esperados por semana, pelos anúncios", "Custo por ingresso", "entre ", "Sobre os R$ 60,00 a mais por semana, o modelo espera", "É uma previsão, não uma garantia"]) assert.ok(p.includes(x), `falta: ${x}`);
-  const menos = html(createElement(SimularOrcamentoSheet, { canais: comCurva, gastoSemanal: gasto, valorInicial: "100", onClose: () => {} }));
-  assert.ok(menos.includes("Com R$ 140,00 a menos por semana, o modelo espera"));
-  const alto = html(createElement(SimularOrcamentoSheet, { canais: comCurva, gastoSemanal: gasto, valorInicial: "400", onClose: () => {} }));
+  const p = html(createElement(SimularOrcamento, { canais: comCurva, gastoSemanal: gasto, pedido: { valor: "300" }, onClose: () => {} }));
+  for (const x of ["Simular orçamento", "Hoje você gasta R$ 240,00 por semana em anúncios. E se fossem", "É a base da comparação", "Meta Ads", "Google Ads", "Como hoje", "O mesmo dinheiro, dividido melhor", "Outro valor", "ingressos por semana", "Custo por ingresso", "entre ", "R$ 60,00 a mais por semana: ", "É uma previsão, não uma garantia"]) assert.ok(p.includes(x), `falta: ${x}`);
+  const menos = html(createElement(SimularOrcamento, { canais: comCurva, gastoSemanal: gasto, pedido: { valor: "100" }, onClose: () => {} }));
+  assert.ok(menos.includes("R$ 140,00 a menos por semana: "));
+  const alto = html(createElement(SimularOrcamento, { canais: comCurva, gastoSemanal: gasto, pedido: { valor: "400" }, onClose: () => {} }));
   assert.ok(alto.includes("passa do que você já testou") || alto.includes("passam do que você já testou") || alto.includes("a mais por semana"), "ou avisa da faixa, ou só diz o ganho");
-  const ruim = html(createElement(SimularOrcamentoSheet, { canais: comCurva, gastoSemanal: gasto, valorInicial: "abc", onClose: () => {} }));
-  assert.ok(ruim.includes("Digite um valor em reais") && !ruim.includes("Dividindo como sugerido"));
-  assert.ok(html(createElement(SimularOrcamentoSheet, { canais: [comCurva[2]], gastoSemanal: {}, onClose: () => {} })).includes("Ainda não há canal com anúncio e curva para simular"));
+  const ruim = html(createElement(SimularOrcamento, { canais: comCurva, gastoSemanal: gasto, pedido: { valor: "abc" }, onClose: () => {} }));
+  assert.ok(ruim.includes("Digite um valor em reais") && !ruim.includes("Outro valor"));
+  assert.ok(html(createElement(SimularOrcamento, { canais: [comCurva[2]], gastoSemanal: {}, onClose: () => {} })).includes("Ainda não há canal com anúncio e curva para simular"));
 });
 
 test("a cautela: com menos de 104 semanas a tela não recomenda canal, só mostra a tabela como indício; com confiança boa recomenda", () => {
@@ -155,8 +155,8 @@ test("a cautela: com menos de 104 semanas a tela não recomenda canal, só mostr
 });
 
 test("a cautela no simulador: aviso de indício com pouco histórico e faixa com margem alargada", () => {
-  const media = html(createElement(SimularOrcamentoSheet, { canais: comCurva, gastoSemanal: gasto, valorInicial: "300", confianca: "media", semanas: 58, onClose: () => {} }));
+  const media = html(createElement(SimularOrcamento, { canais: comCurva, gastoSemanal: gasto, pedido: { valor: "300" }, confianca: "media", semanas: 58, onClose: () => {} }));
   assert.ok(media.includes("Com 58 semanas de dados, trate este resultado como indício") && media.includes("com margem alargada"));
-  const boa = html(createElement(SimularOrcamentoSheet, { canais: comCurva, gastoSemanal: gasto, valorInicial: "300", confianca: "boa", semanas: 104, onClose: () => {} }));
+  const boa = html(createElement(SimularOrcamento, { canais: comCurva, gastoSemanal: gasto, pedido: { valor: "300" }, confianca: "boa", semanas: 104, onClose: () => {} }));
   assert.ok(!boa.includes("trate este resultado como indício"));
 });

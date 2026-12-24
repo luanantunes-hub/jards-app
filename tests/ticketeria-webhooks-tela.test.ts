@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { AvisosSheet, CartaoDosWebhooks, WebhookSheet } from "../components/ticketeria/WebhooksView";
+import { AvisoNovo, CartaoDosWebhooks, UltimosAvisos } from "../components/ticketeria/WebhooksView";
 import { enderecoCurto, eventosEmTexto, frasesDoErroDeRota, lerEntregasDaLista, lerWebhooks, linhaDoAviso, motivoEmTexto, quandoEmTexto, type EntregaDaLista, type WebhookDaLista } from "../lib/ticketeria/webhooks-tela";
 
-// A tela dos webhooks (Integrações): textos, leitura das rotas e as folhas desenhadas no servidor. Desenhos aprovados pelo dono em 20/11/2026.
+// A tela dos webhooks (Integrações): textos, leitura das rotas e as linhas desenhadas no servidor. Desenhos aprovados pelo dono em 20/11/2026.
 
 const w = (extra: Partial<WebhookDaLista> = {}): WebhookDaLista => ({ id: "w1", url: "https://hooks.zapier.com/hooks/catch/123/jards", eventos: ["pedido.pago", "ingresso.lido", "pedido.reembolsado"], ativo: true, ...extra });
 const AGORA = Date.parse("2026-11-20T18:00:00Z"); // 15h em Brasília
@@ -64,43 +64,33 @@ test("as entregas da rota são lidas com cuidado, e o erro da rota vira frase", 
   assert.match(frasesDoErroDeRota(500, {}), /Tente de novo/);
 });
 
-test("o cartão: a lista com o que cada endereço recebe; os atalhos e Novo endereço só para quem edita; limite de 5", () => {
-  const html = (podeEditar: boolean, lista = [w(), w({ id: "w2", url: "https://erp.exemplo.com.br/x", ativo: false, eventos: ["pedido.pago"] })], aviso: string | null = null) => renderToStaticMarkup(createElement(CartaoDosWebhooks, { webhooks: lista, podeEditar, aviso, onNovo: () => {} }));
+test("o cartão: cada endereço é uma frase que se edita; as ações só para quem edita; limite de 5", () => {
+  const html = (podeEditar: boolean, lista = [w(), w({ id: "w2", url: "https://erp.exemplo.com.br/x", ativo: false, eventos: ["pedido.pago"] })], extra: object = {}) => renderToStaticMarkup(createElement(CartaoDosWebhooks, { lojaId: "l1", webhooks: lista, podeEditar, onNovo: () => {}, ...extra }));
   const a = html(true);
-  for (const t of ["Avisos para outros sistemas", "Novo endereço", "LIGADO", "DESLIGADO", "Venda paga · Reembolso · Ingresso lido na porta", "Testar", "Últimos avisos", "Editar", "Até 5 endereços", "hooks.zapier.com/hooks/catch/123/jards"]) assert.ok(a.includes(t), t);
+  for (const t of ["Avisos para outros sistemas", "Novo endereço", "Ligado", "Desligado", "O Jards avisa ", "venda paga, reembolso e ingresso lido na porta", "Testar", "Últimos avisos", "Desligar", "Gerar outro segredo", "Apagar", "Até 5 endereços", "hooks.zapier.com/hooks/catch/123/jards", "nome e o e-mail de quem comprou"]) assert.ok(a.includes(t), t);
   const b = html(false);
-  assert.equal(["Novo endereço", "Testar", "Editar"].some(t => b.includes(t)), false, "quem só lê não vê as ações");
-  assert.ok(b.includes("LIGADO"), "mas vê a lista");
+  assert.equal(["Novo endereço", "Testar", "Apagar", "<button"].some(t => b.includes(t)), false, "quem só lê não vê as ações");
+  assert.ok(b.includes("Ligado") && b.includes("Venda paga · Reembolso · Ingresso lido na porta"), "mas vê a lista");
   assert.equal(html(true, Array.from({ length: 5 }, (_, i) => w({ id: `w${i}` }))).includes("Novo endereço"), false, "com 5 endereços, não cabe outro");
-  assert.ok(html(true, [], "Aviso de teste na fila").includes("Aviso de teste na fila"));
+  assert.ok(html(true, undefined, { testado: { id: "w1", texto: "Aviso de teste na fila" } }).includes("Aviso de teste na fila"));
+  assert.ok(html(true, undefined, { segredo: { id: "w2", valor: "whsec_abc" } }).includes("whsec_abc"), "o segredo novo aparece uma vez, na linha do endereço");
 });
 
-test("a folha de novo endereço: começa em https://, com os 4 acontecimentos, o aviso dos dados do comprador e Salvar", () => {
-  const html = renderToStaticMarkup(createElement(WebhookSheet, { lojaId: "l1", webhook: null, onClose: () => {}, onSaved: () => {} }));
-  for (const t of ["Novo endereço", "Endereço (https)", 'value="https://"', "Venda paga", "Reembolso", "Ingresso lido na porta", "Sessão cancelada", "O que ele recebe", "nome e o e-mail de quem comprou", "Salvar", "Cancelar"]) assert.ok(html.includes(t), t);
-  assert.equal((html.match(/type="checkbox"[^>]*checked/g) ?? []).length, 1, "só Venda paga vem marcado");
-  assert.equal(html.includes("Gerar outro segredo") || html.includes("Apagar este endereço"), false, "um endereço novo não tem ações de editar");
+test("o endereço novo: a mesma frase, com o endereço por preencher; colado no chat, já vem preenchido", () => {
+  const vazio = renderToStaticMarkup(createElement(AvisoNovo, {}));
+  for (const t of ["Endereço novo", "cole o endereço", "venda paga", "Criar o aviso", "Desistir", "nome e o e-mail de quem comprou"]) assert.ok(vazio.includes(t), t);
+  assert.match(vazio, /disabled=""[^>]*>Criar o aviso/, "sem endereço não cria");
+  const colado = renderToStaticMarkup(createElement(AvisoNovo, { url: "https://hook.make.com/abc", eventos: ["pedido.pago", "sessao.cancelada"] }));
+  assert.ok(colado.includes("hook.make.com/abc") && colado.includes("venda paga e sessão cancelada"));
+  assert.doesNotMatch(colado, /disabled=""[^>]*>Criar o aviso/);
 });
 
-test("a folha de editar: traz o endereço e os marcados, e Ligar/Desligar, Gerar outro segredo e Apagar", () => {
-  const html = renderToStaticMarkup(createElement(WebhookSheet, { lojaId: "l1", webhook: w(), onClose: () => {}, onSaved: () => {} }));
-  for (const t of ["Editar", 'value="https://hooks.zapier.com/hooks/catch/123/jards"', "Desligar este endereço", "Gerar outro segredo", "Apagar este endereço"]) assert.ok(html.includes(t), t);
-  assert.equal((html.match(/type="checkbox"[^>]*checked/g) ?? []).length, 3);
-  assert.ok(renderToStaticMarkup(createElement(WebhookSheet, { lojaId: "l1", webhook: w({ ativo: false }), onClose: () => {}, onSaved: () => {} })).includes("Ligar este endereço"));
-});
-
-test("a folha dos últimos avisos monta (os dados chegam depois, no navegador)", () => {
-  const html = renderToStaticMarkup(createElement(AvisosSheet, { lojaId: "l1", webhook: w(), onClose: () => {} }));
-  for (const t of ["Últimos avisos", "https://hooks.zapier.com/hooks/catch/123/jards", "Carregando…", "Fechar"]) assert.ok(html.includes(t), t);
-});
-
-test("a página liga o cartão e as folhas dos webhooks na tela Integrações", () => {
-  const pagina = readFileSync("app/(dashboard)/ingressos/integracoes/page.tsx", "utf8");
-  for (const t of ["CartaoDosWebhooks", "WebhookSheet", "AvisosSheet", "/webhooks`", "/teste`"]) assert.ok(pagina.includes(t), t);
+test("os últimos avisos abrem na linha (os dados chegam depois, no navegador)", () => {
+  assert.ok(renderToStaticMarkup(createElement(UltimosAvisos, { lojaId: "l1", webhook: "w1" })).includes("Carregando…"));
 });
 
 test("o que a tela importa não leva código de servidor para o navegador (o build do navegador não aceita node:crypto nem node:net)", () => {
-  for (const arquivo of ["lib/ticketeria/webhooks-tela.ts", "lib/ticketeria/webhooks-eventos.ts", "components/ticketeria/WebhooksView.tsx", "app/(dashboard)/ingressos/integracoes/page.tsx", "components/ticketeria/IntegracoesView.tsx"]) {
+  for (const arquivo of ["lib/ticketeria/webhooks-tela.ts", "lib/ticketeria/webhooks-eventos.ts", "components/ticketeria/WebhooksView.tsx", "app/(dashboard)/ingressos/integracoes/page.tsx", "components/ticketeria/IntegracoesView.tsx", "components/ticketeria/IntegracoesPeloChat.tsx", "lib/ticketeria/chat-das-integracoes.ts"]) {
     const codigo = readFileSync(arquivo, "utf8");
     assert.doesNotMatch(codigo, /from "node:/, `${arquivo} importa node:`);
     assert.doesNotMatch(codigo, /from "@\/lib\/ticketeria\/webhooks"/, `${arquivo} importa webhooks.ts (com crypto e net), e não webhooks-eventos.ts`);

@@ -1,5 +1,6 @@
 "use client";
 
+import { avisouTeto } from "@/components/ticketeria/TetoDaIA";
 import { useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { ehPaginaPadrao, lerPaginaDeCompra, type BlocoDaCompra } from "@/lib/ticketeria/pagina-de-compra";
@@ -16,7 +17,8 @@ type Ajuste = { blocos: unknown[]; antes: unknown[]; resposta: string } | { avis
 export async function ajustarPagina(lojaId: string, eventoId: string, frase: string, caminho: "pagina-de-compra" | "porta-blocos" = "pagina-de-compra"): Promise<Ajuste> {
   try {
     const r = await fetch(`/api/ticketeria/lojas/${lojaId}/${caminho}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ evento_id: eventoId, frase }) });
-    const corpo = (await r.json().catch(() => ({}))) as { blocos?: unknown; antes?: unknown; resposta?: string; aviso?: string; fora?: boolean };
+    const corpo = (await r.json().catch(() => ({}))) as { blocos?: unknown; antes?: unknown; resposta?: string; aviso?: string; fora?: boolean; teto?: boolean };
+    if (avisouTeto(corpo, frase)) return { aviso: "Os tokens de IA acabaram" };
     if (corpo.aviso) return { aviso: corpo.aviso, fora: corpo.fora };
     if (!r.ok || !Array.isArray(corpo.blocos)) return { aviso: MENSAGEM_DE_FALHA };
     return { blocos: corpo.blocos, antes: Array.isArray(corpo.antes) ? corpo.antes : [], resposta: corpo.resposta ?? "Página ajustada" };
@@ -76,7 +78,7 @@ export function PaginaDeCompraDoEvento({ lojaId, eventoId, versao, editavel, aoM
   return (
     <section aria-labelledby="pagina-de-compra" className="max-w-[34rem]">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-        <h2 id="pagina-de-compra" className="text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/45">O que o comprador vê</h2>
+        <h2 id="pagina-de-compra" className="text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">O que o comprador vê</h2>
         {editavel && padrao && (
           <button type="button" onClick={() => void montar()} disabled={montando} className="inline-flex h-8 items-center gap-1.5 rounded bg-[#1C0E33] px-3 text-[0.75rem] text-white shadow-[inset_0_1px_0_rgba(255,255,255,.12),0_1px_2px_rgba(28,14,51,.25)] transition hover:bg-[#2a1748] disabled:opacity-60">
             <Sparkles size={13} aria-hidden="true" />{montando ? "Montando…" : "Montar com a IA"}

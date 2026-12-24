@@ -5,13 +5,12 @@ import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
 import { rotuloDoCanalDeGasto } from "@/lib/ticketeria/modelo";
 import { formatarMoeda } from "@/lib/ticketeria/recebimentos";
 import type { Marcacao } from "@/lib/ticketeria/campanhas";
+import { CABECALHO, CELULA, LINHAS, LISTA } from "@/components/ticketeria/EstiloDaTela";
 
 // As campanhas do Meta e do Google, na aba Conexões: de cada uma, se é da MARCA (a instituição) ou de um EVENTO. O modelo usa isso para separar a marca, que rende devagar e por meses, dos
 // anúncios de cada evento. As campanhas com o nome de um evento já chegam marcadas (sugerido pelo nome). Só desenho: os dados e a ação de salvar chegam por props.
 
 const BORDA = "rgba(13,13,13,.08)";
-const CABECALHO = "relative px-4 py-2.5 text-left text-[0.625rem] font-normal uppercase tracking-[.08em] text-black/35";
-const CELULA = "px-4 py-3 text-[0.8125rem] text-[#282525]";
 const EVENTOS_A_MOSTRAR = 5;
 
 export type CampanhaDaTela = { id: string; nome: string; canal: string; gasto90dias: number; marcacao: Marcacao | null; eventoId: string | null; sugerida: boolean };
@@ -41,10 +40,10 @@ export function CampanhasDaLoja({ campanhas, eventos, salvando, erro, aviso, onS
       </div>
       {erro && <Aviso texto={erro} />}
       {aviso && <p role="status" className="rounded-xl border bg-white px-3 py-2 text-[0.75rem] text-[#2E8932]" style={{ borderColor: "#2E893247" }}>{aviso}</p>}
-      <div className="overflow-x-auto rounded-xl border bg-white" style={{ borderColor: BORDA }}>
+      <div className={LISTA}>
         <table className="w-full min-w-[48rem] border-collapse">
-          <thead><tr className="border-b" style={{ borderColor: BORDA }}><th className={CABECALHO}>Campanha</th><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Gasto em 90 dias</th><th className={CABECALHO}>É de</th></tr></thead>
-          <tbody className="divide-y divide-black/[.08]">
+          <thead><tr><th className={CABECALHO}>Campanha</th><th className={CABECALHO}>Canal</th><th className={`${CABECALHO} text-right`}>Gasto em 90 dias</th><th className={CABECALHO}>É de</th></tr></thead>
+          <tbody className={LINHAS}>
             {campanhas.map(c => {
               const e = atual(c);
               const sugerida = c.sugerida && !escolhas[c.id];

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BlocosEmBreve } from "@/components/ticketeria/BlocosNovosSheet";
+import { BlocosEmBreve } from "@/components/ticketeria/BlocosDoSite";
 import { BLOCOS_EM_BREVE, TIPOS_DE_BLOCO } from "@/lib/ticketeria/site";
 
 // Os blocos "Em breve" do seletor "Acrescentar bloco": o passe do ingresso na carteira do celular. Ainda não existem, então não são tipos de bloco.

@@ -1,102 +1,112 @@
 "use client";
 
-import { useState } from "react";
-import { RightSheet } from "@/components/ui/RightSheet";
-import { Dropdown } from "@/components/ui/Dropdown";
+import { useMemo, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
+import { plural } from "@/lib/ticketeria/chat-de-tela";
+import { COMECOS_DE_SALA, desenharPartes, lerDescricaoDaSala } from "@/lib/ticketeria/descrever-sala";
+import { comCoresCompletas, desenhoVazio, type DesenhoDaSala } from "@/lib/ticketeria/desenho-da-sala";
 import { mensagemDoErroDoEvento } from "@/lib/ticketeria/eventos";
-import { NOME_DA_SALA_PADRAO, lerNomeDaSala, nomeDaPrimeiraAoDividir, proximoNomeDeSala, type SalaDoEspaco } from "@/lib/ticketeria/salas";
-import { MODELOS_DE_SALA, modeloDeSala, resumoDoModelo } from "@/lib/ticketeria/modelos-de-sala";
-import { aplicarModeloNaSala, copiarSetoresDaSala } from "@/lib/ticketeria/modelos-de-sala-cliente";
-import { Aviso, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
+import { calcularLayout } from "@/lib/ticketeria/mapa-layout";
+import { copiarSetoresDaSala } from "@/lib/ticketeria/modelos-de-sala-cliente";
+import { lerNomeDaSala, type SalaDoEspaco } from "@/lib/ticketeria/salas";
+import { Aviso } from "@/components/ticketeria/FolhasDosEventos";
+import { FraseComLacunas } from "@/components/ticketeria/FraseComLacunas";
+import { DESISTIR, NaPagina } from "@/components/ticketeria/NaPagina";
 
-/**
- * A folha da sala: o nome, e arquivar. Um espaço tem de 1 a várias salas (um cinema tem de 2 a 6); cada sala tem os seus setores e o seu mapa.
- * Ao criar a segunda sala, a "Sala única" passa a se chamar "Sala 1" (se o produtor ainda não a renomeou).
- */
-export function SalaSheet({ organizationId, localId, nomeDoLocal, salasDoLocal, setoresPorSala = {}, sala, onClose, onSaved, onAviso }: {
-  organizationId: string; localId: string; nomeDoLocal: string; salasDoLocal: readonly SalaDoEspaco[];
-  /** Quantos setores em uso cada sala tem: só uma sala vazia pode começar de um modelo ou de uma cópia. */
-  setoresPorSala?: Record<string, number>; sala?: SalaDoEspaco; onClose: () => void; onSaved: () => void; /** Um aviso para a página (a sala ficou criada, mas o modelo não entrou inteiro). */ onAviso?: (texto: string) => void;
-}) {
-  const [nome, setNome] = useState(sala?.nome ?? proximoNomeDeSala(salasDoLocal.map(item => item.nome)));
+const FOCO = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]";
+
+/** A sala aberta no próprio espaço: trocar o nome e arquivar. Grava na hora, com Desfazer. */
+export function SalaAqui({ sala, unica, aoFechar, aoSalvar }: { sala: SalaDoEspaco; /** É a única sala em uso: o espaço precisa de ao menos uma. */ unica: boolean; aoFechar: () => void; aoSalvar: () => void }) {
+  const [valor, setValor] = useState({ nome: sala.nome, arquivado: sala.arquivado });
+  const [antes, setAntes] = useState<{ texto: string; valor: typeof valor } | null>(null);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
-  const emUso = salasDoLocal.filter(item => !item.arquivado);
-  // De onde a sala parte: em branco, de um modelo ("modelo:teatro") ou da cópia de outra sala ("copia:<id>"). Só quando a sala é nova ou ainda está vazia.
-  const [partida, setPartida] = useState("branco");
-  const podePartir = !sala || ((setoresPorSala[sala.id] ?? 0) === 0 && !sala.arquivado);
-  const comSetores = salasDoLocal.filter(item => item.id !== sala?.id && !item.arquivado && (setoresPorSala[item.id] ?? 0) > 0);
-  const opcoesDePartida = [
-    { value: "branco", label: "Em branco" },
-    ...MODELOS_DE_SALA.map(modelo => ({ value: `modelo:${modelo.id}`, label: `Modelo: ${modelo.nome}` })),
-    ...comSetores.map(outra => ({ value: `copia:${outra.id}`, label: `Copiar a ${outra.nome}` })),
-  ];
-  const modeloEscolhido = partida.startsWith("modelo:") ? modeloDeSala(partida.slice(7)) : undefined;
-  const copiaEscolhida = partida.startsWith("copia:") ? comSetores.find(item => item.id === partida.slice(6)) : undefined;
-
-  async function gravar(fechar: () => void, mudanca?: { arquivado: boolean }) {
-    const leitura = lerNomeDaSala(nome);
+  async function gravar(novo: typeof valor, marca: string | null) {
+    const leitura = lerNomeDaSala(novo.nome);
     if (!leitura.ok) { setErro(leitura.erro); return; }
     setSalvando(true);
     setErro(null);
-    const ticketeria = clienteDaTicketeria(createClient());
-    let erroDoBanco: { code?: string; message?: string } | null = null;
-    let salaId = sala?.id ?? "";
-    if (sala) {
-      ({ error: erroDoBanco } = await ticketeria.from("ticketeria_salas").update({ nome: leitura.nome, ...mudanca }).eq("id", sala.id));
-    } else {
-      // Dividir o espaço em salas: a única (ainda com o nome padrão) vira "Sala 1", e a nova entra depois da última.
-      const unica = emUso.length === 1 ? emUso[0] : null;
-      if (unica && nomeDaPrimeiraAoDividir(unica.nome) !== unica.nome) {
-        const { error } = await ticketeria.from("ticketeria_salas").update({ nome: nomeDaPrimeiraAoDividir(unica.nome) }).eq("id", unica.id);
-        if (error) erroDoBanco = error;
-      }
-      if (!erroDoBanco) {
-        const ordem = salasDoLocal.reduce((maior, item) => Math.max(maior, item.ordem), -1) + 1;
-        const { data, error } = await ticketeria.from("ticketeria_salas").insert({ organization_id: organizationId, local_id: localId, nome: leitura.nome, ordem }).select("id").single();
-        erroDoBanco = error;
-        salaId = data?.id ?? "";
-      }
-    }
-    if (erroDoBanco) { setSalvando(false); setErro(mensagemDoErroDoEvento(erroDoBanco)); return; }
-    // Os setores de partida (modelo ou cópia). A sala já está gravada: se isto falhar, a página avisa e o resto se completa à mão.
-    if (podePartir && salaId && (modeloEscolhido || copiaEscolhida)) {
-      const falha = modeloEscolhido ? await aplicarModeloNaSala(ticketeria, organizationId, localId, salaId, modeloEscolhido) : await copiarSetoresDaSala(ticketeria, organizationId, localId, copiaEscolhida!.id, salaId);
-      if (falha) onAviso?.(`A sala foi gravada, mas os setores de partida não entraram inteiros: ${falha}`);
-    }
+    const { error } = await clienteDaTicketeria(createClient()).from("ticketeria_salas").update({ nome: leitura.nome, arquivado: novo.arquivado }).eq("id", sala.id);
     setSalvando(false);
-    onSaved();
-    fechar();
+    if (error) { setErro(mensagemDoErroDoEvento(error)); return; }
+    setAntes(marca ? { texto: marca, valor } : null);
+    setValor({ ...novo, nome: leitura.nome });
+    aoSalvar();
   }
-
-  const podeArquivar = sala && (sala.arquivado || emUso.length > 1);
-
   return (
-    <RightSheet
-      titulo={sala ? "Editar sala" : "Nova sala"}
-      etiqueta={nomeDoLocal}
-      onClose={onClose}
-      footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo={sala ? "Salvar" : "Criar sala"} onSalvar={() => void gravar(fechar)} onApagar={podeArquivar ? () => void gravar(fechar, { arquivado: !sala.arquivado }) : undefined} rotuloApagar={sala?.arquivado ? "Tirar do arquivo" : "Arquivar"} arquivar />}
-    >
-      <div className="space-y-4">
-        {erro && <Aviso texto={erro} />}
-        <div><label className={ROTULO} htmlFor="sa-nome">Nome</label><input id="sa-nome" autoFocus className={CAMPO} value={nome} onChange={e => setNome(e.target.value)} placeholder="Sala 2" maxLength={120} disabled={salvando} /></div>
-        {podePartir && (
-          <div>
-            <span className={ROTULO}>Começar de</span>
-            <Dropdown ariaLabel="Começar a sala de" value={partida} onChange={setPartida} disabled={salvando} options={opcoesDePartida} />
-            <p className="mt-1.5 text-[0.75rem] text-black/50">
-              {modeloEscolhido ? `${modeloEscolhido.descricao} (${resumoDoModelo(modeloEscolhido)}) Dá para ajustar depois, setor a setor.` : copiaEscolhida ? `Cria os mesmos setores de ${copiaEscolhida.nome}, com os mapas e os lugares bloqueados.` : "Sem setores: você monta depois, em Espaços."}
-            </p>
-          </div>
+    <NaPagina titulo={valor.nome} etiqueta={valor.arquivado ? "Sala arquivada" : "Sala"} ocupado={salvando} aoFechar={aoFechar}>
+      <FraseComLacunas travada={salvando} aoMudar={(_, nome) => void gravar({ ...valor, nome }, `Antes: ${valor.nome}`)} className="text-[1rem] sm:text-[1.0625rem]" partes={["Esta sala se chama ", { chave: "nome", rotulo: "Nome da sala", valor: valor.nome, opcoes: [], vazio: "nome", campo: { tipo: "texto", exemplo: "Mezanino", max: 120 } }]} />
+      {erro && <div className="mt-3"><Aviso texto={erro} /></div>}
+      <div className="mt-3 flex flex-wrap items-center gap-2">
+        {valor.arquivado || !unica
+          ? <button type="button" className={DESISTIR} disabled={salvando} onClick={() => void gravar({ ...valor, arquivado: !valor.arquivado }, valor.arquivado ? "De volta ao uso" : "Arquivada")}>{valor.arquivado ? "Voltar a usar" : "Arquivar a sala"}</button>
+          : <p className="text-[0.75rem] text-black/50">O espaço precisa de ao menos uma sala, por isso esta não se arquiva.</p>}
+        {antes && (
+          <span role="status" className="painel-entra flex min-w-0 items-center gap-1 text-[0.75rem]">
+            <span className="min-w-0 text-[#5B4596] [overflow-wrap:anywhere]">{antes.texto}</span>
+            <button type="button" disabled={salvando} onClick={() => void gravar(antes.valor, null)} className={`h-7 flex-none rounded-full px-2 text-black/50 transition-colors hover:bg-black/[.05] hover:text-[#282525] disabled:opacity-50 ${FOCO}`}>Desfazer</button>
+          </span>
         )}
-        <p className="text-[0.75rem] text-black/55">
-          {sala ? "Cada sala tem os seus setores e o seu mapa. As sessões escolhem em qual sala acontecem." : emUso.length === 1 && emUso[0].nome === NOME_DA_SALA_PADRAO ? "A sala atual passa a se chamar “Sala 1”. Cada sala tem os seus setores e o seu mapa." : "Cada sala tem os seus setores e o seu mapa. As sessões escolhem em qual sala acontecem."}
-        </p>
-        {sala && emUso.length <= 1 && !sala.arquivado && <p className="text-[0.75rem] text-black/45">É a única sala em uso: o espaço precisa de ao menos uma, por isso ela não se arquiva.</p>}
       </div>
-    </RightSheet>
+    </NaPagina>
+  );
+}
+
+/** O desenho da sala em miniatura: um ponto por lugar e um retângulo por pista. */
+export function MiniDaSala({ desenho, className }: { desenho: DesenhoDaSala; className?: string }) {
+  const { lugares, areas, caixa } = useMemo(() => {
+    const calculado = calcularLayout({ versao: 1, blocos: desenho.blocos, palco: null });
+    const xs = [...calculado.lugares.flatMap(l => [l.x - 0.5, l.x + 0.5]), ...desenho.areas.flatMap(a => [a.x, a.x + a.largura])], ys = [...calculado.lugares.flatMap(l => [l.y - 0.5, l.y + 0.5]), ...desenho.areas.flatMap(a => [a.y, a.y + a.altura])];
+    const x0 = Math.min(...xs), y0 = Math.min(...ys);
+    return { lugares: calculado.lugares, areas: desenho.areas, caixa: `${x0 - 1} ${y0 - 4} ${Math.max(...xs) - x0 + 2} ${Math.max(...ys) - y0 + 5}` };
+  }, [desenho]);
+  const palco = desenho.palco;
+  return (
+    <svg viewBox={caixa} aria-hidden="true" className={className} preserveAspectRatio="xMidYMid meet">
+      {palco && <rect x={palco.x - palco.largura / 2} y={palco.y - palco.altura / 2} width={palco.largura} height={palco.altura} rx=".4" fill="rgba(28,14,51,.16)" />}
+      {areas.map(a => <rect key={a.setor} x={a.x} y={a.y} width={a.largura} height={a.altura} rx="1" fill={desenho.cores[a.setor] ?? "#7259B5"} opacity=".35" />)}
+      {lugares.map(l => <circle key={`${l.bloco}|${l.fileira}|${l.numero}`} cx={l.x} cy={l.y} r=".4" fill={(l.setor && desenho.cores[l.setor]) || "#7259B5"} />)}
+    </svg>
+  );
+}
+
+const COMECOS = COMECOS_DE_SALA.map(c => {
+  const pedido = lerDescricaoDaSala(c.frase);
+  const r = pedido?.tipo === "desenhar" ? desenharPartes(desenhoVazio(), pedido, []) : null;
+  return { ...c, desenho: r ? comCoresCompletas(r.desenho, r.novos) : desenhoVazio(), resumo: r?.feito ?? "" };
+});
+
+/**
+ * A sala vazia oferece por onde começar (padrão de shapeof.ai: exemplos que já são o resultado): cada cartão é a sala desenhada em miniatura. Tocar abre o desenho com
+ * ela em rascunho, para conferir e salvar; copiar outra sala do mesmo espaço grava na hora.
+ */
+export function ComecarASala({ organizationId, localId, sala, outras, aoDescrever, aoCopiar }: {
+  organizationId: string; localId: string; sala: SalaDoEspaco; /** As salas do espaço que já têm setores. */ outras: readonly { sala: SalaDoEspaco; setores: number }[]; aoDescrever: (frase: string | null) => void; aoCopiar: (aviso: string | null) => void;
+}) {
+  const [copiando, setCopiando] = useState<string | null>(null);
+  async function copiar(de: SalaDoEspaco) {
+    setCopiando(de.id);
+    const falha = await copiarSetoresDaSala(clienteDaTicketeria(createClient()), organizationId, localId, de.id, sala.id);
+    setCopiando(null);
+    aoCopiar(falha ? `Nem todos os setores de ${de.nome} foram copiados: ${falha}` : null);
+  }
+  return (
+    <div className="@container">
+      <p className="mb-2 text-[0.8125rem] text-black/60">Sem setores ainda. Comece por uma destas ou descreva a sala com as suas palavras</p>
+      <div className="grid grid-cols-2 gap-2 @2xl:grid-cols-4">
+        {COMECOS.map(c => (
+          <button key={c.nome} type="button" onClick={() => aoDescrever(c.frase)} className={`flex min-w-0 flex-col rounded-xl border border-black/[.1] bg-white p-3 text-left transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.03] ${FOCO}`}>
+            <MiniDaSala desenho={c.desenho} className="h-20 w-full" />
+            <span className="mt-2 text-[0.8125rem] text-[#282525]">{c.nome}</span>
+            <span className="mt-0.5 text-[0.6875rem] leading-snug text-black/50">{c.resumo}</span>
+          </button>
+        ))}
+      </div>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" onClick={() => aoDescrever(null)} className={`min-h-9 rounded-full border border-black/[.12] bg-white px-3 py-1 text-[0.8125rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] ${FOCO}`}>Descrever a sala</button>
+        {outras.map(o => <button key={o.sala.id} type="button" disabled={copiando !== null} onClick={() => void copiar(o.sala)} className={`min-h-9 rounded-full border border-black/[.12] bg-white px-3 py-1 text-[0.8125rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] disabled:opacity-50 ${FOCO}`}>{copiando === o.sala.id ? "Copiando…" : `Igual a ${o.sala.nome} (${plural(o.setores, "setor", "setores")})`}</button>)}
+      </div>
+    </div>
   );
 }

@@ -73,7 +73,7 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const user = await usuarioLogado();
   if (!user) return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
-  const body = await req.json().catch(() => null) as { organization_id?: string } | null;
+  const body = await req.json().catch(() => null) as { organization_id?: string; plano?: string } | null;
   const organizationId = body?.organization_id ?? "";
   if (!UUID.test(organizationId)) return NextResponse.json({ error: "Pedido de assinatura inválido" }, { status: 400 });
 
@@ -82,8 +82,11 @@ export async function POST(req: NextRequest) {
   if (!atual.visivel) return NextResponse.json({ error: "A Ticketeria ainda não está aberta" }, { status: 403 });
   if (!atual.admin) return NextResponse.json({ error: "Só quem administra a organização assina a Ticketeria" }, { status: 403 });
   if (!atual.descricao.podeAssinar) return NextResponse.json({ error: "A organização já tem a assinatura. Para mudar, use Gerenciar assinatura." }, { status: 409 });
+  // O plano de R$ 160 começa pago: o teste é do plano comum.
+  const mais = body?.plano === "mais";
+  const preco = mais ? PRECOS_MODULO.ticketeriaMais : PRECOS_MODULO.ticketeria;
   const stripe = novoStripe();
-  if (!stripe || !PRECOS_MODULO.ticketeria) return NextResponse.json({ error: "Cobrança da Ticketeria ainda não configurada" }, { status: 503 });
+  if (!stripe || !preco) return NextResponse.json({ error: "Cobrança da Ticketeria ainda não configurada" }, { status: 503 });
 
   const admin = adminClient();
   const { data: perfil, error: erroPerfil } = await admin.from("profiles").select("full_name, stripe_customer_id").eq("id", user.id).maybeSingle();
@@ -104,13 +107,13 @@ export async function POST(req: NextRequest) {
     const parametros = {
       customer: customerId,
       mode: "subscription",
-      line_items: [{ price: PRECOS_MODULO.ticketeria, quantity: 1 }],
+      line_items: [{ price: preco, quantity: 1 }],
       success_url: `${origin}/assinatura/concluida?session_id={CHECKOUT_SESSION_ID}&next=${encodeURIComponent(destino)}`,
       cancel_url: `${origin}/meu-plano?modulo=ticketeria&canceled=1`,
       locale: "pt-BR",
       // O teste pede o cartão agora (payment_method_collection "always"): no fim dele o Stripe cobra sozinho.
       payment_method_collection: "always",
-      subscription_data: { metadata, ...(atual.descricao.comTeste ? { trial_period_days: TESTE_TICKETERIA_DIAS } : {}) },
+      subscription_data: { metadata, ...(atual.descricao.comTeste && !mais ? { trial_period_days: TESTE_TICKETERIA_DIAS } : {}) },
       metadata,
     } satisfies Stripe.Checkout.SessionCreateParams;
     const sessao = await stripe.checkout.sessions.create({ ...parametros, branding_settings: MARCA_DO_CHECKOUT })

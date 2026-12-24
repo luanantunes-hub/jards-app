@@ -13,23 +13,24 @@ import { PaineisView } from "@/components/ticketeria/PaineisView";
 /** A página inicial da Ticketeria: o campo que vira painel e os painéis da loja (components/ticketeria/PaineisView.tsx). */
 export default function IngressosInicioPage() {
   const organizationId = useOrganizationId();
-  const [loja, setLoja] = useState<{ id: string | null } | undefined>(undefined);
+  const [loja, setLoja] = useState<{ id: string | null; pessoa: string } | undefined>(undefined);
   const [erro, setErro] = useState(false);
 
   useEffect(() => {
     if (!organizationId) return;
     let ativo = true;
     void (async () => {
-      const { data, error } = await clienteDaTicketeria(createClient()).from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle();
+      const supabase = createClient();
+      const [{ data, error }, { data: sessao }] = await Promise.all([clienteDaTicketeria(supabase).from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle(), supabase.auth.getSession()]);
       if (!ativo) return;
       setErro(Boolean(error));
-      setLoja({ id: data?.id ?? null });
+      setLoja({ id: data?.id ?? null, pessoa: sessao.session?.user.id ?? "" });
     })();
     return () => { ativo = false; };
   }, [organizationId]);
 
   if (loja === undefined || !organizationId) return <DetailPageSkeleton />;
-  if (loja.id) return <Suspense fallback={<DetailPageSkeleton />}><PaineisView lojaId={loja.id} orgId={organizationId} /></Suspense>;
+  if (loja.id) return <Suspense fallback={<DetailPageSkeleton />}><PaineisView lojaId={loja.id} pessoa={loja.pessoa} orgId={organizationId} /></Suspense>;
   return (
     <>
       <ListPageHeader title="Início" />

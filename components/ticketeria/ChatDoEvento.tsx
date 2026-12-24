@@ -1,5 +1,6 @@
 "use client";
 
+import { TetoDaIA, fecharTeto } from "@/components/ticketeria/TetoDaIA";
 import { useState } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
@@ -9,7 +10,7 @@ import type { ClassificacaoIndicativa, SituacaoDoEvento } from "@/lib/ticketeria
 import { salaDaSessao, type SalaDoEspaco } from "@/lib/ticketeria/salas";
 import { normalizar } from "@/lib/ticketeria/assistente";
 import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
-import { entenderNoEvento, type AcaoDoEvento } from "@/lib/ticketeria/chat-do-evento";
+import { abreNaPagina, entenderNoEvento, type AbrirNaPagina, type AcaoDoEvento } from "@/lib/ticketeria/chat-do-evento";
 import { DE_INGRESSO, entenderNoCatalogo } from "@/lib/ticketeria/chat-dos-ingressos";
 import { DA_PAGINA_DE_COMPRA } from "@/lib/ticketeria/pagina-de-compra";
 import { DA_PORTA } from "@/lib/ticketeria/porta-blocos";
@@ -38,7 +39,7 @@ const FUSO = "America/Sao_Paulo";
 const CHIP = "inline-flex h-7 items-center rounded-full border border-black/12 bg-white px-3 text-[0.75rem] text-[#282525] transition hover:border-[#7259B5]/50 hover:bg-[#7259B5]/[.06] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5] disabled:opacity-50";
 const lista = (itens: string[]) => (itens.length <= 1 ? itens.join("") : `${itens.slice(0, -1).join(", ")} e ${itens[itens.length - 1]}`);
 
-export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, catalogo, foco, aoLimparFoco, dica, confirmar, setConfirmar, onMudou, aoMudarCatalogo, onApagado, criadoAgora = false, aoPedirDica, lojaId, naPaginaDeCompra = false, naPorta = false, aoMudarPagina }: {
+export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, catalogo, foco, aoLimparFoco, dica, confirmar, setConfirmar, onMudou, aoMudarCatalogo, onApagado, criadoAgora = false, aoPedirDica, lojaId, naPaginaDeCompra = false, naPorta = false, aoMudarPagina, aoAbrir }: {
   organizationId: string; evento: EventoDoChat; sessoes: readonly SessaoDaPagina[]; locais: readonly LocalDaPagina[]; salas: readonly SalaDoEspaco[];
   /** Os ingressos e lotes do evento (a aba Ingressos), para o chat mexer neles. */ catalogo: DadosDoCatalogo | null; aoMudarCatalogo: () => void;
   foco: FocoDoChat | null; aoLimparFoco: () => void;
@@ -47,6 +48,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
   /** Põe um exemplo no campo e o foco nele (o próximo passo que depende de algo que só a pessoa sabe). */ aoPedirDica?: (dica: string) => void;
   /** A página de compra em blocos: com a aba dela aberta (ou a frase falando dela), o pedido vai para a IA da página. */
   lojaId?: string; naPaginaDeCompra?: boolean; aoMudarPagina?: () => void;
+  /** Abre na página, já preenchido, o que a frase pediu (uma pergunta para quem compra, o preço dinâmico). Gravar e ligar ficam com a pessoa. */ aoAbrir?: (o: AbrirNaPagina) => void;
   /** A porta em blocos: o mesmo, com a aba Porta aberta (ou a frase falando da porta). */ naPorta?: boolean;
 }) {
   const [marca, setMarca] = useState<Marca | null>(null);
@@ -189,6 +191,7 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
   }
 
   async function pedir(frase: string): Promise<{ aviso?: string }> {
+    fecharTeto();
     // Com a confirmação na tela, "sim" confirma e "não" desiste.
     if (confirmar) {
       const f = normalizar(frase).trim();
@@ -208,6 +211,8 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
       aoMudarPagina?.();
       return {};
     };
+    const abrir = aoAbrir ? abreNaPagina(frase) : null;
+    if (abrir) { setConfirmar(null); setMarca(null); aoAbrir?.(abrir); return {}; }
     const f = normalizar(frase);
     const parteDaFrase = /\b(?:pagina\s+de\s+(?:compra|venda)|checkout)\b/.test(f) ? "compra"
       : DA_PORTA.test(f) ? "porta"
@@ -273,8 +278,8 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
   }
 
   return (
-    <div className="sticky bottom-0 z-20 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6 lg:px-10">
-      <div className="mx-auto max-w-pagina">
+    <div className="sticky bottom-0 z-20 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:px-8">
+      <div className="w-full max-w-[68rem]">
         {confirmar ? (
           <div role="alert" className="painel-entra mb-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.8125rem] text-[#282525]">
             <span>{confirmar.tipo === "cancelar-evento" ? `Cancelar “${evento.titulo}”? Não volta; as sessões ficam registradas.` : confirmar.tipo === "apagar-ingresso" ? `Apagar “${confirmar.nome}”? Leva a meia, os lotes e os cupons dele.` : `Apagar “${evento.titulo}” e as sessões dele?`}</span>
@@ -301,7 +306,8 @@ export function ChatDoEvento({ organizationId, evento, sessoes, locais, salas, c
             ))}
           </div>
         )}
-        <AssistentePequeno pedir={pedir} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimparFoco} aoResponder={() => undefined} className="sm:max-w-2xl" />
+        <TetoDaIA aoRepetir={frase => void pedir(frase).then(r => { if (r.aviso) setMarca({ texto: r.aviso }); })} className="mb-2 rounded border border-black/10" />
+        <AssistentePequeno pedir={pedir} dica={dica} etiqueta={etiqueta} aoLimpar={aoLimparFoco} aoResponder={() => undefined} aoAtender={() => setMarca(null)} className="w-full" />
       </div>
     </div>
   );

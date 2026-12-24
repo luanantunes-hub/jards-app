@@ -50,7 +50,7 @@ export function agendaDosEventos(eventos: readonly EventoNaApi[]): ItemDaAgenda[
 const DISPONIBILIDADE: Partial<Record<SessaoNaApi["estado"], string>> = { aberta: "https://schema.org/InStock", esgotada: "https://schema.org/SoldOut" };
 
 /** Os dados estruturados do evento para o Google (schema.org/Event): um Event por sessão que ainda vai acontecer e não foi cancelada, com local, preço e disponibilidade. */
-export function dadosEstruturadosDoEvento(evento: Pick<EventoNaApi, "titulo" | "descricao" | "imagem" | "sessoes">, url: string, organizador: string): Record<string, unknown>[] {
+export function dadosEstruturadosDoEvento(evento: Pick<EventoNaApi, "titulo" | "descricao" | "imagem" | "sessoes">, url: string, organizador: string, elenco: readonly string[] = []): Record<string, unknown>[] {
   return evento.sessoes.filter(s => s.estado !== "cancelada" && s.estado !== "encerrada").map(s => {
     const lugar: Record<string, unknown> = { "@type": "Place", name: s.local_nome || s.local };
     if (s.cidade || s.uf) lugar.address = { "@type": "PostalAddress", ...(s.cidade ? { addressLocality: s.cidade } : {}), ...(s.uf ? { addressRegion: s.uf } : {}), addressCountry: "BR" };
@@ -58,6 +58,7 @@ export function dadosEstruturadosDoEvento(evento: Pick<EventoNaApi, "titulo" | "
       "@context": "https://schema.org", "@type": "Event", name: evento.titulo, startDate: s.inicio, eventStatus: "https://schema.org/EventScheduled",
       eventAttendanceMode: "https://schema.org/OfflineEventAttendanceMode", location: lugar, url, organizer: { "@type": "Organization", name: organizador },
     };
+    if (elenco.length) dados.performer = elenco.slice(0, 30).map(name => ({ "@type": "Person", name }));
     const resumo = descricaoResumida(evento.descricao, 300);
     if (resumo) dados.description = resumo;
     if (evento.imagem && /^https:\/\//.test(evento.imagem)) dados.image = [evento.imagem];
