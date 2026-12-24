@@ -187,7 +187,7 @@ export default function EventoPage() {
             {editavel && <SecondaryListAction onClick={() => { setTocadas([]); setComOpcoes(false); setNova(!novaAberta); }}><CalendarPlus size={13} aria-hidden="true" /> Nova sessão</SecondaryListAction>}
           </div>
           {editavel && previsao?.procura && <ProcuraSobrandoAviso procura={previsao.procura} temOpcoes={opcoes.length > 0} onAbrir={() => { setTocadas([]); setComOpcoes(true); setNova(true); }} />}
-          {novaAberta && <NovasSessoes key={String(comOpcoes)} linhas={linhas} locais={locais} salas={salas} organizationId={organizationId} eventoId={evento.id} agora={agora} hoje={hojeEmBrasilia(new Date(agora))} opcoes={comOpcoes ? opcoes.slice(0, 4) : []} aoFazer={feito} aoFechar={() => { setNova(false); setComOpcoes(false); }} aoConversar={() => { setNova(false); pedirAoChat(DICA_DE_SESSAO_NOVA); }} />}
+          {novaAberta && <NovasSessoes key={String(comOpcoes)} linhas={linhas} locais={locais} salas={salas} catalogo={catalogo.dados} organizationId={organizationId} eventoId={evento.id} agora={agora} hoje={hojeEmBrasilia(new Date(agora))} opcoes={comOpcoes ? opcoes.slice(0, 4) : []} aoFazer={feito} aoFechar={() => { setNova(false); setComOpcoes(false); }} aoConversar={() => { setNova(false); pedirAoChat(DICA_DE_SESSAO_NOVA); }} />}
           {linhas.length === 0 ? !novaAberta && (
             <div className={`px-5 py-8 text-center ${SUPERFICIE}`}>
               <p className="text-[0.8125rem] font-normal text-black/55">Nenhuma sessão ainda</p>

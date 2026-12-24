@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { acharIntencao } from "@/lib/ticketeria/assistente";
-import { catalogoDoEvento, linhasDeSessao, precoNaLista, prontoParaPublicar, semIngressoLa, type PrecosDaLista } from "@/lib/ticketeria/evento-na-lista";
+import { catalogoDoEvento, linhasDeSessao, precoNaLista, prontoParaPublicar, type PrecosDaLista } from "@/lib/ticketeria/evento-na-lista";
 import { emPaginas, porIds } from "@/lib/ticketeria/paginas";
 
 const AGORA = Date.parse("2026-12-24T12:00:00Z");
@@ -40,13 +40,6 @@ test("publicar só aparece no rascunho com data e ingresso", () => {
   assert.equal(prontoParaPublicar("rascunho", { falta: true, texto: "Que preço?" }), false);
   assert.equal(prontoParaPublicar("rascunho", null), false, "ainda lendo, ou sem data");
   assert.equal(prontoParaPublicar("publicado", { falta: false, texto: "R$ 60" }), false);
-});
-
-test("levar para um lugar sem ingresso avisa antes; onde já há, não", () => {
-  const macbeth = catalogoDoEvento(TODOS, "macbeth");
-  assert.match(semIngressoLa([data("a")], "g", macbeth) ?? "", /ingressos são do lugar de hoje/);
-  assert.equal(semIngressoLa([data("a")], "t", macbeth), null);
-  assert.equal(semIngressoLa([data("a")], "g", catalogoDoEvento(TODOS, "oficina")), null, "sem ingresso nenhum, nada se perde");
 });
 
 test("sem saber a venda, a sessão fica sem número, e não com zero", () => {

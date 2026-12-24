@@ -18,6 +18,8 @@ import { ConversaDoChat } from "@/components/ticketeria/ConversaDoChat";
 import { useConversa } from "@/components/ticketeria/useConversa";
 import { ehPergunta, pedePainel } from "@/lib/ticketeria/conversa";
 import { duvidaDoChat, type Duvida } from "@/lib/ticketeria/duvida-do-chat";
+import { useCasa } from "@/components/ticketeria/useCasa";
+import { completarComCasa } from "@/lib/ticketeria/costume-da-casa";
 import { RascunhoDoEvento, criarDoRascunho, type LocalDoRascunho } from "@/components/ticketeria/RascunhoDoEvento";
 import { CartazLido } from "@/components/ticketeria/CartazLido";
 import { ouvirLugares } from "@/components/ticketeria/lugares-mudaram";
@@ -67,7 +69,8 @@ function Programacao() {
   const [versaoDaLista, setVersaoDaLista] = useState(0);
   // O evento novo, em rascunho na lista, feito pelo chat ("tudo vira chat"): null sem rascunho.
   const [rascunho, setRascunho] = useState<EventoExtraido | null>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("novo") ? NADA_EXTRAIDO : null));
-  const [criando, setCriando] = useState(false);
+  // O que a pessoa não disse vem do jeito de sempre da casa: basta o nome e o dia (Luan, 24/12/2026).
+  const casa = useCasa(organizationId, rascunho !== null), [criando, setCriando] = useState(false);
   const [erroDoRascunho, setErroDoRascunho] = useState<string | null>(null);
   const [locais, setLocais] = useState<LocalDoRascunho[]>([]);
   // O espaço em que o chat está (o lápis, um setor, ou o último espaço citado): as frases sem espaço são dele.
@@ -123,11 +126,12 @@ function Programacao() {
       .catch(() => undefined);
   };
 
+  const completo = rascunho && completarComCasa(rascunho, casa);
   const confirmar = async () => {
-    if (!rascunho || !organizationId || criando) return;
+    if (!completo || !organizationId || criando) return;
     setCriando(true);
     setErroDoRascunho(null);
-    const r = await criarDoRascunho(rascunho, locais, organizationId, nomeDaOrganizacao);
+    const r = await criarDoRascunho(completo.r, locais, organizationId, nomeDaOrganizacao, completo.preco?.prontos);
     if ("erro" in r) { setCriando(false); setErroDoRascunho(r.erro); return; }
     router.push(`/ingressos/eventos/${r.evento}?criado=1`);
   };
@@ -276,8 +280,8 @@ function Programacao() {
                 ))}
               </nav>
             )}>
-            {rascunho && tela === "eventos" && (
-              <RascunhoDoEvento rascunho={rascunho} locais={locais} hoje={hojeEmBrasilia()} criando={criando} erro={erroDoRascunho}
+            {completo && tela === "eventos" && (
+              <RascunhoDoEvento completo={completo} casa={casa} locais={locais} hoje={hojeEmBrasilia()} criando={criando} erro={erroDoRascunho}
                 onCriar={() => void confirmar()} onDescartar={descartar} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />
             )}
           </PeDoChat>

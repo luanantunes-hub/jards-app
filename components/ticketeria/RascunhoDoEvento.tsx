@@ -1,8 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { X } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
+import { porIngressos } from "@/components/ticketeria/por-ingressos";
+import { horaCurta } from "@/lib/ticketeria/toque-nas-sessoes";
+import { horasDaCasa, setoresSemIngresso, sugestoesDePreco, type CampoDoRascunho, type Casa, type IngressoPronto, type RascunhoCompleto } from "@/lib/ticketeria/costume-da-casa";
 import { precoDaMeia } from "@/lib/ticketeria/comecar";
 import { lerEvento, lerLocal, lerSessao, mensagemDoErroDoEvento } from "@/lib/ticketeria/eventos";
 import { salaDaSessao } from "@/lib/ticketeria/salas";
@@ -67,7 +71,7 @@ export function planoDoRascunho(r: EventoExtraido, locais: readonly LocalDoRascu
 }
 
 /** Grava o rascunho. Devolve o id do evento (o resto que não der fica para a página do evento) ou o erro. */
-export async function criarDoRascunho(r: EventoExtraido, locais: readonly LocalDoRascunho[], organizationId: string, nomeDaOrganizacao: string): Promise<{ evento: string } | { erro: string }> {
+export async function criarDoRascunho(r: EventoExtraido, locais: readonly LocalDoRascunho[], organizationId: string, nomeDaOrganizacao: string, /** Os ingressos da casa, quando a pessoa não disse o preço. */ prontos: readonly IngressoPronto[] = []): Promise<{ evento: string } | { erro: string }> {
   const ev = lerEvento({ titulo: r.titulo ?? "", descricao: "", imagem: "", classificacao: "" });
   if (!ev.ok) return { erro: "Diga o nome do evento." };
   const ticketeria = clienteDaTicketeria(createClient());
@@ -110,6 +114,8 @@ export async function criarDoRascunho(r: EventoExtraido, locais: readonly LocalD
   const linhas = r.datas.flatMap(dia => r.horas.map(hora => lerSessao({ dia, hora, fim: r.duracao ? horaDoFim(hora, r.duracao) : "", portas: "" }, fuso)))
     .flatMap(s => (s.ok ? [{ organization_id: organizationId, evento_id: evento, local_id: localId, ...(sala ? { sala_id: sala } : {}), ...s.valor }] : []));
   for (let i = 0; i < linhas.length; i += 200) await ticketeria.from("ticketeria_sessoes").insert(linhas.slice(i, i + 200));
+  // Se um ingresso não entrar, o evento fica criado e a linha dele pede o preço.
+  if (r.preco === null && prontos.length && !r.evento) await porIngressos(prontos, { organizationId, eventoId: evento });
   if (r.preco === null || r.evento) return { evento };
 
   let alvo = setores.filter(s => !s.arquivado && (!sala || !s.sala_id || s.sala_id === sala)).map(s => ({ id: s.id, lugares: s.lugares }));
@@ -135,24 +141,35 @@ export async function criarDoRascunho(r: EventoExtraido, locais: readonly LocalD
  * falta, ancorada no que acabou de ser dito, e até 4 respostas prontas para tocar. Toda resposta é uma frase que o próprio chat
  * entende (emendarEvento), então tocar é o mesmo que escrever; quem quiser outra resposta escreve no chat.
  */
-export function proximoPasso(r: EventoExtraido, locais: readonly LocalDoRascunho[], hoje: string): { pergunta: string; opcoes: { rotulo: string; frase: string }[] } {
+type Passo = { pergunta: string; opcoes: { rotulo: string; frase: string }[] };
+const HORAS = ["19:00", "20:00", "21:00"];
+/** A pergunta de um pedaço só: a do que falta, ou a do que a pessoa tocou para trocar. As respostas da casa vêm primeiro. */
+function perguntaDe(campo: CampoDoRascunho, r: EventoExtraido, locais: readonly LocalDoRascunho[], hoje: string, casa: Casa | null): Passo {
+  if (campo === "onde") return { pergunta: "Onde vai ser?", opcoes: locais.filter(l => !l.arquivado).slice(0, 4).map(l => ({ rotulo: l.titulo, frase: `no ${l.titulo}` })) };
+  if (campo === "hora") return { pergunta: "Que horas começa?", opcoes: [...new Set([...(casa ? horasDaCasa(casa).slice(0, 3) : []), ...HORAS])].slice(0, 4).map(h => ({ rotulo: horaCurta(h), frase: `às ${horaCurta(h)}` })) };
+  if (campo === "preco") {
+    const setores = casa && r.espaco ? setoresSemIngresso({ setores: casa.setores, ingressos: [], lotes: [] }, r.espaco, salaDaSessao(casa.salas, r.espaco) || null) : [];
+    const daCasa = casa ? sugestoesDePreco(casa, setores).map(p => p.texto).filter(t => /^R\$ [\d.,]+(?: com meia)?$/.test(t)) : [];
+    return { pergunta: "Quanto custa o ingresso?", opcoes: [...new Set([...daCasa, ...(daCasa.length ? [] : ["R$ 30 com meia", "R$ 50 com meia"]), "Gratuito"])].map(t => ({ rotulo: t, frase: t === "Gratuito" ? "gratuito" : t })) };
+  }
+  const vistas = new Set<string>();
+  const opcoes = [["Hoje", "hoje"], ["Amanhã", "amanhã"], ["Sexta", "sexta"], ["Sábado", "sábado"], ["Domingo", "domingo"]]
+    .filter(([, frase]) => {
+      const dia = emendarEvento(r, frase, locais, hoje).rascunho.datas[0];
+      if (!dia || vistas.has(dia)) return false;
+      vistas.add(dia);
+      return true;
+    })
+    .slice(0, 4).map(([rotulo, frase]) => ({ rotulo, frase }));
+  return { pergunta: "Quando vai ser?", opcoes };
+}
+export function proximoPasso(r: EventoExtraido, locais: readonly LocalDoRascunho[], hoje: string, { casa = null, temPreco = false }: { casa?: Casa | null; /** O preço da casa já está posto. */ temPreco?: boolean } = {}): Passo {
   const temOnde = Boolean(r.espaco || r.espacoNovo);
   const p = r.periodo;
   if (!r.titulo) return { pergunta: "Qual o nome do evento?", opcoes: [] };
   // A temporada sem fim dito: pergunta por quanto tempo, ancorada no começo entendido.
   if (p && !p.ate) return { pergunta: `A partir de ${rotuloCurto(p.de)}, por quanto tempo?`, opcoes: [4, 8, 12].map(n => ({ rotulo: `${n} semanas`, frase: `${n} semanas` })) };
-  if (!r.datas.length) {
-    const vistas = new Set<string>();
-    const opcoes = [["Hoje", "hoje"], ["Amanhã", "amanhã"], ["Sexta", "sexta"], ["Sábado", "sábado"], ["Domingo", "domingo"]]
-      .filter(([, frase]) => {
-        const dia = emendarEvento(r, frase, locais, hoje).rascunho.datas[0];
-        if (!dia || vistas.has(dia)) return false;
-        vistas.add(dia);
-        return true;
-      })
-      .slice(0, 4).map(([rotulo, frase]) => ({ rotulo, frase }));
-    return { pergunta: "Quando vai ser?", opcoes };
-  }
+  if (!r.datas.length) return perguntaDe("quando", r, locais, hoje, casa);
   // A temporada sem dias da semana ditos: todo dia é só um palpite, então pergunta (Luan, 18/12/2026: o que não ficou claro se
   // acerta no acompanhamento). A pergunta se ancora no que foi entendido (padrão "Follow up"): o período dito, e o que faltou nele.
   if (p?.ate && !p.semana) return { pergunta: `De ${rotuloCurto(p.de)} a ${rotuloCurto(p.ate)}, sem os dias da semana: todo dia ou só alguns?`, opcoes: [
@@ -172,11 +189,11 @@ export function proximoPasso(r: EventoExtraido, locais: readonly LocalDoRascunho
       };
     }
   }
-  if (!temOnde) return { pergunta: "Onde vai ser?", opcoes: locais.filter(l => !l.arquivado).slice(0, 4).map(l => ({ rotulo: l.titulo, frase: `no ${l.titulo}` })) };
-  if (!r.horas.length) return { pergunta: "Que horas começa?", opcoes: ["19h", "20h", "21h"].map(h => ({ rotulo: h, frase: `às ${h}` })) };
+  if (!temOnde) return perguntaDe("onde", r, locais, hoje, casa);
+  if (!r.horas.length) return perguntaDe("hora", r, locais, hoje, casa);
   // Num evento que já existe, os ingressos já estão lá: o rascunho só muda nome, lugar e sessões.
   if (r.evento) return { pergunta: "Tudo certo. Aplico as mudanças?", opcoes: [] };
-  if (r.preco === null) return { pergunta: "Quanto custa o ingresso?", opcoes: [{ rotulo: "Gratuito", frase: "gratuito" }, { rotulo: "R$ 30 com meia", frase: "R$ 30 com meia" }, { rotulo: "R$ 50 com meia", frase: "R$ 50 com meia" }] };
+  if (r.preco === null && !temPreco) return perguntaDe("preco", r, locais, hoje, casa);
   if (r.espacoNovo && !r.lugares) return { pergunta: "Quantos lugares cabem?", opcoes: [100, 200, 300].map(n => ({ rotulo: `${n} lugares`, frase: `${n} lugares` })) };
   return { pergunta: "Tudo certo. Pode criar?", opcoes: [] };
 }
@@ -185,57 +202,64 @@ export function proximoPasso(r: EventoExtraido, locais: readonly LocalDoRascunho
  * O rascunho em cima do chat, como o Claude mostra o que está em andamento acima do campo (Luan, 18/12/2026): o nome, o que já foi
  * entendido em pílulas, e embaixo a pergunta do próximo passo com as respostas prontas.
  */
-export function RascunhoDoEvento({ rascunho: r, locais, hoje, criando, erro, onCriar, onDescartar, aoResponder }: {
-  rascunho: EventoExtraido; locais: readonly LocalDoRascunho[]; hoje: string; criando: boolean; erro: string | null; onCriar: () => void; onDescartar: () => void; aoResponder: (frase: string) => void;
+export function RascunhoDoEvento({ completo, casa, locais, hoje, criando, erro, onCriar, onDescartar, aoResponder }: {
+  /** O que a pessoa disse, com o que a casa costuma fazer no lugar do que faltou. */ completo: RascunhoCompleto; casa: Casa | null; locais: readonly LocalDoRascunho[]; hoje: string; criando: boolean; erro: string | null; onCriar: () => void; onDescartar: () => void; aoResponder: (frase: string) => void;
 }) {
-  const { local, sessoes } = planoDoRascunho(r, locais);
-  const passo = proximoPasso(r, locais, hoje);
-  const pronto = passo.opcoes.length === 0 && Boolean(r.titulo);
+  const { r, daCasa } = completo, { local, sessoes } = planoDoRascunho(r, locais);
+  const origem = completo.preco ? `como em ${completo.preco.de}` : "como a casa costuma fazer", vieram = daCasa.map(c => (c === "hora" ? "hora" : c === "onde" ? "lugar" : "preço"));
   const renomeia = r.evento && r.titulo && r.titulo !== r.evento.titulo;
   const onde = local ? local.titulo : r.espacoNovo ? `${r.espacoNovo}${r.cidade ? ` · ${r.cidade}` : ""}${r.uf ? `/${r.uf}` : ""} (novo)` : null;
-  const preco = r.preco === null ? null : r.preco === 0 ? "Gratuito" : `${dinheiro(r.preco)}${r.meia ? ` · meia ${dinheiro(precoDaMeia(r.preco))}` : ""}`;
-  const partes: { texto: string | null; vazio: string }[] = [
-    { texto: textoDosDias(r), vazio: "sem data" },
-    { texto: r.horas.length ? juntar(r.horas) : null, vazio: "sem hora" },
+  const preco = r.preco === null ? completo.preco?.texto ?? null : r.preco === 0 ? "Gratuito" : `${dinheiro(r.preco)}${r.meia ? ` · meia ${dinheiro(precoDaMeia(r.preco))}` : ""}`;
+  const partes: { campo?: CampoDoRascunho; texto: string | null; vazio: string }[] = [
+    { campo: "quando", texto: textoDosDias(r), vazio: "sem data" },
+    { campo: "hora", texto: r.horas.length ? juntar(r.horas.map(horaCurta)) : null, vazio: "sem hora" },
     ...(r.duracao ? [{ texto: textoDaDuracao(r.duracao), vazio: "" }] : []),
-    { texto: onde, vazio: "sem lugar" },
+    { campo: "onde", texto: onde, vazio: "sem lugar" },
     // Num evento que já existe, preço e lotação ficam com os ingressos dele.
-    ...(r.evento ? [] : [{ texto: preco, vazio: "sem preço" }]),
+    ...(r.evento ? [] : [{ campo: "preco" as const, texto: preco, vazio: "sem preço" }]),
     ...(r.espacoNovo && !r.evento ? [{ texto: r.lugares ? `${r.lugares.toLocaleString("pt-BR")} lugares` : null, vazio: "sem lotação" }] : []),
     // Quantas sessões o "Criar" vai gravar, quando passa de uma por dia ou de uns poucos dias.
     ...(sessoes > 4 || (sessoes > 0 && r.horas.length > 1) ? [{ texto: `${sessoes.toLocaleString("pt-BR")} sessões`, vazio: "" }] : []),
   ];
+  // Tocou num pedaço para trocar: a pergunta dele volta, com as respostas prontas.
+  const [toque, setToque] = useState<{ campo: CampoDoRascunho; antes: string | null } | null>(null);
+  // Respondido (tocando ou escrevendo), o pedaço muda e a pergunta sai.
+  const trocando = toque && partes.find(p => p.campo === toque.campo)?.texto === toque.antes ? toque.campo : null;
+  const passo = trocando ? perguntaDe(trocando, r, locais, hoje, casa) : proximoPasso(r, locais, hoje, { casa, temPreco: completo.preco !== null });
+  const pronto = passo.opcoes.length === 0 && Boolean(r.titulo);
   return (
     <section aria-label={r.evento ? `Mudanças em ${r.evento.titulo}, em rascunho` : "Evento novo, em rascunho"} className="painel-entra mb-2 rounded-2xl border border-black/[.08] bg-[#F7F7F5] px-4 pb-3 pt-3">
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <p className="flex items-center gap-2 text-[0.6875rem] text-black/60">{r.evento ? `Mudanças em ${r.evento.titulo}` : "Evento novo"}</p>
           <p className="mt-0.5 truncate text-[0.9375rem] text-[#282525]">{renomeia ? <><span className="text-black/35 line-through">{r.evento!.titulo}</span> {r.titulo}</> : r.titulo ?? <span className="text-black/35">Sem nome ainda</span>}</p>
-          <ul className="mt-1.5 flex flex-wrap gap-1.5 text-[0.75rem] tabular-nums" aria-label="O que já foi entendido">
-            {partes.map((p, i) => (
-              <li key={i} className={`rounded-full px-2 py-0.5 ${p.texto ? "bg-black/[.05] text-black/65" : "border border-dashed border-black/15 text-black/35"}`}>{p.texto ?? p.vazio}</li>
-            ))}
-          </ul>
         </div>
         <div className="flex flex-none items-center gap-1">
           {criando ? <PolvoCarregando tamanho={24} rotulo="Criando o evento" /> : (
             <>
               <button type="button" onClick={onDescartar} aria-label="Descartar o rascunho" title="Descartar"
-                className="grid size-7 place-items-center rounded text-black/35 transition hover:bg-black/[.05] hover:text-black/65 focus-visible:outline-2 focus-visible:outline-[#7259B5]"><X size={14} aria-hidden="true" /></button>
+                className="grid size-9 place-items-center rounded text-black/60 transition hover:bg-black/[.05] hover:text-black/65 focus-visible:outline-2 focus-visible:outline-[#7259B5]"><X size={14} aria-hidden="true" /></button>
               <button type="button" onClick={onCriar} disabled={!r.titulo}
-                className={`h-7 rounded px-3 text-[0.75rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-40 ${pronto ? "bg-[#1C0E33] text-white hover:bg-[#2a1748]" : "text-black/55 hover:bg-black/[.05] hover:text-[#282525]"}`}>{r.evento ? "Aplicar" : "Criar"}</button>
+                className={`min-h-9 rounded px-3 text-[0.75rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-40 ${pronto ? "bg-[#1C0E33] text-white hover:bg-[#2a1748]" : "text-black/55 hover:bg-black/[.05] hover:text-[#282525]"}`}>{r.evento ? "Aplicar" : "Criar"}</button>
             </>
           )}
         </div>
       </div>
+          <ul className="mt-1.5 flex flex-wrap gap-1.5 text-[0.75rem] tabular-nums" aria-label="O que já foi entendido">
+            {partes.map((p, i) => {
+              const cara = `inline-flex min-h-9 items-center rounded-full px-2.5 text-left ${p.texto ? "bg-black/[.05] text-black/65" : "border border-dashed border-black/25 text-black/60"}`, { campo } = p;
+              return <li key={i}>{campo ? <button type="button" aria-pressed={trocando === campo} disabled={criando} title="Trocar" onClick={() => setToque(trocando === campo ? null : { campo, antes: p.texto })} className={`${cara} transition hover:text-[#282525] focus-visible:outline-2 focus-visible:outline-[#7259B5] aria-pressed:ring-2 aria-pressed:ring-[#7259B5]`}>{p.texto ?? p.vazio}</button> : <span className={cara}>{p.texto ?? p.vazio}</span>}</li>;
+            })}
+          </ul>
+          {r.titulo && vieram.length > 0 && <p className="mt-1.5 text-[0.75rem] text-black/60"><span className="inline-block first-letter:uppercase">{juntar(vieram)}</span> {origem}. Toque para trocar</p>}
       {/* O próximo passo: a pergunta e as respostas prontas. Separado do que já foi entendido por um respiro, como convite leve. */}
       <div className="mt-3 flex flex-wrap items-center gap-1.5">
         <p role="status" aria-live="polite" className={`mr-1 text-[0.8125rem] ${erro ? "text-[#B23B3B]" : "text-[#282525]"}`}>{erro ?? passo.pergunta}</p>
         {!erro && !criando && passo.opcoes.map(o => (
-          <button key={o.frase} type="button" onClick={() => aoResponder(o.frase)}
-            className="h-7 rounded-full border border-black/12 bg-white px-3 text-[0.75rem] text-[#282525] transition hover:border-black/30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">{o.rotulo}</button>
+          <button key={o.frase} type="button" onClick={() => { setToque(null); aoResponder(o.frase); }}
+            className="min-h-9 rounded-full border border-black/12 bg-white px-3 text-[0.75rem] text-[#282525] transition hover:border-black/30 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5]">{o.rotulo}</button>
         ))}
-        {!erro && !criando && !pronto && <span className="text-[0.75rem] text-black/35">ou escreva no chat</span>}
+        {!erro && !criando && !pronto && <span className="text-[0.75rem] text-black/60">ou escreva no chat</span>}
       </div>
     </section>
   );
