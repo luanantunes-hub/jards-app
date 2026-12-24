@@ -363,10 +363,10 @@ export function PaineisView({ lojaId, orgId, pessoa }: { lojaId: string; orgId: 
       <Topo capa={inicio ? inicio.capa ?? null : undefined} nome={inicio?.nome ?? null} exemplos={exemplos} paraDecidir={paraDecidir} ocupado={perguntando} estado={estado} perguntar={perguntar} avisar={texto => setEstado({ texto, erro: true })}
         acompanhamento={recado && <RespostaDoApp className="mx-auto w-full max-w-[52rem] rounded-[1.75rem] bg-white px-6 py-3 shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5" /> || teto && <CartaoDoTeto key={teto.frase} frase={teto.frase} aoRepetir={q => void perguntar(q)} className="mx-auto w-full max-w-[52rem] rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5 sm:!px-6" /> || conversa.turnos.length > 0 && !eventoNovo.bloco && <ConversaDoChat conversa={conversa} className="mx-auto w-full max-w-[52rem] overflow-hidden rounded-[1.75rem] shadow-[0_2px_6px_rgba(20,10,45,.1),0_18px_44px_-14px_rgba(20,10,45,.4)] ring-1 ring-black/5" aoSeguir={q => { if (pedePainel(q)) void perguntar(q); else conversa.perguntar(q); }} /> || eventoNovo.bloco || duvida && <div className="mx-auto max-w-[52rem] text-left"><DuvidaDoChat duvida={duvida} aoResponder={q => void perguntar(q)} aoFechar={() => setDuvida(null)} /></div> || acompanhamento && <AcompanhamentoDoPainel key={acompanhamento.pergunta} pergunta={acompanhamento.pergunta} a={acompanhamento.a} perguntar={q => void perguntar(q)} fechar={() => setAcompanhamento(null)} />} />
       {inicio && inicio.conta_situacao !== "aprovada" && (
-        <div className="mx-auto mt-6 max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
+        <div className="mx-auto mt-6 max-w-miolo-com-margem px-[clamp(1rem,4vw,2.5rem)]"><AvisoDaConta lojaId={lojaId} situacao={inicio.conta_situacao} /></div>
       )}
       <Decidir lojaId={lojaId} organizationId={orgId} decisoes={decisoes} />
-      <TelaMontavel versoes={tela.versoes} tela={TELA_DO_INICIO} montagem={tela.pronta ? tela.montagem : montagemPadrao(TELA_DO_INICIO)} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} classeDaPeca="mx-auto w-full max-w-[72.5rem] px-[clamp(1rem,4vw,2.5rem)] first:pt-12"
+      <TelaMontavel versoes={tela.versoes} tela={TELA_DO_INICIO} montagem={tela.pronta ? tela.montagem : montagemPadrao(TELA_DO_INICIO)} dados={tela.dados} onTrocar={(m, t) => tela.montar(m, t)} classeDaPeca="mx-auto w-full max-w-miolo-com-margem px-[clamp(1rem,4vw,2.5rem)] first:pt-12"
         partes={{
           ...pecas,
           paineis: inicio && visualizacoes.carregado
@@ -564,7 +564,7 @@ function SecaoDoPainel({ vid, titulo, calculado, eventos, ocupado, filtrar, edit
   const painel = aberto?.painel;
   const nome = painel?.titulo ?? titulo;
   return (
-    <section id={idDoPainel(vid)} data-visualizacao={vid} aria-label={nome} aria-busy={ocupado || !calculado} className="mx-auto max-w-[72.5rem] scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2.5rem,6vw,4.5rem)]">
+    <section id={idDoPainel(vid)} data-visualizacao={vid} aria-label={nome} aria-busy={ocupado || !calculado} className="mx-auto max-w-miolo-com-margem scroll-mt-6 px-[clamp(1rem,4vw,2.5rem)] pt-[clamp(2.5rem,6vw,4.5rem)]">
       <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="flex min-w-0 items-center gap-2">
           <h2 className={`m-0 min-w-0 break-words text-balance text-[clamp(1.875rem,4vw,2.875rem)] font-medium leading-[1.02] tracking-[-.035em] ${TINTA}`}>{nome}</h2>

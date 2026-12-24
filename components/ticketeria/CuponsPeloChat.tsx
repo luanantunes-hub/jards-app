@@ -155,7 +155,7 @@ export function CuponsPeloChat({ lojaId, dados, usos, situacaoDe, hoje, podeEdit
   return (
     <>
       <main className={CONTEUDO}>
-        <div className="w-full max-w-[68rem]">
+        <div className="w-full max-w-miolo">
           <CuponsDaLoja cupons={lista} onEditar={podeEditar ? abrir : undefined} marcado={aberto?.id ?? mudado} recortada={cupons.length > 0}
             convite={podeEditar && cupons.length === 0 && !rascunho ? <PrimaryListAction onClick={novo}><Plus size={13} aria-hidden="true" /> Novo cupom</PrimaryListAction> : undefined} />
         </div>
