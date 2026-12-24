@@ -1,5 +1,7 @@
 "use client";
 
+import { CampoRico } from "@/components/ticketeria/CampoRico";
+import { semMarcas } from "@/lib/ticketeria/texto-rico";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowDown, ArrowUp, Copy, ExternalLink, Eye, GripVertical, PencilLine, Plus, Trash2, X } from "lucide-react";
@@ -42,7 +44,8 @@ const ICONE = "flex h-8 w-7 items-center justify-center rounded-xl text-black/45
 
 const resumoDoBloco = (bloco: Bloco, espacos: readonly EspacoDaProgramacao[], eventos: readonly EventoParaBloco[] = [], conteudos: readonly ConteudoDaCasa[] = []): string => {
   switch (bloco.tipo) {
-    case "titulo": case "texto": return bloco.texto.slice(0, 120);
+    case "titulo": return bloco.texto.slice(0, 120);
+    case "texto": return semMarcas(bloco.texto).slice(0, 120);
     case "imagem": return bloco.alt;
     case "botao": return `${bloco.rotulo} → ${bloco.url}`;
     case "programacao": {
@@ -105,7 +108,7 @@ export function FormaComum({ bloco, novo = !bloco, jeito, tipoInicial, organizat
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         {tipo === "titulo" && <div><label className={ROTULO} htmlFor="bl-texto">Título</label><input id="bl-texto" className={CAMPO} value={texto} onChange={event => setTexto(event.target.value)} maxLength={120} disabled={salvando} /></div>}
-        {tipo === "texto" && <div><label className={ROTULO} htmlFor="bl-texto">Texto (uma linha em branco separa os parágrafos)</label><textarea id="bl-texto" rows={8} className={AREA} value={texto} onChange={event => setTexto(event.target.value)} maxLength={5000} disabled={salvando} /><MelhorarTexto texto={texto} max={5000} aoUsar={setTexto} desabilitado={salvando} jaPedido={jeito} /></div>}
+        {tipo === "texto" && <div><CampoRico id="bl-texto" rotulo="Texto" valor={texto} onChange={setTexto} max={5000} linhas={7} desabilitado={salvando} /><MelhorarTexto texto={texto} max={5000} aoUsar={setTexto} desabilitado={salvando} jaPedido={jeito} /></div>}
         {tipo === "imagem" && (
           <>
             <CampoDeImagem id="bl-url" rotulo="Endereço da imagem (https://…) ou da biblioteca" valor={url} onChange={setUrl} organizationId={organizationId} desabilitado={salvando} />
@@ -366,6 +369,11 @@ export function EditorDoSite({ lojaId, siteId, nomeDoSite, organizationId, podeE
         const leitura = lerBloco(e.bloco);
         if (!leitura.ok) { setErro(leitura.erro); return; }
         setErro(await gravar(atual.blocos.map((b, i) => (i === e.indice ? leitura.bloco : b)), `Mudou: ${nomeDoBloco(leitura.bloco)}`));
+        return;
+      }
+      case "forma": {
+        if (e.blocos.some(b => !lerBloco(b).ok)) { setErro("Com essa mudança, o texto passa do tamanho do campo."); return; }
+        setErro(await gravar(e.blocos, e.texto));
         return;
       }
       case "trocar_palavra": {

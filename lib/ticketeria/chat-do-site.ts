@@ -9,6 +9,8 @@ import type { IdDoModelo } from "@/lib/ticketeria/modelos-de-site";
 import { LAYOUT_PADRAO_DA_AGENDA, LAYOUT_PADRAO_DO_DESTAQUE, ROTULO_DO_TIPO_DE_BLOCO, lerDominio, lerVideo, type Bloco, type LayoutDaAgenda, type LayoutDoDestaque, type TipoDeBloco } from "@/lib/ticketeria/site";
 import { MODELOS as CONTEUDOS_PRONTOS, type Conteudo } from "@/lib/ticketeria/conteudos";
 import type { JeitoDosConteudos } from "@/lib/ticketeria/site";
+import { aplicarForma, frasesDaForma, lerPedidoDeForma, type PedidoDeForma } from "@/lib/ticketeria/chat-da-forma";
+import { semMarcas } from "@/lib/ticketeria/texto-rico";
 import type { JeitoDoTexto } from "@/lib/ticketeria/texto-do-site";
 
 /** Um conteúdo da casa (notícias, elenco) que um bloco pode mostrar. */
@@ -22,7 +24,7 @@ export type ContextoDoSite = {
 export type DoSite = { tipo: "tema"; tema: TemaDoSite } | { tipo: "menu"; layout: LayoutDoMenu } | { tipo: "rodape"; layout: LayoutDoRodape } | { tipo: "abrir_aparencia"; qual: "tema" | "menu" | "rodape" }
   | { tipo: "titulo_do_site"; texto: string } | { tipo: "cor"; cor: string } | { tipo: "no_ar"; publicado: boolean } | { tipo: "apagar_site" } | { tipo: "abrir_editor" } | { tipo: "dominio"; dominio: string | null };
 export type DoEditor = { tipo: "bloco_novo"; tipoDeBloco: TipoDeBloco; inicial: Bloco | null; posicao: number | null } | { tipo: "escolher_bloco" } | { tipo: "abrir_bloco"; indice: number } | { tipo: "trocar"; indice: number; bloco: Bloco }
-  | { tipo: "trocar_palavra"; de: string; para: string } | { tipo: "mover"; de: number; para: number } | { tipo: "tirar" | "duplicar"; indice: number } | { tipo: "melhorar"; indice: number; jeito: JeitoDoTexto }
+  | { tipo: "forma"; blocos: Bloco[]; texto: string } | { tipo: "trocar_palavra"; de: string; para: string } | { tipo: "mover"; de: number; para: number } | { tipo: "tirar" | "duplicar"; indice: number } | { tipo: "melhorar"; indice: number; jeito: JeitoDoTexto }
   | { tipo: "pagina_nova"; titulo: string } | { tipo: "ir_pagina" | "duplicar_pagina" | "apagar_pagina" | "publicar_pagina"; slug: string } | { tipo: "versoes" } | { tipo: "seo" } | { tipo: "previa"; modo: "celular" | "computador" };
 export type EntendidoNoSite = ComumDoChat | DoSite | DoEditor | { tipo: "no_editor" } | { tipo: "criar_site"; modelo: IdDoModelo | null; nome: string | null };
 
@@ -88,7 +90,7 @@ function separarTexto(frase: string): { pedido: string; ditado: string | null } 
 
 /** O nome de um bloco na conversa: o tipo e o começo do que ele diz. */
 export function nomeDoBloco(b: Bloco): string {
-  const dito = "texto" in b ? b.texto : "rotulo" in b ? b.rotulo : "titulo" in b ? b.titulo : b.tipo === "imagem" ? b.alt : b.tipo === "contato" ? b.endereco || b.email || b.telefone : "";
+  const dito = b.tipo === "texto" ? semMarcas(b.texto).replace(/\s+/g, " ") : "texto" in b ? b.texto : "rotulo" in b ? b.rotulo : "titulo" in b ? b.titulo : b.tipo === "imagem" ? b.alt : b.tipo === "contato" ? b.endereco || b.email || b.telefone : "";
   const curto = dito.length > 40 ? `${dito.slice(0, 38).trimEnd()}…` : dito;
   return curto ? `${ROTULO_DO_TIPO_DE_BLOCO[b.tipo]}: ${curto}` : ROTULO_DO_TIPO_DE_BLOCO[b.tipo];
 }
@@ -99,11 +101,34 @@ export function comOTexto(b: Bloco, t: string): Bloco | null {
   return "titulo" in b ? { ...b, titulo: t } : null;
 }
 const CAMPOS_DE_TEXTO = new Set(["texto", "titulo", "subtitulo", "frase", "rotulo", "botao_rotulo", "botao2_rotulo", "chamada", "info", "pergunta", "resposta", "alt", "depois", "endereco", "telefone", "email"]);
+/** Os textos do bloco que aceitam forma: o texto, as colunas e as respostas. */
+function nosTextos(b: Bloco, fazer: (t: string) => string): Bloco {
+  const coluna = <C extends { tipo: string }>(c: C): C => ("texto" in c && typeof c.texto === "string" ? { ...c, texto: fazer(c.texto) } : c);
+  if (b.tipo === "texto") return { ...b, texto: fazer(b.texto) };
+  if (b.tipo === "colunas") return { ...b, esquerda: coluna(b.esquerda), direita: coluna(b.direita) };
+  return b.tipo === "faq" ? { ...b, itens: b.itens.map(i => ({ ...i, resposta: fazer(i.resposta) })) } : b;
+}
+/** “Deixe em negrito entrada gratuita”: em todos os textos da página que dizem isso, ou só no bloco dito. */
+function formaNosBlocos(p: PedidoDeForma, ctx: ContextoDoSite): EntendidoNoSite {
+  const duvida = (pergunta: string, opcoes: OpcaoDoChat[] = []): EntendidoNoSite => ({ tipo: "duvida", pergunta, opcoes });
+  const comTexto = ctx.blocos.map((b, i) => (["texto", "colunas", "faq"].includes(b.tipo) ? i : -1)).filter(i => i >= 0), abrir = (l: readonly number[]) => l.slice(0, 5).map(i => ({ rotulo: nomeDoBloco(ctx.blocos[i]), frase: `abra o bloco ${i + 1}` }));
+  if (!comTexto.length) return duvida("Esta página ainda não tem um texto para formatar.", [{ rotulo: "Acrescentar um texto", frase: "acrescente um texto" }]);
+  const ditos = p.onde ? acharBlocos(p.onde, ctx).filter(i => comTexto.includes(i)) : [], noAberto = p.alvo === null && ctx.aberto !== null && comTexto.includes(ctx.aberto) && !/\d|(?:primeir|segund|terceir|quart|ultim)[oa]/.test(p.onde ?? "");
+  const onde = noAberto ? [ctx.aberto!] : ditos.length ? ditos : comTexto;
+  if (p.alvo === null && (p.formas[0].marca === "subtitulo" || (p.formas[0].marca === "link" && p.formas[0].destino !== null) || p.semDestino)) return duvida("Em que palavras? Abra o texto para marcar, ou escreva as palavras no pedido.", abrir(onde));
+  if (p.alvo === null && onde.length > 1 && "liga" in p.formas[0] && p.formas[0].liga) return duvida("Qual texto?", onde.slice(0, 6).map(i => ({ rotulo: nomeDoBloco(ctx.blocos[i]), frase: `deixe o bloco ${i + 1} em ${p.formas.map(f => f.marca).join(" e ")}` })));
+  let vezes = 0;
+  const blocos = ctx.blocos.map((b, i) => (onde.includes(i) ? nosTextos(b, t => { const r = aplicarForma(t, p); vezes += r.vezes; return r.texto; }) : b));
+  if (!vezes) return duvida(p.alvo ? `“${p.alvo}” não aparece nos textos desta página.` : "Não há nada para mudar nos textos desta página.", abrir(onde));
+  if (p.semDestino) return duvida(`Para onde “${p.alvo}” leva? Escreva, por exemplo: ponha um link em ${p.alvo} para teatro.com.br`, ctx.paginas.slice(0, 5).map(x => ({ rotulo: x.titulo, frase: `ponha um link em ${p.alvo} para a página ${x.titulo}` })));
+  return JSON.stringify(blocos) === JSON.stringify(ctx.blocos) ? duvida("Já está assim.") : { tipo: "forma", blocos, texto: `${frasesDaForma(p)}${vezes > 1 && p.alvo ? ` (${vezes} lugares)` : ""}` };
+}
 /** Troca uma palavra ou frase em todos os textos da página; os endereços de links e imagens ficam como estão. */
 export function trocarNosBlocos(blocos: readonly Bloco[], de: string, para: string): { blocos: Bloco[]; vezes: number } {
   let vezes = 0;
-  const r = new RegExp(`(?<![\\p{L}\\p{N}])${de.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu");
-  const ir = (v: unknown, campo = ""): unknown => Array.isArray(v) ? v.map(x => ir(x)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ir(x, k)])) : typeof v === "string" && CAMPOS_DE_TEXTO.has(campo) ? v.replace(r, () => { vezes++; return para; }) : v;
+  // O endereço de um link dentro do texto passa sem mudar.
+  const r = new RegExp(`\\]\\([^()\\s]+\\)|(?<![\\p{L}\\p{N}])${de.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "giu");
+  const ir = (v: unknown, campo = ""): unknown => Array.isArray(v) ? v.map(x => ir(x)) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, ir(x, k)])) : typeof v === "string" && CAMPOS_DE_TEXTO.has(campo) ? v.replace(r, m => { if (m.startsWith("](")) return m; vezes++; return para; }) : v;
   return { blocos: ir(blocos) as Bloco[], vezes };
 }
 
@@ -165,6 +190,10 @@ export function entenderNoSite(frase: string, ctx: ContextoDoSite): EntendidoNoS
     const nome = ditado ?? (depoisDe(/\b(?:chamad[oa]|com\s+o\s+nome|nome(?:\s+e|:)?)\s+(?=\S)/) || null), semNome = nome ? f.replace(limparFrase(nome), " ") : f;
     return { tipo: "criar_site", modelo: primeiro(MODELOS, semNome) ?? primeiro(MODELOS, f), nome };
   }
+
+  // A forma de um trecho: negrito, itálico, link, subtítulo.
+  const forma = lerPedidoDeForma(frase, ctx.paginas);
+  if (forma) return ctx.noEditor ? formaNosBlocos(forma, ctx) : { tipo: "no_editor" };
 
   // O site inteiro.
   if (/\b(?:apag\w*|exclu\w*|delet\w*)\s+(?:(?:o|este|esse|meu|nosso)\s+)?site\b/.test(f)) return { tipo: "apagar_site" };

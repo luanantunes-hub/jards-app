@@ -8,7 +8,7 @@ import { ROTULO_DA_DIRECAO, type DirecaoDoPreco, type LinhaDoQuadro, type Quadro
 import { Etiqueta } from "@/components/ticketeria/EstiloDaTela";
 
 // O quadro de precificação do evento (plano da Ticketeria, seção 11, P1, SÓ LEITURA): por sessão por vir e por setor, o preço que vale, a ocupação, a previsão de lotação por comparação com eventos parecidos e a sugestão
-// de direção, com o motivo. Não muda preço: o preço de cada sessão se muda no lote, em "Preço por sessão". A conta está em lib/ticketeria/precificacao.ts e precificacao-servidor.ts.
+// de direção, com o motivo. Não muda preço: o preço de cada sessão se muda tocando nela (SessoesPorToque.tsx). A conta está em lib/ticketeria/precificacao.ts e precificacao-servidor.ts.
 
 const COR_DA_DIRECAO: Record<DirecaoDoPreco, string> = { subir: "#2E8932", manter: "#6B6B6B", baixar: "#B07A14", sem_comparacao: "#9A9A9A" };
 
@@ -26,7 +26,7 @@ export function QuadroView({ quadro }: { quadro: QuadroDoEvento }) {
   return (
     <section aria-labelledby="precificacao-do-evento" className="mt-10">
       <h2 id="precificacao-do-evento" className="mb-1 text-[0.9375rem] font-medium tracking-[-.01em] text-[#282525]">Precificação</h2>
-      <p className="mb-3 text-[0.75rem] text-black/50">Só leitura. A direção sugerida vem de eventos parecidos do seu histórico; o preço de cada sessão se muda no lote, em &quot;Preço por sessão&quot;.</p>
+      <p className="mb-3 text-[0.75rem] text-black/50">Só leitura. A direção sugerida vem de eventos parecidos do seu histórico; para mudar o preço, toque nas sessões, na parte Sessões.</p>
       <ul className="divide-y divide-black/[.06] overflow-hidden rounded-xl border bg-white" style={{ borderColor: "rgba(13,13,13,.08)" }}>
         {quadro.linhas.map(l => {
           const previsao = textoDaPrevisao(l);
@@ -61,12 +61,12 @@ export function QuadroView({ quadro }: { quadro: QuadroDoEvento }) {
   );
 }
 
-/** O quadro de um evento: lê da rota do servidor (só quem edita a Ticketeria) e mostra. `chave` muda quando o preço de uma sessão muda, para ler de novo. */
-export function QuadroDePrecificacao({ lojaId, eventoId, chave = 0 }: { lojaId: string; eventoId: string; chave?: number }) {
+/** Lê o quadro da rota do servidor (só quem edita a Ticketeria). `chave` muda quando um preço muda, para ler de novo; até chegar, fica o de antes. Sem `lojaId`, não lê. */
+export function useQuadroDePrecificacao(lojaId: string | null, eventoId: string, chave = 0): { quadro: QuadroDoEvento | null; erro: boolean } {
   const [quadro, setQuadro] = useState<QuadroDoEvento | null>(null);
   const [erro, setErro] = useState(false);
-
   useEffect(() => {
+    if (!lojaId) return;
     let ativo = true;
     void (async () => {
       try {
@@ -80,7 +80,10 @@ export function QuadroDePrecificacao({ lojaId, eventoId, chave = 0 }: { lojaId: 
     })();
     return () => { ativo = false; };
   }, [lojaId, eventoId, chave]);
+  return { quadro, erro };
+}
 
+export function QuadroDePrecificacao({ quadro, erro }: { quadro: QuadroDoEvento | null; erro: boolean }) {
   if (erro) return <p className="mt-10 text-[0.75rem] text-black/45">Não foi possível carregar a precificação. Recarregue a página.</p>;
   if (quadro === null) return null;
   return <QuadroView quadro={quadro} />;
