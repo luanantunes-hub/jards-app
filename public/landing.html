@@ -131,15 +131,16 @@ section[id] { scroll-margin-top:var(--topo); }
 .lg img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#fff; }
 .fala .lg, .papo-tela .lg { --g:30px; float:left; margin:1px 11px 0 0; }
 
-/* logos das empresas, com o que cada uma investiu */
-.marcas { padding:clamp(30px,3.4vw,52px) 0 clamp(20px,2.4vw,36px); text-align:center; }
-.marcas > p { padding:0 var(--lado); font-size:15px; color:var(--mudo); text-wrap:balance; }
-.faixa { overflow:hidden; margin-top:18px; color:var(--ink); -webkit-mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent); mask:linear-gradient(90deg,transparent,#000 9%,#000 91%,transparent); }
-.faixa div { display:flex; width:max-content; }
-.faixa p { display:flex; flex:none; font-size:clamp(16px,1.3vw,19px); line-height:1.2; letter-spacing:-.02em; white-space:nowrap; font-variant-numeric:tabular-nums; }
-.faixa p > span { display:inline-flex; align-items:center; gap:.4em; padding-right:2.6em; color:#4C4657; }
-.faixa .lg { --g:clamp(38px,3vw,46px); margin-right:.3em; }
-.faixa b { font-weight:500; color:var(--ink); }
+/* as quatro leis de incentivo, com o total de cada uma */
+.marcas { max-width:1440px; margin:0 auto; padding:clamp(34px,3.8vw,60px) var(--lado) clamp(20px,2.4vw,36px); text-align:center; }
+.marcas > p { font-size:15px; color:var(--mudo); text-wrap:balance; }
+.marcas ul { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:18px; }
+.marcas a { display:flex; flex-direction:column; align-items:center; height:100%; padding:14px 10px 18px; border-radius:4px; color:var(--ink); transition:background-color .2s ease; }
+.marcas a:hover { background:var(--lil); }
+.marcas img { width:clamp(72px,7vw,104px); height:auto; transition:transform .4s cubic-bezier(.2,1.4,.4,1); }
+.marcas a:hover img { transform:translateY(-3px) rotate(-3deg); }
+.marcas span { margin-top:8px; font-size:clamp(15px,1.2vw,17px); line-height:1.25; text-wrap:balance; }
+.marcas strong { margin-top:auto; padding-top:6px; font-size:clamp(24px,2.5vw,38px); line-height:1.1; letter-spacing:-.045em; font-weight:500; white-space:nowrap; color:var(--vio); font-variant-numeric:tabular-nums; }
 
 /* blocos: texto de um lado, produto do outro */
 .bloco { display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1fr); gap:clamp(36px,6vw,104px); align-items:center; }
@@ -154,10 +155,8 @@ section[id] { scroll-margin-top:var(--topo); }
 /* quem patrocina cada lei */
 .painel--lei { background:var(--fundo,#EFEBFA); transition:background-color .6s ease; }
 .abas { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px; margin-bottom:18px; }
-.abas button { display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 2px 10px; border-radius:4px; font-size:15px; font-weight:500; transition:background-color .2s ease; }
-.abas img { width:54px; height:54px; transition:transform .4s cubic-bezier(.2,1.4,.4,1); }
+.abas button { display:flex; flex-direction:column; align-items:center; gap:4px; padding:12px 2px; border-radius:4px; font-size:15px; font-weight:500; transition:background-color .2s ease; }
 .abas button:hover { background:var(--sup); }
-.abas button:hover img { transform:translateY(-3px) rotate(-3deg); }
 .abas button[aria-selected=true] { background:var(--lil); color:var(--vio); }
 .total { margin-top:22px; }
 .total strong { display:block; font-size:clamp(52px,6vw,92px); line-height:1; letter-spacing:-.06em; font-weight:500; white-space:nowrap; font-variant-numeric:tabular-nums; padding-right:.06em; width:max-content; max-width:100%; background:linear-gradient(100deg,#5B2FC4,#A66BF2); -webkit-background-clip:text; background-clip:text; color:transparent; }
@@ -238,12 +237,13 @@ section[id] { scroll-margin-top:var(--topo); }
 .leituras { padding-top:0; }
 .leituras-topo { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:end; gap:12px 32px; }
 .leituras-topo .seta { margin-top:0; }
-.leituras ul { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-top:clamp(32px,4vw,60px); }
-.leituras li a { display:flex; flex-direction:column; justify-content:space-between; gap:40px; height:100%; min-height:clamp(260px,25vw,380px); padding:clamp(20px,2vw,30px); border-radius:4px; background:var(--c); color:var(--ink); }
-.leituras h3 { font-size:clamp(23px,2.05vw,33px); line-height:1.08; letter-spacing:-.04em; font-weight:400; text-wrap:balance; }
+.leituras ul { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px; margin-top:clamp(28px,3vw,44px); }
+.leituras li a { display:flex; flex-direction:column; gap:18px; color:var(--ink); }
+.capa { display:block; aspect-ratio:4/3; border-radius:4px; overflow:hidden; background:var(--ink); }
+.capa img { width:100%; height:100%; object-fit:cover; transition:transform .7s cubic-bezier(.16,1,.3,1); }
+.leituras li a:hover .capa img { transform:scale(1.04); }
+.leituras h3 { padding-right:.6em; font-size:clamp(20px,1.7vw,26px); line-height:1.16; letter-spacing:-.03em; font-weight:500; text-wrap:balance; }
 .leituras li a:hover h3 { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:.14em; }
-.leituras img { width:96px; height:96px; transition:transform .45s cubic-bezier(.2,1.4,.4,1); }
-.leituras li a:hover img { transform:translateY(-5px) rotate(-4deg); }
 
 /* fechamento e rodapé */
 .fim { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr); margin-top:var(--borda); min-height:min(680px,86svh); background:linear-gradient(150deg,#1C0E33 30%,#3A1F66 78%,#684DB0); color:#fff; }
@@ -289,9 +289,9 @@ section[id] { scroll-margin-top:var(--topo); }
   .negocio > div { padding:10px 14px; }
 }
 @media (max-width:899px) {
+  .marcas ul { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .planos, .leituras ul { grid-template-columns:minmax(0,1fr); }
-  .leituras li a { min-height:0; flex-direction:row; align-items:center; justify-content:flex-start; gap:20px; }
-  .leituras img { order:-1; flex:none; width:76px; height:76px; }
+  .leituras li a { flex-direction:row; align-items:center; gap:18px; } .capa { flex:none; width:clamp(116px,36%,280px); } .leituras h3 { padding:0; font-size:clamp(17px,2.6vw,24px); }
   .rodape-cima { grid-template-columns:minmax(0,1fr) auto; } .rodape-marca { grid-column:1/-1; }
 }
 @media (max-width:767px) {
@@ -313,7 +313,7 @@ section[id] { scroll-margin-top:var(--topo); }
   .site-nav .fim-nav { gap:2px; }
   .abre .acoes .btn { flex:1 1 auto; padding:0 12px; font-size:15px; }
   .demo li { grid-template-columns:auto minmax(0,1fr) auto; } .demo li em { display:none; } .demo li .lg { --g:36px; }
-  .abas button { font-size:clamp(11.5px,3.55vw,13.5px); letter-spacing:-.01em; } .abas { gap:2px; } .abas img { width:46px; height:46px; }
+  .abas button { font-size:clamp(11.5px,3.55vw,13.5px); letter-spacing:-.01em; } .abas { gap:2px; }
   .fala { font-size:15px; padding:10px 14px; } .fala--t { left:4%; top:5%; } .fala--m { right:4%; top:12%; }
   .pessoas li { grid-template-columns:44px minmax(0,1fr) auto; gap:10px; padding:10px; } .pessoas img { width:44px; height:44px; }
   .trilha li { font-size:15px; padding:12px; align-items:flex-start; }
@@ -331,8 +331,6 @@ section[id] { scroll-margin-top:var(--topo); }
 @media (prefers-reduced-motion:no-preference) {
   .abre h1, .abre-lede, .abre .acoes, .abre-nota { animation:sobe .8s cubic-bezier(.16,1,.3,1) both; }
   .abre-lede { animation-delay:.08s; } .abre .acoes { animation-delay:.16s; } .abre-nota { animation-delay:.22s; }
-  .faixa div { animation:anda 60s linear infinite; }
-  .faixa:hover div { animation-play-state:paused; }
   .js .ap { opacity:0; transform:translateY(30px); transition:opacity .8s ease,transform .9s cubic-bezier(.16,1,.3,1); }
   .js .ap.vi { opacity:1; transform:none; }
   .js .bicho { transform:translateX(12%); transition:transform 1.4s cubic-bezier(.16,1,.3,1); }
@@ -343,7 +341,6 @@ section[id] { scroll-margin-top:var(--topo); }
   *, *::before, *::after { transition:none !important; animation:none !important; }
 }
 @keyframes sobe { from { opacity:0; transform:translateY(.4em); } }
-@keyframes anda { to { transform:translateX(-50%); } }
   </style>
 </head>
 <body>
@@ -421,7 +418,15 @@ section[id] { scroll-margin-top:var(--topo); }
   </div>
 </section>
 
-<div class="marcas"><p>Empresas que você encontra no Jards, com o que investiram em 2025</p><div class="faixa" aria-hidden="true"><div><p><span><span class="lg" data-l="P" aria-hidden="true"><img src="https://img.logo.dev/petrobras.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Petrobras</b>R$ 318,6 mi em cultura</span><span><span class="lg" data-l="V" aria-hidden="true"><img src="https://img.logo.dev/vale.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Vale</b>R$ 191,2 mi em esporte</span><span><span class="lg" data-l="D" aria-hidden="true"><img src="https://img.logo.dev/thewaltdisneycompany.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Disney</b>R$ 128,2 mi em audiovisual</span><span><span class="lg" data-l="V" aria-hidden="true"><img src="https://img.logo.dev/vale.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Vale</b>R$ 56,7 mi em saúde</span><span><span class="lg" data-l="V" aria-hidden="true"><img src="https://img.logo.dev/vale.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Vale</b>R$ 250,7 mi em cultura</span><span><span class="lg" data-l="N" aria-hidden="true"><img src="https://img.logo.dev/nubank.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Nubank</b>R$ 69,1 mi em esporte</span><span><span class="lg" data-l="G" aria-hidden="true"><img src="https://img.logo.dev/globo.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Globo</b>R$ 89,3 mi em audiovisual</span><span><span class="lg" data-l="N" aria-hidden="true"><img src="https://img.logo.dev/nubank.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Nubank</b>R$ 36,0 mi em saúde</span><span><span class="lg" data-l="I" aria-hidden="true"><img src="https://img.logo.dev/itau.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Itaú</b>R$ 155,7 mi em cultura</span><span><span class="lg" data-l="I" aria-hidden="true"><img src="https://img.logo.dev/itau.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Itaú</b>R$ 49,6 mi em esporte</span><span><span class="lg" data-l="T" aria-hidden="true"><img src="https://img.logo.dev/tntsports.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>TNT Sports</b>R$ 29,9 mi em audiovisual</span><span><span class="lg" data-l="I" aria-hidden="true"><img src="https://img.logo.dev/itau.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Itaú</b>R$ 29,6 mi em saúde</span></p><p><span><span class="lg" data-l="P" aria-hidden="true"><img src="https://img.logo.dev/petrobras.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Petrobras</b>R$ 318,6 mi em cultura</span><span><span class="lg" data-l="V" aria-hidden="true"><img src="https://img.logo.dev/vale.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Vale</b>R$ 191,2 mi em esporte</span><span><span class="lg" data-l="D" aria-hidden="true"><img src="https://img.logo.dev/thewaltdisneycompany.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Disney</b>R$ 128,2 mi em audiovisual</span><span><span class="lg" data-l="V" aria-hidden="true"><img src="https://img.logo.dev/vale.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Vale</b>R$ 56,7 mi em saúde</span><span><span class="lg" data-l="V" aria-hidden="true"><img src="https://img.logo.dev/vale.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Vale</b>R$ 250,7 mi em cultura</span><span><span class="lg" data-l="N" aria-hidden="true"><img src="https://img.logo.dev/nubank.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Nubank</b>R$ 69,1 mi em esporte</span><span><span class="lg" data-l="G" aria-hidden="true"><img src="https://img.logo.dev/globo.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Globo</b>R$ 89,3 mi em audiovisual</span><span><span class="lg" data-l="N" aria-hidden="true"><img src="https://img.logo.dev/nubank.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Nubank</b>R$ 36,0 mi em saúde</span><span><span class="lg" data-l="I" aria-hidden="true"><img src="https://img.logo.dev/itau.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Itaú</b>R$ 155,7 mi em cultura</span><span><span class="lg" data-l="I" aria-hidden="true"><img src="https://img.logo.dev/itau.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Itaú</b>R$ 49,6 mi em esporte</span><span><span class="lg" data-l="T" aria-hidden="true"><img src="https://img.logo.dev/tntsports.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>TNT Sports</b>R$ 29,9 mi em audiovisual</span><span><span class="lg" data-l="I" aria-hidden="true"><img src="https://img.logo.dev/itau.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><b>Itaú</b>R$ 29,6 mi em saúde</span></p></div></div></div>
+<div class="marcas">
+  <p>Quanto as empresas investiram por lei de incentivo em 2025</p>
+  <ul>
+    <li><a href="#leis" data-ir-lei="cultura"><img src="/illustrations/leis/cultura.png?v=2" width="192" height="192" alt="" /><span>Lei Rouanet</span><strong>R$&nbsp;3,4&nbsp;bi</strong></a></li>
+    <li><a href="#leis" data-ir-lei="esporte"><img src="/illustrations/leis/esporte.png?v=2" width="192" height="192" alt="" /><span>Lei de Incentivo ao Esporte</span><strong>R$&nbsp;1,2&nbsp;bi</strong></a></li>
+    <li><a href="#leis" data-ir-lei="saude"><img src="/illustrations/leis/saude.png?v=2" width="192" height="192" alt="" /><span>Pronon e Pronas</span><strong>R$&nbsp;376&nbsp;mi</strong></a></li>
+    <li><a href="#leis" data-ir-lei="audiovisual"><img src="/illustrations/leis/audiovisual.png?v=3" width="192" height="192" alt="" /><span>Lei do Audiovisual</span><strong>R$&nbsp;363&nbsp;mi</strong></a></li>
+  </ul>
+</div>
 
 <!-- ═══ QUEM PATROCINA CADA LEI ═══ -->
 <section id="leis" class="sec bloco" aria-labelledby="t-leis" data-leis>
@@ -433,10 +438,10 @@ section[id] { scroll-margin-top:var(--topo); }
   </div>
   <div class="painel painel--lei ap"><div class="jan">
       <div class="abas" role="tablist" aria-label="Lei de incentivo">
-        <button type="button" role="tab" id="aba-cultura" data-lei="cultura" aria-selected="true" aria-controls="painel-lei"><img src="/illustrations/leis/cultura.png?v=2" width="192" height="192" alt="" />Cultura</button>
-        <button type="button" role="tab" id="aba-esporte" data-lei="esporte" aria-selected="false" aria-controls="painel-lei" tabindex="-1"><img src="/illustrations/leis/esporte.png?v=2" width="192" height="192" alt="" />Esporte</button>
-        <button type="button" role="tab" id="aba-audiovisual" data-lei="audiovisual" aria-selected="false" aria-controls="painel-lei" tabindex="-1"><img src="/illustrations/leis/audiovisual.png?v=3" width="192" height="192" alt="" />Audiovisual</button>
-        <button type="button" role="tab" id="aba-saude" data-lei="saude" aria-selected="false" aria-controls="painel-lei" tabindex="-1"><img src="/illustrations/leis/saude.png?v=2" width="192" height="192" alt="" />Saúde</button>
+        <button type="button" role="tab" id="aba-cultura" data-lei="cultura" aria-selected="true" aria-controls="painel-lei">Cultura</button>
+        <button type="button" role="tab" id="aba-esporte" data-lei="esporte" aria-selected="false" aria-controls="painel-lei" tabindex="-1">Esporte</button>
+        <button type="button" role="tab" id="aba-audiovisual" data-lei="audiovisual" aria-selected="false" aria-controls="painel-lei" tabindex="-1">Audiovisual</button>
+        <button type="button" role="tab" id="aba-saude" data-lei="saude" aria-selected="false" aria-controls="painel-lei" tabindex="-1">Saúde</button>
       </div>
     <div id="painel-lei" role="tabpanel" aria-labelledby="aba-cultura"><ol class="ranking" data-ranking><li><span class="lg" data-l="P" aria-hidden="true"><img src="https://img.logo.dev/petrobras.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><span>Petrobras</span><b>R$ 318,6 mi</b><i style="--w:100.0%;--d:0ms"></i></li><li><span class="lg" data-l="V" aria-hidden="true"><img src="https://img.logo.dev/vale.com?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><span>Vale</span><b>R$ 250,7 mi</b><i style="--w:78.7%;--d:70ms"></i></li><li><span class="lg" data-l="I" aria-hidden="true"><img src="https://img.logo.dev/itau.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><span>Itaú</span><b>R$ 155,7 mi</b><i style="--w:48.9%;--d:140ms"></i></li><li><span class="lg" data-l="N" aria-hidden="true"><img src="https://img.logo.dev/nubank.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><span>Nubank</span><b>R$ 152,1 mi</b><i style="--w:47.7%;--d:210ms"></i></li><li><span class="lg" data-l="B" aria-hidden="true"><img src="https://img.logo.dev/bradesco.com.br?token=pk_A2QRZaI_S5urxuYmsI6baQ&amp;size=128&amp;format=png" width="128" height="128" alt="" decoding="async" onerror="this.remove()" /></span><span>Bradesco</span><b>R$ 76,0 mi</b><i style="--w:23.9%;--d:280ms"></i></li></ol><p class="nota">Valores de 2025 na base do Jards</p></div>
   </div></div>
@@ -539,9 +544,9 @@ section[id] { scroll-margin-top:var(--topo); }
   <div class="in">
     <div class="leituras-topo"><h2 id="t-blog" class="h2 ap">Leituras sobre captação</h2><a href="/publicacoes" data-app-path="/publicacoes" class="seta">Ver todas</a></div>
     <ul>
-      <li class="ap"><a href="/publicacoes/mobilizacao-de-recursos" data-app-path="/publicacoes/mobilizacao-de-recursos" style="--c:#EFEBFA"><h3>O que muda quando começamos a falar em mobilização de recursos?</h3><img src="ilustracoes/dia-a-dia/06.png" width="209" height="209" loading="lazy" alt="" /></a></li>
-      <li class="ap"><a href="/publicacoes/olhar-responsabilidade-social" data-app-path="/publicacoes/olhar-responsabilidade-social" style="--c:#F7F7F5"><h3>De onde vem o olhar de quem faz responsabilidade social?</h3><img src="ilustracoes/dia-a-dia/05.png" width="217" height="217" loading="lazy" alt="" /></a></li>
-      <li class="ap"><a href="/publicacoes/captacao-de-recursos-e-vendas-b2b" data-app-path="/publicacoes/captacao-de-recursos-e-vendas-b2b" style="--c:#FBE6E2"><h3>O que a captação de recursos pode aprender com as vendas B2B?</h3><img src="ilustracoes/dia-a-dia/12.png" width="295" height="295" loading="lazy" alt="" /></a></li>
+      <li class="ap"><a href="/publicacoes/mobilizacao-de-recursos" data-app-path="/publicacoes/mobilizacao-de-recursos"><span class="capa"><img src="assets/home/capa-mobilizacao-praca.webp" width="900" height="675" loading="lazy" alt="" /></span><h3>O que muda quando começamos a falar em mobilização de recursos?</h3></a></li>
+      <li class="ap"><a href="/publicacoes/olhar-responsabilidade-social" data-app-path="/publicacoes/olhar-responsabilidade-social"><span class="capa"><img src="assets/home/capa-responsabilidade-social-territorio.webp" width="900" height="675" loading="lazy" alt="" /></span><h3>De onde vem o olhar de quem faz responsabilidade social?</h3></a></li>
+      <li class="ap"><a href="/publicacoes/captacao-de-recursos-e-vendas-b2b" data-app-path="/publicacoes/captacao-de-recursos-e-vendas-b2b"><span class="capa"><img src="assets/home/capa-captacao-b2b-funil.webp" width="900" height="675" loading="lazy" alt="" /></span><h3>O que a captação de recursos pode aprender com as vendas B2B?</h3></a></li>
     </ul>
   </div>
 </section>
@@ -643,6 +648,7 @@ section[id] { scroll-margin-top:var(--topo); }
         e.preventDefault(); var n = abas[(i + p + abas.length) % abas.length]; n.focus(); mostra(n.dataset.lei);
       });
     });
+    todos("[data-ir-lei]").forEach(function (a) { a.addEventListener("click", function () { mostra(a.dataset.irLei); }); });
     if (calmo || !temIO) return;
     lista.classList.add("zera");
     var ja = false;
