@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ClipboardList, Plus } from "lucide-react";
 import { ListPageHeader } from "@/components/list/ListPagePrimitives";
+import { ExemploDoChat } from "@/components/ticketeria/PeDoChat";
 import { ChatDaTela, type Marca } from "@/components/ticketeria/ChatDaTela";
 import { CamposDoCadastro, CartaoDoItem, FichaDoCadastro, ItemAberto, ItemNovo, ListaColada, NovoCadastro } from "@/components/ticketeria/PecasDosConteudos";
 import { CONTEUDO, SUPERFICIE } from "@/components/ticketeria/EstiloDaTela";
@@ -318,7 +319,7 @@ export function ConteudosPeloChat({ lojaId, organizationId, siteId, conteudos: i
                         <ul className={`grid gap-3 ${aberto.jeito === "retratos" ? "[grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5rem),1fr))]" : "[grid-template-columns:repeat(auto-fill,minmax(min(100%,14rem),1fr))]"}`}>
                           {lista.map((i, n) => <CartaoDoItem key={i.id} item={i} conteudo={aberto} eventos={eventos} primeiro={n === 0} ultimo={n === lista.length - 1} onAbrir={() => { limpar(); setFolha(null); setAbrirCampo(null); setItemId(i.id); }} onMover={podeEditar && aberto.ordenar === "manual" && !doEvento && lista.length > 1 ? p => void mover(aberto, i, p) : undefined} />)}
                         </ul>
-                      ) : <p className={`px-4 py-10 text-center text-[0.875rem] text-black/55 ${SUPERFICIE}`}>{doEvento && todos.length ? <>Nada de {aberto.nome} aparece em {doEvento.nome} ainda. Diga no chat: “ligue todos ao {doEvento.titulo}”.</> : <>Nada em {aberto.nome} ainda.</>}</p>}
+                      ) : <p className={`px-4 py-10 text-center text-[0.875rem] text-black/55 ${SUPERFICIE}`}>{doEvento && todos.length ? <>Nada de {aberto.nome} aparece em {doEvento.nome} ainda.{podeEditar && <> Peça assim: <ExemploDoChat frase={`Ligue todos ao ${doEvento.titulo}`} /></>}</> : <>Nada em {aberto.nome} ainda.</>}</p>}
                       <div className="mt-10">
                         <FraseComLacunas travada={!podeEditar} className="text-[0.9375rem] sm:text-[1rem]" aoMudar={(k, v) => { const m = (k === "no_menu" ? { no_menu: v === "sim" } : { [k]: v }) as Ajuste; void ajustar(aberto, m, dizerAjuste(aberto, m)); }}
                           partes={[`No site, ${aberto.nome} aparece em `, { chave: "jeito", rotulo: "Como aparece", valor: aberto.jeito, opcoes: jeitos, vazio: "cartões" }, ", ", { chave: "ordenar", rotulo: "Em que ordem", valor: aberto.ordenar, opcoes: (Object.keys(ROTULO_DA_ORDEM) as Ordem[]).map(o => ({ value: o, label: ROTULO_DA_ORDEM[o] })), vazio: "ordem" }, ", e ", { chave: "no_menu", rotulo: "No menu do site", valor: aberto.no_menu ? "sim" : "nao", opcoes: [{ value: "sim", label: "entra no menu" }, { value: "nao", label: "fica fora do menu" }], vazio: "menu" }, "."]} />

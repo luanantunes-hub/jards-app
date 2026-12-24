@@ -10,6 +10,7 @@ import type { SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { COLUNAS, COLUNAS_PADRAO, ORDENS, QUANDOS, aplicarColunas, recorteVazio, type Coluna, type Ordem, type Quando, type Recorte } from "@/lib/ticketeria/assistente";
 import { ROTULO_DA_SITUACAO_DO_EVENTO, partesNoFuso, proximaSessao } from "@/lib/ticketeria/eventos";
 import { pedirAProgramacao, type AlcaDaTela, type Foco, type Mudanca, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
+import { focarChat } from "@/lib/ticketeria/conversa-aberta";
 import { ListEmptyState } from "@/components/list/ListPagePrimitives";
 import { useColunasGuardadas } from "@/components/ticketeria/colunas-guardadas";
 import { PolvoCarregando, TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
@@ -227,7 +228,7 @@ export function EventosDaProgramacao({ ref, lojaId, novo, aoCriar }: { ref?: Ref
   const trocar = (parte: Partial<Recorte>) => setFiltro(atual => ({ ...atual, ...parte }));
   const destacaData = filtro.quando !== null && filtro.quando !== "sem_sessao" || filtro.ordem === "data";
   // Mais um pedaço: leva ao chat (o recorte nasce de uma frase).
-  const pedirMais = () => document.getElementById("assistente-programacao")?.focus();
+  const pedirMais = focarChat;
 
   return (
     <>

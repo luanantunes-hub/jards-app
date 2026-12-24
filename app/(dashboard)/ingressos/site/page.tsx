@@ -253,7 +253,7 @@ export default function SiteDaLojaPage() {
 
   if (!site) {
     return (
-      <>
+      <div className="flex min-h-full flex-col">
         <ListPageHeader title="Loja online" />
         <main className="min-w-0 flex-1 px-4 pb-5 pt-5 md:px-8 md:pb-6">
           {alerta}
@@ -261,13 +261,13 @@ export default function SiteDaLojaPage() {
             : <ListTableSurface><ListEmptyState icon={Globe} title="Nenhum site ainda" /></ListTableSurface>}
         </main>
         {chat}
-      </>
+      </div>
     );
   }
 
   const a = lerAparencia(site.aparencia), nomeNoAlto = site.titulo ?? site.nome, corAtual = corDoTema(site.cor);
   return (
-    <>
+    <div className="flex min-h-full flex-col">
       <ListPageHeader
         title={site.nome}
         actions={podeEditar ? (site.situacao === "publicado"
@@ -320,7 +320,7 @@ export default function SiteDaLojaPage() {
       </main>
       {chat}
       {editando && lojaId && <EditorDoSite lojaId={lojaId} siteId={site.id} nomeDoSite={nomeNoAlto} organizationId={organizationId} podeEditar={podeEditar} espacos={espacos} eventos={eventos} fraseInicial={fraseDoEditor} versaoDoSite={mudou} conversa={{ marca, duvida, esperando: pergunta !== null, setMarca, setDuvida, limpar, perguntar, responderSim, aplicarNoSite }} onFechar={() => { limpar(); setEditando(false); }} />}
-    </>
+    </div>
   );
 }
 

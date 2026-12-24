@@ -161,7 +161,7 @@ export function TelaNova({ lojaId, pessoa, pedido, nomesUsados, acoes }: { lojaI
           </section>
         )}
       </main>
-      <ChatDaTela pedir={pedir} conversa={{ lojaId, tela: "Tela nova", daTela: f => !/\?\s*$/.test(f), respondendo: true }} dica={aberta ? ["Pode criar", "Ponha as vendas por hora", "Chame de Caixa", "A terceira"] : ["Para o dia do show, com as sessões e a fila", "Para fechar o mês com o contador", "Com vendas por canal e quem mais compra"]} aoLimpar={limpar}
+      <ChatDaTela fixa pedir={pedir} conversa={{ lojaId, tela: "Tela nova", daTela: f => !/\?\s*$/.test(f), respondendo: true }} dica={aberta ? ["Pode criar", "Ponha as vendas por hora", "Chame de Caixa", "A terceira"] : ["Para o dia do show, com as sessões e a fila", "Para fechar o mês com o contador", "Com vendas por canal e quem mais compra"]} aoLimpar={limpar}
         duvida={duvida} aoFecharDuvida={() => setDuvida(null)} marca={marca} aoMudarMarca={setMarca} />
     </>
   );

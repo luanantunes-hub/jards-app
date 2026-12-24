@@ -21,6 +21,8 @@ import { duvidaDoChat, type Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import { RascunhoDoEvento, criarDoRascunho, type LocalDoRascunho } from "@/components/ticketeria/RascunhoDoEvento";
 import { CartazLido } from "@/components/ticketeria/CartazLido";
 import { useCartaz } from "@/components/ticketeria/useCartaz";
+import { PeDoChat, acoesNoCampo, type AcaoDoPe } from "@/components/ticketeria/PeDoChat";
+import { abrirConversa, conversaAberta, focarChat } from "@/lib/ticketeria/conversa-aberta";
 import { normalizar } from "@/lib/ticketeria/assistente";
 import { NADA_EXTRAIDO, comandoDoRascunho, emendarEvento, type EventoExtraido } from "@/lib/ticketeria/extrair-evento";
 import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
@@ -70,7 +72,6 @@ function Programacao() {
   // O espaço em que o chat está (o lápis, um setor, ou o último espaço citado): as frases sem espaço são dele.
   const [focoDoEspaco, setFocoDoEspaco] = useState<{ id: string; nome: string; dica: string | null } | null>(null);
   const [espacoNovo, setEspacoNovo] = useState(false);
-  const focarChat = () => requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus());
   // A IA desligada (sem chave) responde vazio: aí não pergunta de novo.
   const semIA = useRef(false);
 
@@ -91,14 +92,14 @@ function Programacao() {
     setRascunho(r => r ?? NADA_EXTRAIDO);
     setErroDoRascunho(null);
     if (tela !== "eventos") irPara("eventos");
-    requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus());
+    focarChat();
   }, [tela, irPara]);
   // "Criar outro evento", sugerido na página do evento, chega aqui com ?novo=1.
   // O rascunho já nasce aberto (o estado inicial do rascunho lê ?novo); aqui só limpa o endereço e põe o foco no chat.
   useEffect(() => {
     if (!pedeNovo) return;
     router.replace("/ingressos/eventos", { scroll: false });
-    requestAnimationFrame(() => document.getElementById("assistente-programacao")?.focus());
+    focarChat();
   }, [pedeNovo, router]);
 
   // A IA (quando ligada) completa só o que a leitura local não achou na frase.
@@ -140,7 +141,7 @@ function Programacao() {
     const hoje = hojeEmBrasilia();
     setDuvida(null);
     fecharTeto();
-    if (conversa.tentar(pergunta, [], rascunho !== null)) return Promise.resolve({});
+    if (conversa.tentar(pergunta, [], rascunho !== null)) { abrirConversa(); return Promise.resolve({}); }
     conversa.fechar();
     if (rascunho) {
       const comando = comandoDoRascunho(pergunta);
@@ -166,7 +167,7 @@ function Programacao() {
     }
     return pedirAProgramacao(lojaId!, { pergunta, tela, foco: tela === "espacos" ? focoDoEspaco?.id ?? null : null }).then(r => {
       if (avisouTeto(r, pergunta)) return {};
-      if (r.aviso && /^não entendi/i.test(r.aviso) && ehPergunta(pergunta)) { conversa.perguntar(pergunta); return {}; }
+      if (r.aviso && /^não entendi/i.test(r.aviso) && ehPergunta(pergunta)) { abrirConversa(); conversa.perguntar(pergunta); return {}; }
       if (r.aviso) { setDuvida(duvidaDoChat(pergunta, r.aviso, tela)); return {}; }
       if (!r.rascunho) return r;
       setRascunho(r.rascunho);
@@ -207,23 +208,13 @@ function Programacao() {
   const arquivo = useRef<HTMLInputElement>(null);
   const mandarCartaz = () => arquivo.current?.click();
 
-  // Criar mora dentro do chat, à esquerda do microfone (pedido do dono, 18/12/2026), e muda com a tela. No celular, só o "+".
+  // Criar mora dentro do chat, à esquerda do microfone (pedido do dono, 18/12/2026), e muda com a tela; com o chat recolhido, ao lado do botão. No celular, só o "+".
   const criarNaTela = tela === "espacos" ? () => { espacos.current?.novo(); setFocoDoEspaco(null); setEtiquetas(atual => ({ ...atual, espacos: null })); setEspacoNovo(true); focarChat(); } : criarEvento;
   const rotuloDeCriar = tela === "espacos" ? "Novo espaço" : "Novo evento";
-  const criar = !podeEditar ? undefined : (
-    <>
-    {tela === "eventos" && (
-      <button type="button" onClick={mandarCartaz} aria-label="Ler um cartaz" title="Ler um cartaz ou PDF e preencher o evento"
-        className="flex h-7 flex-none items-center gap-1 rounded-full px-1.5 text-[0.8125rem] text-black/45 transition-colors hover:bg-black/[.04] hover:text-black/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5] sm:px-3">
-        <FileImage size={14} aria-hidden="true" /><span className="max-sm:hidden">Ler um cartaz</span>
-      </button>
-    )}
-    <button type="button" onClick={criarNaTela} aria-label={rotuloDeCriar} title={rotuloDeCriar}
-      className="flex h-7 flex-none items-center gap-1 rounded-full px-1.5 text-[0.8125rem] text-black/45 transition-colors hover:bg-black/[.04] hover:text-black/70 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[#7259B5] sm:px-3">
-      <Plus size={14} aria-hidden="true" /><span className="max-sm:hidden">{rotuloDeCriar}</span>
-    </button>
-    </>
-  );
+  const acoes: AcaoDoPe[] = !podeEditar ? [] : [
+    ...(tela === "eventos" ? [{ rotulo: "Ler um cartaz", titulo: "Ler um cartaz ou PDF e preencher o evento", icone: <FileImage size={14} aria-hidden="true" />, fazer: mandarCartaz }] : []),
+    { rotulo: rotuloDeCriar, icone: <Plus size={14} aria-hidden="true" />, fazer: criarNaTela },
+  ];
   // Quando a lista está vazia, o convite a criar aparece também no meio dela.
   const novo = !podeEditar ? undefined : (
     <span className="flex flex-wrap items-center justify-center gap-2">
@@ -259,34 +250,34 @@ function Programacao() {
             <EventosDaProgramacao key={versaoDaLista} ref={eventos} lojaId={lojaId} novo={novo} aoCriar={criarEvento} />
           </div>
           <div hidden={tela !== "espacos"}><EspacosDaProgramacao ref={espacos} lojaId={lojaId} podeEditar={podeEditar} novo={novo} aoEditar={editarEspaco} /></div>
-          {/* A barra do chat: presa ao pé, com espaço próprio (a lista rola acima dela, nunca por baixo de algo flutuando). Sem linha
-              divisória (teste pedido pelo dono, 18/12/2026): o fundo branco basta para separar. */}
-          <div className="sticky bottom-0 z-20 -mx-4 mt-auto bg-white px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 md:-mx-8 md:px-8">
-            {/* O evento novo, em rascunho em cima do chat (como o Claude mostra o que está em andamento): o chat o preenche e corrige, e
-                as respostas prontas do próximo passo mandam a frase como se fosse escrita. */}
+          {/* O chat, recolhido num botão pequeno (Luan, 24/12/2026). O evento novo, em rascunho, o mostra aberto: é escrevendo que se preenche e corrige, e
+              as respostas prontas do próximo passo mandam a frase como se fosse escrita. */}
+          <PeDoChat sangra preso={rascunho !== null && tela === "eventos"} acoes={acoes} etiqueta={etiquetas[tela] ?? null} aoLimpar={limpar} temConversa={conversa.turnos.length > 0} aoFecharDuvida={duvida ? () => setDuvida(null) : undefined}
+            conversa={<ConversaDoChat conversa={conversa} apertada={rascunho !== null && tela === "eventos"} aoSeguir={frase => { if (pedePainel(frase)) void pedir(frase).then(responder); else conversa.perguntar(frase); focarChat(); }} />}
+            teto={<TetoDaIA aoRepetir={frase => { if (!frase) { cartaz.tentarDeNovo(); return; } void pedir(frase).then(responder); focarChat(); }} />}
+            duvida={duvida && <DuvidaDoChat duvida={duvida} aoFechar={() => setDuvida(null)} aoResponder={frase => { void pedir(frase).then(responder); if (conversaAberta()) focarChat(); }} />}
+            campo={podeEditar && lojaId ? visivel => (
+              <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)
+                  : tela === "espacos" && focoDoEspaco ? (focoDoEspaco.dica ? [focoDoEspaco.dica, ...DICA_DO_ESPACO.filter(d => d !== focoDoEspaco.dica)] : DICA_DO_ESPACO)
+                  : tela === "espacos" && espacoNovo ? DICA_DE_ESPACO_NOVO : DICA[tela]} etiqueta={etiquetas[tela] ?? null}
+                aoLimpar={limpar} aoResponder={responder} aoAtender={() => setDuvida(null)} className="w-full" acao={acoesNoCampo(acoes)} visivel={visivel} />
+            ) : null}
+            /* Eventos · Espaços embaixo do chat (Luan, 18/12/2026): primeiro o pedido, depois para onde olhar. Recolhido, ficam ao lado do botão. */
+            lado={recolhida => (
+              <nav aria-label="Telas da Programação" className={`flex items-center gap-1 ${recolhida ? "" : "mt-2"}`}>
+                {TELAS.map(t => (
+                  <button key={t} type="button" onClick={() => irPara(t)} aria-pressed={t === tela}
+                    className={`flex items-center rounded-full px-3 text-[0.8125rem] font-normal transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${recolhida ? "h-9" : "h-7"} ${t === tela ? "bg-black/[.06] text-[#282525]" : `${recolhida ? "text-black/60" : "text-black/45"} hover:bg-black/[.04] hover:text-black/70`}`}>
+                    {ROTULO_DA_TELA[t]}
+                  </button>
+                ))}
+              </nav>
+            )}>
             {rascunho && tela === "eventos" && (
               <RascunhoDoEvento rascunho={rascunho} locais={locais} hoje={hojeEmBrasilia()} criando={criando} erro={erroDoRascunho}
                 onCriar={() => void confirmar()} onDescartar={descartar} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />
             )}
-            <ConversaDoChat conversa={conversa} apertada={rascunho !== null && tela === "eventos"} aoSeguir={frase => { if (pedePainel(frase)) void pedir(frase).then(responder); else conversa.perguntar(frase); focarChat(); }} />
-            <TetoDaIA aoRepetir={frase => { if (!frase) { cartaz.tentarDeNovo(); return; } void pedir(frase).then(responder); focarChat(); }} />
-            {duvida && <DuvidaDoChat duvida={duvida} aoFechar={() => setDuvida(null)} aoResponder={frase => { void pedir(frase).then(responder); focarChat(); }} />}
-            {podeEditar && lojaId && (
-              <AssistentePequeno pedir={pedir} dica={rascunho && tela === "eventos" ? (rascunho.titulo ? DICA_DO_RASCUNHO : DESCREVA)
-                  : tela === "espacos" && focoDoEspaco ? (focoDoEspaco.dica ? [focoDoEspaco.dica, ...DICA_DO_ESPACO.filter(d => d !== focoDoEspaco.dica)] : DICA_DO_ESPACO)
-                  : tela === "espacos" && espacoNovo ? DICA_DE_ESPACO_NOVO : DICA[tela]} etiqueta={etiquetas[tela] ?? null}
-                aoLimpar={limpar} aoResponder={responder} aoAtender={() => setDuvida(null)} className="w-full" acao={criar} />
-            )}
-            {/* Eventos · Espaços embaixo do chat (Luan, 18/12/2026): primeiro o pedido, depois para onde olhar. */}
-            <nav aria-label="Telas da Programação" className="mt-2 flex items-center gap-1">
-              {TELAS.map(t => (
-                <button key={t} type="button" onClick={() => irPara(t)} aria-pressed={t === tela}
-                  className={`flex h-7 items-center rounded-full px-3 text-[0.8125rem] font-normal transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${t === tela ? "bg-black/[.06] text-[#282525]" : "text-black/45 hover:bg-black/[.04] hover:text-black/70"}`}>
-                  {ROTULO_DA_TELA[t]}
-                </button>
-              ))}
-            </nav>
-          </div>
+          </PeDoChat>
         </div>
       </div>
     </div>
