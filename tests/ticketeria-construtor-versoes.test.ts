@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { VersoesSheet } from "../components/ticketeria/VersoesDoSite";
+import { VersoesDaPagina } from "../components/ticketeria/VersoesDoSite";
 import { ORIGENS_DA_VERSAO } from "../lib/ticketeria/estados";
 import type { Bloco } from "../lib/ticketeria/site";
 import { avisoDeRestaurado, lerVersoes, linhasDasVersoes, mensagemDoErroDeRestaurar, quandoDaVersao, resumoDosBlocos } from "../lib/ticketeria/versoes-site";
@@ -63,14 +63,14 @@ test("as frases: erro de restaurar e o aviso depois", () => {
 });
 
 test("a folha monta com o título, a explicação e o Fechar (a lista chega depois, no navegador)", () => {
-  const html = renderToStaticMarkup(createElement(VersoesSheet, { paginaId: "p1", titulo: "Início", publicados: null, podeEditar: true, onClose: () => {}, onRestaurado: () => {} }));
+  const html = renderToStaticMarkup(createElement(VersoesDaPagina, { paginaId: "p1", titulo: "Início", publicados: null, podeEditar: true, onClose: () => {}, onRestaurado: () => {} }));
   for (const t2 of ["Versões da página", "Início · volte a uma versão que já esteve no ar", "Ficam as 20 mais recentes", "Carregando…", "Fechar"]) assert.ok(html.includes(t2), t2);
 });
 
 test("o editor tem o botão Versões (só para quem edita) e mostra o aviso depois de restaurar", () => {
   const codigo = readFileSync("components/ticketeria/EditorDoSite.tsx", "utf8");
-  for (const t2 of ["VersoesSheet", ">Versões</button>", 'tipo: "versoes"', "onRestaurado={mensagem => { setAviso(mensagem); recarregar(); }}", 'role="status"']) assert.ok(codigo.includes(t2), t2);
-  assert.match(codigo, /podeEditar && <button type="button" onClick=\{\(\) => setFolha\(\{ tipo: "versoes" \}\)\}/);
+  for (const t2 of ["VersoesDaPagina", ">Versões</button>", 'tipo: "versoes"', "onRestaurado={mensagem => { setMarca({ texto: mensagem }); recarregar(); }}"]) assert.ok(codigo.includes(t2), t2);
+  assert.match(codigo, /podeEditar && <button type="button" aria-expanded=\{aberto\?\.tipo === "versoes"\}/);
   const folha = readFileSync("components/ticketeria/VersoesDoSite.tsx", "utf8");
   for (const t2 of ["Restaurar no rascunho", "fn_ticketeria_site_restaurar_versao", "NO AR AGORA", "O que está no ar não muda até você publicar, e o rascunho de agora fica guardado nesta lista"]) assert.ok(folha.includes(t2), t2);
   assert.doesNotMatch(folha, /from "node:|server-only/, "roda no navegador");

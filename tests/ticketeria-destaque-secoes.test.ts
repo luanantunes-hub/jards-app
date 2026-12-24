@@ -102,7 +102,7 @@ test("cartão sobreposto: imagem com o cartão da frase e do botão por cima", (
 });
 
 test("o editor e o site: miniaturas, escolha do layout, campos por layout; o site no ar carrega os eventos quando o destaque é o próximo evento", () => {
-  const folha = readFileSync("components/ticketeria/BlocosNovosSheet.tsx", "utf8");
+  const folha = readFileSync("components/ticketeria/BlocosDoSite.tsx", "utf8");
   for (const t of ["MiniaturaDoDestaque", "Como mostrar o destaque", "LAYOUTS_DO_DESTAQUE.map", "layoutDestaque", "Outro destaque", "Nada a preencher", "Segundo botão: texto (opcional)", "Data e local (opcional)", 'layout: layoutDestaque']) assert.ok(folha.includes(t), t);
   const publico = readFileSync("lib/ticketeria/site-publico.ts", "utf8");
   assert.ok(publico.includes('b.tipo === "capa" && b.layout === "proximo"'), "a consulta dos eventos também vale para o destaque");

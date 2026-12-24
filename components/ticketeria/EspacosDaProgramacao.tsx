@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useMemo, useState, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type ReactNode, type Ref } from "react";
 import { ChevronDown, MapPin, Pencil } from "lucide-react";
 import { useOrganizationId } from "@/contexts/OrganizationContext";
 import { createClient } from "@/lib/supabase/client";
@@ -11,11 +11,14 @@ import { Peca } from "@/components/ticketeria/EventosDaProgramacao";
 import { useColunasGuardadas } from "@/components/ticketeria/colunas-guardadas";
 import { PolvoCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { COLUNAS_DO_ESPACO, COLUNAS_DO_ESPACO_PADRAO, type ColunaDoEspaco } from "@/lib/ticketeria/assistente-espacos";
-import { aplicarColunas } from "@/lib/ticketeria/assistente";
 import { type LocalEditavel } from "@/components/ticketeria/FolhasDosEventos";
-import { type SetorEditavel } from "@/components/ticketeria/SetorDoLocal";
-import { SalaSheet } from "@/components/ticketeria/SalaDoEspaco";
-import { DesenhoDaSalaSheet } from "@/components/ticketeria/DesenhoDaSalaSheet";
+import { SetorAqui, SetorNovoAqui, type SetorEditavel } from "@/components/ticketeria/SetorDoLocal";
+import { ComecarASala, SalaAqui } from "@/components/ticketeria/SalaDoEspaco";
+import { DesenhoDaSala, type AlcaDoDesenho } from "@/components/ticketeria/DesenhoDaSala";
+import { acharEvento, aplicarColunas, normalizar } from "@/lib/ticketeria/assistente";
+import { escaparTexto } from "@/lib/ticketeria/chat-de-tela";
+import { comandoDoDesenho, lerDescricaoDaSala } from "@/lib/ticketeria/descrever-sala";
+import type { Duvida } from "@/lib/ticketeria/duvida-do-chat";
 import { salasDoEspaco, type SalaDoEspaco } from "@/lib/ticketeria/salas";
 import { pedirAProgramacao, type AlcaDaTela, type FocoDoEspaco, type MudancaDoEspaco, type RespostaDosEspacos } from "@/components/ticketeria/AssistenteDaProgramacao";
 
@@ -36,7 +39,10 @@ function textoDaMarca(m: MudancaDoEspaco): string {
 }
 
 type Setor = SetorEditavel & { local_id: string; sala_id: string; ordem: number };
-type Folha = { tipo: "sala"; local: LocalEditavel; sala?: SalaDoEspaco } | { tipo: "mapa-sala"; local: LocalEditavel; sala: SalaDoEspaco };
+/** O que está aberto dentro de um espaço, no lugar das janelas de antes (Luan, 23/12/2026): um setor, um setor novo, a sala ou o desenho dela. Um de cada vez. */
+type Aqui = { espaco: string; sala: string } & ({ tipo: "setor"; setor: string } | { tipo: "setor-novo" } | { tipo: "sala" } | { tipo: "mapa"; comecar: string | null });
+/** A tela de Espaços também desenha a sala que o chat descreve: verdadeiro se atendeu, uma dúvida se faltou saber a sala. */
+export type AlcaDosEspacos = AlcaDaTela<RespostaDosEspacos> & { desenhar: (frase: string, foco: string | null) => boolean | Duvida };
 
 /** Leva a linha que o chat mudou para a vista (a lista pode ser longa e a tela pode ter acabado de trocar). */
 const rolarAteAMarca = () => setTimeout(() => document.querySelector("[data-marcado]")?.scrollIntoView({ block: "nearest", behavior: "smooth" }), 200);
@@ -62,8 +68,8 @@ type SessaoDoEspaco = { local_id: string; inicio: string; fim: string | null; ca
  * arquivados (uma peça em cima, que se tira) ou muda um dado e marca o espaço que mudou, com "Desfazer".
  */
 export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }: {
-  ref?: Ref<AlcaDaTela<RespostaDosEspacos>>; lojaId: string | null; podeEditar: boolean; novo: ReactNode;
-  /** Sem janelas ("tudo vira chat"): o lápis, um setor ou "+ Setor" põem o espaço em foco no chat, com um exemplo do que dizer. */
+  ref?: Ref<AlcaDosEspacos>; lojaId: string | null; podeEditar: boolean; novo: ReactNode;
+  /** O lápis e "+ Sala" põem o espaço em foco no chat, com um exemplo do que dizer; setor, sala e mapa abrem no próprio espaço. */
   aoEditar: (espaco: { id: string; nome: string }, dica: string) => void;
 }) {
   const organizationId = useOrganizationId();
@@ -71,9 +77,21 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
   const [setores, setSetores] = useState<Setor[]>([]);
   const [salas, setSalas] = useState<SalaDoEspaco[]>([]);
   const [arquivados, setArquivados] = useState(false);
-  const [folha, setFolha] = useState<Folha | null>(null);
+  const [aqui, setAqui] = useState<Aqui | null>(null);
+  // O desenho por salvar segura a saída: o que a pessoa pediu para abrir (null: só fechar) espera a resposta dela.
+  const desenho = useRef<AlcaDoDesenho>(null);
+  const sujo = useRef(false);
+  const [saida, setSaida] = useState<{ para: Aqui | null } | null>(null);
+  const aoSujar = useCallback((v: boolean) => { sujo.current = v; }, []);
+  const abrir = (novo: Aqui | null) => {
+    if (sujo.current && aqui?.tipo === "mapa") { setSaida({ para: novo }); requestAnimationFrame(() => document.querySelector("[data-mapa-da-sala] [role=alertdialog]")?.scrollIntoView({ block: "center", behavior: "smooth" })); return; }
+    setSaida(null);
+    setAqui(novo);
+    if (novo) setAbertos(atual => new Set(atual).add(novo.espaco));
+  };
   const [erro, setErro] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [salva, setSalva] = useState<string | null>(null);
   const [versao, setVersao] = useState(0);
   const recarregar = () => setVersao(atual => atual + 1);
   const [foco, setFoco] = useState<FocoDoEspaco | null>(null);
@@ -83,7 +101,7 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
   // "Por vir" é contado a partir de quando a tela abriu (a lista é lida de novo a cada mudança).
   const [agora] = useState(() => Date.now());
   const [abertos, setAbertos] = useState<ReadonlySet<string>>(new Set());
-  const alternar = (id: string) => setAbertos(atual => { const novo = new Set(atual); if (novo.has(id)) novo.delete(id); else novo.add(id); return novo; });
+  const alternar = (id: string) => { if (aqui?.espaco === id && abertos.has(id)) { if (sujo.current) { abrir(null); return; } setAqui(null); } setAbertos(atual => { const novo = new Set(atual); if (novo.has(id)) novo.delete(id); else novo.add(id); return novo; }); };
   // "-2" desde 18/12/2026: as colunas padrão trocaram "Salas" por "Setores", e a escolha guardada antes ainda trazia "Salas".
   const { colunas, mudar: mudarColunas } = useColunasGuardadas("jards:programacao-colunas-espacos-2", COLUNAS_DO_ESPACO, COLUNAS_DO_ESPACO_PADRAO);
   useImperativeHandle(ref, () => ({
@@ -116,8 +134,28 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
     limpar() { setFoco(null); setArquivados(false); },
     // "Novo espaço" não abre janela: a página põe o foco no chat, com o exemplo de como criar.
     novo() { setFoco(null); },
-  }), [locais, mudarColunas]);
-  // O lápis, um setor ou "+ Setor": o espaço fica em foco (aberto e marcado) e o chat passa a falar dele.
+    // "10 fileiras de 20 e 8 mesas de 6": a sala descrita no chat abre desenhada, em rascunho. Uma pista sozinha segue como sempre: é um setor por quantidade.
+    desenhar(frase, focoDoChat) {
+      if (aqui?.tipo === "mapa") {
+        if (!lerDescricaoDaSala(frase) && !comandoDoDesenho(frase)) return false;
+        desenho.current?.descrever(frase);
+        return true;
+      }
+      const pedido = lerDescricaoDaSala(frase);
+      if (!podeEditar || pedido?.tipo !== "desenhar" || pedido.partes.every(p => p.forma === "pista")) return false;
+      const emUso = (locais ?? []).filter(l => !l.arquivado).map(l => ({ id: l.id, titulo: l.nome }));
+      const espaco = acharEvento(normalizar(frase), emUso) ?? emUso.find(l => l.id === (aqui?.espaco ?? focoDoChat ?? foco?.espaco)) ?? (emUso.length === 1 ? emUso[0] : null);
+      const semNome = (texto: string, nome: string) => { const n = normalizar(texto), m = new RegExp(`,?\\s*(?:n[oa]|em|d[oa]|para [oa])\\s+(?:[oa]\\s+)?${escaparTexto(normalizar(nome))}`).exec(n); return m && n.length === texto.length ? texto.slice(0, m.index) + texto.slice(m.index + m[0].length) : texto; };
+      if (!espaco) return emUso.length === 0 ? false : { frase, pergunta: "Em qual espaço eu desenho?", opcoes: emUso.slice(0, 6).map(l => ({ rotulo: l.titulo, frase: `${frase} no ${l.titulo}` })) };
+      const salasDele = salasDoEspaco(salas, espaco.id).map(x => ({ id: x.id, titulo: x.nome }));
+      const sala = salasDele.length < 2 ? salasDele[0] : acharEvento(normalizar(semNome(frase, espaco.titulo)), salasDele) ?? salasDele.find(x => x.id === (aqui?.espaco === espaco.id ? aqui.sala : null));
+      if (!sala) return salasDele.length < 2 ? false : { frase, pergunta: `Em qual sala de ${espaco.titulo}?`, opcoes: salasDele.map(x => ({ rotulo: x.titulo, frase: `${frase} na ${x.titulo}` })) };
+      const limpa = semNome(semNome(frase, espaco.titulo), sala.titulo).trim();
+      abrir({ espaco: espaco.id, sala: sala.id, tipo: "mapa", comecar: lerDescricaoDaSala(limpa) ? limpa : frase });
+      return true;
+    },
+  }));
+  // O lápis e "+ Sala": o espaço fica em foco (aberto e marcado) e o chat passa a falar dele.
   const editar = (local: LocalEditavel, dica: string) => {
     setFoco({ espaco: local.id, arquivado: local.arquivado, sessoesPorVir: sessoes.filter(x => x.local_id === local.id && !x.cancelada_em && Date.parse(x.inicio) >= agora).length });
     setAbertos(atual => new Set(atual).add(local.id));
@@ -169,11 +207,59 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
   // Quantos setores em uso cada sala tem (a sala vazia pode começar de um modelo).
   const setoresPorSala = useMemo(() => { const por: Record<string, number> = {}; for (const setor of setores) if (!setor.arquivado) por[setor.sala_id] = (por[setor.sala_id] ?? 0) + 1; return por; }, [setores]);
 
-  const botaoDoSetor = (setor: Setor, local: LocalEditavel) => (
-    <button key={setor.id} type="button" disabled={!podeEditar} onClick={() => editar(local, `${setor.nome} com ${numero(setor.lugares)} lugares`)} className={`rounded-xl border border-black/[.12] bg-white px-2.5 py-1 text-[0.6875rem] font-normal transition enabled:hover:bg-black/[.04] focus-visible:outline-2 focus-visible:outline-[#7259B5] ${setor.arquivado ? "text-black/35 line-through" : "text-black/65"}`}>
-      {setor.nome} · {numero(setor.lugares)}{setor.numerado ? " · numerado" : ""}
-    </button>
-  );
+  const FOCO = "focus-visible:outline-2 focus-visible:outline-[#7259B5]";
+  const ACAO = `rounded-xl px-2 py-1 text-[0.75rem] font-normal text-black/55 transition hover:bg-black/[.05] hover:text-[#282525] ${FOCO}`;
+  const botaoDoSetor = (setor: Setor) => {
+    const aberto = aqui?.tipo === "setor" && aqui.setor === setor.id;
+    return (
+      <button key={setor.id} type="button" disabled={!podeEditar} aria-expanded={aberto} onClick={() => abrir(aberto ? null : { espaco: setor.local_id, sala: setor.sala_id, tipo: "setor", setor: setor.id })} className={`min-w-0 rounded-xl border px-2.5 py-1 text-left text-[0.75rem] font-normal transition [overflow-wrap:anywhere] enabled:hover:bg-black/[.04] ${FOCO} ${aberto ? "border-[#7259B5]/60 bg-[#7259B5]/[.08]" : "border-black/[.12] bg-white"} ${setor.arquivado ? "text-black/35 line-through" : "text-black/65"}`}>
+        {setor.nome} · {numero(setor.lugares)}{setor.numerado ? " · lugar marcado" : ""}
+      </button>
+    );
+  };
+  /** O que abriu nesta sala, logo abaixo dela e na largura toda do espaço. */
+  const abertoAqui = (local: LocalEditavel, sala: SalaDoEspaco, varias: boolean) => {
+    if (!aqui || !organizationId || aqui.espaco !== local.id || aqui.sala !== sala.id) return null;
+    const onde = varias ? `${local.nome} · ${sala.nome}` : local.nome;
+    const setor = aqui.tipo === "setor" ? setores.find(s => s.id === aqui.setor) : undefined;
+    return (
+      <div className="mt-3">
+        {aqui.tipo === "mapa" && <div data-mapa-da-sala><DesenhoDaSala key={sala.id} ref={desenho} organizationId={organizationId} lojaId={lojaId} localId={local.id} sala={sala} onde={onde} comecar={aqui.comecar} perguntandoSaida={saida !== null} aoSujar={aoSujar}
+          aoFechar={() => { if (sujo.current && !saida) { setSaida({ para: null }); return; } setAqui(saida?.para ?? null); if (saida?.para) { const id = saida.para.espaco; setAbertos(atual => new Set(atual).add(id)); } setSaida(null); }} aoFicar={() => setSaida(null)}
+          aoSalvar={() => { sujo.current = false; setSaida(null); setAqui(null); setAviso(null); setSalva(sala.id); recarregar(); }} /></div>}
+        {setor && <SetorAqui key={setor.id} setor={setor} onde={onde} aoFechar={() => abrir(null)} aoSalvar={recarregar} />}
+        {aqui.tipo === "setor-novo" && <SetorNovoAqui organizationId={organizationId} localId={local.id} salaId={sala.id} onde={onde} aoFechar={() => abrir(null)} aoDesenhar={() => abrir({ espaco: local.id, sala: sala.id, tipo: "mapa", comecar: null })}
+          aoCriar={novo => { setAqui(null); setMarca({ tipo: "setor", espaco: local.id, setor: novo.id, nome: novo.nome, lugares: novo.lugares }); recarregar(); }} />}
+        {aqui.tipo === "sala" && <SalaAqui sala={sala} unica={salasDoEspaco(salas, local.id).filter(x => !x.arquivado).length <= 1} aoFechar={() => abrir(null)} aoSalvar={recarregar} />}
+      </div>
+    );
+  };
+  /** Os setores de uma sala e o que se faz com ela. A sala vazia mostra por onde começar. */
+  const conteudoDaSala = (local: LocalEditavel, sala: SalaDoEspaco, varias: boolean) => {
+    const dela = setores.filter(setor => setor.sala_id === sala.id);
+    const mexe = podeEditar && !local.arquivado && !sala.arquivado;
+    const desenhando = aqui?.sala === sala.id && aqui.tipo === "mapa";
+    if (dela.length === 0 && mexe && organizationId && !desenhando && !(aqui?.sala === sala.id && aqui.tipo === "setor-novo")) return (
+      <>
+        <ComecarASala organizationId={organizationId} localId={local.id} sala={sala} outras={salas.filter(x => x.local_id === local.id && x.id !== sala.id && !x.arquivado && (setoresPorSala[x.id] ?? 0) > 0).map(x => ({ sala: x, setores: setoresPorSala[x.id] }))}
+          aoDescrever={frase => abrir({ espaco: local.id, sala: sala.id, tipo: "mapa", comecar: frase })} aoCopiar={falha => { if (falha) setAviso(falha); recarregar(); }} />
+        <button type="button" onClick={() => abrir({ espaco: local.id, sala: sala.id, tipo: "setor-novo" })} className={`mt-1 ${ACAO}`}>Só um setor, sem desenhar</button>
+        {abertoAqui(local, sala, varias)}
+      </>
+    );
+    return (
+      <>
+        <div className="flex flex-wrap items-center gap-2">
+          {dela.length === 0 && !mexe && <span className="text-[0.75rem] text-black/45">Sem setores</span>}
+          {dela.map(botaoDoSetor)}
+          {mexe && dela.length > 0 && <button type="button" onClick={() => abrir({ espaco: local.id, sala: sala.id, tipo: "setor-novo" })} className={ACAO}>+ Setor</button>}
+          {mexe && dela.length > 0 && !desenhando && <button type="button" onClick={() => abrir({ espaco: local.id, sala: sala.id, tipo: "mapa", comecar: null })} className={ACAO}>Mapa de lugares</button>}
+          {salva === sala.id && !desenhando && <span role="status" className="painel-entra text-[0.75rem] text-[#5B4596]">Sala salva</span>}
+        </div>
+        {abertoAqui(local, sala, varias)}
+      </>
+    );
+  };
 
   return (
     <>
@@ -257,34 +343,20 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
                     {salasDele.length <= 1 ? (
                       // Uma sala só: ela é o próprio espaço e a palavra "sala" não aparece (Luan, 18/12/2026: sala e setor confundiam).
                       // Os setores aparecem direto; outra sala entra pelo chat ("esse espaço tem outra sala, o Guairinha").
-                      <div className="flex flex-wrap items-center gap-2">
-                        {deles.length === 0 && <span className="text-[0.6875rem] text-black/45">Sem setores{podeEditar && !local.arquivado && salasDele[0] && <> · <button type="button" onClick={() => setFolha({ tipo: "sala", local, sala: salasDele[0] })} className="underline underline-offset-2 hover:text-black/65">começar de um modelo</button></>}</span>}
-                        {deles.map(setor => botaoDoSetor(setor, local))}
-                        {podeEditar && !local.arquivado && (
-                          <>
-                            <button type="button" onClick={() => editar(local, "Setor Plateia com 300 lugares")} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">+ Setor</button>
-                            {salasDele[0] && <button type="button" onClick={() => setFolha({ tipo: "mapa-sala", local, sala: salasDele[0] })} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Mapa de lugares</button>}
-                          </>
-                        )}
-                      </div>
+                      salasDele[0] ? conteudoDaSala(local, salasDele[0], false) : <span className="text-[0.75rem] text-black/45">Sem setores</span>
                     ) : (
                       <div className="space-y-3">
                         {/* Várias salas: cada sala é um título e os setores dela ficam embaixo, recuados (a sala contém os setores). */}
                         {salasDele.map(sala => {
-                          const dela = deles.filter(setor => setor.sala_id === sala.id);
+                          const aberta = aqui?.tipo === "sala" && aqui.sala === sala.id;
                           return (
                             <div key={sala.id}>
-                              <button type="button" disabled={!podeEditar} onClick={() => setFolha({ tipo: "sala", local, sala })} title="Editar a sala" className={`rounded-xl px-1 py-0.5 text-left text-[0.75rem] font-medium transition enabled:hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5] ${sala.arquivado ? "text-black/35 line-through" : "text-[#282525]"}`}>{sala.nome}</button>
-                              <div className="ml-1.5 mt-1 flex flex-wrap items-center gap-2 border-l border-black/[.08] pl-3">
-                                {dela.length === 0 && <span className="text-[0.6875rem] text-black/45">Sem setores</span>}
-                                {dela.map(setor => botaoDoSetor(setor, local))}
-                                {podeEditar && !local.arquivado && !sala.arquivado && <button type="button" onClick={() => editar(local, `Setor Plateia com 300 lugares na ${sala.nome}`)} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">+ Setor</button>}
-                                {podeEditar && !local.arquivado && !sala.arquivado && <button type="button" onClick={() => setFolha({ tipo: "mapa-sala", local, sala })} className="rounded-xl px-2 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">Mapa de lugares</button>}
-                              </div>
+                              <button type="button" disabled={!podeEditar} aria-expanded={aberta} onClick={() => abrir(aberta ? null : { espaco: local.id, sala: sala.id, tipo: "sala" })} title="Trocar o nome ou arquivar" className={`rounded-xl px-1 py-0.5 text-left text-[0.8125rem] font-medium transition [overflow-wrap:anywhere] enabled:hover:bg-black/[.05] ${FOCO} ${sala.arquivado ? "text-black/35 line-through" : "text-[#282525]"}`}>{sala.nome}</button>
+                              <div className="ml-1.5 mt-1 border-l border-black/[.08] pl-3">{conteudoDaSala(local, sala, true)}</div>
                             </div>
                           );
                         })}
-                        {podeEditar && !local.arquivado && <button type="button" onClick={() => editar(local, "Sala Mezanino")} className="rounded-xl px-1 py-1 text-[0.6875rem] font-normal text-black/55 transition hover:bg-black/[.05] focus-visible:outline-2 focus-visible:outline-[#7259B5]">+ Sala</button>}
+                        {podeEditar && !local.arquivado && <button type="button" onClick={() => editar(local, "Sala Mezanino")} className={ACAO}>+ Sala</button>}
                       </div>
                     )}
                     </div>
@@ -295,8 +367,6 @@ export function EspacosDaProgramacao({ ref, lojaId, podeEditar, novo, aoEditar }
           </ul>
         )}
         </div>
-      {folha?.tipo === "mapa-sala" && organizationId && <DesenhoDaSalaSheet organizationId={organizationId} localId={folha.local.id} sala={folha.sala} nomeDoLocal={folha.local.nome} onClose={() => setFolha(null)} onSaved={recarregar} />}
-      {folha?.tipo === "sala" && organizationId && <SalaSheet organizationId={organizationId} localId={folha.local.id} nomeDoLocal={folha.local.nome} salasDoLocal={salas.filter(sala => sala.local_id === folha.local.id)} setoresPorSala={setoresPorSala} sala={folha.sala} onClose={() => setFolha(null)} onSaved={recarregar} onAviso={setAviso} />}
     </>
   );
 }

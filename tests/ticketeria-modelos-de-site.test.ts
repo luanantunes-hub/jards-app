@@ -95,7 +95,7 @@ test("um modelo com bloco inválido não nasce calado: lança com o modelo, a p�
 
 test("a criação do site: o seletor de modelos, o tema e o menu do modelo, e todas as páginas gravadas em rascunho", () => {
   const tela = readFileSync("app/(dashboard)/ingressos/site/page.tsx", "utf8");
-  for (const t of ["Começar de um modelo", "IDS_DOS_MODELOS.map", 'type="radio"', "tema: MODELOS_DE_SITE[modelo].tema", "aparencia: MODELOS_DE_SITE[modelo].aparencia", "paginasDoModelo(modelo,", "paginas.map(p =>", "são exemplos: troque todos pelos seus antes de publicar"]) assert.ok(tela.includes(t), t);
+  for (const t of ["Comece de um modelo", "IDS_DOS_MODELOS.map", 'type="radio"', "tema: MODELOS_DE_SITE[modelo].tema", "aparencia: MODELOS_DE_SITE[modelo].aparencia", "paginasDoModelo(modelo,", "paginas.map(p =>", "são exemplos: troque todos pelos seus antes de publicar"]) assert.ok(tela.includes(t), t);
   assert.ok(!/blocos_publicados/.test(tela.slice(tela.indexOf("paginasDoModelo(modelo,"), tela.indexOf("paginasDoModelo(modelo,") + 600)), "as páginas nascem em rascunho");
   assert.ok(!/from "node:|server-only/.test(readFileSync("lib/ticketeria/modelos-de-site.ts", "utf8")), "vai para o navegador");
 });

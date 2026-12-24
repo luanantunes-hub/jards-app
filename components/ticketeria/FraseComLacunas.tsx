@@ -7,12 +7,14 @@ export type Lacuna = {
   chave: string; /** O que a lacuna pede, para quem ouve a tela: "Para quem". */ rotulo: string; valor: string; opcoes: readonly { value: string; label: string }[]; /** O que aparece quando nada foi escolhido. */ vazio: string;
   /** Dá para escrever, além de escolher. As `opcoes` viram sugestões. */ campo?: { tipo: "texto" | "data" | "dinheiro" | "numero" | "decimal"; exemplo?: string; max?: number; /** Vai colado no valor: "%". */ depois?: string; /** Data mais cedo que vale. */ min?: string };
   /** Dá para marcar mais de uma: `aoMudar` recebe a que foi tocada. */ marcadas?: readonly string[];
+  /** O valor é comprido para a frase (um endereço): como ele aparece nela. */ mostrar?: string;
   /** Pode ficar vazia: sem o tom de "falta isto". */ opcional?: true;
 };
 
 const dia = (iso: string) => (/^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso.split("-").reverse().join("/") : iso);
 /** Como o valor aparece dentro da frase. */
 export function textoDaLacuna(l: Lacuna): string | undefined {
+  if (l.mostrar) return l.mostrar;
   if (l.marcadas) { const nomes = l.opcoes.filter(o => l.marcadas?.includes(o.value)).map(o => o.label); return nomes.length ? (nomes.length < 2 ? nomes[0] : `${nomes.slice(0, -1).join(", ")} e ${nomes.at(-1)}`) : undefined; }
   const pronta = l.opcoes.find(o => o.value === l.valor)?.label;
   if (pronta || !l.campo) return pronta;

@@ -2,17 +2,15 @@
 
 import { useId, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
-import { RightSheet } from "@/components/ui/RightSheet";
-import { Aviso, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
-import { createClient } from "@/lib/supabase/client";
-import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
+import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
+import { Aviso, CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
 import {
   LAYOUTS_DO_MENU, LAYOUTS_DO_RODAPE, MAX_COLUNAS, MAX_LINKS_DA_FAIXA, MAX_LINKS_POR_COLUNA, MAX_POLITICAS, MAX_REDES, ROTULO_DO_LAYOUT_DO_MENU, ROTULO_DO_LAYOUT_DO_RODAPE,
-  lerAparencia, lerCabecalhoParaSalvar, lerRodapeParaSalvar, type ColunaDoRodape, type LayoutDoMenu, type LayoutDoRodape, type LinkDoSite,
+  lerAparencia, lerCabecalhoParaSalvar, lerRodapeParaSalvar, type AparenciaDoSite, type ColunaDoRodape, type LayoutDoMenu, type LayoutDoRodape, type LinkDoSite,
 } from "@/lib/ticketeria/aparencia";
 
-// As folhas "Menu do site" e "Rodapé do site" (a biblioteca de seções, passo 4; desenhos aprovados pelo dono em 20/11/2026): a pessoa escolhe o layout olhando miniaturas e preenche só o
-// que ele usa. Valem para o site inteiro. Cada folha guarda a sua metade em `ticketeria_sites.aparencia` e deixa a outra como está.
+// O menu e o rodapé do site (a biblioteca de seções, passo 4), abertos na própria página (Luan, 23/12/2026: sem janelas). Escolher a forma vale na hora; os textos e links se preenchem
+// e salvam. Valem para o site inteiro. Cada parte muda a sua metade de `ticketeria_sites.aparencia` e deixa a outra como está.
 
 const LINK = "rounded-xl text-[0.75rem] text-black/55 underline-offset-2 transition hover:text-black/75 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-40";
 
@@ -35,9 +33,9 @@ function Escolha<T extends string>({ id, titulo, opcoes, rotulos, valor, onChang
   return (
     <fieldset>
       <legend className={ROTULO}>{titulo}</legend>
-      <div className="grid grid-cols-2 gap-2.5">
+      <div className="grid gap-2.5 [grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5rem),1fr))]">
         {opcoes.map(o => (
-          <label key={o} className={`flex cursor-pointer flex-col gap-1.5 rounded-xl border p-2.5 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#7259B5] ${valor === o ? "border-[#7259B5] bg-[#7259B5]/[.06] ring-1 ring-[#7259B5]" : "border-black/[.12] hover:bg-black/[.02]"}`}>
+          <label key={o} className={`flex cursor-pointer flex-col gap-1.5 rounded-xl border bg-white p-2.5 transition has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-[#7259B5] ${valor === o ? "border-[#7259B5] bg-[#7259B5]/[.06] ring-1 ring-[#7259B5]" : "border-black/[.12] hover:bg-black/[.02]"}`}>
             <input type="radio" name={id} value={o} checked={valor === o} onChange={() => onChange(o)} disabled={desabilitado} className="sr-only" />
             <Miniatura forma={o as unknown as LayoutDoMenu} />
             <span className="text-[0.8125rem] font-normal text-[#282525]">{rotulos[o].nome}</span>
@@ -66,40 +64,47 @@ function ListaDeLinks({ id, titulo, links, max, onChange, desabilitado, rotuloDo
   );
 }
 
-async function guardar(siteId: string, parte: "cabecalho" | "rodape", valor: unknown, atual: unknown): Promise<string | null> {
-  const completa = { ...lerAparencia(atual), [parte]: valor };
-  const { data, error } = await clienteDaTicketeria(createClient()).from("ticketeria_sites").update({ aparencia: completa as never }).eq("id", siteId).select("id");
-  if (error) return error.code === "42501" ? "Você não pode mudar este site." : "Não foi possível salvar. Tente de novo.";
-  if (!data || data.length === 0) return "Você não pode mudar este site.";
-  return null;
-}
+/** Grava uma parte da aparência; devolve o erro, ou null. `texto` é o que a tela diz que mudou. */
+export type GravarAparencia = (mudanca: Partial<AparenciaDoSite>, texto: string) => Promise<string | null>;
 
-export function MenuDoSiteSheet({ siteId, aparenciaAtual, onClose, onSaved }: { siteId: string; aparenciaAtual: unknown; onClose: () => void; onSaved: () => void }) {
+export function EditarMenu({ aparenciaAtual, onGravar, onClose }: { aparenciaAtual: unknown; onGravar: GravarAparencia; onClose: () => void }) {
   const id = useId();
   const a = lerAparencia(aparenciaAtual).cabecalho;
-  const [layout, setLayout] = useState<LayoutDoMenu>(a.layout);
+  // O que está salvo manda (o Desfazer também passa por ele); a escolha só fica aqui enquanto falta algo para salvar.
+  const [escolhido, setEscolhido] = useState<LayoutDoMenu | null>(null);
+  const layout = escolhido ?? a.layout;
   const [botaoRotulo, setBotaoRotulo] = useState(a.botao_rotulo);
   const [botaoUrl, setBotaoUrl] = useState(a.botao_url);
   const [faixa, setFaixa] = useState<LinkDoSite[]>(a.faixa);
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  async function salvar(fechar: () => void) {
+  /** A forma vale na hora, com o que já estava salvo; se ela pede algo que ainda falta, espera o Salvar. */
+  async function escolher(novo: LayoutDoMenu) {
+    setEscolhido(novo);
+    setErro(null);
+    const leitura = lerCabecalhoParaSalvar({ ...a, layout: novo });
+    if (!leitura.ok) return;
+    const problema = await onGravar({ cabecalho: leitura.valor }, `Menu: ${ROTULO_DO_LAYOUT_DO_MENU[novo].nome}`);
+    setErro(problema);
+    setEscolhido(null);
+  }
+  async function salvar() {
     const leitura = lerCabecalhoParaSalvar({ layout, botao_rotulo: botaoRotulo, botao_url: botaoUrl, faixa });
     if (!leitura.ok) { setErro(leitura.erro); return; }
     setSalvando(true);
-    const problema = await guardar(siteId, "cabecalho", leitura.valor, aparenciaAtual);
+    const problema = await onGravar({ cabecalho: leitura.valor }, "Menu salvo");
     setSalvando(false);
     if (problema) { setErro(problema); return; }
-    onSaved();
-    fechar();
+    onClose();
   }
 
   return (
-    <RightSheet titulo="Menu do site" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar" onSalvar={() => void salvar(fechar)} />}>
+    <NaPagina titulo="Menu do site" ocupado={salvando} aoFechar={onClose}
+      pe={<><button type="button" className={DESISTIR} disabled={salvando} onClick={onClose}>Cancelar</button><button type="button" className={FAZER} disabled={salvando} onClick={() => void salvar()}>{salvando ? "Salvando…" : "Salvar"}</button></>}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
-        <Escolha id={`${id}-layout`} titulo="Como mostrar o menu" opcoes={LAYOUTS_DO_MENU} rotulos={ROTULO_DO_LAYOUT_DO_MENU} valor={layout} onChange={setLayout} desabilitado={salvando} />
+        <Escolha id={`${id}-layout`} titulo="Como mostrar o menu" opcoes={LAYOUTS_DO_MENU} rotulos={ROTULO_DO_LAYOUT_DO_MENU} valor={layout} onChange={escolher} desabilitado={salvando} />
         <div className="grid gap-3 sm:grid-cols-2">
           <div><label className={ROTULO} htmlFor={`${id}-br`}>Botão de ingressos: texto (vazio esconde o botão)</label><input id={`${id}-br`} className={CAMPO} value={botaoRotulo} onChange={e => setBotaoRotulo(e.target.value)} maxLength={30} placeholder="Ingressos" disabled={salvando} /></div>
           <div><label className={ROTULO} htmlFor={`${id}-bu`}>Para onde leva (opcional)</label><input id={`${id}-bu`} className={CAMPO} value={botaoUrl} onChange={e => setBotaoUrl(e.target.value)} maxLength={500} placeholder="https://" disabled={salvando} /></div>
@@ -108,14 +113,16 @@ export function MenuDoSiteSheet({ siteId, aparenciaAtual, onClose, onSaved }: { 
         {layout === "duas_camadas" && <ListaDeLinks id={`${id}-faixa`} titulo="Faixa fina (imprensa, contato, educativo…)" links={faixa} max={MAX_LINKS_DA_FAIXA} onChange={setFaixa} desabilitado={salvando} rotuloDoLink="Link da faixa" />}
         <p className="text-[0.75rem] text-black/55">No celular, os links vão para um painel que abre pelo botão de menu; o botão de ingressos continua à vista.</p>
       </div>
-    </RightSheet>
+    </NaPagina>
   );
 }
 
-export function RodapeDoSiteSheet({ siteId, aparenciaAtual, nomeDoSite, onClose, onSaved }: { siteId: string; aparenciaAtual: unknown; nomeDoSite: string; onClose: () => void; onSaved: () => void }) {
+export function EditarRodape({ aparenciaAtual, nomeDoSite, onGravar, onClose }: { aparenciaAtual: unknown; nomeDoSite: string; onGravar: GravarAparencia; onClose: () => void }) {
   const id = useId();
   const r = lerAparencia(aparenciaAtual).rodape;
-  const [layout, setLayout] = useState<LayoutDoRodape>(r.layout);
+  // O que está salvo manda (o Desfazer também passa por ele); a escolha só fica aqui enquanto falta algo para salvar.
+  const [escolhido, setEscolhido] = useState<LayoutDoRodape | null>(null);
+  const layout = escolhido ?? r.layout;
   const [nome, setNome] = useState(r.nome);
   const [contato, setContato] = useState(r.contato);
   const [endereco, setEndereco] = useState(r.endereco);
@@ -130,23 +137,32 @@ export function RodapeDoSiteSheet({ siteId, aparenciaAtual, nomeDoSite, onClose,
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
 
-  async function salvar(fechar: () => void) {
+  async function escolher(novo: LayoutDoRodape) {
+    setEscolhido(novo);
+    setErro(null);
+    const leitura = lerRodapeParaSalvar({ ...r, layout: novo });
+    if (!leitura.ok) return;
+    const problema = await onGravar({ rodape: leitura.valor }, `Rodapé: ${ROTULO_DO_LAYOUT_DO_RODAPE[novo].nome}`);
+    setErro(problema);
+    setEscolhido(null);
+  }
+  async function salvar() {
     const leitura = lerRodapeParaSalvar({ layout, nome, contato, endereco, horario, redes, politicas, colunas, chamada, texto, botao_rotulo: botaoRotulo, botao_url: botaoUrl });
     if (!leitura.ok) { setErro(leitura.erro); return; }
     setSalvando(true);
-    const problema = await guardar(siteId, "rodape", leitura.valor, aparenciaAtual);
+    const problema = await onGravar({ rodape: leitura.valor }, "Rodapé salvo");
     setSalvando(false);
     if (problema) { setErro(problema); return; }
-    onSaved();
-    fechar();
+    onClose();
   }
   const campo = (rotulo: string, valor: string, mudar: (v: string) => void, max: number, placeholder = "") => { const campoId = `${id}-${rotulo}`; return <div><label className={ROTULO} htmlFor={campoId}>{rotulo}</label><input id={campoId} className={CAMPO} value={valor} onChange={e => mudar(e.target.value)} maxLength={max} placeholder={placeholder} disabled={salvando} /></div>; };
 
   return (
-    <RightSheet titulo="Rodapé do site" onClose={onClose} footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo="Salvar" onSalvar={() => void salvar(fechar)} />}>
+    <NaPagina titulo="Rodapé do site" ocupado={salvando} aoFechar={onClose}
+      pe={<><button type="button" className={DESISTIR} disabled={salvando} onClick={onClose}>Cancelar</button><button type="button" className={FAZER} disabled={salvando} onClick={() => void salvar()}>{salvando ? "Salvando…" : "Salvar"}</button></>}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
-        <Escolha id={`${id}-layout`} titulo="Como mostrar o rodapé" opcoes={LAYOUTS_DO_RODAPE} rotulos={ROTULO_DO_LAYOUT_DO_RODAPE} valor={layout} onChange={setLayout} desabilitado={salvando} />
+        <Escolha id={`${id}-layout`} titulo="Como mostrar o rodapé" opcoes={LAYOUTS_DO_RODAPE} rotulos={ROTULO_DO_LAYOUT_DO_RODAPE} valor={layout} onChange={escolher} desabilitado={salvando} />
         {campo("Nome (vazio usa o título do site)", nome, setNome, 80, nomeDoSite)}
         {campo("Contato", contato, setContato, 160, "contato@suacompanhia.com.br · (15) 99999-0000")}
         {layout !== "simples" && campo("Endereço", endereco, setEndereco, 200, "Rua das Flores, 100, Sorocaba/SP")}
@@ -177,6 +193,6 @@ export function RodapeDoSiteSheet({ siteId, aparenciaAtual, nomeDoSite, onClose,
           </div>
         )}
       </div>
-    </RightSheet>
+    </NaPagina>
   );
 }

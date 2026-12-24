@@ -33,6 +33,30 @@ export function extrairPixel(rede: RedeDoPixel, texto: string): string | null {
   return candidato && FORMATO[rede].test(candidato) ? candidato : null;
 }
 
+/**
+ * O que a pessoa colou, sem dizer de que rede é: um código só, o trecho que a rede entrega ou o cabeçalho inteiro do site, com vários. Cada rede tem um formato: o do
+ * Google começa com letras e traço, o do Meta é só número, o do TikTok mistura letras e números.
+ */
+export function reconhecerPixels(texto: string): Pixels {
+  const t = texto.trim(), achados: Pixels = {};
+  if (/fbq\(|facebook\.com\/tr/.test(t)) { const c = extrairPixel("meta", t); if (c) achados.meta = c; }
+  if (/ttq\.|sdkid=|analytics\.tiktok\.com/.test(t)) { const c = extrairPixel("tiktok", t); if (c) achados.tiktok = c; }
+  const google = /\b(?:G|AW|GT|DC|GTM)-[A-Z0-9]{4,20}\b/.exec(t)?.[0] ?? /^(?:g|aw|gt|dc|gtm)-[a-z0-9]{4,20}$/i.exec(t)?.[0];
+  if (google) { const c = extrairPixel("google", google); if (c) achados.google = c; }
+  if (temPixels(achados)) return achados;
+  // Sem script: o código sozinho, ou dentro de uma frase curta ("o pixel do TikTok é C4AB…").
+  const dita = /\btik\s?tok\b/i.test(t) ? "tiktok" : /\b(?:meta|facebook|face|instagram|insta)\b/i.test(t) ? "meta" : /\bgoogle\b/i.test(t) ? "google" : null;
+  const junto = t.replace(/(?<=\d)[\s.\-](?=\d)/g, "");
+  for (const p of junto.split(/[^A-Za-z0-9-]+/)) {
+    if (/^\d{14,17}$/.test(p) && dita !== "tiktok") return { meta: p };
+    if (dita === "meta" && /^\d{10,20}$/.test(p)) return { meta: p };
+    if (/^[A-Z0-9]{18,24}$/i.test(p) && /[A-Z]/i.test(p) && /\d/.test(p) && (dita === "tiktok" || !dita)) return { tiktok: p.toUpperCase() };
+    if (dita === "tiktok" && /^[A-Z0-9]{10,30}$/i.test(p) && /\d/.test(p)) return { tiktok: p.toUpperCase() };
+  }
+  return {};
+}
+export const nomeDaRede = (rede: RedeDoPixel) => REDES_DO_PIXEL.find(r => r.rede === rede)!.nome.split(" (")[0];
+
 /** O código já guardado está no formato da rede? */
 export function pixelValido(rede: RedeDoPixel, codigo: unknown): codigo is string {
   return typeof codigo === "string" && FORMATO[rede].test(codigo);

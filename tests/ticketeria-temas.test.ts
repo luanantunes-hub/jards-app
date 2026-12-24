@@ -4,7 +4,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SiteView, type SiteParaDesenhar } from "../components/ticketeria/SiteView";
-import { PreviaDoTema, TemaDoSiteSheet } from "../components/ticketeria/TemaDoSiteSheet";
+import { EscolherTema, PreviaDoTema } from "../components/ticketeria/TemaDoSite";
 import { TEMAS_DO_SITE } from "../lib/ticketeria/estados";
 import { TEMAS, botaoDoTema, contraste, temaDoSite, variaveisDoTema } from "../lib/ticketeria/temas";
 
@@ -65,12 +65,12 @@ test("o site aplica o tema na raiz e os blocos leem das variáveis (nada de cor 
   assert.doesNotMatch(codigo, /rounded-xl|border-black\/10|divide-black\/10|bg-white"/, "nenhum canto, borda ou fundo fixo ficou nos blocos");
 });
 
-test("a prévia e a folha do tema: cinco opções, a atual marcada, e o aviso de que vale na hora", () => {
-  const html = renderToStaticMarkup(createElement(TemaDoSiteSheet, { siteId: "s1", temaAtual: "editorial", cor: "#1C0E33", onClose: () => {}, onSaved: () => {} }));
-  for (const t of ["Tema do site", "Clássico", "Editorial", "Moderno", "Noite", "Calor", "Salvar", "Cancelar", "vale na hora", "cor de destaque", ...TEMAS_DO_SITE.map(id => TEMAS[id].descricao)]) assert.ok(html.includes(t), t);
+test("a prévia e a escolha do tema: cinco opções, a atual marcada, e o aviso de que vale na hora", () => {
+  const html = renderToStaticMarkup(createElement(EscolherTema, { temaAtual: "editorial", cor: "#1C0E33", onEscolher: () => {}, onClose: () => {} }));
+  for (const t of ["Tema do site", "Clássico", "Editorial", "Moderno", "Noite", "Calor", "vale na hora", "cor de destaque", ...TEMAS_DO_SITE.map(id => TEMAS[id].descricao)]) assert.ok(html.includes(t), t);
   assert.equal((html.match(/aria-checked="true"/g) ?? []).length, 1);
   assert.match(html, /aria-checked="true"[^>]*>[\s\S]*?Editorial/, "o atual vem marcado");
-  const sem = renderToStaticMarkup(createElement(TemaDoSiteSheet, { siteId: "s1", temaAtual: "lixo", cor: "#1C0E33", onClose: () => {}, onSaved: () => {} }));
+  const sem = renderToStaticMarkup(createElement(EscolherTema, { temaAtual: "lixo", cor: "#1C0E33", onEscolher: () => {}, onClose: () => {} }));
   assert.match(sem, /aria-checked="true"[^>]*>[\s\S]*?Clássico/, "tema desconhecido marca o clássico");
   const previa = renderToStaticMarkup(createElement(PreviaDoTema, { tema: "noite", cor: "#7259B5" }));
   assert.ok(previa.includes("--site-fundo:#14121A") && previa.includes('aria-hidden="true"'));
@@ -78,7 +78,7 @@ test("a prévia e a folha do tema: cinco opções, a atual marcada, e o aviso de
 
 test("a página do site mostra o tema, e o banco guarda só o nome, numa lista fechada com o clássico de padrão", () => {
   const pagina = readFileSync("app/(dashboard)/ingressos/site/page.tsx", "utf8");
-  for (const t of ["TemaDoSiteSheet", "temaDoSite(site.tema).nome", "Mudar", 'select("id, nome, titulo, cor, tema, aparencia, situacao")']) assert.ok(pagina.includes(t), t);
+  for (const t of ["<EscolherTema", "temaDoSite(site.tema).nome", "Mudar", 'select("id, nome, titulo, cor, tema, aparencia, situacao")']) assert.ok(pagina.includes(t), t);
   const sql = readFileSync("supabase/migrations/20261123300000_ticketeria_site_tema.sql", "utf8").replace(/--.*$/gm, "");
   assert.match(sql, /add column if not exists tema text not null default 'classico'/);
   assert.match(sql, /check \(tema in \('classico', 'editorial', 'moderno', 'noite', 'calor'\)\)/);

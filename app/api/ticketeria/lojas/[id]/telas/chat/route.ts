@@ -1,5 +1,5 @@
 // POST /api/ticketeria/lojas/{id}/telas/chat { tela, frase, nomes, montagem }: a frase que o leitor da tela não entendeu, reescrita pela IA numa das formas que a tela
-// conhece (lib/ticketeria/chat-de-tela.ts). Serve a Recebimentos, Bilheteria, Lista de espera, Controle de entrada e Marketing. Devolve { comando, nao_da }, { montar },
+// conhece (lib/ticketeria/chat-de-tela.ts). Serve a Recebimentos, Bilheteria, Lista de espera, Controle de entrada, Marketing, Espaços, Integrações e Site. Devolve { comando, nao_da }, { montar },
 // { fora: true, nao_da }, { desligada: true }, { teto: true } ou { aviso }. Não lê pessoas nem contas, e não faz nada. Quem pede precisa EDITAR a Ticketeria.
 
 import { type NextRequest } from "next/server";

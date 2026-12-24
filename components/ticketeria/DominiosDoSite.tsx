@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Check, Copy, Plus } from "lucide-react";
 import { PrimaryListAction } from "@/components/list/ListPagePrimitives";
-import { useDeleteConfirm } from "@/contexts/DeleteConfirmContext";
+import { ConfirmarAqui } from "@/components/ticketeria/ConfirmarAqui";
 import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import type { SituacaoDoDominio } from "@/lib/ticketeria/estados";
@@ -47,11 +47,11 @@ function RegistrosDeDns({ registros }: { registros: RegistroDeDns[] }) {
 }
 
 /** O domínio da pessoa ligado ao site (PD12.1b): o site abre só nele. Cadastrar, criar os registros no DNS, conferir e remover. */
-export function DominiosDoSite({ siteId, podeEditar }: { siteId: string; podeEditar: boolean }) {
-  const { confirmDelete } = useDeleteConfirm();
+export function DominiosDoSite({ siteId, podeEditar, sugerido = "" }: { siteId: string; podeEditar: boolean; /** O domínio que a pessoa escreveu no chat: vem preenchido, e ela conecta. */ sugerido?: string }) {
   const [dominios, setDominios] = useState<Dominio[] | null>(null);
-  const [novo, setNovo] = useState("");
+  const [novo, setNovo] = useState(sugerido);
   const [adicionando, setAdicionando] = useState(false);
+  const [tirando, setTirando] = useState<string | null>(null);
   const [conferindo, setConferindo] = useState<string | null>(null);
   const [aberto, setAberto] = useState<string | null>(null);
   const [apontar, setApontar] = useState<Record<string, RegistroDeDns[]>>({});
@@ -103,17 +103,13 @@ export function DominiosDoSite({ siteId, podeEditar }: { siteId: string; podeEdi
     recarregar();
   }
 
-  function remover(dominio: Dominio) {
-    confirmDelete({
-      title: "Tirar o domínio do site?",
-      description: `O site deixa de abrir em ${dominio.dominio}. Quem acessar vai ver "não encontrado" até o domínio ser ligado a outro site.`,
-      confirmLabel: "Tirar", pendingLabel: "Tirando…", illustration: false,
-      onConfirm: async () => {
-        const { ok, dados } = await chamar("DELETE", { id: dominio.id });
-        if (!ok) throw new Error(mensagemDeErro(dados, "Não foi possível tirar o domínio."));
-        recarregar();
-      },
-    });
+  async function remover(dominio: Dominio) {
+    setTirando(dominio.id);
+    setErro(null);
+    const { ok, dados } = await chamar("DELETE", { id: dominio.id });
+    setTirando(null);
+    if (!ok) { setErro(mensagemDeErro(dados, "Não foi possível tirar o domínio.")); return; }
+    recarregar();
   }
 
   return (
@@ -149,7 +145,7 @@ export function DominiosDoSite({ siteId, podeEditar }: { siteId: string; podeEdi
                   {dominio.situacao === "ativo" && <a href={`https://${dominio.dominio}`} target="_blank" rel="noopener noreferrer" className={BOTAO}>Abrir o site</a>}
                   {dominio.situacao !== "ativo" && <button type="button" onClick={() => setAberto(atual => (atual === dominio.id ? null : dominio.id))} aria-expanded={aberto === dominio.id} className={BOTAO}>{aberto === dominio.id ? "Esconder os registros" : "Ver os registros"}</button>}
                   {podeEditar && dominio.situacao !== "ativo" && <button type="button" onClick={() => void conferir(dominio)} disabled={conferindo === dominio.id} className={BOTAO}>{conferindo === dominio.id ? "Conferindo…" : "Conferir agora"}</button>}
-                  {podeEditar && <button type="button" onClick={() => remover(dominio)} className={BOTAO}>Tirar</button>}
+                  {podeEditar && <ConfirmarAqui rotulo="Tirar" pergunta={`O site deixa de abrir em ${dominio.dominio}`} sim="Tirar o domínio" ocupado={tirando === dominio.id} rotuloOcupado="Tirando…" onSim={() => void remover(dominio)} className={BOTAO} />}
                 </div>
               </div>
               {(pendencias[dominio.id]?.length ?? 0) > 0 && (

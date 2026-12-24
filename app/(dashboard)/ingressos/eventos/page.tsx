@@ -9,9 +9,9 @@ import { createClient } from "@/lib/supabase/client";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 import { ROTULO_DA_TELA, TELAS, lerTela, type Tela } from "@/lib/ticketeria/assistente-programacao";
-import { AssistentePequeno, pedirAProgramacao, type AlcaDaTela, type RespostaDaProgramacao, type RespostaDosEspacos, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
+import { AssistentePequeno, pedirAProgramacao, type AlcaDaTela, type RespostaDaProgramacao, type RespostaDosEventos } from "@/components/ticketeria/AssistenteDaProgramacao";
 import { EventosDaProgramacao } from "@/components/ticketeria/EventosDaProgramacao";
-import { EspacosDaProgramacao } from "@/components/ticketeria/EspacosDaProgramacao";
+import { EspacosDaProgramacao, type AlcaDosEspacos } from "@/components/ticketeria/EspacosDaProgramacao";
 import { PrimaryListAction } from "@/components/list/ListPagePrimitives";
 import { DuvidaDoChat } from "@/components/ticketeria/DuvidaDoChat";
 import { ConversaDoChat } from "@/components/ticketeria/ConversaDoChat";
@@ -26,13 +26,13 @@ import { hojeEmBrasilia } from "@/lib/ticketeria/comecar";
 // O campo vazio mostra, um de cada vez, o que o chat faz: criar, editar, informar e moldar a lista (filtro e colunas).
 const DICA: Record<Tela, readonly string[]> = {
   eventos: ["Crie Hamlet no Teatro Guaíra, 20/12 às 20h, R$ 50", "Crie o evento Festa Junina", "Sessão de Hamlet domingo 20h", "Como está o Hamlet?", "Renomeie Hamlet para Hamlet 2027", "Só os rascunhos, do mais vendido", "Mostre quantas sessões", "Tire a coluna onde"],
-  espacos: ["Crie o espaço Teatro Guaíra", "Setor Plateia com 300 lugares no Teatro X", "Esse espaço tem outra sala, o Guairinha", "Mostre os arquivados"],
+  espacos: ["Crie o espaço Teatro Guaíra", "Setor Plateia com 300 lugares no Teatro X", "10 fileiras de 20 e 8 mesas de 6 no Teatro X", "Esse espaço tem outra sala, o Guairinha", "Mostre os arquivados"],
 };
 
 // Com o rascunho na lista, o campo ensina a descrever e a corrigir.
 const DESCREVA = ["Descreva: Hamlet no Teatro Guaíra, 20/12 às 20h, R$ 50"];
 // Com um espaço em foco (o lápis da lista), o que dá para pedir sobre ele; "Novo espaço" mostra como criar.
-const DICA_DO_ESPACO = ["Fica em Curitiba/PR", "Renomeie para …", "Sala Mezanino", "Setor Plateia com 300 lugares", "Endereço Rua XV, 100", "Fuso do Acre", "Arquive"];
+const DICA_DO_ESPACO = ["Fica em Curitiba/PR", "Renomeie para …", "Sala Mezanino", "Setor Plateia com 300 lugares", "10 fileiras de 20 com corredor no meio", "Endereço Rua XV, 100", "Fuso do Acre", "Arquive"];
 const DICA_DE_ESPACO_NOVO = ["Crie o espaço Teatro Guaíra em Curitiba/PR"];
 const DICA_DO_RASCUNHO = ["Às 21h", "E dia 22/12", "No Teatro Guaíra", "300 lugares", "Sem meia", "O nome é Hamlet 2027", "Pode criar"];
 
@@ -56,7 +56,7 @@ function Programacao() {
   const [lojaId, setLojaId] = useState<string | null>(null);
   const [etiquetas, setEtiquetas] = useState<Partial<Record<Tela, string | null>>>({});
   const eventos = useRef<AlcaDaTela<RespostaDosEventos>>(null);
-  const espacos = useRef<AlcaDaTela<RespostaDosEspacos>>(null);
+  const espacos = useRef<AlcaDosEspacos>(null);
   const nomeDaOrganizacao = useOrganizationName();
   // O evento novo, em rascunho na lista, feito pelo chat ("tudo vira chat"): null sem rascunho.
   const [rascunho, setRascunho] = useState<EventoExtraido | null>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("novo") ? NADA_EXTRAIDO : null));
@@ -155,6 +155,11 @@ function Programacao() {
       if (novo.datas.length || novo.espaco || novo.espacoNovo || novo.preco !== null || novo.lugares) { setRascunho(novo); completarComIA(pergunta); return Promise.resolve({}); }
     }
     setEspacoNovo(false);
+    // A sala descrita ("10 fileiras de 20 e 8 mesas de 6") abre desenhada no próprio espaço, em rascunho.
+    if (tela === "espacos") {
+      const r = espacos.current?.desenhar(pergunta, focoDoEspaco?.id ?? null);
+      if (r) { if (r !== true) setDuvida(r); return Promise.resolve({}); }
+    }
     return pedirAProgramacao(lojaId!, { pergunta, tela, foco: tela === "espacos" ? focoDoEspaco?.id ?? null : null }).then(r => {
       if (avisouTeto(r, pergunta)) return {};
       if (r.aviso && /^não entendi/i.test(r.aviso) && ehPergunta(pergunta)) { conversa.perguntar(pergunta); return {}; }

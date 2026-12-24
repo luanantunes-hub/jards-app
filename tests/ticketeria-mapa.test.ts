@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { LegendaDoMapa, MapaDeAssentos, MapaEditorSheet, TelaEscolherLugares } from "../components/ticketeria/AssentosView";
+import { EditorDoMapa, LegendaDoMapa, MapaDeAssentos, TelaEscolherLugares } from "../components/ticketeria/AssentosView";
 import { TelaIngressos } from "../components/ticketeria/CompraView";
-import { SetorSheet } from "../components/ticketeria/SetorDoLocal";
+import { SetorAqui, SetorNovoAqui } from "../components/ticketeria/SetorDoLocal";
 import {
   MAX_FILEIRAS, MAX_LUGARES_NA_FILEIRA, adicionarFileira, alternarBloqueio, comCorredor, lerMapa, mapaNovo, maisLugares, menosLugares, mensagemDoErroDoMapa, paraSalvar, proximoNomeDeFileira, resumoDoMapa, resumoEmTexto, totalDeLugares,
   type FileiraDoMapa,
@@ -117,20 +117,20 @@ test("o mapa na tela: cada lugar com nome para leitor de tela, o palco e os esta
   assert.ok(html(createElement(LegendaDoMapa, { modo: "produtor" })).includes("Bloqueado (não vai à venda)") && html(createElement(LegendaDoMapa, { modo: "comprador" })).includes("Seu lugar"));
 });
 
-test("o editor do mapa: título, as fileiras com − e +, o corredor e o resumo", () => {
-  const h = html(createElement(MapaEditorSheet, { setor: "Plateia", local: "Teatro Municipal", fileiras: mapa, lugares: 10, bloqueados: 1, vendidos: 1, onClose: () => {} }));
-  for (const t of ["Mapa de Plateia", "Teatro Municipal", "Um lugar a menos na fileira A", "Um lugar a mais na fileira B", "+ Fileira", "Corredor no meio", "10 lugares", "1 bloqueados", "1 já vendidos", "Salvar mapa"]) assert.ok(h.includes(t), `falta: ${t}`);
+test("o editor do mapa: as fileiras com − e +, o corredor e o resumo", () => {
+  const h = html(createElement(EditorDoMapa, { fileiras: mapa, lugares: 10, bloqueados: 1, vendidos: 1, erro: null, onAlternar: () => {}, onAdicionarFileira: () => {}, onMaisLugares: () => {}, onMenosLugares: () => {} }));
+  for (const t of ["Um lugar a menos na fileira A", "Um lugar a mais na fileira B", "+ Fileira", "Corredor no meio", "10 lugares", "1 bloqueados", "1 já vendidos"]) assert.ok(h.includes(t), `falta: ${t}`);
 });
 
-test("o setor: novo (sem mapa ainda), existente comum, existente numerado", () => {
-  const props = { organizationId: "o", localId: "l", nomeDoLocal: "Teatro", onClose: () => {}, onSaved: () => {} };
-  const novo = html(createElement(SetorSheet, props));
-  assert.ok(novo.includes("Novo setor") && novo.includes("Depois de criar o setor") && !novo.includes("Lugares numerados"));
+test("o setor, no lugar dele na página: novo, por quantidade e com lugar marcado", () => {
+  const nada = () => {};
+  const novo = html(createElement(SetorNovoAqui, { organizationId: "o", localId: "l", salaId: "sa", onde: "Teatro", aoFechar: nada, aoCriar: nada, aoDesenhar: nada }));
+  assert.ok(novo.includes("Teatro") && !novo.includes('role="dialog"'));
   const base = { id: "s", nome: "Plateia", lugares: 100, arquivado: false, corredor_no_meio: true };
-  const comum = html(createElement(SetorSheet, { ...props, setor: { ...base, numerado: false } }));
-  assert.ok(comum.includes("Editar setor") && comum.includes("Lugares numerados") && comum.includes('aria-checked="false"') && comum.includes('id="st-lugares"'));
-  const numerado = html(createElement(SetorSheet, { ...props, setor: { ...base, numerado: true } }));
-  assert.ok(numerado.includes('aria-checked="true"') && numerado.includes("Mapa") && !numerado.includes('id="st-lugares"'), "setor numerado não pede a quantidade: ela vem do mapa");
+  const abrir = (numerado: boolean) => html(createElement(SetorAqui, { setor: { ...base, numerado }, onde: "Teatro", aoFechar: nada, aoSalvar: nada }));
+  assert.ok(abrir(false).includes("Plateia") && abrir(false).includes("100"));
+  assert.notEqual(abrir(true), abrir(false));
+  assert.ok(!abrir(true).includes('role="dialog"'));
 });
 
 test("o comprador: a tela do mapa e o ingresso com lugar", () => {

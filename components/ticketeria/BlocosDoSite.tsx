@@ -2,20 +2,21 @@
 
 import { useId, useState } from "react";
 import { WalletCards, CalendarClock, Clock, Columns2, HelpCircle, Image as IconeImagem, ImagePlus, LayoutGrid, MapPin, MousePointerClick, Phone, Play, Store, Ticket, Type, AlignLeft, CalendarDays, Plus, Trash2, type LucideIcon } from "lucide-react";
-import { RightSheet } from "@/components/ui/RightSheet";
-import { Aviso, AREA, CAMPO, ROTULO, Rodape } from "@/components/ticketeria/FolhasDosEventos";
+import { Aviso, AREA, CAMPO, ROTULO } from "@/components/ticketeria/FolhasDosEventos";
+import { MelhorarTexto } from "@/components/ticketeria/MelhorarTexto";
+import { DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPagina";
 import { CampoDeImagem } from "@/components/ticketeria/CampoDeImagem";
 import { instanteNoFuso, partesNoFuso } from "@/lib/ticketeria/eventos";
 import { BLOCOS_EM_BREVE, GRUPOS_DE_BLOCOS, LAYOUTS_DO_DESTAQUE, LAYOUT_PADRAO_DO_DESTAQUE, MAX_SLIDES_DO_DESTAQUE, ROTULO_DO_LAYOUT_DO_DESTAQUE, type LayoutDoDestaque, type SlideDoDestaque, LAYOUTS_DA_AGENDA, LAYOUT_PADRAO_DA_AGENDA, ROTULO_DO_LAYOUT_DA_AGENDA, ROTULO_DO_TIPO_DE_BLOCO, lerBloco, type Bloco, type LayoutDaAgenda, type TipoDeBloco } from "@/lib/ticketeria/site";
 
-// O seletor "Acrescentar bloco" (blocos em três grupos) e as folhas dos blocos novos do construtor (capa, duas colunas, galeria, vídeo, mapa, contagem regressiva, perguntas e patrocinadores).
-// Desenho aprovado pelo dono em 20/11/2026. Os blocos antigos seguem na folha de EditorDoSite.tsx.
+// O seletor de blocos e as formas dos blocos do construtor (capa, duas colunas, galeria, vídeo, mapa, contagem regressiva, perguntas e patrocinadores), abertos na própria lista do editor
+// (Luan, 23/12/2026: sem janelas). Os blocos antigos têm a forma deles em EditorDoSite.tsx.
 
 const FUSO = "America/Sao_Paulo";
 const LINK = "rounded-xl text-[0.75rem] text-black/55 underline-offset-2 transition hover:text-black/75 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] disabled:opacity-50";
 
-/** Os tipos que esta folha edita (os outros têm folha própria em EditorDoSite.tsx). */
-export const TIPOS_DAS_FOLHAS_NOVAS: readonly TipoDeBloco[] = ["capa", "colunas", "galeria", "video", "mapa", "contagem", "faq", "patrocinadores", "agenda"];
+/** Os tipos que `FormaDoBloco` edita (os outros têm forma própria em EditorDoSite.tsx). */
+export const TIPOS_DAS_FORMAS_NOVAS: readonly TipoDeBloco[] = ["capa", "colunas", "galeria", "video", "mapa", "contagem", "faq", "patrocinadores", "agenda"];
 
 const ICONE_DO_TIPO: Record<TipoDeBloco, LucideIcon> = {
   capa: IconeImagem, titulo: Type, texto: AlignLeft, colunas: Columns2, imagem: ImagePlus, galeria: LayoutGrid, video: Play, mapa: MapPin, contato: Phone,
@@ -24,10 +25,10 @@ const ICONE_DO_TIPO: Record<TipoDeBloco, LucideIcon> = {
 
 const NOME_CURTO: Partial<Record<TipoDeBloco, string>> = { agenda: "Agenda", programacao: "Programação", botao: "Botão", contagem: "Contagem", faq: "Perguntas" };
 
-/** A folha "Acrescentar bloco": os blocos em grupos, cada um com seu ícone. Programação só aparece com espaço da Produção, e ingressos só com evento na loja. */
-export function AcrescentarBlocoSheet({ temEspacos, temEventos, onEscolher, onClose }: { temEspacos: boolean; temEventos: boolean; onEscolher: (tipo: TipoDeBloco) => void; onClose: () => void }) {
+/** O seletor "Acrescentar bloco", no pé da lista: os blocos em grupos, cada um com seu ícone. Programação só aparece com espaço da Produção, e ingressos só com evento na loja. */
+export function EscolherBloco({ temEspacos, temEventos, onEscolher, onClose }: { temEspacos: boolean; temEventos: boolean; onEscolher: (tipo: TipoDeBloco) => void; onClose: () => void }) {
   return (
-    <RightSheet titulo="Acrescentar bloco" onClose={onClose} footer={fechar => <button type="button" onClick={fechar} className="rounded-xl px-4 py-2.5 text-[0.75rem] font-normal text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Cancelar</button>}>
+    <NaPagina titulo="Acrescentar bloco" aoFechar={onClose}>
       <div className="space-y-4">
         {GRUPOS_DE_BLOCOS.map(grupo => {
           const tipos = grupo.tipos.filter(t => (t !== "programacao" || temEspacos) && ((t !== "ingressos" && t !== "agenda") || temEventos));
@@ -51,7 +52,7 @@ export function AcrescentarBlocoSheet({ temEspacos, temEventos, onEscolher, onCl
         })}
         <BlocosEmBreve />
       </div>
-    </RightSheet>
+    </NaPagina>
   );
 }
 
@@ -85,12 +86,16 @@ function CamposDaColuna({ id, nome, coluna, onChange, desabilitado, organization
       <legend className="px-1 text-[0.6875rem] text-black/55">{nome}</legend>
       <div className="flex gap-4 text-[0.8125rem]">
         {(["texto", "imagem"] as const).map(t => (
-          <label key={t} className="flex items-center gap-1.5"><input type="radio" name={`${id}-tipo`} checked={coluna.tipo === t} onChange={() => onChange({ ...coluna, tipo: t })} disabled={desabilitado} className="accent-[#1C0E33]" />{t === "texto" ? "Texto" : "Imagem"}</label>
+          <label key={t} className="flex items-center gap-1.5"><input type="radio" name={`${id}-tipo`} checked={coluna.tipo === t} onChange={() => onChange({ ...coluna, tipo: t })} disabled={desabilitado} className="accent-[#7259B5]" />{t === "texto" ? "Texto" : "Imagem"}</label>
         ))}
       </div>
       {coluna.tipo === "texto"
-        ? <textarea aria-label={`Texto da coluna ${nome.toLowerCase()}`} rows={4} className={AREA} value={coluna.texto} onChange={e => onChange({ ...coluna, texto: e.target.value })} maxLength={2000} disabled={desabilitado} />
-        : (
+        ? (
+          <>
+            <textarea aria-label={`Texto da coluna ${nome.toLowerCase()}`} rows={4} className={AREA} value={coluna.texto} onChange={e => onChange({ ...coluna, texto: e.target.value })} maxLength={2000} disabled={desabilitado} />
+            <MelhorarTexto texto={coluna.texto} max={2000} aoUsar={texto => onChange({ ...coluna, texto })} desabilitado={desabilitado} />
+          </>
+        ) : (
           <>
             <CampoDeImagem id={`${id}-url`} ariaLabel={`Endereço da imagem da coluna ${nome.toLowerCase()}`} valor={coluna.url} onChange={url => onChange({ ...coluna, url })} organizationId={organizationId} desabilitado={desabilitado} />
             <input aria-label={`Texto alternativo da imagem da coluna ${nome.toLowerCase()}`} className={CAMPO} value={coluna.alt} onChange={e => onChange({ ...coluna, alt: e.target.value })} maxLength={200} placeholder="Descreva a imagem" disabled={desabilitado} />
@@ -129,8 +134,8 @@ function MiniaturaDaAgenda({ layout }: { layout: LayoutDaAgenda }) {
   );
 }
 
-/** A folha de um bloco novo (ou de um existente, ao editar). `tipo` é um de TIPOS_DAS_FOLHAS_NOVAS. */
-export function BlocoNovoSheet({ bloco, tipo, organizationId, onClose, onSalvar }: { bloco?: Bloco; tipo: TipoDeBloco; organizationId: string; onClose: () => void; onSalvar: (bloco: Bloco) => Promise<string | null> }) {
+/** A forma de um bloco, no lugar dele na lista. `tipo` é um de TIPOS_DAS_FORMAS_NOVAS; `novo`: ainda não está na página (`bloco` traz o que o chat já entendeu). */
+export function FormaDoBloco({ bloco, novo = !bloco, tipo, organizationId, onClose, onSalvar }: { bloco?: Bloco; novo?: boolean; tipo: TipoDeBloco; organizationId: string; onClose: () => void; onSalvar: (bloco: Bloco) => Promise<string | null> }) {
   const id = useId();
   const b = bloco?.tipo === tipo ? bloco : undefined;
   const [titulo, setTitulo] = useState(b && "titulo" in b ? b.titulo : "");
@@ -174,25 +179,22 @@ export function BlocoNovoSheet({ bloco, tipo, organizationId, onClose, onSalvar 
     }
   }
 
-  async function salvar(fechar: () => void) {
+  async function salvar() {
     const leitura = lerBloco(entrada());
     if (!leitura.ok) { setErro(leitura.erro); return; }
     setSalvando(true);
     const problema = await onSalvar(leitura.bloco);
     setSalvando(false);
     if (problema) { setErro(problema); return; }
-    fechar();
+    onClose();
   }
 
   const campoTitulo = (rotulo = "Título (opcional)") => <div><label className={ROTULO} htmlFor={`${id}-titulo`}>{rotulo}</label><input id={`${id}-titulo`} className={CAMPO} value={titulo} onChange={e => setTitulo(e.target.value)} maxLength={120} disabled={salvando} /></div>;
   const mudar = <T,>(lista: T[], indice: number, valor: Partial<T>): T[] => lista.map((x, i) => (i === indice ? { ...x, ...valor } : x));
 
   return (
-    <RightSheet
-      titulo={`${bloco ? "Editar" : "Novo"} bloco: ${ROTULO_DO_TIPO_DE_BLOCO[tipo]}`}
-      onClose={onClose}
-      footer={fechar => <Rodape fechar={fechar} salvando={salvando} rotulo={bloco ? "Salvar" : "Acrescentar"} onSalvar={() => void salvar(fechar)} />}
-    >
+    <NaPagina titulo={`${novo ? "Novo bloco: " : ""}${ROTULO_DO_TIPO_DE_BLOCO[tipo]}`} ocupado={salvando} aoFechar={onClose}
+      pe={<><button type="button" className={DESISTIR} disabled={salvando} onClick={onClose}>Cancelar</button><button type="button" className={FAZER} disabled={salvando} onClick={() => void salvar()}>{salvando ? "Salvando…" : novo ? "Acrescentar" : "Salvar"}</button></>}>
       <div className="space-y-4">
         {erro && <Aviso texto={erro} />}
         {tipo === "capa" && (
@@ -233,7 +235,7 @@ export function BlocoNovoSheet({ bloco, tipo, organizationId, onClose, onSalvar 
               </>
             ) : (
               <>
-                <div><label className={ROTULO} htmlFor={`${id}-titulo`}>Título</label><input id={`${id}-titulo`} autoFocus className={CAMPO} value={titulo} onChange={e => setTitulo(e.target.value)} maxLength={120} placeholder="Hamlet, em cartaz até 6 de dezembro" disabled={salvando} /></div>
+                <div><label className={ROTULO} htmlFor={`${id}-titulo`}>Título</label><input id={`${id}-titulo`} className={CAMPO} value={titulo} onChange={e => setTitulo(e.target.value)} maxLength={120} placeholder="Hamlet, em cartaz até 6 de dezembro" disabled={salvando} /></div>
                 <div><label className={ROTULO} htmlFor={`${id}-sub`}>Frase de apoio (opcional)</label><input id={`${id}-sub`} className={CAMPO} value={subtitulo} onChange={e => setSubtitulo(e.target.value)} maxLength={200} placeholder="Uma montagem íntima, com 14 atores." disabled={salvando} /></div>
                 {(layoutDestaque === "tela_cheia" || layoutDestaque === "dividido") && <div><label className={ROTULO} htmlFor={`${id}-cham`}>Chamada em destaque (opcional, como “Estreia”)</label><input id={`${id}-cham`} className={CAMPO} value={chamada} onChange={e => setChamada(e.target.value)} maxLength={40} disabled={salvando} /></div>}
                 {layoutDestaque === "dividido" && <div><label className={ROTULO} htmlFor={`${id}-info`}>Data e local (opcional)</label><input id={`${id}-info`} className={CAMPO} value={info} onChange={e => setInfo(e.target.value)} maxLength={120} placeholder="Sáb, 12 de dezembro, 20h · Teatro Municipal" disabled={salvando} /></div>}
@@ -279,14 +281,14 @@ export function BlocoNovoSheet({ bloco, tipo, organizationId, onClose, onSalvar 
         {tipo === "video" && (
           <>
             {campoTitulo()}
-            <div><label className={ROTULO} htmlFor={`${id}-video`}>Endereço do vídeo (YouTube ou Vimeo)</label><input id={`${id}-video`} autoFocus className={CAMPO} value={video} onChange={e => setVideo(e.target.value)} maxLength={300} placeholder="https://www.youtube.com/watch?v=…" disabled={salvando} /></div>
+            <div><label className={ROTULO} htmlFor={`${id}-video`}>Endereço do vídeo (YouTube ou Vimeo)</label><input id={`${id}-video`} className={CAMPO} value={video} onChange={e => setVideo(e.target.value)} maxLength={300} placeholder="https://www.youtube.com/watch?v=…" disabled={salvando} /></div>
             <p className="text-[0.75rem] text-black/55">Cole o endereço da página do vídeo. Só YouTube e Vimeo.</p>
           </>
         )}
         {tipo === "mapa" && (
           <>
             {campoTitulo()}
-            <div><label className={ROTULO} htmlFor={`${id}-end`}>Endereço</label><input id={`${id}-end`} autoFocus className={CAMPO} value={endereco} onChange={e => setEndereco(e.target.value)} maxLength={200} placeholder="Rua Exemplo, 100, São Paulo" disabled={salvando} /></div>
+            <div><label className={ROTULO} htmlFor={`${id}-end`}>Endereço</label><input id={`${id}-end`} className={CAMPO} value={endereco} onChange={e => setEndereco(e.target.value)} maxLength={200} placeholder="Rua Exemplo, 100, São Paulo" disabled={salvando} /></div>
             <p className="text-[0.75rem] text-black/55">O mapa do Google aparece no site, com o endereço escrito embaixo.</p>
           </>
         )}
@@ -310,6 +312,7 @@ export function BlocoNovoSheet({ bloco, tipo, organizationId, onClose, onSalvar 
                   <div className="flex items-center justify-between"><span className="text-[0.6875rem] text-black/55">Pergunta {i + 1}</span>{perguntas.length > 1 && <button type="button" onClick={() => setPerguntas(perguntas.filter((_, j) => j !== i))} disabled={salvando} aria-label={`Tirar a pergunta ${i + 1}`} className="flex h-7 w-7 items-center justify-center rounded-xl text-black/45 hover:bg-black/[.05]"><Trash2 size={13} aria-hidden="true" /></button>}</div>
                   <input aria-label={`Pergunta ${i + 1}`} className={CAMPO} value={p.pergunta} onChange={e => setPerguntas(mudar(perguntas, i, { pergunta: e.target.value }))} maxLength={200} disabled={salvando} />
                   <textarea aria-label={`Resposta ${i + 1}`} rows={3} className={AREA} value={p.resposta} onChange={e => setPerguntas(mudar(perguntas, i, { resposta: e.target.value }))} maxLength={2000} placeholder="Resposta" disabled={salvando} />
+                  <MelhorarTexto texto={p.resposta} max={2000} aoUsar={resposta => setPerguntas(l => mudar(l, i, { resposta }))} desabilitado={salvando} />
                 </li>
               ))}
             </ul>
@@ -318,7 +321,7 @@ export function BlocoNovoSheet({ bloco, tipo, organizationId, onClose, onSalvar 
         )}
         {tipo === "agenda" && (
           <>
-            <div><label className={ROTULO} htmlFor={`${id}-titulo`}>Título (opcional, como “Em cartaz”)</label><input id={`${id}-titulo`} autoFocus className={CAMPO} value={titulo} onChange={e => setTitulo(e.target.value)} maxLength={120} disabled={salvando} /></div>
+            <div><label className={ROTULO} htmlFor={`${id}-titulo`}>Título (opcional, como “Em cartaz”)</label><input id={`${id}-titulo`} className={CAMPO} value={titulo} onChange={e => setTitulo(e.target.value)} maxLength={120} disabled={salvando} /></div>
             <fieldset>
               <legend className={ROTULO}>Como mostrar os eventos</legend>
               <div className="grid grid-cols-2 gap-2.5">
@@ -352,6 +355,6 @@ export function BlocoNovoSheet({ bloco, tipo, organizationId, onClose, onSalvar 
           </>
         )}
       </div>
-    </RightSheet>
+    </NaPagina>
   );
 }

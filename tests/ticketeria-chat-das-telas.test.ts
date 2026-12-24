@@ -1,4 +1,6 @@
 import { test } from "node:test";
+import { entenderNoSite, type ContextoDoSite } from "../lib/ticketeria/chat-do-site";
+import type { Bloco } from "../lib/ticketeria/site";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { entenderNaBilheteria, type ContextoDaBilheteria } from "../lib/ticketeria/chat-da-bilheteria";
@@ -6,6 +8,10 @@ import { entenderNaEspera, type ContextoDaEspera } from "../lib/ticketeria/chat-
 import { entenderNaPorta, type ContextoDaPorta } from "../lib/ticketeria/chat-da-porta";
 import { entenderNoMarketing } from "../lib/ticketeria/chat-do-marketing";
 import { COMANDOS, bateComTracos, lerTracos } from "../lib/ticketeria/chat-de-tela";
+import { entenderNasIntegracoes, temEndereco, type ContextoDasIntegracoes } from "../lib/ticketeria/chat-das-integracoes";
+import { lerDescricaoDaSala } from "../lib/ticketeria/descrever-sala";
+import { reconhecerPixels } from "../lib/ticketeria/pixels";
+import type { WebhookDaLista } from "../lib/ticketeria/webhooks-tela";
 import { entenderNosRecebimentos, temDadoDeConta, type SituacaoDosRecebimentos } from "../lib/ticketeria/chat-dos-recebimentos";
 
 // O chat de Recebimentos, Bilheteria, Lista de espera e Controle de entrada: frases como as pessoas escrevem. O que o leitor não entende (null) vai para a IA.
@@ -201,6 +207,38 @@ test("o dia e a hora escritos de várias formas", () => {
   assert.ok(bateComTracos({ dia: 29 }, { dia: 29, mes: 11 }) && !bateComTracos({ hora: 18 }, { hora: 20 }));
 });
 
+const WEBHOOKS = [{ id: "w1", url: "https://hooks.zapier.com/hooks/catch/123/segredo", eventos: ["pedido.pago"], ativo: true }, { id: "w2", url: "https://erp.minhacasa.com.br/api", eventos: ["pedido.pago", "ingresso.lido"], ativo: false }] as WebhookDaLista[];
+const integ = (f: string, ctx: Partial<ContextoDasIntegracoes> = {}) => entenderNasIntegracoes(f, { webhooks: WEBHOOKS, pixels: { google: "G-ABC123XYZ" }, aberto: null, esperando: false, ...ctx });
+
+test("Integrações: o código colado diz de que rede é", () => {
+  const META = `<!-- Meta Pixel Code --><script>!function(f,b,e,v){n=f.fbq=function(){}}(window);fbq('init', '1234567890123456');fbq('track','PageView');</script><img src="https://www.facebook.com/tr?id=1234567890123456&ev=PageView"/>`;
+  const TIK = `<script>!function (w, d, t) { w.TiktokAnalyticsObject=t; ttq.load('C4ABCDEFGHIJ1234KLMN'); ttq.page(); }(window, document, 'ttq');</script>`;
+  const GOOGLE = `<script async src="https://www.googletagmanager.com/gtag/js?id=AW-987654321"></script><script>gtag('config', 'AW-987654321');</script>`;
+  assert.deepEqual(reconhecerPixels(META), { meta: "1234567890123456" });
+  assert.deepEqual(reconhecerPixels(TIK), { tiktok: "C4ABCDEFGHIJ1234KLMN" });
+  assert.deepEqual(reconhecerPixels(GOOGLE), { google: "AW-987654321" });
+  assert.deepEqual(reconhecerPixels(META + GOOGLE + TIK), { meta: "1234567890123456", tiktok: "C4ABCDEFGHIJ1234KLMN", google: "AW-987654321" }, "o cabeçalho inteiro do site");
+  for (const [f, p] of [["1234567890123456", { meta: "1234567890123456" }], ["1234 5678 9012 3456", { meta: "1234567890123456" }], ["g-abc123xyz", { google: "G-ABC123XYZ" }], ["o pixel do tiktok é C4ABCDEFGHIJ1234KLMN", { tiktok: "C4ABCDEFGHIJ1234KLMN" }], ["meu pixel do face: 1234567890123456.", { meta: "1234567890123456" }], ["GTM-AB12CD", { google: "GTM-AB12CD" }]] as const) assert.deepEqual(integ(f), { tipo: "pixels", pixels: p }, f);
+  for (const f of ["ligue o pixel", "avise o Zapier quando houver venda", "https://hooks.zapier.com/hooks/catch/123/x", "10 mil visitas", "41 99999-0000"]) assert.deepEqual(reconhecerPixels(f), {}, f);
+});
+
+test("Integrações: frases de verdade", () => {
+  const casos: [string, unknown, Partial<ContextoDasIntegracoes>?][] = [
+    ["ligue o pixel do Meta", { tipo: "pedir_pixel", rede: "meta" }], ["quero colocar o pixel do facebook", { tipo: "pedir_pixel", rede: "meta" }], ["tira o pixel do google", { tipo: "tirar_pixel", rede: "google" }], ["desligue o pixel", { tipo: "tirar_pixel", rede: "google" }],
+    ["https://hook.make.com/abc123", { tipo: "novo_aviso", url: "https://hook.make.com/abc123", eventos: ["pedido.pago"] }], ["avise https://hook.make.com/abc quando tiver venda e reembolso.", { tipo: "novo_aviso", url: "https://hook.make.com/abc", eventos: ["pedido.pago", "pedido.reembolsado"] }],
+    ["avise o make quando houver venda", { tipo: "novo_aviso", url: null, eventos: ["pedido.pago"] }], ["manda tudo pro meu erp novo", { tipo: "novo_aviso", url: null, eventos: ["pedido.pago", "pedido.reembolsado", "ingresso.lido", "sessao.cancelada"] }],
+    ["teste o zapier", { tipo: "testar", id: "w1" }], ["mostre os últimos avisos do erp", { tipo: "ver_avisos", id: "w2" }], ["os avisos do zapier estão chegando?", { tipo: "ver_avisos", id: "w1" }], ["desligue o zapier", { tipo: "ligar_aviso", id: "w1", ligar: false }], ["ligue o erp", { tipo: "ligar_aviso", id: "w2", ligar: true }],
+    ["apague o endereço do zapier", { tipo: "apagar_aviso", id: "w1" }], ["gere outro segredo do zapier", { tipo: "girar_segredo", id: "w1" }], ["o zapier também recebe reembolso", { tipo: "eventos", id: "w1", eventos: ["pedido.pago", "pedido.reembolsado"] }], ["o erp só recebe venda", { tipo: "eventos", id: "w2", eventos: ["pedido.pago"] }],
+    ["desligue", null], ["desligue o endereço", { tipo: "ligar_aviso", id: "w1", ligar: false }, { aberto: "w1" }], ["copie o código dos ingressos", { tipo: "copiar_codigo" }], ["quero vender ingressos no meu site", { tipo: "copiar_codigo" }], ["gere outra chave", { tipo: "girar_chave" }], ["desligue a chave", { tipo: "ligar_chave", ligar: false }], ["ligue a chave da loja", { tipo: "ligar_chave", ligar: true }],
+    ["não apague o zapier", null], ["sim", null], ["sim", { tipo: "sim" }, { esperando: true }], ["não", { tipo: "fechar" }, { esperando: true }], ["o que é um webhook?", null], ["como pego o código do pixel do Meta?", null],
+  ];
+  for (const [f, esperado, ctx] of casos) assert.deepEqual(integ(f, ctx), esperado, f);
+  assert.equal(integ("teste o endereço")?.tipo, "duvida", "dois endereços: pergunta qual");
+  assert.equal(integ("http://semtrava.com/x")?.tipo, "duvida", "sem https não entra");
+  for (const f of ["https://hooks.zapier.com/hooks/catch/123/segredo", "fbq('init','1234567890123456')", "hook.make.com/abcdef12345", "1234567890123456"]) assert.ok(temEndereco(f), f);
+  for (const f of ["ligue o pixel do Meta", "avise o zapier quando houver venda", "por que o zapier.com não recebe?"]) assert.ok(!temEndereco(f), f);
+});
+
 test("toda forma que a IA pode devolver é entendida pelo leitor da tela", () => {
   const trocar = (forma: string, pares: Record<string, string>) => Object.entries(pares).reduce((t, [de, para]) => t.replaceAll(de, para), forma);
   const leitores: Record<string, (f: string) => unknown> = {
@@ -211,6 +249,16 @@ test("toda forma que a IA pode devolver é entendida pelo leitor da tela", () =>
     divulgacao: f => entenderNoMarketing(trocar(f, { "NOME DA AÇÃO": "Panfletagem", "NOME DA DATA": "Festa da cidade", "com o nome NOME": "com o nome Grupo do bairro", CANAL: "Instagram", "DD/MM": "10/12", VALOR: "150", "VEÍCULO": "Jornal da Cidade", ASSUNTO: "a estreia", EVENTO: "Hamlet", PLATAFORMA: "Meta Ads", "vender N": "vender 140" }),
       { acoes: [{ id: "a2", nome: "Panfletagem", veiculo: null }], sessoes: [{ id: "s1", evento_id: "e1", evento: "Hamlet", quando: "26/12 20h", inicio: "2026-12-26T23:00:00Z", a_venda: true }] as never, hoje: "2026-12-23", aberto: null }),
   };
+  leitores.sala = f => lerDescricaoDaSala(trocar(f, { SETOR: "Plateia", "N fileiras de L": "10 fileiras de 20", "N mesas de L": "8 mesas de 6", "N camarotes de L": "4 camarotes de 8", "para N": "para 500" }));
+  leitores.integracoes = f => integ(trocar(f, { REDE: "Google", ACONTECIMENTO: "venda", NOME: "hooks.zapier.com" }));
+  // O site: a mesma lista vale na tela dele e no editor; o que é de página, na tela, abre o editor com o pedido.
+  const pagina: Bloco[] = [{ tipo: "titulo", texto: "Nossa casa" }, { tipo: "mapa", titulo: "", endereco: "Rua A, 1" }, { tipo: "texto", texto: "O Teatro Central abriu em 1987." }];
+  const doSite: ContextoDoSite = { noEditor: true, paginas: [{ titulo: "Início", slug: "inicio" }, { titulo: "Elenco", slug: "elenco" }], atual: "elenco", blocos: pagina, aberto: null, esperando: false, eventos: [{ id: "e1", titulo: "Hamlet" }], espacos: [] };
+  leitores.site = f => {
+    const frase = trocar(f.replace("PALAVRA por PALAVRA", "Teatro Central por Teatro Novo").replace(/^acrescente BLOCO/, "acrescente uma galeria"), { TEMA: "noite", MENU: "duas camadas", RODAPE: "newsletter", DOMINIO: "www.teatro.com.br", POSICAO: "antes do título", BLOCO: "o mapa", JEITO: "caloroso", COR: "vinho", TEXTO: "Casa Nova", TITULO: "Elenco" });
+    const [fora, dentro] = [false, true].map(noEditor => entenderNoSite(frase, { ...doSite, noEditor }));
+    return fora && fora.tipo !== "duvida" ? dentro : fora;
+  };
   assert.deepEqual(Object.keys(COMANDOS).sort(), Object.keys(leitores).sort());
   for (const [tela, c] of Object.entries(COMANDOS)) for (const { forma } of c.formas) {
     const e = leitores[tela](forma) as { tipo: string } | null;
@@ -220,13 +268,20 @@ test("toda forma que a IA pode devolver é entendida pelo leitor da tela", () =>
 
 test("as telas não têm janela; a IA não recebe pessoas nem confirma envio", async () => {
   const arquivos = ["RecebimentosPeloChat", "ContaDeRecebimento", "ParcelamentoDoCartao", "BilheteriaPeloChat", "BilheteirosView", "EsperaPeloChat", "ListaDeEsperaView", "PortaPeloChat", "PortaExtrasView",
-    "MarketingPeloChat", "DivulgacaoView", "DatasDePico", "SimularOrcamento", "ModeloView", "HistoricoView", "CalendarioDeDivulgacaoView", "ConexoesView", "RitmoComparadoView", "ImprensaView", "PerguntasDaCompra", "PrecoDinamicoDoEvento"].map(a => `components/ticketeria/${a}.tsx`);
-  for (const a of [...arquivos, ...["recebimentos", "bilheteria", "espera", "porta", "divulgacao", "eventos/[id]"].map(t => `app/(dashboard)/ingressos/${t}/page.tsx`)]) assert.doesNotMatch(await readFile(a, "utf8"), /RightSheet|window\.confirm|role="dialog"/, a);
+    "MarketingPeloChat", "DivulgacaoView", "DatasDePico", "SimularOrcamento", "ModeloView", "HistoricoView", "CalendarioDeDivulgacaoView", "ConexoesView", "RitmoComparadoView", "ImprensaView", "PerguntasDaCompra", "PrecoDinamicoDoEvento",
+    "EspacosDaProgramacao", "DesenhoDaSala", "SetorDoLocal", "SalaDoEspaco", "AssentosView", "EditorDoLayout", "BibliotecaDeImagens", "CampoDeImagem", "FolhasDosEventos", "IntegracoesPeloChat", "IntegracoesView", "WebhooksView", "PixelsView",
+    "BlocosDoSite", "TemaDoSite", "AparenciaDoSite", "VersoesDoSite", "DominiosDoSite", "PreviaDoSite", "MelhorarTexto"].map(a => `components/ticketeria/${a}.tsx`);
+  for (const a of [...arquivos, ...["recebimentos", "bilheteria", "espera", "porta", "divulgacao", "eventos", "integracoes", "site", "eventos/[id]"].map(t => `app/(dashboard)/ingressos/${t}/page.tsx`)]) assert.doesNotMatch(await readFile(a, "utf8"), /RightSheet|window\.confirm|role="dialog"|createPortal|useDeleteConfirm/, a);
   assert.doesNotMatch(await readFile("components/ticketeria/BilheteriaPeloChat.tsx", "utf8"), /nomes:/, "nome e e-mail da equipe não vão para a IA");
   const marketing = await readFile("components/ticketeria/MarketingPeloChat.tsx", "utf8");
   assert.match(marketing, /x\.tipo === "sim"\) return false/);
   assert.match(marketing, /"certo" in x \? \{ \.\.\.x, certo: false \} : x/, "a IA nunca apaga nem desconecta sem a pessoa");
   assert.match(await readFile("components/ticketeria/EsperaPeloChat.tsx", "utf8"), /x\.tipo === "sim"\) return false/);
   assert.match(await readFile("components/ticketeria/PortaPeloChat.tsx", "utf8"), /x\.tipo === "sim" \|\| x\.tipo === "conferir"\) return false/);
+  const integracoes = await readFile("components/ticketeria/IntegracoesPeloChat.tsx", "utf8");
+  assert.match(integracoes, /x\.tipo === "sim"\) return false/, "a IA nunca apaga nem troca a chave sem a pessoa");
+  assert.match(integracoes, /nomes: webhooks\.map\(w => nomeDoEndereco\(w\.url\)\)/, "só o site do endereço vai para a IA");
+  assert.match(integracoes, /guardar: temEndereco/, "endereço e código não vão para a conversa");
+  for (const a of ["components/ticketeria/EditorDoSite.tsx", "app/(dashboard)/ingressos/site/page.tsx"]) assert.match(await readFile(a, "utf8"), /x\.tipo === "sim"\) return false/, `${a}: a IA nunca publica nem apaga sem a pessoa`);
   assert.match(await readFile("app/api/ticketeria/lojas/[id]/telas/chat/route.ts", "utf8"), /tela === "recebimentos" && temDadoDeConta\(frase\)/);
 });

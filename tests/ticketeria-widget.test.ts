@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { IngressosEmbutidos } from "../components/ticketeria/IngressosEmbutidos";
-import { CartaoDaChave, CartaoDoCodigo, GirarChaveSheet } from "../components/ticketeria/IntegracoesView";
+import { CartaoDaChave, CartaoDoCodigo, PERGUNTA_DA_CHAVE } from "../components/ticketeria/IntegracoesView";
 import { chaveResumida, codigoDoWidget, poucosNaSessao, type ListaDeEventosNaApi, type SessaoNaApi } from "../lib/ticketeria/integracao";
 
 // O widget de ingressos (script, iframe, lista embutida) e a tela Integrações. Desenhos aprovados pelo dono em 20/11/2026.
@@ -117,8 +117,7 @@ test("a tela Integrações: a chave resumida, o código e os botões só para qu
   const codigo = renderToStaticMarkup(createElement(CartaoDoCodigo, { chave: CHAVE, origem: "https://app.jards.com.br" }));
   assert.ok(codigo.includes("Mostrar os ingressos no seu site") && codigo.includes("Copiar código") && codigo.includes(CHAVE) && codigo.includes("/widget/ingressos.js"), "o código mostra a chave inteira, para copiar");
   assert.ok(codigo.includes("Em breve: plugins do WordPress, Wix e Webflow") && codigo.includes("WordPress, Wix, Webflow, Squarespace"));
-  const folha = renderToStaticMarkup(createElement(GirarChaveSheet, { onClose: () => {}, onGirar: async () => null }));
-  assert.ok(folha.includes("A chave atual deixa de valer na hora") && folha.includes("Gerar outra chave") && folha.includes("Cancelar"));
+  assert.match(PERGUNTA_DA_CHAVE, /deixa de valer na hora/);
 });
 
 test("o proxy deixa o script do widget abrir sem login e as abas têm Integrações", () => {

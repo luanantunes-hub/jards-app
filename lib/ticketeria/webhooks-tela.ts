@@ -95,4 +95,7 @@ export function frasesDoErroDeRota(status: number, corpo: unknown): string {
 }
 
 export const AVISO_DOS_DADOS_DO_COMPRADOR = "Os avisos de venda trazem o nome e o e-mail de quem comprou. Mande só para sistemas seus ou de confiança.";
-export const AVISO_DO_SEGREDO = "Ele serve para conferir que o aviso veio do Jards. Não aparece de novo: se perder, gere outro em Editar.";
+export const AVISO_DO_SEGREDO = "Ele serve para conferir que o aviso veio do Jards. Não aparece de novo: se perder, gere outro.";
+
+/** Como a pessoa chama o endereço: só o site ("hooks.zapier.com"). É também o que a IA vê dele, porque o resto do endereço pode trazer uma senha. */
+export const nomeDoEndereco = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return url.replace(/^https?:\/\//, "").split("/")[0]; } };

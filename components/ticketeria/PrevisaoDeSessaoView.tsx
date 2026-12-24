@@ -1,12 +1,11 @@
 "use client";
 
-import { useEffect, useId, useState } from "react";
-import { useModalDismiss } from "@/hooks/useModalDismiss";
+import { useEffect, useState } from "react";
 import { SeloDePrecisao } from "@/components/ticketeria/PainelView";
-import { nomeDaSessaoNova, porQueEssaEstimativa, rotuloDaOpcao, type DiaEHorario, type EstimativaDaSessao, type ProcuraSobrando } from "@/lib/ticketeria/previsao-sessao";
+import { type DiaEHorario, type ProcuraSobrando } from "@/lib/ticketeria/previsao-sessao";
 import type { PrevisaoDaLoja } from "@/lib/ticketeria/previsao-sessao-servidor";
 
-// A previsão por sessão (lib/ticketeria/previsao-sessao.ts): o aviso de procura sobrando na página do evento, o "e se eu acrescentar uma sessão?" e o gráfico de como cada dia
+// A previsão por sessão (lib/ticketeria/previsao-sessao.ts): o aviso de procura sobrando na página do evento, e o gráfico de como cada dia
 // vende na casa (página Eventos). Os dados vêm de GET /api/ticketeria/lojas/{id}/previsao-sessao; só quem edita a Ticketeria lê (para os outros, nada aparece).
 
 const BORDA = "rgba(13,13,13,.08)";
@@ -52,42 +51,6 @@ export function VendaDaSessao({ vendidos, lugares, esgotou }: { vendidos: number
       {Math.min(vendidos, lugares)} de {lugares}
       {esgotou && <span className="rounded-xl border px-2 py-0.5 text-[0.625rem] text-[#2E8932]" style={{ borderColor: "#2E893247" }}>esgotou</span>}
     </span>
-  );
-}
-
-/** "E se eu acrescentar uma sessão?": as opções de dia e horário e quanto cada uma deve vender. "Criar esta sessão" abre o cadastro da sessão já preenchido. */
-export function ESeAcrescentarSessao({ opcoes, evento, naEspera, onFechar, onCriar }: {
-  opcoes: EstimativaDaSessao[]; evento: string; naEspera: number; onFechar: () => void; onCriar: (opcao: EstimativaDaSessao) => void;
-}) {
-  const tituloId = useId();
-  const [escolhida, setEscolhida] = useState(0);
-  useModalDismiss(onFechar);
-  const e = opcoes[escolhida] ?? opcoes[0];
-  if (!e) return null;
-  const chip = (ligado: boolean) => `rounded-xl border px-3 py-1.5 text-[0.75rem] transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5] ${ligado ? "border-[#7259B5] bg-[#F5F2FB] text-[#1C0E33]" : "bg-white text-black/55 hover:bg-black/[.03]"}`;
-  return (
-    <div className="veu fixed inset-0 z-50 flex items-center justify-center px-4" onClick={onFechar}>
-      <div role="dialog" aria-modal="true" aria-labelledby={tituloId} className="folha-vidro-centro w-full max-w-[38rem] px-6 py-6 sm:px-8 sm:py-7" onClick={x => x.stopPropagation()}>
-        <h2 id={tituloId} className="text-[1.125rem] font-normal text-[#282525]">E se eu acrescentar uma sessão?</h2>
-        <p className="mt-1 text-[0.78rem] text-black/50">O Jards estima pelo que a sua casa já vendeu em cada dia e horário, e pelo quanto este evento vende.</p>
-        <p className="mt-5 text-[0.625rem] uppercase tracking-[.08em] text-black/40">Dia e horário</p>
-        <div className="mt-2 flex flex-wrap gap-2" role="radiogroup" aria-label="Dia e horário">
-          {opcoes.map((o, i) => <button key={`${o.dia}|${o.hora}`} type="button" role="radio" aria-checked={i === escolhida} onClick={() => setEscolhida(i)} className={chip(i === escolhida)}>{rotuloDaOpcao(o)}</button>)}
-        </div>
-        <div className="mt-4 rounded-xl border bg-white px-4 py-3.5" style={{ borderColor: BORDA }} aria-live="polite">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-[0.8125rem] text-[#282525]">{nomeDaSessaoNova(e)} deve vender</p>
-            <SeloDePrecisao selo={e.selo} />
-          </div>
-          <p className="mt-1 text-[1.375rem] font-light tabular-nums text-[#282525]">{e.baixo === e.alto ? e.alto : `${e.baixo} a ${e.alto}`} <span className="text-[0.8125rem] font-normal text-black/45">dos {e.lugares} lugares</span></p>
-          <p className="mt-1.5 text-[0.75rem] leading-relaxed text-black/50">{porQueEssaEstimativa(e, evento, naEspera)}</p>
-        </div>
-        <div className="mt-6 flex items-center justify-end gap-4">
-          <button type="button" onClick={onFechar} className="text-[0.78rem] text-black/35 transition hover:text-black/55 focus-visible:outline-2 focus-visible:outline-[#7259B5]">Fechar</button>
-          <button type="button" onClick={() => onCriar(e)} className="inline-flex h-10 items-center rounded-xl bg-[#7259B5] px-4 text-[0.78rem] font-normal text-white transition hover:bg-[#634CA3] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7259B5]">Criar esta sessão</button>
-        </div>
-      </div>
-    </div>
   );
 }
 
