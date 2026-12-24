@@ -48,12 +48,15 @@ const cabecalhosComuns = [
 const nextConfig: NextConfig = {
   async headers() {
     return [
-      // Tudo, menos /embed/ e /previa-site/: não pode ser aberto dentro de outro site e não usa a câmera. (A porta da Produção, que usava a
-      // câmera, saiu na T1 da Ticketeria; a leitura de ingressos da Ticketeria terá a regra dela quando existir.)
+      // Tudo, menos /embed/ e /previa-site/: não pode ser aberto dentro de outro site e não usa a câmera (só a Ticketeria e a porta, abaixo).
       { source: "/((?!embed/|previa-site/).*)", headers: [...cabecalhosComuns, { key: "X-Frame-Options", value: "DENY" }] },
       // A prévia do site abre dentro do painel (a prévia ao lado do editor de páginas), e só nele: SAMEORIGIN e frame-ancestors 'self'.
       { source: "/previa-site/:path*", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicyDaPrevia }, ...cabecalhosComuns.filter(cabecalho => cabecalho.key !== "Content-Security-Policy"), { key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       { source: "/embed/:path*", headers: [{ key: "Content-Security-Policy", value: contentSecurityPolicyParaEmbutir }, ...cabecalhosComuns.filter(cabecalho => cabecalho.key !== "Content-Security-Policy")] },
+      // Depois da regra geral, porque a última vence: a câmera (ler o ingresso) e o microfone (ditar no chat) na Ticketeria, e a câmera na porta
+      // da equipe. O navegador ainda pede a permissão da pessoa. Quem vem de outro módulo: components/ticketeria/PermissoesDoAparelho.tsx.
+      { source: "/ingressos/:path*", headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(), clipboard-write=(self)" }] },
+      { source: "/porta/:path*", headers: [{ key: "Permissions-Policy", value: "camera=(self), microphone=(), geolocation=(), clipboard-write=(self)" }] },
     ];
   },
   // O blog virou "Publicações" (/publicacoes): as páginas antigas redirecionam
