@@ -13,7 +13,7 @@ import { eventosDaLoja } from "@/lib/ticketeria/integracao-servidor";
 import type { EventoNaApi } from "@/lib/ticketeria/integracao";
 import { diaEHoraDoEvento } from "@/lib/ticketeria/pagamento/ingressos";
 import { ROTULO_DA_CLASSIFICACAO } from "@/lib/ticketeria/eventos";
-import { conteudoPeloEndereco, conteudosParaOsBlocos, enderecosDosConteudos, menuComConteudos } from "@/lib/ticketeria/conteudos-servidor";
+import { conteudoPeloEndereco, conteudosDoEvento, conteudosParaOsBlocos, enderecosDosConteudos, menuComConteudos } from "@/lib/ticketeria/conteudos-servidor";
 import type { ConteudoPublico, ItemPublico } from "@/lib/ticketeria/conteudos";
 import type { Database } from "@/lib/supabase/types";
 
@@ -67,10 +67,12 @@ export async function programacoesDosBlocos(admin: Admin, organizationId: string
  * acontecer e não foram canceladas, as próximas primeiro, até 12 por evento. Cada uma leva ao endereço da página de compra.
  */
 export async function ingressosDosBlocos(admin: Admin, organizationId: string, blocos: readonly Bloco[], origem: string = appUrl()): Promise<IngressosDoSite> {
-  const ids = eventosDosBlocos(blocos);
+  return sessoesDosEventos(admin, organizationId, eventosDosBlocos(blocos), origem);
+}
+async function sessoesDosEventos(admin: Admin, organizationId: string, ids: readonly string[], origem: string): Promise<IngressosDoSite> {
   if (ids.length === 0) return {};
   const t = clienteDaTicketeria(admin);
-  const { data: eventos } = await t.from("ticketeria_eventos").select("id").in("id", ids).eq("organization_id", organizationId).eq("situacao", "publicado");
+  const { data: eventos } = await t.from("ticketeria_eventos").select("id").in("id", [...ids]).eq("organization_id", organizationId).eq("situacao", "publicado");
   const publicados = (eventos ?? []).map(e => e.id);
   if (publicados.length === 0) return {};
   const { data: sessoes } = await t.from("ticketeria_sessoes").select("id, evento_id, local_id, inicio").in("evento_id", publicados).is("cancelada_em", null).gt("inicio", new Date().toISOString()).order("inicio");
@@ -86,6 +88,17 @@ export async function ingressosDosBlocos(admin: Admin, organizationId: string, b
     lista.push({ id: s.id, quando: quando.charAt(0).toUpperCase() + quando.slice(1), local: [l?.nome, [l?.cidade, l?.uf].filter(Boolean).join("/")].filter(Boolean).join(", "), url: `${origem.replace(/\/$/, "")}/comprar/${s.id}` });
   }
   return saida;
+}
+
+/** Os eventos de um item (Ana Lima, a notícia da estreia) que ainda têm sessão, com a próxima: só os publicados da loja do site. */
+export type EventoEmCartaz = { slug: string; titulo: string; quando: string; local: string; /** Quantas sessões além da próxima. */ mais: number };
+export async function eventosEmCartaz(admin: Admin, organizationId: string, lojaId: string, ids: readonly string[]): Promise<EventoEmCartaz[]> {
+  if (ids.length === 0) return [];
+  const [{ data: eventos }, sessoes] = await Promise.all([
+    clienteDaTicketeria(admin).from("ticketeria_eventos").select("id, slug, titulo").in("id", [...ids]).eq("loja_id", lojaId).eq("situacao", "publicado"),
+    sessoesDosEventos(admin, organizationId, ids, appUrl()),
+  ]);
+  return ids.flatMap(id => { const e = eventos?.find(x => x.id === id), [proxima, ...outras] = sessoes[id] ?? []; return e && proxima ? [{ slug: e.slug, titulo: e.titulo, quando: proxima.quando, local: proxima.local, mais: outras.length }] : []; });
 }
 
 /** A página do primeiro evento publicado da loja ("/e/<slug>"), para o botão de ingressos do menu quando o produtor não escolheu um endereço; nulo se não há evento ou se o botão não precisa dele. */
@@ -163,6 +176,8 @@ export type EventoPublicoDoDominio = {
   aparencia: AparenciaDoSite; caminhoDoPrimeiroEvento: string | null;
   menu: { slug: string; titulo: string }[];
   evento: EventoNaApi;
+  /** O elenco, as notícias e o que mais a casa ligou a este evento, só o que está no ar. */
+  conteudos: ConteudoPublico[];
 };
 
 /** A página do evento `slug` do site que está no ar no domínio `host`, ou null (site fora do ar, evento que não existe ou não está publicado: tudo responde igual). */
@@ -172,10 +187,11 @@ export async function eventoPublicoDoDominio(admin: Admin, host: string, slug: s
   const t = clienteDaTicketeria(admin);
   const { data: evento } = await t.from("ticketeria_eventos").select("id, situacao").eq("loja_id", site.loja_id).eq("slug", slug).maybeSingle();
   if (!evento || evento.situacao !== "publicado") return null;
-  const [{ data: paginas }, lista, organizacao] = await Promise.all([
+  const [{ data: paginas }, lista, organizacao, conteudos] = await Promise.all([
     t.from("ticketeria_site_paginas").select("slug, titulo, ordem, publicada_em").eq("site_id", site.id).not("blocos_publicados", "is", null),
     eventosDaLoja(admin, site.loja_id, appUrl()),
     admin.from("organizations").select("nome").eq("id", site.organization_id).maybeSingle(),
+    conteudosDoEvento(admin, site.loja_id, evento.id),
   ]);
   const achado = lista.eventos.find(e => e.id === evento.id);
   // Evento publicado sem sessão por vir: a página ainda abre (com o título e a frase de espera), com as sessões vazias.
@@ -183,11 +199,11 @@ export async function eventoPublicoDoDominio(admin: Admin, host: string, slug: s
   return {
     titulo: site.titulo ?? site.nome, cor: corDoTema(site.cor), tema: site.tema, organizacao: (organizacao.data as { nome?: string | null } | null)?.nome ?? "", agora: agoraDoServidor(),
     aparencia: lerAparencia(site.aparencia), caminhoDoPrimeiroEvento: await caminhoDoPrimeiroEvento(admin, site.loja_id, lerAparencia(site.aparencia)),
-    menu: await menuComConteudos(admin, site.loja_id, ordemDasPaginas(paginas ?? []).map(pagina => ({ slug: pagina.slug, titulo: pagina.titulo }))), evento: doEvento,
+    menu: await menuComConteudos(admin, site.loja_id, ordemDasPaginas(paginas ?? []).map(pagina => ({ slug: pagina.slug, titulo: pagina.titulo }))), evento: doEvento, conteudos,
   };
 }
 
-export type ConteudoPublicoDoDominio = Pick<EventoPublicoDoDominio, "titulo" | "cor" | "tema" | "aparencia" | "caminhoDoPrimeiroEvento" | "menu"> & { conteudo: ConteudoPublico; /** null: a página é a lista. */ item: ItemPublico | null };
+export type ConteudoPublicoDoDominio = Pick<EventoPublicoDoDominio, "titulo" | "cor" | "tema" | "aparencia" | "caminhoDoPrimeiroEvento" | "menu"> & { conteudo: ConteudoPublico; /** null: a página é a lista. */ item: ItemPublico | null; /** Onde ver o que a página do item conta. */ emCartaz: EventoEmCartaz[] };
 
 /** A página que se monta sozinha: a lista de um conteúdo da casa, ou um item dela. null se não existe ou não está no ar. */
 export async function conteudoPublicoDoDominio(admin: Admin, host: string, slug: string, slugDoItem: string | null): Promise<ConteudoPublicoDoDominio | null> {
@@ -197,11 +213,12 @@ export async function conteudoPublicoDoDominio(admin: Admin, host: string, slug:
   if (!conteudo || (slugDoItem !== null && !item)) return null;
   const aparencia = lerAparencia(site.aparencia);
   const { data: paginas } = await clienteDaTicketeria(admin).from("ticketeria_site_paginas").select("slug, titulo, ordem, publicada_em").eq("site_id", site.id).not("blocos_publicados", "is", null);
-  const [menu, primeiroEvento] = await Promise.all([
+  const [menu, primeiroEvento, emCartaz] = await Promise.all([
     menuComConteudos(admin, site.loja_id, ordemDasPaginas(paginas ?? []).map(pagina => ({ slug: pagina.slug, titulo: pagina.titulo }))),
     caminhoDoPrimeiroEvento(admin, site.loja_id, aparencia),
+    eventosEmCartaz(admin, site.organization_id, site.loja_id, item?.eventos ?? []),
   ]);
-  return { titulo: site.titulo ?? site.nome, cor: corDoTema(site.cor), tema: site.tema, aparencia, caminhoDoPrimeiroEvento: primeiroEvento, menu, conteudo, item };
+  return { titulo: site.titulo ?? site.nome, cor: corDoTema(site.cor), tema: site.tema, aparencia, caminhoDoPrimeiroEvento: primeiroEvento, menu, conteudo, item, emCartaz };
 }
 
 /** Os endereços dos conteúdos no ar do site do domínio (para o sitemap). */

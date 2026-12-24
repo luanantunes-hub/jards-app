@@ -10,10 +10,11 @@ import { ListContent, ListEmptyState, ListPageHeader, ListTableSurface } from "@
 import { TelaCarregando } from "@/components/ticketeria/PolvoCarregando";
 import { ConteudosPeloChat } from "@/components/ticketeria/ConteudosPeloChat";
 import { lerConteudo, type Conteudo, type Item } from "@/lib/ticketeria/conteudos";
-import { acoesDosConteudos, DE_CONTEUDO, semTabela } from "@/lib/ticketeria/conteudos-cliente";
+import type { EventoDaCasa } from "@/lib/ticketeria/eventos-dos-conteudos";
+import { acoesDosConteudos, DE_CONTEUDO, lerEventosDaCasa, semTabela } from "@/lib/ticketeria/conteudos-cliente";
 
-type Estado = { lojaId: string | null; siteId: string | null; paginas: string[]; conteudos: Conteudo[]; itens: Item[] | null; erro: string | null };
-const VAZIO: Estado = { lojaId: null, siteId: null, paginas: [], conteudos: [], itens: null, erro: null };
+type Estado = { lojaId: string | null; siteId: string | null; paginas: string[]; conteudos: Conteudo[]; itens: Item[] | null; eventos: EventoDaCasa[]; erro: string | null };
+const VAZIO: Estado = { lojaId: null, siteId: null, paginas: [], conteudos: [], itens: null, eventos: [], erro: null };
 
 /** Conteúdos da casa: o que o site mostra em mais de um lugar (notícias, elenco…). Lê e grava com as regras de acesso de quem está logado. */
 export default function ConteudosPage() {
@@ -30,15 +31,16 @@ export default function ConteudosPage() {
       const { data: loja, error } = await t.from("ticketeria_lojas").select("id").eq("organization_id", organizationId).maybeSingle();
       if (error) return por({ ...VAZIO, erro: "Não foi possível carregar. Recarregue a página." });
       if (!loja) return por(VAZIO);
-      const [conteudos, site] = await Promise.all([
+      const [conteudos, site, eventos] = await Promise.all([
         t.from("ticketeria_conteudos").select(DE_CONTEUDO).eq("loja_id", loja.id).order("ordem").order("created_at"),
         t.from("ticketeria_sites").select("id, ticketeria_site_paginas(slug)").eq("loja_id", loja.id).maybeSingle(),
+        lerEventosDaCasa(loja.id).catch(() => []),
       ]);
       const base = { ...VAZIO, lojaId: loja.id, siteId: site.data?.id ?? null, paginas: (site.data?.ticketeria_site_paginas ?? []).map(p => p.slug) };
       if (conteudos.error) return por({ ...base, erro: semTabela(conteudos.error) ? "Conteúdos ainda não está disponível nesta conta." : "Não foi possível carregar os conteúdos. Recarregue a página." });
       const lidos = (conteudos.data ?? []).map(lerConteudo);
       const itens = lidos[0] ? await acoesDosConteudos({ lojaId: loja.id, organizationId, paginas: [] }).itens(lidos[0]) : null;
-      por({ ...base, conteudos: lidos, itens });
+      por({ ...base, conteudos: lidos, itens, eventos });
     })();
     return () => { ativo = false; };
   }, [organizationId]);
@@ -54,5 +56,5 @@ export default function ConteudosPage() {
         : <ListTableSurface><ListEmptyState icon={Newspaper} title="Crie a loja da Ticketeria para cadastrar notícias e elenco" /></ListTableSurface>}</ListContent>
     </>
   );
-  return <div className="flex min-h-full flex-col"><ConteudosPeloChat key={estado.lojaId} lojaId={estado.lojaId} organizationId={organizationId} siteId={estado.siteId} conteudos={estado.conteudos} itens={estado.itens} podeEditar={podeEditar} erro={estado.erro} acoes={acoes} /></div>;
+  return <div className="flex min-h-full flex-col"><ConteudosPeloChat key={estado.lojaId} lojaId={estado.lojaId} organizationId={organizationId} siteId={estado.siteId} conteudos={estado.conteudos} itens={estado.itens} eventos={estado.eventos} eventoInicial={new URLSearchParams(window.location.search).get("evento")} podeEditar={podeEditar} erro={estado.erro} acoes={acoes} /></div>;
 }

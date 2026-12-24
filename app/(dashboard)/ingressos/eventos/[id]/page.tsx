@@ -9,6 +9,7 @@ import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
 import { podeEditarATicketeria } from "@/lib/ticketeria/permissoes";
 import type { ClassificacaoIndicativa, SituacaoDoEvento } from "@/lib/ticketeria/estados";
 import { ROTULO_DA_CLASSIFICACAO, ROTULO_DA_SITUACAO_DO_EVENTO, mensagemDoErroDoEvento, partesNoFuso, quandoDaSessao, situacaoDaSessao } from "@/lib/ticketeria/eventos";
+import { ConteudosDoEvento } from "@/components/ticketeria/ConteudosDoEvento";
 import { PaginaDoEventoNoSite } from "@/components/ticketeria/PaginaDoEventoNoSite";
 import { DetailBackLink, DetailNotFound, DetailPageSkeleton } from "@/components/ui/DetailPagePrimitives";
 import { SecondaryListAction } from "@/components/list/ListPagePrimitives";
@@ -167,6 +168,7 @@ export default function EventoPage() {
       </header>
       <main className={CONTEUDO}>
         <PaginaDoEventoNoSite lojaId={evento.loja_id} slug={evento.slug} publicado={evento.situacao === "publicado"} />
+        <ConteudosDoEvento lojaId={evento.loja_id} eventoId={evento.id} />
         {erro && <div className="mb-4"><Aviso texto={erro} /></div>}
         <div className="mb-6"><Escolhas rotulo="Partes do evento" itens={abasDoEvento(editavel)} ativo={aba} aoEscolher={id => escolherAba(id as AbaDoEvento)} /></div>
         {aba === "sessoes" && (

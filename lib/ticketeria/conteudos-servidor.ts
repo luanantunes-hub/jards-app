@@ -15,8 +15,8 @@ async function comItens(cliente: Cliente, linhas: readonly LinhaDoConteudo[], ra
   return Promise.all(linhas.map(async linha => {
     const t = clienteDaTicketeria(cliente).from("ticketeria_conteudo_itens");
     if (rascunho) {
-      const { data } = await t.select("id, slug, titulo, valores, ordem, no_ar_em, created_at").eq("conteudo_id", linha.id).limit(MAX_ITENS);
-      return paraOSite(linha, (data ?? []).map(l => ({ ...l, eventos: null, no_ar: null })), true);
+      const { data } = await t.select("id, slug, titulo, valores, eventos, ordem, no_ar_em, created_at").eq("conteudo_id", linha.id).limit(MAX_ITENS);
+      return paraOSite(linha, (data ?? []).map(l => ({ ...l, no_ar: null })), true);
     }
     const { data } = await t.select("id, slug, ordem, no_ar, no_ar_em, created_at").eq("conteudo_id", linha.id).not("no_ar", "is", null).limit(MAX_ITENS);
     return paraOSite(linha, (data ?? []).map(l => ({ ...l, titulo: "", valores: {}, eventos: null })));
@@ -36,6 +36,16 @@ export async function conteudoPeloEndereco(cliente: Cliente, lojaId: string, slu
   const { data } = await clienteDaTicketeria(cliente).from("ticketeria_conteudos").select(DE_CONTEUDO).eq("loja_id", lojaId).eq("slug", slug).maybeSingle();
   const [conteudo] = data ? await comItens(cliente, [data], rascunho) : [];
   return conteudo && (rascunho || conteudo.itens.length) ? conteudo : null;
+}
+
+/** O que a página de um evento mostra sozinha: os itens no ar ligados a ele, por cadastro. As pessoas vêm antes das notícias. */
+export async function conteudosDoEvento(cliente: Cliente, lojaId: string, eventoId: string): Promise<ConteudoPublico[]> {
+  const t = clienteDaTicketeria(cliente);
+  const { data: conteudos } = await t.from("ticketeria_conteudos").select(DE_CONTEUDO).eq("loja_id", lojaId).order("ordem").order("created_at");
+  if (!conteudos?.length) return [];
+  const { data } = await t.from("ticketeria_conteudo_itens").select("id, conteudo_id, slug, ordem, no_ar, no_ar_em, created_at").in("conteudo_id", conteudos.map(c => c.id)).contains("no_ar", { eventos: [eventoId] }).limit(MAX_ITENS);
+  const cheios = conteudos.map(c => paraOSite(c, (data ?? []).filter(i => i.conteudo_id === c.id).map(l => ({ ...l, titulo: "", valores: {}, eventos: null })))).filter(c => c.itens.length);
+  return [...cheios.filter(c => c.jeito === "retratos"), ...cheios.filter(c => c.jeito !== "retratos")];
 }
 
 /** Os conteúdos com algo no ar: o endereço de cada um e dos itens dele. */

@@ -1,4 +1,5 @@
 import { dataPorExtenso, destinoDoItem, resumoDoItem, type Campo, type ConteudoPublico, type Imagem, type ItemPublico } from "@/lib/ticketeria/conteudos";
+import type { EventoEmCartaz } from "@/lib/ticketeria/site-publico";
 import type { JeitoDosConteudos } from "@/lib/ticketeria/site";
 
 // Os conteúdos da casa no site: a lista (cartões, retratos ou linhas) de um bloco ou da página do conteúdo, e a página de cada item, que se montam sozinhas com o que está no
@@ -51,8 +52,28 @@ export function ListaDeConteudo({ conteudo, titulo, layout, limite = 0, base, se
 
 const paragrafos = (t: string) => t.split(/\n{2,}/).map((p, i) => <p key={i} className="whitespace-pre-line [overflow-wrap:anywhere]">{p}</p>);
 
-/** A página de um item: o título, a foto e os campos, na ordem do cadastro. */
-export function PaginaDoItem({ conteudo, item, base }: { conteudo: ConteudoPublico; item: ItemPublico; base: string }) {
+/** Os eventos do item que ainda têm sessão, com o caminho para o ingresso. */
+function EmCartaz({ eventos, base, semLinks }: { eventos: readonly EventoEmCartaz[]; base: string; semLinks?: boolean }) {
+  return (
+    <section aria-label="Em cartaz">
+      <h2 className="mb-3 text-[1.25rem] font-medium tracking-[-.01em]">Em cartaz</h2>
+      <ul className="space-y-2.5">
+        {eventos.map(e => (
+          <li key={e.slug} className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[var(--site-raio)] px-4 py-3.5 ${BORDA}`}>
+            <span className="min-w-0 flex-1 basis-56">
+              <span className="block text-[1rem] font-medium [overflow-wrap:anywhere]">{e.titulo}</span>
+              <span className="block text-[0.8125rem] opacity-70 [overflow-wrap:anywhere]">{[e.quando, e.local, e.mais ? `e mais ${e.mais} ${e.mais === 1 ? "sessão" : "sessões"}` : ""].filter(Boolean).join(" · ")}</span>
+            </span>
+            {!semLinks && <a href={`${base}/e/${e.slug}`} aria-label={`Ver as sessões de ${e.titulo}`} className={`inline-flex min-h-11 items-center rounded-[var(--site-raio)] bg-[color:var(--site-botao)] px-5 py-2.5 text-[0.875rem] text-[color:var(--site-botao-texto)] transition hover:opacity-90 ${FOCO}`}>Ver as sessões</a>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** A página de um item: o título, a foto e os campos, na ordem do cadastro, e onde ele está em cartaz. */
+export function PaginaDoItem({ conteudo, item, base, emCartaz = [], semLinks }: { conteudo: ConteudoPublico; item: ItemPublico; base: string; emCartaz?: readonly EventoEmCartaz[]; /** Na prévia, a página do evento não existe. */ semLinks?: boolean }) {
   const cheios = conteudo.campos.flatMap(c => (item.valores[c.id] === undefined ? [] : [{ c, v: item.valores[c.id] }]));
   const fotos = cheios.filter(x => x.c.tipo === "imagem").map(x => x.v as Imagem), data = cheios.find(x => x.c.tipo === "data");
   const longos = cheios.filter(x => x.c.tipo === "longo"), curtos = cheios.filter(x => x.c.tipo === "curto"), links = cheios.filter(x => x.c.tipo === "link");
@@ -81,6 +102,7 @@ export function PaginaDoItem({ conteudo, item, base }: { conteudo: ConteudoPubli
         // eslint-disable-next-line @next/next/no-img-element -- imagem de endereço externo (https), sem otimização do Next
         <li key={i}><img src={f.url} alt={f.alt} loading="lazy" referrerPolicy="no-referrer" className="aspect-square w-full rounded-[var(--site-raio)] object-cover" /></li>
       ))}</ul>}
+      {emCartaz.length > 0 && <EmCartaz eventos={emCartaz} base={base} semLinks={semLinks} />}
     </article>
   );
 }

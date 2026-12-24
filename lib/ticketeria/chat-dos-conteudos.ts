@@ -3,16 +3,19 @@
 // pergunta. Só lógica. Testes: tests/ticketeria-chat-dos-conteudos.test.ts.
 
 import { acharPorNome, citadoNaFrase, ehNao, ehSim, escaparTexto, fraseComoVeio, juntarNomes, limparFrase, type ComumDoChat, type OpcaoDoChat } from "@/lib/ticketeria/chat-de-tela";
+import { eventoCitado, lerLigacao, separarEvento, type EventoDaCasa, type LigacaoLida } from "@/lib/ticketeria/eventos-dos-conteudos";
 import { lerLinhas, lerValor, MODELOS, montarCampos, singularDe, tipoPeloNome, type Campo, type Conteudo, type Ficha, type Imagem, type Item, type ItemLido, type Jeito, type Ordem, type TipoDeCampo } from "@/lib/ticketeria/conteudos";
 
 export type ContextoDosConteudos = {
   conteudos: readonly Conteudo[]; /** O conteúdo que está na tela, com os itens dele. */ aberto: Conteudo | null; itens: readonly Item[]; /** O item aberto. */ item: Item | null;
   /** Há uma pergunta de sim ou não na tela. */ esperando: boolean; /** A ficha de um cadastro novo está na tela. */ ficha?: Ficha | null;
+  /** Os eventos da casa. */ eventos?: readonly EventoDaCasa[]; /** A lista mostra só os deste evento… */ doEvento?: string | null; /** …e estes são todos os do cadastro. */ todos?: readonly Item[];
 };
 export type EntendidoNosConteudos = ComumDoChat
   | { tipo: "ficha"; ficha: Ficha } | { tipo: "ficha_ia" }
   /** Abre outro conteúdo; com `continuar`, a frase é lida de novo com os itens dele. */ | { tipo: "abrir"; id: string; continuar?: true }
-  | { tipo: "item"; id: string } | { tipo: "novo"; titulo: string; valores: Record<string, string | Imagem> } | { tipo: "lista"; itens: ItemLido[] | null; texto: string }
+  | { tipo: "item"; id: string } | { tipo: "novo"; titulo: string; valores: Record<string, string | Imagem>; eventos?: string[] } | { tipo: "lista"; itens: ItemLido[] | null; texto: string }
+  /** Aparecer (ou não) na página de um evento, e ver só os de um. */ | Exclude<LigacaoLida, { tipo: "duvida" }>
   | { tipo: "valor"; id: string; campo: string; valor: string } | { tipo: "titulo"; id: string; titulo: string } | { tipo: "editar"; id: string; campo: string }
   | { tipo: "publicar"; ids: string[]; no_ar: boolean } | { tipo: "apagar_itens"; ids: string[] } | { tipo: "apagar_conteudo"; id: string }
   | { tipo: "campo_novo"; nome: string; campo: TipoDeCampo } | { tipo: "tirar_campo"; campo: string } | { tipo: "nome_do_campo"; campo: string; nome: string }
@@ -99,6 +102,10 @@ export function entenderNosConteudos(frase: string, ctx: ContextoDosConteudos): 
     return pedida === "ia" || jeitos.some(([r]) => r.test(f)) ? { tipo: "ficha_ia" } : null;
   }
 
+  const eventos = ctx.eventos ?? [], todos = ctx.todos ?? itens;
+  const ligacao = lerLigacao(f, { aberto, itens, todos, item, eventos, doEvento: ctx.doEvento ?? null, nomesDoItem: nomesDoItem(aberto), como });
+  if (ligacao) return ligacao;
+
   // ─── Os ajustes do conteúdo aberto ───
   if (/\bmenu\b/.test(f)) {
     if (/\b(?:tir[ae]\w*|remov\w*|sem|nao|fora|escond\w*)\b/.test(f)) return aberto.no_menu ? { tipo: "ajuste", ajuste: { no_menu: false } } : duvida(`${aberto.nome} não está no menu do site.`);
@@ -125,7 +132,7 @@ export function entenderNosConteudos(frase: string, ctx: ContextoDosConteudos): 
   const nomeDoCampo = /^(?:renome\w*|cham\w*|troqu?\w*|mud\w*)\s+(?:o\s+(?:nome\s+do\s+)?)?campo\s+(.+?)\s+(?:de|para|pra|por|como)\s+(.+)$/.exec(f);
   if (nomeDoCampo) { const c = campoDito(nomeDoCampo[1]); if (c) return { tipo: "nome_do_campo", campo: c.id, nome: inicial(como(nomeDoCampo[2])).slice(0, 40) }; }
 
-  const buscar = (t: string) => acharPorNome(itens, t.replace(new RegExp(`^(?:${ARTIGO}\\s+)?(?:(?:${nomesDoItem(aberto)})\\s+)?(?:${ARTIGO}\\s+)?`), "") || t, i => [i.titulo]);
+  const buscar = (t: string) => acharPorNome(todos, t.replace(new RegExp(`^(?:${ARTIGO}\\s+)?(?:(?:${nomesDoItem(aberto)})\\s+)?(?:${ARTIGO}\\s+)?`), "") || t, i => [i.titulo]);
   const ESTE = new RegExp(`^(?:est[ea]|ess[ea]|isso|isto|[ao]|a\\s+pagina)?(?:\\s*(?:${nomesDoItem(aberto)}))?$`);
 
   // ─── No ar ───
@@ -172,24 +179,27 @@ export function entenderNosConteudos(frase: string, ctx: ContextoDosConteudos): 
   if (/^(?:col(?:e|a|ar)|import\w*|tra(?:zer|ga|z))\s+(?:(?:uma?|a|minha)\s+)?(?:lista|planilha|arquivo|excel|csv|texto)/.test(f)) return { tipo: "lista", itens: null, texto: "" };
   const umNovo = new RegExp(`^(?:${PEDE}(?:${CADASTRA}|escrev\\w*)\\s+)?(?:(?:mais\\s+)?(?:uma?|outr[ao])\\s+|[ao]\\s+)?(?:nov[ao]\\s+)?(?:${nomesDoItem(aberto)})(?:\\s+nov[ao])?(?:\\s+(?:chamad[ao]|com\\s+o\\s+(?:titulo|nome)(?:\\s+de)?|sobre))?(?:\\s*[:,-]\\s*|\\s+|$)(.*)$`).exec(f);
   const comeca = new RegExp(`^(?:${PEDE}(?:${CADASTRA}|escrev\\w*)\\b|(?:mais\\s+)?(?:uma?|outr[ao])\\s|nov[ao]\\s)`).test(f);
-  if (umNovo && (comeca || (/:/.test(f) && umNovo[1]))) return novoItem(umNovo[1] ? como(umNovo[1]) : "", campos);
+  if (umNovo && (comeca || (/:/.test(f) && umNovo[1]))) return novoItem(umNovo[1] ? como(umNovo[1]) : "", aberto, eventos);
   const poe = new RegExp(`^${PEDE}${CADASTRA}\\s+(.+)$`).exec(f);
   if (poe) {
     const limpo = como(poe[1]).replace(new RegExp(`^(?:o|a|os|as)\\s+`, "i"), "").replace(new RegExp(`\\s+(?:n[oa]s?|em|aos?|às?|para\\s+[oa]s?)\\s+(?:lista|${escaparTexto(aberto.nome)})$`, "i"), "");
     // Só vira item o que tem cara de nome: começa com maiúscula. O resto é conversa para a IA.
-    if (/^\p{Lu}/u.test(limpo) && (!pedida || pedida === "ia")) return novoItem(limpo, campos);
+    if (/^\p{Lu}/u.test(limpo) && (!pedida || pedida === "ia")) return novoItem(limpo, aberto, eventos);
   }
   // “Quero guardar os figurinos históricos”: vários de outra coisa é outro cadastro.
   return pedida === "ia" || new RegExp(`^${PEDE}(?:cadastr|guard|registr|organiz)\\w*\\s+(?:os|as|[mn](?:eus|inhas|ossos|ossas))\\s`).test(f) ? { tipo: "ficha_ia" } : null;
 }
 
 /** “Maria Silva como Ofélia” → um item; “Maria Silva, João Souza e Ana Lima” → uma lista. */
-function novoItem(dito: string, campos: readonly Campo[]): EntendidoNosConteudos {
+function novoItem(inteiro: string, { campos, jeito }: Conteudo, eventos: readonly EventoDaCasa[]): EntendidoNosConteudos {
+  // “Ana Lima como Ofélia em Hamlet”: o evento sai do nome e vira ligação. Numa notícia ele faz parte do título, e a ligação vem sugerida.
+  const pessoa = jeito === "retratos", sep = pessoa ? separarEvento(limparFrase(inteiro), eventos) : null, dito = sep ? inteiro.slice(0, sep.ate).trim() : inteiro;
+  const evento = sep?.evento ?? (pessoa ? null : eventoCitado(inteiro, eventos)), com = evento ? { eventos: [evento] } : {};
   if (dito === "") return { tipo: "novo", titulo: "", valores: {} };
   const partes = dito.split(/\s*,\s*(?:e\s+)?|\s+e\s+/), nomes = partes.length > 1 && partes.every(p => /^\p{Lu}[\p{L}'.-]*(?:\s+(?:d[aeo]s?\s+)?\p{Lu}[\p{L}'.-]*)+(?:\s*\(.+\)|\s+como\s+.+)?$/u.test(p));
   const lidos = nomes ? lerLinhas(partes.join("\n"), campos) : /\s+como\s+|\(.+\)$/i.test(dito) && campos.some(c => c.tipo === "curto") ? lerLinhas(dito, campos) : null;
-  if (lidos && lidos.length > 1) return { tipo: "lista", itens: lidos, texto: partes.join("\n") };
-  return { tipo: "novo", titulo: (lidos?.[0]?.titulo ?? inicial(dito)).slice(0, 160), valores: lidos?.[0]?.valores ?? {} };
+  if (lidos && lidos.length > 1) return { tipo: "lista", itens: lidos.map(i => ({ ...i, ...com })), texto: partes.join("\n") };
+  return { tipo: "novo", titulo: (lidos?.[0]?.titulo ?? inicial(dito)).slice(0, 160), valores: lidos?.[0]?.valores ?? {}, ...com };
 }
 
 export const nomesDosItens = (itens: readonly { titulo: string }[]) => (itens.length > 3 ? `${itens.slice(0, 2).map(i => i.titulo).join(", ")} e mais ${itens.length - 2}` : juntarNomes(itens.map(i => i.titulo)));

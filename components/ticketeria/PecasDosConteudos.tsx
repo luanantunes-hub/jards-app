@@ -13,6 +13,7 @@ import { AJUDAR, DESISTIR, FAZER, NaPagina } from "@/components/ticketeria/NaPag
 import { avisouTeto } from "@/components/ticketeria/TetoDaIA";
 import { plural } from "@/lib/ticketeria/chat-de-tela";
 import { adivinharPlanilha, campoNovo, dataCurta, dataPorExtenso, lerLinhas, lerPlanilha, lerTabelaColada, MAX_CAMPOS, MAX_DO_CAMPO, MAX_ITENS_COLADOS, MAX_TITULO, MODELOS, resumoDoItem, ROTULO_DA_SITUACAO_DO_ITEM, ROTULO_DO_TIPO_DE_CAMPO, semAcento, situacaoDoItem, TIPOS_DE_CAMPO, type Campo, type Conteudo, type ConteudoPublico, type Ficha, type Imagem, type Item, type ItemLido, type ListaLida, type MapaDaPlanilha, type TipoDeCampo } from "@/lib/ticketeria/conteudos";
+import { nomesDosEventos, type EventoDaCasa } from "@/lib/ticketeria/eventos-dos-conteudos";
 import { lerCsv, MAX_BYTES_DO_ARQUIVO } from "@/lib/ticketeria/historico";
 import { lerPlanilhaDoExcel } from "@/lib/ticketeria/historico-xlsx";
 import { variaveisDoTema } from "@/lib/ticketeria/temas";
@@ -99,7 +100,7 @@ export function NovoCadastro({ jaTem, primeiro, pensando, onEscolher, onFechar }
 /** O cadastro com três itens de mentira, desenhado como no site. */
 function amostra(f: Ficha): ConteudoPublico {
   const itens = ["um", "dois", "tres"].map((slug, ordem) => ({
-    slug, ordem, quando: "2026-01-01", titulo: f.jeito === "retratos" ? "Nome da pessoa" : f.singular.charAt(0).toLocaleUpperCase("pt-BR") + f.singular.slice(1),
+    slug, ordem, eventos: [], quando: "2026-01-01", titulo: f.jeito === "retratos" ? "Nome da pessoa" : f.singular.charAt(0).toLocaleUpperCase("pt-BR") + f.singular.slice(1),
     valores: Object.fromEntries(f.campos.flatMap((c): [string, string][] => (c.tipo === "curto" || c.tipo === "longo" ? [[c.id, c.nome]] : c.tipo === "data" ? [[c.id, "2027-03-05"]] : []))),
   }));
   return { id: "amostra", nome: f.nome, singular: f.singular, slug: "amostra", campos: f.campos, jeito: f.jeito, itens };
@@ -136,6 +137,15 @@ export function FichaDoCadastro({ ficha, nota, erro, criando, onMudar, onCriar, 
   );
 }
 
+// ─── Os eventos em que aparece ──────────────────────────────────────────────
+
+/** “Aparece na página de Hamlet e Macbeth”: um toque abre os eventos da casa, e cada um liga ou desliga. */
+export function NosEventos({ eventos, ligados, travado, aoMudar, antes = "Aparece na página de" }: { eventos: readonly EventoDaCasa[]; ligados: readonly string[]; travado?: boolean; aoMudar: (evento: string, liga: boolean) => void; antes?: string }) {
+  return <FraseComLacunas travada={travado} className="text-[0.9375rem]" aoMudar={(_, v) => aoMudar(v, !ligados.includes(v))}
+    partes={[`${antes} `, { chave: "eventos", rotulo: "Eventos", valor: "", opcoes: eventos.map(e => ({ value: e.id, label: e.nome })), marcadas: ligados, vazio: "nenhum evento", opcional: true }, "."]} />;
+}
+const trocar = (ids: readonly string[], id: string, liga: boolean) => (liga ? [...ids, id] : ids.filter(i => i !== id));
+
 // ─── A lista ────────────────────────────────────────────────────────────────
 
 const COR_DA_SITUACAO = { rascunho: "bg-black/[.05] text-black/60", no_ar: "bg-[#E9F4EA] text-[#256B29]", mudou: "bg-[#FBF1DC] text-[#7A5510]" } as const;
@@ -144,8 +154,8 @@ export function MarcaDaSituacao({ item, campos }: { item: Item; campos: readonly
   return <span className={`inline-flex flex-none items-center rounded-full px-2 py-0.5 text-[0.6875rem] ${COR_DA_SITUACAO[s]}`} title={s === "mudou" ? "O site ainda mostra a versão anterior" : undefined}>{s === "mudou" ? "Mudou depois de ir ao ar" : ROTULO_DA_SITUACAO_DO_ITEM[s]}</span>;
 }
 
-export function CartaoDoItem({ item, conteudo, onAbrir, onMover, primeiro, ultimo }: { item: Item; conteudo: Conteudo; onAbrir: () => void; /** Só quando a ordem é a da pessoa. */ onMover?: (passo: -1 | 1) => void; primeiro: boolean; ultimo: boolean }) {
-  const r = resumoDoItem(conteudo.campos, item.valores), temFoto = conteudo.campos.some(c => c.tipo === "imagem"), retrato = conteudo.jeito === "retratos";
+export function CartaoDoItem({ item, conteudo, eventos, onAbrir, onMover, primeiro, ultimo }: { item: Item; conteudo: Conteudo; eventos: readonly EventoDaCasa[]; onAbrir: () => void; /** Só quando a ordem é a da pessoa. */ onMover?: (passo: -1 | 1) => void; primeiro: boolean; ultimo: boolean }) {
+  const r = resumoDoItem(conteudo.campos, item.valores), temFoto = conteudo.campos.some(c => c.tipo === "imagem"), retrato = conteudo.jeito === "retratos", onde = nomesDosEventos(item.eventos, eventos);
   const MOVER = `grid size-8 place-items-center rounded-full bg-white/90 text-black/55 shadow-[0_0_0_1px_rgba(0,0,0,.08)] transition hover:text-[#282525] disabled:opacity-30 ${FOCO}`;
   return (
     <li className="group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-black/[.08] bg-white transition hover:border-[#7259B5]/40">
@@ -157,6 +167,7 @@ export function CartaoDoItem({ item, conteudo, onAbrir, onMover, primeiro, ultim
         <span className="flex flex-1 flex-col items-start gap-1 px-3.5 pb-3.5 pt-3">
           <span className="text-[0.9375rem] leading-snug text-[#282525] [overflow-wrap:anywhere]">{item.titulo}</span>
           {(r.data || r.texto) && <span className="line-clamp-2 text-[0.8125rem] leading-snug text-black/55 [overflow-wrap:anywhere]">{[r.data && dataCurta(r.data), r.texto].filter(Boolean).join(" · ")}</span>}
+          {onde.length > 0 && <span className="line-clamp-1 text-[0.75rem] text-[#5B4596] [overflow-wrap:anywhere]">em {onde.join(", ")}</span>}
           <span className="mt-auto pt-1.5"><MarcaDaSituacao item={item} campos={conteudo.campos} /></span>
         </span>
       </button>
@@ -171,12 +182,12 @@ export function CartaoDoItem({ item, conteudo, onAbrir, onMover, primeiro, ultim
 }
 
 /** Um item novo: só o título. O resto se escreve com ele já aberto. */
-export function ItemNovo({ conteudo, inicial, criando, erro, onCriar, onFechar }: { conteudo: Conteudo; inicial: ItemLido; criando: boolean; erro: string | null; onCriar: (i: ItemLido) => void; onFechar: () => void }) {
-  const [titulo, setTitulo] = useState(inicial.titulo);
+export function ItemNovo({ conteudo, eventos, inicial, criando, erro, onCriar, onFechar }: { conteudo: Conteudo; eventos: readonly EventoDaCasa[]; inicial: ItemLido; criando: boolean; erro: string | null; onCriar: (i: ItemLido) => void; onFechar: () => void }) {
+  const [titulo, setTitulo] = useState(inicial.titulo), [ligados, setLigados] = useState<string[]>(inicial.eventos ?? []);
   const veio = conteudo.campos.filter(c => typeof inicial.valores[c.id] === "string");
   return (
     <NaPagina titulo={`${conteudo.singular.charAt(0).toLocaleUpperCase("pt-BR")}${conteudo.singular.slice(1)}`} etiqueta="entra em rascunho" aoFechar={onFechar} rotuloDeFechar="Desistir" ocupado={criando}>
-      <form onSubmit={e => { e.preventDefault(); if (titulo.trim() && !criando) onCriar({ ...inicial, titulo: titulo.trim() }); }} className="space-y-3">
+      <form onSubmit={e => { e.preventDefault(); if (titulo.trim() && !criando) onCriar({ ...inicial, titulo: titulo.trim(), eventos: ligados }); }} className="space-y-3">
         {erro && <Aviso texto={erro} />}
         <div className="flex flex-wrap gap-2">
           <input autoFocus value={titulo} onChange={e => setTitulo(e.target.value)} maxLength={MAX_TITULO} disabled={criando} aria-label={conteudo.jeito === "retratos" ? "Nome" : "Título"} placeholder={conteudo.jeito === "retratos" ? "Nome" : "Título"} className={`${CAMPO} h-12 min-w-0 flex-1 basis-60 text-[1rem]`} />
@@ -184,6 +195,7 @@ export function ItemNovo({ conteudo, inicial, criando, erro, onCriar, onFechar }
         </div>
         {veio.length > 0 && <p className="text-[0.8125rem] text-black/60">{veio.map(c => `${c.nome}: ${inicial.valores[c.id] as string}`).join(" · ")}</p>}
       </form>
+      {eventos.length > 0 && <div className="mt-3"><NosEventos eventos={eventos} ligados={ligados} travado={criando} aoMudar={(e, liga) => setLigados(l => trocar(l, e, liga))} /></div>}
     </NaPagina>
   );
 }
@@ -192,14 +204,14 @@ export function ItemNovo({ conteudo, inicial, criando, erro, onCriar, onFechar }
 
 type Planilha = { cabecalho: string[]; linhas: string[][]; mapa: MapaDaPlanilha };
 const EXCEL = /\.(xlsx|xls)$/i, NENHUM = "-";
-export function ListaColada({ conteudo, inicial, criando, erro, lerTexto, onCriar, onFechar }: {
-  conteudo: Conteudo; inicial: { texto: string; itens: ItemLido[] | null }; criando: boolean; erro: string | null;
+export function ListaColada({ conteudo, eventos, inicial, criando, erro, lerTexto, onCriar, onFechar }: {
+  conteudo: Conteudo; eventos: readonly EventoDaCasa[]; inicial: { texto: string; itens: ItemLido[] | null; eventos: string[] }; criando: boolean; erro: string | null;
   lerTexto: (texto: string) => Promise<{ itens?: ItemLido[]; teto?: true; desligada?: true; aviso?: string }>; onCriar: (itens: ItemLido[]) => void; onFechar: () => void;
 }) {
   const { campos } = conteudo;
   const [texto, setTexto] = useState(inicial.texto), [planilha, setPlanilha] = useState<Planilha | null>(null), [itens, setItens] = useState<ItemLido[] | null>(inicial.itens);
   const [aviso, setAviso] = useState<string | null>(null), [lendo, setLendo] = useState(false), [sobre, setSobre] = useState(false), [todos, setTodos] = useState(false);
-  const [fora, setFora] = useState<ReadonlySet<number>>(new Set());
+  const [fora, setFora] = useState<ReadonlySet<number>>(new Set()), [ligados, setLigados] = useState(inicial.eventos);
   const vivo = useRef(true), jaLeu = useRef(false);
   useEffect(() => { vivo.current = true; return () => { vivo.current = false; }; }, []);
 
@@ -255,7 +267,7 @@ export function ListaColada({ conteudo, inicial, criando, erro, lerTexto, onCria
     <NaPagina titulo="Vários de uma vez" etiqueta={conteudo.nome} aoFechar={onFechar} rotuloDeFechar="Desistir" ocupado={criando} pe={vistos && ficam.length > 0 && (
       <>
         <button type="button" onClick={onFechar} disabled={criando} className={DESISTIR}>Desistir</button>
-        <button type="button" onClick={() => onCriar(ficam)} disabled={criando} className={FAZER}>{criando ? "Criando…" : `Criar ${ficam.length} em rascunho`}</button>
+        <button type="button" onClick={() => onCriar(ficam.map(i => ({ ...i, eventos: ligados })))} disabled={criando} className={FAZER}>{criando ? "Criando…" : `Criar ${ficam.length} em rascunho`}</button>
       </>
     )}>
       <div className="space-y-4" onDragOver={e => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)} onDrop={e => { e.preventDefault(); setSobre(false); if (!criando) void abrir(e.dataTransfer.files[0]); }}>
@@ -296,6 +308,7 @@ export function ListaColada({ conteudo, inicial, criando, erro, lerTexto, onCria
               {lida?.truncada && <span>Entram {MAX_ITENS_COLADOS} por vez</span>}
               {lida?.avisos.map(a => <span key={a}>{a}</span>)}
             </div>
+            {eventos.length > 0 && ficam.length > 0 && <div className="mt-3"><NosEventos eventos={eventos} ligados={ligados} travado={criando} antes={ficam.length > 1 ? "Aparecem na página de" : undefined} aoMudar={(e, liga) => setLigados(l => trocar(l, e, liga))} /></div>}
           </div>
         ))}
       </div>
@@ -376,8 +389,8 @@ function DescreverImagem({ imagem, ocupado, onSalvar }: { imagem: Imagem; ocupad
   );
 }
 
-export function ItemAberto({ conteudo, item, abrirCampo, previa, ocupado, podeEditar, organizationId, onTitulo, onValor, onPublicar, onApagar, onFechar }: {
-  conteudo: Conteudo; item: Item; /** O campo que o chat pediu, e a vez: pedir de novo abre de novo. */ abrirCampo: { campo: string; n: number } | null; previa: string | null; ocupado: boolean; podeEditar: boolean; organizationId: string;
+export function ItemAberto({ conteudo, item, eventos, onLigar, abrirCampo, previa, ocupado, podeEditar, organizationId, onTitulo, onValor, onPublicar, onApagar, onFechar }: {
+  conteudo: Conteudo; item: Item; eventos: readonly EventoDaCasa[]; onLigar: (evento: string, liga: boolean) => void; /** O campo que o chat pediu, e a vez: pedir de novo abre de novo. */ abrirCampo: { campo: string; n: number } | null; previa: string | null; ocupado: boolean; podeEditar: boolean; organizationId: string;
   onTitulo: (t: string) => Promise<string | null>; onValor: (campo: Campo, v: string | Imagem | null) => Promise<string | null>; onPublicar: (noAr: boolean) => void; onApagar: () => void; onFechar: () => void;
 }) {
   const s = situacaoDoItem(item, conteudo.campos), alto = useRef<HTMLButtonElement>(null);
@@ -394,6 +407,7 @@ export function ItemAberto({ conteudo, item, abrirCampo, previa, ocupado, podeEd
       </div>
       <div className="mt-4 divide-y divide-black/[.07] border-y border-black/[.07]">
         {conteudo.campos.map(c => linha(c.nome, <Escrita key={`${item.id}-${chave(c.id)}`} campo={c} valor={item.valores[c.id]} jeito="campo" abrirJa={abrirCampo?.campo === c.id} travado={!podeEditar} organizationId={organizationId} onSalvar={v => onValor(c, v)} />, c.id))}
+        {eventos.length > 0 && linha("Eventos", <NosEventos eventos={eventos} ligados={item.eventos} travado={!podeEditar || ocupado} aoMudar={onLigar} />, "eventos da casa")}
       </div>
       {podeEditar && (
         <div className="mt-5 flex flex-wrap items-center gap-2">

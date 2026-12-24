@@ -4,7 +4,7 @@
 >
 > 1. **Conteúdos da casa** (feito; tabelas no banco desde 23/12/2026): a pessoa diz o que quer guardar (notícias, elenco, oficinas, prêmios) e o cadastro se monta; colar uma lista, uma planilha ou o texto do programa preenche. Tela `/ingressos/conteudos`, regras em `lib/ticketeria/conteudos.ts`, chat em `chat-dos-conteudos.ts`, tabelas `ticketeria_conteudos` e `ticketeria_conteudo_itens`.
 > 2. **Páginas que se montam sozinhas** (feito, junto do 1): cada item tem a sua página, a lista abre em `/noticias`, entra no menu e no sitemap, e o bloco "Conteúdos da casa" a mostra em qualquer página. O site lê só o que está no ar (`no_ar`), nunca o rascunho.
-> 3. **Ligação com os eventos** (a coluna `eventos` já existe): a página de Hamlet traz o elenco e as notícias dele.
+> 3. **Ligação com os eventos: feita em 23/12/2026.** A página do evento mostra sozinha o elenco e as notícias ligados a ele, e a página de cada pessoa ou notícia mostra onde ver. Liga-se pelo chat (“ligue a Maria ao Hamlet”) ou na ficha; vale no site quando o item vai ao ar. Limite conhecido: uma pessoa tem um papel só, mesmo em duas peças.
 > 4. **Formulários** que levam ao Público, com o aceite de receber mensagens.
 > 5. **Rotina de publicação**: data para entrar e sair, aprovação antes de publicar.
 > 6. **Idiomas** e saída dos conteúdos para outros sites.

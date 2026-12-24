@@ -7,7 +7,7 @@ import { ConteudoDoSiteView } from "@/components/ticketeria/ConteudoDoSiteView";
 import { conteudoPeloEndereco, conteudosParaOsBlocos, menuComConteudos } from "@/lib/ticketeria/conteudos-servidor";
 import { SiteView, type SiteParaDesenhar } from "@/components/ticketeria/SiteView";
 import { clienteDaTicketeria } from "@/lib/ticketeria/cliente";
-import { agendaDosBlocos, ingressosDosBlocos, programacoesDosBlocos } from "@/lib/ticketeria/site-publico";
+import { agendaDosBlocos, eventosEmCartaz, ingressosDosBlocos, programacoesDosBlocos } from "@/lib/ticketeria/site-publico";
 import { blocosDoJson, corDoTema, ordemDasPaginas } from "@/lib/ticketeria/site";
 import { lerAparencia } from "@/lib/ticketeria/aparencia";
 import { agoraDoServidor } from "@/lib/ticketeria/contagem";
@@ -35,7 +35,7 @@ export default async function PreviaDoSite({ params }: { params: Promise<{ id: s
   if (!atual) {
     const conteudo = pagina ? await conteudoPeloEndereco(logado, site.loja_id, pagina[0], true) : null, item = conteudo?.itens.find(i => i.slug === pagina?.[1]) ?? null;
     if (!conteudo || (pagina?.[1] && !item)) notFound();
-    return <ConteudoDoSiteView site={doSite} conteudo={conteudo} item={item} base={`/previa-site/${site.id}`} previa />;
+    return <ConteudoDoSiteView site={doSite} conteudo={conteudo} item={item} emCartaz={await eventosEmCartaz(createAdminClient(), site.organization_id, site.loja_id, item?.eventos ?? [])} base={`/previa-site/${site.id}`} previa />;
   }
   const blocos = blocosDoJson(atual.blocos);
   const desenho: SiteParaDesenhar = {

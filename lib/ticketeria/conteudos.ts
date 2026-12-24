@@ -22,7 +22,7 @@ export type NoAr = { titulo: string; valores: Valores; eventos: string[] };
 export type Item = { id: string; slug: string; titulo: string; valores: Valores; eventos: string[]; ordem: number; no_ar: NoAr | null; no_ar_em: string | null; criado_em: string };
 /** A ficha de um conteúdo que ainda não existe. */
 export type Ficha = Pick<Conteudo, "nome" | "singular" | "campos" | "jeito" | "ordenar" | "no_menu">;
-export type ItemLido = { titulo: string; valores: Valores };
+export type ItemLido = { titulo: string; valores: Valores; /** Os eventos em que ele aparece. */ eventos?: string[] };
 
 export const MAX_CONTEUDOS = 20;
 export const MAX_CAMPOS = 12;
@@ -182,6 +182,9 @@ export const MODELOS: readonly Modelo[] = [
   { id: "patrocinadores", frase: "Marcas que apoiam, com logo e link", chamam: /\b(?:patrocinador\w*|parceir\w*|apoiador\w*|apoios?|marcas)\b/, ficha: ficha("Patrocinadores", "patrocinador", ["Logo", "Cota", "Site"], { ordenar: "manual" }) },
 ];
 
+/** Quem sobe ao palco: é o que o Google mostra como os artistas do evento. A equipe técnica não entra. */
+export const ehElenco = (nome: string) => MODELOS.find(m => m.id === "elenco")!.chamam.test(semAcento(nome));
+
 /** O singular de um nome em português: “Oficinas” → “oficina”, “Exposições” → “exposição”. A pessoa pode trocar. */
 export function singularDe(nome: string): string {
   const n = umaLinha(nome).toLocaleLowerCase("pt-BR");
@@ -298,14 +301,14 @@ export function soOQueEstaNoTexto(texto: string, itens: readonly { titulo: strin
 
 // ─── No site ────────────────────────────────────────────────────────────────
 
-export type ItemPublico = { slug: string; titulo: string; valores: Valores; ordem: number; quando: string };
+export type ItemPublico = { slug: string; titulo: string; valores: Valores; eventos: string[]; ordem: number; quando: string };
 export type ConteudoPublico = Pick<Conteudo, "id" | "nome" | "singular" | "slug" | "campos" | "jeito"> & { itens: ItemPublico[] };
 /** As linhas do banco viram o que o site mostra: só o que está no ar; na prévia (`rascunho`), tudo, como está escrito agora. */
 export function paraOSite(linha: LinhaDoConteudo, itens: readonly LinhaDoItem[], rascunho = false): ConteudoPublico {
   const c = lerConteudo(linha);
   const lidos = itens.flatMap((l): ItemPublico[] => {
     const i = lerItem(l, c.campos), v = rascunho ? i : i.no_ar;
-    return v ? [{ slug: i.slug, titulo: v.titulo, valores: v.valores, ordem: i.ordem, quando: i.no_ar_em ?? i.criado_em }] : [];
+    return v ? [{ slug: i.slug, titulo: v.titulo, valores: v.valores, eventos: v.eventos, ordem: i.ordem, quando: i.no_ar_em ?? i.criado_em }] : [];
   });
   return { id: c.id, nome: c.nome, singular: c.singular, slug: c.slug, campos: c.campos, jeito: c.jeito, itens: ordenarItens(lidos, c) };
 }

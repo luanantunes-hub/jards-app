@@ -104,7 +104,7 @@ export default async function SiteDaPessoa(entrada: Parametros) {
   if (!site) {
     const dados = await carregarConteudo(entrada);
     if (!dados) notFound();
-    return <ConteudoDoSiteView site={dados} conteudo={dados.conteudo} item={dados.item} base="" />;
+    return <ConteudoDoSiteView site={dados} conteudo={dados.conteudo} item={dados.item} emCartaz={dados.emCartaz} base="" />;
   }
   return <SiteView site={site} base="" />;
 }
